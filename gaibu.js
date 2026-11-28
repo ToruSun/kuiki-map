@@ -1626,7 +1626,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     mapBar = document.createElement('div');
     mapBar.className = 'gb-mapbar';
     mapBar.innerHTML = `<button type="button" class="x" data-a="x" aria-label="やめる">×</button>
-      <p class="t"><b>${esc(b.name || '（名前なし）')}</b> の位置<br>地図を動かして、建物を十字の真ん中に合わせてください。${isTe(b) ? '' : '<br><small>家や「集」の印の真上に合わせると、その家に結べます。</small>'}</p>
+      <p class="t"><b>${esc(b.name || '（名前なし）')}</b> の位置<br>地図を動かして、建物を十字の真ん中に合わせてください。${b.skip ? '' : `<br><small>${isTe(b) ? '' : '家や「集」の印の真上に合わせると、その家に結べます。'}印が無い所なら、そこに「集」の印を置いて結べます。</small>`}</p>
       <div class="acts">
         <button type="button" class="btn primary" data-a="set">ここにする</button>
         ${typeof setBase === 'function' ? '<button type="button" class="btn" data-a="photo">写真／地図</button>' : ''}
@@ -1657,16 +1657,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         const on = b.skip ? null : houseUnderCross(); // 家の印の真上に合わせたか（地図を閉じる前に調べる）
         const ask2 = on && on.id !== b.hid;
         // 家の印の真上なら、先に結ぶか聞く。「やめる」なら何も送らず、十字の画面のまま合わせ直せる
-        let ans = false;
+        let ans = false, mk = false;
         if (ask2) { ans = await linkOnFixAsk(b, on); if (ans === null) return; }
+        else if (!on && !b.skip && makeOnFixWanted(b, lat, lng)) { mk = await makeOnFixAsk(b); if (mk === null) return; } // 印が無い所：そこに「集」を置くか聞く
         b.fix = { lat, lng, from: 'hand' }; prep();
         a.disabled = true;
-        // 位置はうしろで送る（返事を待たない。サーバーは順番に1つずつ受けるので、結びと混ざらない）
-        api('gb_pos', { items: [{ id: b.id, lat, lng, from: 'hand' }] }, { timeout: 30000 })
-          .then(() => { if (!ans) toast('位置を直しました'); })
-          .catch(() => toast('位置を送れませんでした。あとでもう一度ためしてください'));
+        // 位置はうしろで送る（結ぶときは返事を待たない。サーバーは順番に1つずつ受けるので、結びと混ざらない）
+        const sent = api('gb_pos', { items: [{ id: b.id, lat, lng, from: 'hand' }] }, { timeout: 30000 })
+          .then(() => { if (!ans && !mk) toast('位置を直しました'); return true; })
+          .catch(() => { toast(mk ? '位置を送れなかったので、印は置いていません。あとでもう一度ためしてください' : '位置を送れませんでした。あとでもう一度ためしてください'); return false; });
         done();
         if (ans) await linkOnFix(b, on);
+        else if (mk && await sent) await makeOnFix(b); // 新しい印はサーバーが直した位置に置くので、位置が届いてから
       }
     };
   }
@@ -1680,6 +1682,28 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       other ? `この${kind}には、ほかの一覧の「${other.name || '（名前なし）'}」も結ばれています。` : ''
     ].join('');
     return ask('', { title: `「${name}」（${kind}）に結びますか？`, body: body || '名前と部屋を一覧に合わせます。記録は次の取り込みで入ります。', ok: '結ぶ', cancel: '位置だけ直す', third: 'やめる', danger: false });
+  }
+  /* 十字の下に印が無いとき、そこに「集」を置くか聞くか。今結んでいる家がすぐそば（MAKE_NEAR_M 以内）なら、位置を少し直しただけなので聞かない */
+  const MAKE_NEAR_M = 30;
+  function makeOnFixWanted(b, lat, lng) {
+    const h = b.hid ? houseById(b.hid) : null;
+    return !(h && h.lat != null && dist(lat, lng, h.lat, h.lng) <= MAKE_NEAR_M);
+  }
+  /* 印の無い所に置いたとき：そこに新しい「集」を置いて結ぶか聞く。true＝置いて結ぶ・false＝位置だけ直す・null＝やめる（十字にもどる） */
+  function makeOnFixAsk(b) {
+    const h = b.hid ? houseById(b.hid) : null;
+    const body = (h ? `今結んでいる「${h.label || (h.type === 'apt' ? '名前のないアパート' : '名前のない家')}」からは外れます（前の印をどうするかは、このあと聞きます）。` : '') +
+      'ここに新しいアパート（「集」の印）を置いて結びます。近くに同じ建物の印があるときは「やめる」を押し、その印の真上に合わせ直してください。';
+    return ask('', { title: 'ここに「集」の印を置きますか？', body, ok: '置いて結ぶ', cancel: '位置だけ直す', third: 'やめる', danger: false });
+  }
+  /* 直した位置に新しい「集」を置いて結ぶ（一覧の「この場所に新しいアパートを置いて結ぶ」と同じ） */
+  async function makeOnFix(b) {
+    const was = b.hid || '';
+    const plan = was ? await oldPlan(was, b.id) : null; // 前の場所の印をどうするか、先に聞く
+    const at = b.fix || b;
+    await link([{ id: b.id, make: true, terrId: typeof terrOf === 'function' ? terrOf(at.lat, at.lng) : null }],
+      isTe(b) ? '「集」の印を置いて結びました。登録した部屋が入っています' : '「集」の印を置いて結びました。次の取り込みで部屋と記録が入ります',
+      () => openBld(b.id), { name: b.name, was, plan, after: () => { const nb = ((st.data && st.data.blds) || []).find(x => x.id === b.id); return dropOld(was, b.id, nb && nb.hid, plan); } });
   }
   /* 結ぶ（候補の「結ぶ」と同じ。名前と部屋を一覧に合わせる） */
   async function linkOnFix(b, h) {
