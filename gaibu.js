@@ -483,6 +483,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
      続けて結んでいるあいだに順が入れかわらないよう、順は一覧を開いているあいだ覚えておく（st.rank）。
      あとから出てきた行（新しく置いた家など）は、同じ区域の いちばん近い行のすぐうしろに入れる。位置・区域の分からない行は最後（名前の順） */
   const ORDER_LS = 'kuiki_gb_order';
+  const TAB_LS = 'kuiki_gb_tab', COND_LS = 'kuiki_gb_cond'; // 一覧のタブ・条件（次に開いたときも同じに）
   const orderOf = () => { const v = lsGet(ORDER_LS); return v === 'near' || v === 'terr' ? v : 'name'; };
   function rowPos(r) {
     if (r.k === 'm') return r.h && r.h.lat != null && isFinite(r.h.lat) ? r.h : null;
@@ -671,7 +672,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const tmpB = blds.filter(b => stOf(b) === 'tmp');
     const sure = wait.map(b => ({ b, h: sureMatch(b) })).filter(x => x.h);
     const prs = pairsOf();
-    if (!st.utab) st.utab = 'all';
+    /* タブと条件は、次にアプリを開いたときも同じにする（さがす言葉は残さない）。
+       残したタブ・条件が今は無い（仮が0棟・やめた一覧 など）ときは「全部」「条件なし」にもどす */
+    if (st.utab == null) { st.utab = lsGet(TAB_LS) || 'all'; st.cond = lsGet(COND_LS) || ''; }
+    const tabOk = { all: 1, map: 1, reg: 1, ext: 1, tmp: cnt.tmp, te: cnt.te, skip: cnt.skip, gone: cnt.gone };
+    if (!tabOk[st.utab]) st.utab = 'all';
+    if (st.cond && !condOpts().some(([v]) => v === st.cond)) st.cond = '';
+    lsSet(TAB_LS, st.utab); lsSet(COND_LS, st.cond || '');
     const tab = (k, t) => `<button type="button" data-gbt="${k}" class="${st.utab === k ? 'on' : ''}">${t}</button>`;
     gbSheet(headHtml(null, '集合住宅の一覧', `${cnt.map}棟が地図に・${cnt.reg}棟がまだ`) + `
       <p class="notice" id="gbProg"${st.prog ? '' : ' hidden'}>${esc(st.prog || '')}</p>
@@ -709,7 +716,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (st.restore != null) { S.scrollTop = st.restore; st.restore = null; }
     const reRows = () => { const el = $('#gbRows'); if (el) { el.innerHTML = listRows(); bindRows(); } const sb = $('#gbSelBar'); if (sb) { sb.innerHTML = selBar(); bindSel(); } };
     bindSearch($('#gbQ'), v => { st.q = v; reRows(); });
-    $('#gbCond').onchange = e => { st.cond = e.target.value; reRows(); };
+    $('#gbCond').onchange = e => { st.cond = e.target.value; lsSet(COND_LS, st.cond); reRows(); };
     $('#gbOrder').onchange = e => { lsSet(ORDER_LS, e.target.value); st.rank = null; st.restore = 0; sheetKeep = true; render(); };
     if ($('#gbReorder')) $('#gbReorder').onclick = () => { st.rank = null; st.restore = 0; sheetKeep = true; render(); toast(orderOf() === 'near' ? '地図の真ん中から並べ直しました' : '並べ直しました'); };
     if ($('#gbKara')) $('#gbKara').onchange = e => { lsSet(KARA_LS, e.target.checked ? '1' : '0'); st.restore = S.scrollTop; sheetKeep = true; render(); };
