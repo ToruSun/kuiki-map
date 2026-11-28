@@ -25,7 +25,7 @@
        位置は緯度・経度の数字でも入れられる（係が置いた位置として覚える）
    ・位置を地図で直す：十字に建物を合わせて「ここにする」（Google マップの位置は写さない。見て確かめるだけ）
    ・Google マップで見る（iPhone は Google マップのアプリを直接呼ぶ。app.js の openGmapApp）：住所で Google マップの検索を開くだけ（位置は保存しない。Google の位置を Google 以外の地図に使うのは規約で認められていないため）
-   ・Yahoo!マップで見る（iPhone は Yahoo!マップのアプリを直接呼ぶ。app.js の ymapAppUrl）：同じ住所で Yahoo!マップの検索を開くだけ（位置は保存しない）
+   ・Yahoo!マップで見る（iPhone は Yahoo!マップのアプリを直接呼ぶ。app.js の ymapAppUrl。パソコンはいつも同じタブで開き直す）：同じ住所で Yahoo!マップの検索を開くだけ（位置は保存しない）
 
    index.html：torikomi.js の次に <script src="gaibu.js"></script>
    ========================================================= */
@@ -59,6 +59,12 @@
 .gb-mapbar .t b{font-size:16px}
 .gb-mapbar .acts{display:flex;flex-wrap:wrap;gap:6px}
 .gb-mapbar .acts .btn{flex:1 1 auto;min-height:48px}
+.gmwin{position:fixed;z-index:2002;right:12px;top:12px;width:var(--gmw,480px);height:min(62vh,560px);display:flex;flex-direction:column;background:var(--paper);border:3px solid var(--brand-ink);border-radius:14px;box-shadow:0 6px 22px #0006;overflow:hidden}
+.gmwin[hidden]{display:none}
+.gmw-head{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#E3ECF6;cursor:move;user-select:none;touch-action:none}
+.gmw-head .gmw-t{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gmw-head .btn{min-height:34px;padding:0 10px;cursor:pointer}
+.gmwin iframe{flex:1;width:100%;border:0;background:#EEF1F5}
 .gb-mapbar .x{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:20px;line-height:1;cursor:pointer}
 .gb-hn{margin:8px 0;padding:8px 12px}
 .gb-hn>summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -199,11 +205,61 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const mapLinks = b => {
     const g = gmapUrl(b), y = ymapUrl(b);
     return (g ? `<a class="btn gb-map" href="${esc(g)}" target="_blank" rel="noopener noreferrer" data-gmap="1" aria-label="Google マップで見る" title="Google マップで見る">${PIN_SVG}Google</a>` : '')
-      + (y ? `<a class="btn gb-map" href="${esc(y)}" target="_blank" rel="noopener noreferrer" data-ymap="1" aria-label="Yahoo!マップで見る" title="Yahoo!マップで見る">${PIN_SVG}Yahoo!</a>` : '');
+      + (y ? `<a class="btn gb-map" href="${esc(y)}" target="kuiki-ymap" data-ymap="1" aria-label="Yahoo!マップで見る" title="Yahoo!マップで見る">${PIN_SVG}Yahoo!</a>` : '');
   };
   /* 地図のボタンを、つながった細いボタン1本（.gb-seg）にまとめて出す。front は前に足すボタン（「地図」など） */
   const mapSeg = (b, front) => { const in_ = (front || '') + mapLinks(b); return in_ ? `<div class="gb-seg">${in_}</div>` : ''; };
   /* iPhone・iPad で Google マップのアプリを直接開くのは、app.js が画面のすべての Google マップのリンクでまとめて行う */
+  /* パソコン：「Google」を押すたびに新しいタブが開くと手間なので、画面の右に小さな Google マップの窓を出し、
+     次の建物を押したら同じ窓の中で切りかえる（Google の公式の埋め込み Maps Embed API。config.js の gmapEmbedKey が要る）。
+     Google マップは、ほかのサイトから開いたタブを使い回せない（Google の設定）ため、タブではなく窓にする。
+     窓は上の帯をつかんで動かせる。「別のタブ」で今までどおり Google マップのタブも開ける。Ctrl・Shift を押しながらは今までどおり。
+     スマホ・タブレットと、鍵が無いときは今までどおり（タブ・アプリで開く）。
+     Yahoo!マップは、いつも同じタブ（名前つきのタブ kuiki-ymap）で開き直す（Yahoo!はタブを使い回せる） */
+  const EMBED_KEY = String((window.KUIKI_CONFIG && window.KUIKI_CONFIG.gmapEmbedKey) || '').trim();
+  const useEmbed = () => !!EMBED_KEY && !(typeof isMobile === 'function' && isMobile()) && window.innerWidth >= 900;
+  let gmWin = null;
+  function gmapWin(q, web) {
+    if (!gmWin) {
+      gmWin = document.createElement('div');
+      gmWin.className = 'gmwin';
+      gmWin.setAttribute('role', 'dialog');
+      gmWin.setAttribute('aria-label', 'Google マップ');
+      gmWin.innerHTML = `<div class="gmw-head"><span class="gmw-t"></span><a class="btn small gmw-tab" target="_blank" rel="noopener">別のタブ</a><button type="button" class="btn small gmw-x" aria-label="閉じる">×</button></div><iframe title="Google マップ" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+      document.body.appendChild(gmWin);
+      gmWin.querySelector('.gmw-x').onclick = () => { gmWin.hidden = true; gmWin.querySelector('iframe').src = 'about:blank'; };
+      // 窓の幅：区域マップの画面（真ん中の640px）の右の空きに合わせる（狭いときは 320px）
+      const sz = () => gmWin.style.setProperty('--gmw', Math.max(320, Math.min(600, window.innerWidth - (window.innerWidth / 2 + 376) - 24)) + 'px');
+      sz(); window.addEventListener('resize', sz);
+      // 上の帯をつかんで動かす
+      const head = gmWin.querySelector('.gmw-head');
+      head.addEventListener('pointerdown', e => {
+        if (e.target.closest('a,button')) return;
+        const r = gmWin.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+        head.setPointerCapture(e.pointerId);
+        const mv = ev => {
+          gmWin.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)) + 'px';
+          gmWin.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + 'px';
+          gmWin.style.right = 'auto';
+        };
+        const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); };
+        head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+      });
+    }
+    gmWin.querySelector('.gmw-t').textContent = q;
+    gmWin.querySelector('.gmw-tab').href = web;
+    gmWin.querySelector('iframe').src = 'https://www.google.com/maps/embed/v1/place?key=' + encodeURIComponent(EMBED_KEY) + '&q=' + encodeURIComponent(q) + '&language=ja&region=JP';
+    gmWin.hidden = false;
+  }
+  document.addEventListener('click', e => {
+    const a = e.target && e.target.closest ? e.target.closest('a[data-gmap]') : null;
+    if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || !useEmbed()) return;
+    let q = '';
+    try { q = new URL(a.href).searchParams.get('query') || ''; } catch (x) { q = ''; }
+    if (!q) return;
+    e.preventDefault();
+    gmapWin(q, a.href);
+  });
   const KARI_APT_M = 40, KARI_PROV_M = 25; // 仮で結ぶ：この距離までのアパート・仮の家に結ぶ（ふつうの家はアパートに変えない）
 
   /* 候補：場所の近い家（60m 以内。アパートを先に）と、名前が同じ家（場所が分からないとき・遠くても）。
