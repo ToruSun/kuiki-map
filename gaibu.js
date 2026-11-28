@@ -1177,32 +1177,34 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const pendSet = a => { if (a.length) lsSet(PEND, JSON.stringify(a)); else { try { localStorage.removeItem(nsKey(PEND)); } catch (e) { /* そのまま */ } } };
   const pendDel = key => pendSet(pendGet().filter(p => p.key !== key));
   let busyEl = null, busyTimer = null, busyHide = null;
-  function busyBar(state, text, onTap) {
+  /* 上の小さな帯。指は下へ通す（帯の下の × やボタンをそのまま押せる）。結んでいるあいだは1行だけ。終わった・だめだったは、読み終わるころに消える */
+  function busyBar(state, text) {
     clearInterval(busyTimer); busyTimer = null; clearTimeout(busyHide); busyHide = null;
     if (!busyEl) {
       busyEl = document.createElement('div');
       busyEl.setAttribute('role', 'status'); busyEl.setAttribute('aria-live', 'polite');
-      busyEl.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:4650;border-radius:14px;padding:10px 14px;font-size:16px;line-height:1.45;box-shadow:0 4px 14px #0005;cursor:pointer';
+      busyEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));z-index:4650;max-width:min(560px,calc(100% - 16px));box-sizing:border-box;border-radius:20px;padding:6px 14px;font-size:15px;line-height:1.4;box-shadow:0 3px 10px #0004;pointer-events:none';
       document.body.appendChild(busyEl);
     }
     if (!state) { busyEl.hidden = true; return; }
     busyEl.hidden = false;
-    const ok = state === 'ok', ng = state === 'ng';
+    const ok = state === 'ok', ng = state === 'ng', run = state === 'run';
     busyEl.style.background = ok ? '#1E7A3C' : ng ? '#9A2B1F' : 'var(--brand)';
     busyEl.style.color = '#fff';
+    busyEl.style.whiteSpace = run ? 'nowrap' : 'normal';
+    busyEl.style.overflow = 'hidden'; busyEl.style.textOverflow = 'ellipsis';
     const t0 = Date.now();
     const paint = () => {
-      busyEl.innerHTML = state === 'run'
-        ? `<b>${esc(text)}…（${Math.round((Date.now() - t0) / 1000)}秒）</b><br><small>終わると、ここが緑になります。画面を閉じても、サーバーで最後まで続きます（次に開いたとき、終わったかをお知らせします）</small>`
-        : `<b>${ok ? '✓ ' : ''}${esc(text)}</b>`;
+      busyEl.textContent = run
+        ? `${Math.round((Date.now() - t0) / 1000)}秒 ${text}…（閉じても続きます）` // 長い名前で切れても、秒は見えるように先に
+        : `${ok ? '✓ ' : ''}${text}`;
     };
     paint();
-    if (state === 'run') busyTimer = setInterval(paint, 1000);
-    else { // 読み終わるころに消す（1文字0.15秒の目安。緑は4〜10秒・赤は8〜20秒）。さわればすぐ消える
+    if (run) busyTimer = setInterval(paint, 1000);
+    else { // 読み終わるころに消す（1文字0.15秒の目安。緑は4〜10秒・赤は8〜20秒）
       const big = document.body.classList.contains('big') ? 1.4 : 1, n = String(text).length * 150 * big;
       busyHide = setTimeout(() => { if (busyEl) busyEl.hidden = true; }, ok ? Math.min(10000, Math.max(4000, n)) : Math.min(20000, Math.max(8000, n)));
     }
-    busyEl.onclick = state === 'run' ? null : () => { clearTimeout(busyHide); busyEl.hidden = true; if (onTap) onTap(); };
   }
   /* 前に送った結びが、終わったかを確かめる（一覧 st.data を読んだあと） */
   let pendBusy = false;
