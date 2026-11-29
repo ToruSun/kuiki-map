@@ -1417,6 +1417,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (wait) setTimeout(() => load(true).then(pendCheck), 60000);
     } finally { pendBusy = false; }
   }
+  /* 新しく置いた家が手元に届くまで、少し待って読み直す（最大5回・約8秒）。
+     送信中・未送信の変更があると、app.js の読み込み（refresh）は何もせずに終わるので、1回では届かないことがある。
+     届いたら地図の印を描き直す */
+  async function waitHouses(ids) {
+    const miss = () => ids.filter(id => id && !houseById(id));
+    for (let i = 0; i < 5 && miss().length; i++) {
+      await new Promise(r => setTimeout(r, 1600));
+      try { await pullNow(); } catch (e) { /* 次をためす */ }
+    }
+    try { if (typeof renderHouses === 'function') renderHouses(); } catch (e) { /* そのまま */ }
+    if (miss().length) toast('新しく置いた「集」が、まだ地図に出ていません。少しすると出ます');
+  }
   /* 結ぶ・外す。新しく置くとき以外は、手元の一覧をすぐ直して先へ進み、サーバーへはうしろで送る
      next：手元を直したあとにすること（なければ一覧の画面）。返事を待つあいだに係が画面を閉じたり移ったりしたときは、しない
      info.after：画面が変わっていてもすること（前の場所の印を消すか聞く など） */
@@ -1457,6 +1469,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
           }
         }
         if (r.applied || (r.made && r.made.length)) { try { await pullNow(); } catch (e) { /* 次の読み込みで入る */ } } // 家（名前・部屋・新しく置いた家）を1回だけ読みにいく
+        if (r.made && r.made.length) await waitHouses(r.made); // 新しく置いた「集」が地図に出るまで待つ
         if (bad.has(String(it0.id))) busyBar('ng', `「${nm}」は結べませんでした。もう一度選んでください`);
         else busyBar('ok', bad.size ? `${r.n}棟を結びました（${bad.size}棟は結べませんでした）` : `終わりました。${msg}`);
         prep();
@@ -1469,6 +1482,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         if (b1 && (it0.make ? !!b1.hid : b1.hid === it0.hid)) {
           pendDel(pkey);
           try { await pullNow(); } catch (e2) { /* 次の読み込みで入る */ }
+          if (it0.make && b1.hid) await waitHouses([b1.hid]);
           busyBar('ok', `終わりました。${msg}`);
         } else if (e && e.code === 'busy') { pendDel(pkey); busyBar('ng', 'サーバーがほかの操作を続けていて、結べませんでした。少し待って、もう一度選んでください'); }
         else { busyBar('ng', `「${nm}」は、まだ結べていません。サーバーで続いていることがあるので、1分ごとに確かめて、終わったらお知らせします`); setTimeout(() => load(true).then(pendCheck), 60000); }
