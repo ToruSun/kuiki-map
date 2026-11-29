@@ -1620,7 +1620,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         <button type="button" class="btn small" data-gbmap="${esc(c.h.id)}">地図</button><button type="button" class="btn small primary" data-gbl="${esc(c.h.id)}">結ぶ</button></div>`).join('') || '<p class="hint">近くに家がありません。</p>'}</div>
       ${hasPos(b) ? '<button type="button" class="btn block" id="gbMake">この場所に新しいアパートを置いて結ぶ</button>' : ''}
       ${s !== 'skip' && !isTe(b) ? '<button type="button" class="btn block" id="gbSkip">この建物は取り込まない</button>' : ''}
-      ${b.hid || b.skip ? `<button type="button" class="btn block" id="gbUnlink">${isTe(b) ? '結びつきを外す（地図の家はそのまま）' : '結びつきを外す（まだ にもどす・入れた記録は次の取り込みで消える）'}</button>` : ''}
+      ${b.hid || b.skip ? `<button type="button" class="btn block" id="gbUnlink">${b.skip && !b.hid ? '取り込まないをやめる' : '結びつきを外す'}</button>` : ''}
       ${isTe(b) ? '<button type="button" class="btn danger block" id="gbDel">この登録を消す（地図の家は消えません）</button>' : ''}
       <button type="button" class="btn block" id="gbBack">もどる</button>`);
     const S = $('#sheet');
@@ -1643,7 +1643,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (b.hid && !await ask('この建物を取り込まないことにします。前に入れた記録は、次の取り込みで消えます（アプリで入れた記録は残ります）。よろしいですか？', { ok: '取り込まない' })) return;
       await link([{ id: b.id, skip: true }], '取り込まない建物にしました');
     };
-    if ($('#gbUnlink')) $('#gbUnlink').onclick = async () => {
+    if ($('#gbUnlink')) $('#gbUnlink').onclick = async () => { // 説明はボタンに書かず、押したときに出す（ボタンが長くならないように）
+      if (b.skip && !b.hid) { await link([{ id: b.id, hid: '' }], '取り込まないをやめました（まだ にもどしました）'); return; }
+      if (isTe(b)) { await link([{ id: b.id, hid: '' }], '結びつきを外しました（地図の家はそのままです）'); return; }
+      if (!await ask('', { title: '結びつきを外しますか？', body: '「まだ」にもどします。この建物から入れた記録は、次の取り込みで消えます（アプリで入れた記録は残ります）。地図の家はそのままです。', ok: '外す' })) return;
       await link([{ id: b.id, hid: '' }], '結びつきを外しました。入れた記録は、次の取り込みで消えます');
     };
     $('#gbFix').onclick = () => fixPos(b, () => openBld(b.id));
