@@ -890,9 +890,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
           <small>${t ? `区域${esc(t.no)}・` : ''}${h.type === 'apt' ? (isKara(h) ? '空の集' : `${(h.units || []).length}部屋`) : h.prov ? '仮の家' : '家'}</small>
           ${links ? `<small>外の一覧：${links}</small>` : ''}${gapT}`;
         open = `data-um="${esc(h.id)}"`;
-        // 仮で結んだ建物がある集は、「地図」のかわりに その建物の「確かめる」（地図で一覧の位置と結んだ家を並べて見て、これでよい・位置を直す）
+        // 仮で結んだ建物がある集は、「地図」のかわりに その建物の「確認」（地図で一覧の位置と結んだ家を並べて見て、これでよい・位置を直す）
         const tb = r.links.find(x => stOf(x) === 'tmp');
-        tail = tb ? `<button type="button" class="btn small" data-gbck="${esc(tb.id)}" aria-label="「${esc(tb.name || '')}」を地図で確かめる">確かめる</button>`
+        tail = tb ? `<button type="button" class="btn small" data-gbck="${esc(tb.id)}" aria-label="「${esc(tb.name || '')}」を地図で確認する">確認</button>`
           : `<button type="button" class="btn small" data-uz="${esc(h.id)}">地図</button>`;
       } else {
         const b = r.b;

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.249';
+var APP_JS_VER = '2026.13.250';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.250', items: [
+    ['係', '集合住宅の一覧で、仮の建物がある集の行のボタンの名前を「確認」にしました。']
+  ], role: 'admin' },
   { v: '2026.13.249', items: [
     ['係', '集合住宅の一覧で、仮の建物がある集の行のボタンを「確かめる」にしました。地図で一覧の位置と結んだ家を並べて見られ、「これでよい」で確定すると、近くの次の仮へ進みます。位置を直す・ほかを選ぶ・一覧へ もそこからできます。']
   ], role: 'admin' },
