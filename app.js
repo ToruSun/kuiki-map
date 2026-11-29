@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.258';
+var APP_JS_VER = '2026.13.259';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.259', items: [
+    ['地', 'Googleマップと同じように、地図をダブルタップして、2回目のタップで指をはなさずに下へ動かすと拡大、上へ動かすと縮小するようにしました（片手で拡大・縮小できます）。指を動かさずにはなすと、今までどおり1段階拡大します。']
+  ] },
   { v: '2026.13.258', items: [
     ['係', '集合住宅の一覧の「確認」から、十字で結んだり「集」を置いたりして次の仮へ進んだとき、前の建物の結びが終わって緑の帯が出ると、開いていた次の建物の地図が消えてしまっていたのを直しました。']
   ], role: 'admin' },
@@ -4142,6 +4145,7 @@ function bindLongPress() {
     cancel();
     timer = setTimeout(() => {
       timer = null;
+      if (qzOn) return; // ダブルタップのあと指をおいたまま（ズームのつもり）
       if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) { /* 何もしない */ } }
       longPressAt = Date.now(); // 長押しのあとのタップを、区域のタップにしない（terrTapAt）
       openDirPopup(map.mouseEventToLatLng({ clientX: sx, clientY: sy })); // 地図を回していても、指の場所になる
@@ -4274,22 +4278,75 @@ function aptTodo(h, since) {
 /* 広い地図で家を押したときは、記録の画面は出さずに、その家まで拡大する（ダブルタップで拡大したときの押しまちがいを防ぐ） */
 const TAP_MIN_ZOOM = 17;
 let zoomEndAt = 0;
-/* 地図をダブルタップすると、その場所を中心に1段階ズームする（線引き・家の追加の最中は使わない） */
+/* 地図をダブルタップすると、その場所を中心に1段階ズームする（線引き・家の追加の最中は使わない）
+   Googleマップと同じく、2回目のタップで指をはなさずに上下に動かすと、ズームする（下へ＝拡大・上へ＝縮小。片手で使える）。
+   タップした場所を動かさずに拡大・縮小する。地図を動かす（1本指のドラッグ）は、その間だけ止める */
+const QZ_PX = 100; // 指をこれだけ（px）動かすと1段階ズームする
+let qzOn = false;  // 2回目のタップで指をおいている間（長押しの道順を出さない）
 function bindDoubleTap() {
   const el = map.getContainer();
-  let down = null, last = null;
-  el.addEventListener('pointerdown', e => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; }, true);
-  el.addEventListener('pointerup', e => {
-    if (!e.isPrimary || !down || mode !== 'normal' || Date.now() - rotEndAt < 450) { last = null; return; } // 回した直後は数えない
-    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { last = null; return; } // 地図を動かしたときは数えない
-    const now = Date.now();
-    if (last && now - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40) {
+  let down = null, last = null, qz = null, qzEndAt = 0;
+  const near = e => last && Date.now() - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40;
+  const qzCenter = z => map.unproject(map.project(qz.ll, z).subtract(qz.off), z); // タップした場所が、指の下から動かない中心
+  const qzStop = () => { // 指をはなした・2本目の指が来た
+    if (!qz) return;
+    cancelAnimationFrame(qz.raf);
+    if (qz.drag) map.dragging.enable();
+    if (qz.on) {
+      qzEndAt = Date.now();
+      const z = map._limitZoom(qz.z), c = qzCenter(z);
+      if (map.options.zoomAnimation) map._animateZoom(c, z, true, map.options.zoomSnap); else map._resetView(c, z);
+    }
+    qz = null; qzOn = false;
+  };
+  el.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) { qzStop(); down = null; last = null; return; } // 2本指（拡大・回す）にしたときは、やめる
+    down = { x: e.clientX, y: e.clientY };
+    if (e.pointerType === 'mouse' || mode !== 'normal' || map._animatingZoom || !near(e)) return;
+    // 2回目のタップ：上下に動かしたらズーム、動かさずにはなしたら1段階拡大（下の pointerup）
+    const p = map.mouseEventToContainerPoint(e); // 回していても、タップした場所
+    qz = { id: e.pointerId, y0: e.clientY, ll: map.containerPointToLatLng(p), off: p.subtract(map.getSize().divideBy(2)),
+      z0: map.getZoom(), z: map.getZoom(), on: false, raf: 0, drag: map.dragging.enabled() };
+    qzOn = true;
+    map._stop();
+    if (qz.drag) map.dragging.disable();
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!qz || e.pointerId !== qz.id) return;
+    const dy = e.clientY - qz.y0;
+    if (!qz.on) {
+      if (Math.abs(dy) < 8) return;
+      qz.on = true;
+      map.closePopup();
+      map._moveStart(true, false);
+    }
+    e.preventDefault();
+    qz.z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), qz.z0 + dy / QZ_PX));
+    cancelAnimationFrame(qz.raf);
+    const z = qz.z;
+    qz.raf = requestAnimationFrame(() => { if (qz) map._move(qzCenter(z), z, { pinch: true, round: false }); });
+  }, true);
+  const up = e => {
+    if (qz && e.pointerId === qz.id) {
+      const moved = qz.on;
+      if (e.type === 'pointercancel' || moved) { qzStop(); down = null; last = null; return; }
+      qzStop(); // 動かさなかった：このあと1段階拡大
+    }
+    if (e.type === 'pointercancel' || !e.isPrimary || !down || mode !== 'normal' || Date.now() - rotEndAt < 450) { last = null; down = null; return; } // 回した直後は数えない
+    const d = down; down = null;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) { last = null; return; } // 地図を動かしたときは数えない
+    if (near(e)) {
       last = null;
       map.setZoomAround(map.mouseEventToContainerPoint(e), Math.min(map.getMaxZoom(), Math.round(map.getZoom()) + 1)); // 回していても、タップした場所を中心に
       return;
     }
-    last = { t: now, x: e.clientX, y: e.clientY };
-  }, true);
+    last = { t: Date.now(), x: e.clientX, y: e.clientY };
+  };
+  document.addEventListener('pointerup', up, true);
+  document.addEventListener('pointercancel', up, true);
+  // 指でズームしたあとのタップで、家の記録の画面などが出ないように
+  el.addEventListener('click', e => { if (Date.now() - qzEndAt < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+  window.addEventListener('blur', () => { qzStop(); down = null; last = null; });
 }
 /* 種別をえらぶボタン（住居・会社・店舗・事務所・工場） */
 /* lo（外国語をえらべるとき）：{ key: 家id|部屋, l: えらんでいる言語（区域係だけ分かる） }。
