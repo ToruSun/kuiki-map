@@ -1538,7 +1538,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     mapBar = document.createElement('div');
     mapBar.className = 'gb-mapbar';
     mapBar.innerHTML = `<button type="button" class="x" data-a="x" aria-label="閉じる">×</button>
-      <p class="t">一覧：<b>${esc(b.name || '（名前なし）')}</b><br>${isCur ? (tmp ? '仮で結んだ家' : '結んだ家') : '候補'}：<b>${esc(h.label || '名前のない家')}</b>${m != null ? `（一覧の位置から ${m}m）` : ''}</p>
+      <p class="t">一覧：<b>${esc(b.name || '（名前なし）')}</b><br>${isCur ? `${tmp ? '仮で結んだ' : '結んだ'}：<b>${esc(linkedT(h, b))}</b>` : `候補：<b>${esc(h.label || '名前のない家')}</b>`}${m != null ? `（一覧の位置から ${m}m）` : ''}</p>
       <div class="acts">
         ${tmp ? '<button type="button" class="btn primary" data-a="ok">これでよい</button>' : ''}
         ${!isCur ? '<button type="button" class="btn primary" data-a="link">ここに結ぶ</button>' : ''}
@@ -1605,10 +1605,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       ${isTe(b) ? `<p class="gb-src">部屋：${esc((b.rooms || []).slice(0, 12).join('・'))}${(b.rooms || []).length > 12 ? '…' : ''}${b.ac === 'ev' ? '・エレベーターあり' : ''}${b.ban === 'no' ? '・立入禁止' : b.ban === 'letter' ? '・手紙のみ' : ''}</p>
         <button type="button" class="btn block" id="gbReg">登録した内容（名前・住所・部屋など）を直す</button>` : ''}
       <button type="button" class="btn block" id="gbEdit">${isTe(b) ? '位置（緯度・経度）を直す' : '名前・住所・位置（緯度・経度）を直す'}</button>
-      ${s === 'tmp' && cur ? `<div class="notice warn">仮で結んでいます：<b>${esc(cur.label || '名前のない家')}</b>（${esc(tOf(cur))}${cur.type === 'apt' ? 'アパート' : '家'}）。地図で確かめて、よければ「これでよい」を押してください。</div>
+      ${s === 'tmp' && cur ? `<div class="notice warn">仮で結んでいます：<b>${esc(linkedT(cur, b))}</b>。地図で確かめて、よければ「これでよい」を押してください。</div>
         <button type="button" class="btn primary block" id="gbOkTmp">これでよい（仮を外す）</button>
         <button type="button" class="btn block" data-gbmap="${esc(cur.id)}">結んだ家を地図で見る（一覧の位置と並べて）</button>` : ''}
-      ${s === 'ok' && cur ? `<div class="notice">結んだ家：<b>${esc(cur.label || '名前のない家')}</b>（${esc(tOf(cur))}${cur.type === 'apt' ? 'アパート' : '家'}）</div>
+      ${s === 'ok' && cur ? `<div class="notice">結んでいます：<b>${esc(linkedT(cur, b))}</b></div>
         <button type="button" class="btn block" data-gbmap="${esc(cur.id)}">結んだ家を地図で見る</button>` : ''}
       ${s === 'lost' ? '<div class="notice warn">結んだ家が、もうアプリにありません。結び直してください。</div>' : ''}
       ${s === 'skip' ? '<div class="notice">取り込まない建物です。</div>' : ''}
@@ -1963,6 +1963,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     bind();
     bindSearch(qi, v => { const el = $('#gbPRows'); if (el) { el.innerHTML = pickRows(h, v); bind(); } });
   }
+  /* ほかの家の呼び方：名前は結んだ建物と同じになりがちで まぎらわしいので、名前は出さず「ほかの「集」（区域○・ここから○m）」 */
+  function otherHouseT(o, h) {
+    const t = o.terrId && terrById(o.terrId), m = h && h.lat != null && o.lat != null ? dist(h.lat, h.lng, o.lat, o.lng) : null;
+    const more = [t ? `区域${t.no}` : '', m != null ? `ここから ${fmtM(m)}` : ''].filter(Boolean).join('・');
+    return `ほかの${o.type === 'apt' ? '「集」' : '家'}${more ? `（${more}）` : ''}`;
+  }
+  /* 一覧の建物 b が結んでいる家の呼び方：「区域12の「集」」。家の名前は、建物の名前とちがうときだけ出す（同じ名前をくり返すと まぎらわしい） */
+  function linkedT(o, b) {
+    const t = o.terrId && terrById(o.terrId), kind = o.type === 'apt' ? '「集」' : '家';
+    const nm = o.label && norm(o.label) !== norm(b.name) ? `（名前：${o.label}）` : '';
+    return `${t ? `区域${t.no}の` : ''}${kind}${nm}`;
+  }
   /* 選ぶ画面の行：近い順（名前が同じものを先に）。名前・住所・一覧の名前でしぼる */
   function pickRows(h, q) {
     const nq = norm(q), nh = norm(h.label);
@@ -1970,7 +1982,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       .map(b => ({ b, m: hasPos(b) && h.lat != null ? dist(b.lat, b.lng, h.lat, h.lng) : Infinity, same: sameName(norm(b.name), h) }))
       .filter(x => !nq || norm(x.b.name).includes(nq) || norm(x.b.addr).includes(nq) || norm(x.b.label).includes(nq))
       .sort((x, y) => (y.same - x.same) || (x.m - y.m)).slice(0, 40);
-    const now = b => b.hid === h.id ? 'この家に結んでいます' : b.hid ? `→ ${esc((houseById(b.hid) || {}).label || 'ほかの家')}に結んでいます${stOf(b) === 'tmp' ? '（仮）' : ''}` : b.skip ? '取り込まない' : 'まだ結んでいません';
+    const here = h.type === 'apt' ? 'この「集」' : 'この家';
+    const now = b => { const o = b.hid && b.hid !== h.id && houseById(b.hid); return b.hid === h.id ? `${here}に結んでいます` : o ? `→ ${esc(otherHouseT(o, h))}に結んでいます${stOf(b) === 'tmp' ? '（仮）' : ''}` : b.hid ? '→ 結んだ家がもうありません' : b.skip ? '取り込まない' : 'まだ結んでいません'; };
     return rows.map(x => `<div class="gb-row gb-cand"><div class="hd"><span class="tx"><b>${esc(x.b.name || '（名前なし）')}${x.same ? '　（名前が同じ）' : ''}</b>
         <small>${esc(x.b.label || x.b.src)}・${x.b.n}部屋・${fmtM(x.m)}</small><small>${now(x.b)}</small></span>
         <button type="button" class="btn small primary" data-gbp="${esc(x.b.id)}"${x.b.hid === h.id ? ' disabled' : ''}>${x.b.hid === h.id ? '今の建物' : 'これにする'}</button></div>
@@ -1981,7 +1994,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   async function chooseFor(h, b, keep) {
     if (!b) return;
     const cur = (st.data.blds || []).filter(c => c.hid === h.id && !c.skip);
-    if (b.hid && b.hid !== h.id && houseById(b.hid) && !await ask(`「${b.name}」は、いま「${houseById(b.hid).label || 'ほかの家'}」に結んでいます。この${h.type === 'apt' ? '集合住宅' : '家'}に結び直しますか？次の取り込みで、記録もこちらに移ります。`, { ok: '結び直す' })) return;
+    if (b.hid && b.hid !== h.id && houseById(b.hid) && !await ask(`「${b.name}」は、いま${otherHouseT(houseById(b.hid), h)}に結んでいます。この${h.type === 'apt' ? '「集」' : '家'}に結び直しますか？次の取り込みで、記録もこちらに移ります。`, { ok: '結び直す' })) return;
     if (h.type !== 'apt' && !await ask('この家はアパートではありません。結ぶと、アパートになり、一覧の部屋が入ります。よろしいですか？', { ok: '結ぶ' })) return;
     const drop = keep ? [] : cur.filter(c => c.id !== b.id);
     const was = b.hid && b.hid !== h.id ? b.hid : ''; // 結び直す前の家（まちがった場所に残るので、どうするか先に聞く）
