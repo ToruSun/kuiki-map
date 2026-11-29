@@ -41,7 +41,7 @@ window.KUIKI_CONFIG = {
   // Google マップの埋め込みの鍵（ふつうは空のまま）。入れると、パソコンで「集合住宅の一覧」の「Google」を押したとき、
   //   新しいタブを開かず、画面の右に小さな Google マップの窓を出して、建物ごとに同じ窓で切りかえます。
   //   Google Cloud で「Maps Embed API」の鍵（無料）を作り、使えるサイトをこのアプリのアドレスだけに制限してから入れます。
-  // gmapEmbedKey: '',
+  gmapEmbedKey: 'AIzaSyBRwD3vCgpqZPRQ8RxWG8dCfLoLRSlCEhc',
 
   // ⑥ 年齢データ（e-Stat 国勢調査の小地域集計）を使う。区域係の「設定」に年齢データの画面が出ます
   ageData: true,
