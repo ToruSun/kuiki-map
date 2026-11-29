@@ -931,6 +931,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     return {
       rows, ms,
       kara: ms.filter(r => !(isKara(r.h) && !r.links.length)), // もう空で、何も結んでいない集は、そのまま
+      house: ms.filter(r => r.h.type === 'apt'), // ふつうの家の印にもどせる集
       del: rows.filter(r => r.k === 'r' && (isTe(r.b) || r.b.gone)),
       skip: rows.filter(r => r.k === 'r' && !isTe(r.b) && !r.b.gone && !r.b.skip),
     };
@@ -943,6 +944,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       <div class="row"><button type="button" class="btn small" id="gbSelAll">表示中の ${n}件を全部選ぶ</button>${p.rows.length ? '<button type="button" class="btn small" id="gbSelNone">選んだのを外す</button>' : ''}</div>
       <div style="font-size:15px;margin:8px 0">選んだもの：<b>${p.rows.length}件</b>${p.rows.length ? `（地図の集 ${p.ms.length}・外の一覧 ${p.rows.length - p.ms.length}）` : '。行を押して選んでください'}</div>
       ${p.kara.length ? `<button type="button" class="btn primary block gb-wrap" id="gbDoKara">地図の集 ${p.kara.length}件を<br>空の集にもどす</button>` : ''}
+      ${p.house.length ? `<button type="button" class="btn block gb-wrap" id="gbDoHouse">地図の集 ${p.house.length}件を<br>ふつうの家の印にもどす</button>` : ''}
       ${p.ms.length ? `<button type="button" class="btn block gb-wrap" id="gbDoDelH">地図の集 ${p.ms.length}件を<br>地図から消す</button>` : ''}
       ${p.del.length ? `<button type="button" class="btn block gb-wrap" id="gbDoDelB">外の一覧の建物 ${p.del.length}件を<br>消す（手で登録・一覧にない）</button>` : ''}
       ${p.skip.length ? `<button type="button" class="btn block gb-wrap" id="gbDoSkip">外の一覧の建物 ${p.skip.length}件を<br>「取り込まない」にする</button>` : ''}
@@ -955,6 +957,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     on('gbSelNone', () => { st.sel.clear(); re(); });
     on('gbDoKara', () => selHouses(selPick().kara, true));
     on('gbDoDelH', () => selHouses(selPick().ms, false));
+    on('gbDoHouse', () => selToHouse(selPick().house));
     on('gbDoDelB', () => selDelB(selPick().del));
     on('gbDoSkip', () => selSkip(selPick().skip));
   }
@@ -1030,6 +1033,35 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     await load(true);
     if ($('#gbQ')) { st.restore = $('#sheet').scrollTop; sheetKeep = true; render(); }
   }
+  /* 選んだ地図の集を、ふつうの家の印にもどす（自動で集になった・空の集など） */
+  async function selToHouse(list) {
+    if (!list.length) return;
+    const hids = list.map(r => r.h.id);
+    const nl = list.reduce((a, r) => a + r.links.length, 0);
+    if (!await ask('', { title: `地図の集 ${list.length}件を、ふつうの家の印にもどしますか？`, body: aptToHouseText(hids) + (nl ? `結んでいた外の一覧の建物 ${nl}件は「まだ」にもどります。` : '') + '先にスプレッドシートをバックアップします。もどしたあとの「取り消す」で戻せます。', ok: '家の印にもどす', danger: true })) return;
+    if (!await selBackup()) return;
+    st.sel = new Set();
+    await toHouses(hids);
+    if ($('#gbQ')) { st.restore = $('#sheet').scrollTop; sheetKeep = true; render(); }
+  }
+  /* 集を、ふつうの家の印にもどす。結んでいる外の一覧の建物は外す（結んだままだと、次の取り込みでまた集合住宅になる）。
+     集合住宅の画面のボタン（app.js）からも使う（window.gaibuToHouses） */
+  async function toHouses(hids) {
+    const set = new Set(hids.map(String));
+    if (!st.data) await load(true);
+    const links = ((st.data && st.data.blds) || []).filter(b => b.hid && set.has(String(b.hid)) && !b.skip)
+      .map(b => ({ id: b.id, back: { id: b.id, hid: b.hid, tmp: !!b.tmp } }));
+    const n = hids.length;
+    commit(n > 1 ? `${n}件を、ふつうの家の印にもどしました` : 'ふつうの家の印にもどしました', () => aptToHouseData(hids),
+      () => { if (links.length) gbItems(links.map(x => x.back)).then(() => load(true)); });
+    if (!st.data) { toast('外の一覧との結びつきを確かめられませんでした。集合住宅の一覧で、外の一覧の建物が結ばれていないか確かめてください'); return; }
+    if (!links.length) return;
+    links.forEach(x => setBld(x.id, '', false, false));
+    const bad = await gbItems(links.map(x => ({ id: x.id, hid: '' })));
+    if (bad) toast(`外の一覧の建物 ${bad}件を外せませんでした。あとで一覧で確かめてください`);
+    await load(true);
+  }
+  window.gaibuToHouses = hids => toHouses(hids);
   async function selDelB(list) {
     if (!list.length) return;
     if (!await ask(`外の一覧の建物 ${list.length}件（手で登録・一覧にない）を、集合住宅の一覧から消します。地図の家はそのままです。元にはもどせません。よろしいですか？`, { ok: '消す' })) return;
@@ -1980,11 +2012,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (!plan || plan === 'keep' || !x) return;
     if (plan === 'del') { commit(`前の場所に残っていた「${x.name}」の印を、地図から消しました`, () => deleteHouseData(oid)); return; }
     if (plan === 'house' && x.apt && !x.more.length) {
-      commit('前の場所の印を、ふつうの家の印にしました', () => { // 集合住宅の名前・部屋・オートロックは今の方に移ったので、ここには残さない
-        const o = houseById(oid); if (!o) return;
-        o.type = 'house'; o.units = []; o.label = '';
-        ['lock', 'uk', 'ul', 'kind', 'ban', 'gbn', 'imp', 'cid'].forEach(k => delete o[k]);
-      });
+      commit('前の場所の印を、ふつうの家の印にしました', () => aptToHouseData([oid])); // 集合住宅の名前・部屋・オートロックは今の方に移ったので、ここには残さない
     }
   }
 
