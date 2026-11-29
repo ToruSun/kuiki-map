@@ -890,9 +890,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
           <small>${t ? `区域${esc(t.no)}・` : ''}${h.type === 'apt' ? (isKara(h) ? '空の集' : `${(h.units || []).length}部屋`) : h.prov ? '仮の家' : '家'}</small>
           ${links ? `<small>外の一覧：${links}</small>` : ''}${gapT}`;
         open = `data-um="${esc(h.id)}"`;
-        // 仮で結んだ建物がある集は、「地図」のかわりに その建物の「位置」（十字の地図で、位置を直す・ほかの家に結び直す）
+        // 仮で結んだ建物がある集は、「地図」のかわりに その建物の「確かめる」（地図で一覧の位置と結んだ家を並べて見て、これでよい・位置を直す）
         const tb = r.links.find(x => stOf(x) === 'tmp');
-        tail = tb ? `<button type="button" class="btn small" data-gbfx="${esc(tb.id)}" aria-label="「${esc(tb.name || '')}」の位置を地図で直す">位置</button>`
+        tail = tb ? `<button type="button" class="btn small" data-gbck="${esc(tb.id)}" aria-label="「${esc(tb.name || '')}」を地図で確かめる">確かめる</button>`
           : `<button type="button" class="btn small" data-uz="${esc(h.id)}">地図</button>`;
       } else {
         const b = r.b;
@@ -922,6 +922,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     $$('#gbRows [data-gb]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; openBld(x.dataset.gb); });
     $$('#gbRows [data-um]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; openHouse(houseById(x.dataset.um)); });
     $$('#gbRows [data-uz]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; peekHouse(houseById(x.dataset.uz)); });
+    $$('#gbRows [data-gbck]', S).forEach(x => x.onclick = () => {
+      const b = (st.data.blds || []).find(y => y.id === x.dataset.gbck), h = b && b.hid && houseById(b.hid); if (!b) return;
+      st.back = S.scrollTop;
+      if (h) showOnMap(b, h); else fixPos(b, () => { st.restore = st.back; sheetKeep = true; render(); }, true);
+    });
     $$('#gbRows [data-gbfx]', S).forEach(x => x.onclick = () => {
       const b = (st.data.blds || []).find(y => y.id === x.dataset.gbfx); if (!b) return;
       st.back = S.scrollTop;
@@ -1554,7 +1559,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (act === 'list') { mapOff(); st.restore = st.back; open(); return; }
       if (act === 'ok') {
         const n = nextTmp(b.id);
-        await link([{ id: b.id, hid: b.hid }], n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', () => {
+        await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {})], n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', () => { // 手で登録した建物は、ここで家を登録に合わせる（建物の画面の「これでよい」と同じ）
           if (n && houseById(n.hid)) showOnMap(n, houseById(n.hid)); else { mapOff(); open(); }
         });
         return;
