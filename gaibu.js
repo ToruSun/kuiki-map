@@ -891,8 +891,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
           ${links ? `<small>外の一覧：${links}</small>` : ''}${gapT}`;
         open = `data-um="${esc(h.id)}"`;
         // 仮で結んだ建物がある集は、「地図」のかわりに その建物の「確認」（地図で一覧の位置と結んだ家を並べて見て、これでよい・位置を直す）
-        const tb = r.links.find(x => stOf(x) === 'tmp');
-        tail = tb ? `<button type="button" class="btn small" data-gbck="${esc(tb.id)}" aria-label="「${esc(tb.name || '')}」を地図で確認する">確認</button>`
+        const tb = r.links.find(x => stOf(x) === 'tmp'), bz = busyIds();
+        tail = r.links.some(x => bz.has(String(x.id))) ? '<span class="gb-st wait">処理中</span>' : tb ? `<button type="button" class="btn small" data-gbck="${esc(tb.id)}" aria-label="「${esc(tb.name || '')}」を地図で確認する">確認</button>`
           : `<button type="button" class="btn small" data-uz="${esc(h.id)}">地図</button>`;
       } else {
         const b = r.b;
@@ -901,7 +901,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         <small>${esc(b.addr || '')}${r.alias.length ? `　＋同じ建物：${r.alias.map(x => esc(x.label || x.src)).join('、')}` : ''}</small>${guessT}${near && !p ? '<small class="gb-gap">位置が分かりません</small>' : gapT}`;
         open = `data-gb="${esc(b.id)}"`;
         // まだ・仮・家がない（移行中の建物）だけ、行から すぐ「位置を地図で直す」を開ける。結び終わった建物・地図の集は、建物の画面から
-        tail = MOVING[rowSt(r)] ? `<button type="button" class="btn small" data-gbfx="${esc(b.id)}" aria-label="位置を地図で直す">位置</button>` : '';
+        tail = busyIds().has(String(b.id)) ? '<span class="gb-st wait">処理中</span>' : MOVING[rowSt(r)] ? `<button type="button" class="btn small" data-gbfx="${esc(b.id)}" aria-label="位置を地図で直す">位置</button>` : '';
       }
       const label = `<span class="gb-st ${cls}">${U_LABEL[s] || ''}</span>`;
       if (st.sel) {
@@ -926,13 +926,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       const b = (st.data.blds || []).find(y => y.id === x.dataset.gbck), h = b && b.hid && houseById(b.hid); if (!b) return;
       st.back = S.scrollTop;
       const toList = () => { st.restore = st.back; sheetKeep = true; render(); };
-      if (h) showOnMap(b, h, true); else fixPos(b, toList, toList); // 一覧の「確認」から：終わったら一覧にもどる
+      if (h) showOnMap(b, h, true); else fixPos(b, toList, toList, toList); // 一覧の「確認」から：結び始めたら一覧にもどる（返事は待たない。行は「処理中」）
     });
     $$('#gbRows [data-gbfx]', S).forEach(x => x.onclick = () => {
       const b = (st.data.blds || []).find(y => y.id === x.dataset.gbfx); if (!b) return;
       st.back = S.scrollTop;
       const toList = () => { st.restore = st.back; sheetKeep = true; render(); };
-      fixPos(b, toList, toList);
+      fixPos(b, toList, toList, toList); // 結び始めたら一覧にもどる（返事は待たない。行は「処理中」）
     });
   }
 
@@ -1394,6 +1394,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* 前に送った結びが、終わったかを確かめる（一覧 st.data を読んだあと） */
   let pendBusy = false;
   const inflight = new Set(); // この画面で、いま返事を待っている結び（ここでは確かめない）
+  /* いまサーバーで結んでいる最中の建物（一覧では「処理中」にし、次の仮にも選ばない） */
+  const busyIds = () => new Set(pendGet().filter(p => inflight.has(p.key)).map(p => String(p.id)));
+  /* 一覧を開いていれば、行だけを描き直す（結び終わったとき「処理中」を外す） */
+  function reRowsIfOpen() {
+    const el = $('#gbRows'), S = $('#sheet');
+    if (!el || !S || S.hidden) return;
+    const top = S.scrollTop;
+    el.innerHTML = listRows(); bindRows(); S.scrollTop = top;
+  }
   async function pendCheck() {
     const ps = pendGet().filter(p => !inflight.has(p.key));
     if (!ps.length || !st.data || pendBusy) return;
@@ -1459,6 +1468,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       inflight.add(pkey);
       busyBar('run', `「${nm}」を結んでいます`);
       const g0 = uiGen;
+      if (info && info.onStart) { try { info.onStart(); } catch (e) { /* そのまま */ } } // 返事を待たずに次の画面へ（このあとの next はしない）
       let moved = false;
       try {
         const r = await api('gb_link', { items }, { timeout: 90000 });
@@ -1496,6 +1506,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         else { busyBar('ng', `「${nm}」は、まだ結べていません。サーバーで続いていることがあるので、1分ごとに確かめて、終わったらお知らせします`); setTimeout(() => load(true).then(pendCheck), 60000); }
       }
       inflight.delete(pkey);
+      moved = moved || uiGen !== g0;
+      reRowsIfOpen(); // 一覧を開いていれば「処理中」を外す
       if (!moved) await go();
       if (info && info.after) await info.after();
       return;
@@ -1524,7 +1536,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   function nextTmp(after) {
     const bl = st.data.blds || [], a = bl.find(x => x.id === after);
     const at = b => { if (!b) return null; const h = b.hid && houseById(b.hid); return h && h.lat != null ? h : hasPos(b) ? b : null; };
-    const p = at(a), ts = bl.filter(x => x.id !== after && stOf(x) === 'tmp');
+    const bz = busyIds(), p = at(a), ts = bl.filter(x => x.id !== after && stOf(x) === 'tmp' && !bz.has(String(x.id))); // 結んでいる最中の建物は選ばない
     if (!p) return ts[0];
     let best = null, bd = Infinity;
     ts.forEach(x => { const q = at(x), d = q ? dist(p.lat, p.lng, q.lat, q.lng) : Infinity; if (!best || d < bd) { best = x; bd = d; } });
@@ -1579,18 +1591,20 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (act === 'room') { openBuilding(h.id); return; }
       if (act === 'bld') { mapOff(); openBld(b.id); return; }
       const toList = () => { mapOff(); st.restore = st.back; open(); };
-      if (act === 'pos') { fixPos(b, () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h, listMode), listMode ? toList : undefined); return; }
+      // 一覧の「確認」から：終わったら（結ぶのは返事を待たずに）次の仮へ。仮がもう無ければ一覧へ
+      const goNext = () => { const n = nextTmp(b.id), nh = n && houseById(n.hid); if (nh) showOnMap(n, nh, true); else toList(); };
+      if (act === 'pos') { fixPos(b, () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h, listMode), listMode ? toList : undefined, listMode ? goNext : undefined); return; }
       if (act === 'list') { mapOff(); st.restore = st.back; open(); return; }
       if (act === 'ok') {
         const n = nextTmp(b.id);
-        await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {})], listMode ? '仮を外しました' : n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', () => { // 手で登録した建物は、ここで家を登録に合わせる（建物の画面の「これでよい」と同じ）
-          if (!listMode && n && houseById(n.hid)) showOnMap(n, houseById(n.hid)); else toList();
-        });
+        await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {})], n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', () => { // 手で登録した建物は、ここで家を登録に合わせる（建物の画面の「これでよい」と同じ）
+          if (n && houseById(n.hid)) showOnMap(n, houseById(n.hid), listMode); else toList();
+        }, listMode && isTe(b) ? { name: b.name, onStart: goNext } : undefined); // 手で登録した建物は返事を待つので、待たずに次へ
         return;
       }
       if (act === 'link') {
         if (h.type !== 'apt' && !await ask('この家はアパートではありません。結ぶと、次の取り込みでアパートになり、一覧の部屋が入ります。よろしいですか？', { ok: '結ぶ' })) return;
-        await link([{ id: b.id, hid: h.id, apply: true }], '結んで確定しました。名前と部屋を一覧に合わせました（記録は次の取り込みで入ります）', listMode ? toList : () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h));
+        await link([{ id: b.id, hid: h.id, apply: true }], '結んで確定しました。名前と部屋を一覧に合わせました（記録は次の取り込みで入ります）', () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h), listMode ? { name: b.name, onStart: goNext } : undefined); // 一覧から：返事を待たずに次の仮へ
       }
     };
   }
@@ -1811,8 +1825,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       return best;
     } catch (e) { return null; }
   }
-  /* back：やめた・位置だけ直したときにもどる画面。after：十字で結んだ・「集」を置いたあとに開く画面（無ければ建物の画面） */
-  function fixPos(b, back, after) {
+  /* back：やめた・位置だけ直したときにもどる画面。after：十字で結んだ・「集」を置いたあとに開く画面（無ければ建物の画面）。
+     onGo：あれば、結び始めたらすぐ（返事を待たずに）する（一覧の「確認」から：次の仮へ） */
+  function fixPos(b, back, after, onGo) {
     if (typeof L === 'undefined' || typeof map === 'undefined') return;
     mapOff();
     closeSheet();
@@ -1874,9 +1889,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         // もどすと、結び終わって次の画面を開いたあとも、古い印が地図に残る
         if (ans || mk) { if (baseBefore && typeof setBase === 'function') setBase(baseBefore); mapOff(); }
         else done();
-        if (ans) await linkOnFix(b, on, after);
+        if (ans) await linkOnFix(b, on, after, onGo);
         else if (mk) { // 新しい印はサーバーが直した位置に置くので、位置が届いてから
-          if (await sent) await makeOnFix(b, after);
+          if (await sent) await makeOnFix(b, after, onGo);
           else if (after) after(); else openBld(b.id);
         }
       }
@@ -1909,20 +1924,20 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     return ask('', { title: 'ここに「集」の印を置きますか？', body, ok: '置いて結ぶ', cancel: '位置だけ直す', third: 'やめる', danger: false });
   }
   /* 直した位置に新しい「集」を置いて結ぶ（一覧の「この場所に新しいアパートを置いて結ぶ」と同じ） */
-  async function makeOnFix(b, back) {
+  async function makeOnFix(b, back, start) {
     const was = b.hid || '';
     const plan = was ? await oldPlan(was, b.id) : null; // 前の場所の印をどうするか、先に聞く
     const at = b.fix || b;
     await link([{ id: b.id, make: true, terrId: typeof terrOf === 'function' ? terrOf(at.lat, at.lng) : null }],
       isTe(b) ? '「集」の印を置いて結びました。登録した部屋が入っています' : '「集」の印を置いて結びました。次の取り込みで部屋と記録が入ります',
-      () => { mapOff(); (back || (() => openBld(b.id)))(); }, { name: b.name, was, plan, after: () => { const nb = ((st.data && st.data.blds) || []).find(x => x.id === b.id); return dropOld(was, b.id, nb && nb.hid, plan); } });
+      () => { mapOff(); (back || (() => openBld(b.id)))(); }, { name: b.name, was, plan, onStart: start, after: () => { const nb = ((st.data && st.data.blds) || []).find(x => x.id === b.id); return dropOld(was, b.id, nb && nb.hid, plan); } });
   }
   /* 結ぶ（候補の「結ぶ」と同じ。名前と部屋を一覧に合わせる） */
-  async function linkOnFix(b, h, back) {
+  async function linkOnFix(b, h, back, start) {
     const was = b.hid && b.hid !== h.id ? b.hid : '';
     const plan = was ? await oldPlan(was, b.id) : null; // 前の場所の印をどうするか、先に聞く
     await link([{ id: b.id, hid: h.id, apply: true }], isTe(b) ? '結んで確定しました。名前と部屋を登録に合わせました' : '結んで確定しました。名前と部屋を一覧に合わせました（記録は次の取り込みで入ります）',
-      () => { mapOff(); (back || (() => openBld(b.id)))(); }, { name: b.name, was, plan, after: () => dropOld(was, b.id, h.id, plan) }); // 地図の印を片づけてから
+      () => { mapOff(); (back || (() => openBld(b.id)))(); }, { name: b.name, was, plan, onStart: start, after: () => dropOld(was, b.id, h.id, plan) }); // 地図の印を片づけてから
   }
 
   /* ---------- 家や「集」の画面（区域係だけ）：結んでいる一覧の建物 ---------- */
