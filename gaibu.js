@@ -1427,7 +1427,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       try { await pullNow(); } catch (e) { /* 次をためす */ }
     }
     try { if (typeof renderHouses === 'function') renderHouses(); } catch (e) { /* そのまま */ }
-    if (miss().length) toast('新しく置いた「集」が、まだ地図に出ていません。少しすると出ます');
+    if (miss().length) { toast('新しく置いた「集」が、まだ地図に出ていません。少しすると出ます'); return; }
+    // 区域をえらんでいると、地図にはその区域の家しか出ない。置いた「集」がその外なら、知らせて えらび直せるようにする
+    const sel = typeof selTerrId === 'function' ? selTerrId() : null, h = houseById(ids[0]);
+    if (!sel || !h || typeof houseInTerr !== 'function' || houseInTerr(h, sel) || typeof selectTerr !== 'function') return;
+    const t = h.terrId ? terrById(h.terrId) : null;
+    if (t) toast(`置いた「集」は区域${t.no}にあります。今えらんでいる区域の外なので、地図に出ていません`, null, { label: `区域${t.no}をえらぶ`, fn: () => selectTerr(t.id) });
+    else toast('置いた「集」は、どの区域にも入っていません。今は区域をえらんでいるので、地図に出ていません', null, { label: '区域をえらぶのをやめる', fn: () => selectTerr(null) });
   }
   /* 結ぶ・外す。新しく置くとき以外は、手元の一覧をすぐ直して先へ進み、サーバーへはうしろで送る
      next：手元を直したあとにすること（なければ一覧の画面）。返事を待つあいだに係が画面を閉じたり移ったりしたときは、しない
