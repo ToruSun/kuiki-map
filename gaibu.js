@@ -1843,9 +1843,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         const sent = api('gb_pos', { items: [{ id: b.id, lat, lng, from: 'hand' }] }, { timeout: 30000 })
           .then(() => { if (!ans && !mk) toast('位置を直しました'); return true; })
           .catch(() => { toast(mk ? '位置を送れなかったので、印は置いていません。あとでもう一度ためしてください' : '位置を送れませんでした。あとでもう一度ためしてください'); return false; });
-        done();
+        // 結ぶ・置くときは、前の画面（「地図で見る」の一覧の位置と結んだ家の印）にもどさず、地図を片づけるだけにする。
+        // もどすと、結び終わって次の画面を開いたあとも、古い印が地図に残る
+        if (ans || mk) { if (baseBefore && typeof setBase === 'function') setBase(baseBefore); mapOff(); }
+        else done();
         if (ans) await linkOnFix(b, on, fromList && back);
-        else if (mk && await sent) await makeOnFix(b, fromList && back); // 新しい印はサーバーが直した位置に置くので、位置が届いてから
+        else if (mk) { // 新しい印はサーバーが直した位置に置くので、位置が届いてから
+          if (await sent) await makeOnFix(b, fromList && back);
+          else if (fromList && back) back(); else openBld(b.id);
+        }
       }
     };
   }
@@ -1880,14 +1886,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const at = b.fix || b;
     await link([{ id: b.id, make: true, terrId: typeof terrOf === 'function' ? terrOf(at.lat, at.lng) : null }],
       isTe(b) ? '「集」の印を置いて結びました。登録した部屋が入っています' : '「集」の印を置いて結びました。次の取り込みで部屋と記録が入ります',
-      back || (() => openBld(b.id)), { name: b.name, was, plan, after: () => { const nb = ((st.data && st.data.blds) || []).find(x => x.id === b.id); return dropOld(was, b.id, nb && nb.hid, plan); } });
+      () => { mapOff(); (back || (() => openBld(b.id)))(); }, { name: b.name, was, plan, after: () => { const nb = ((st.data && st.data.blds) || []).find(x => x.id === b.id); return dropOld(was, b.id, nb && nb.hid, plan); } });
   }
   /* 結ぶ（候補の「結ぶ」と同じ。名前と部屋を一覧に合わせる） */
   async function linkOnFix(b, h, back) {
     const was = b.hid && b.hid !== h.id ? b.hid : '';
     const plan = was ? await oldPlan(was, b.id) : null; // 前の場所の印をどうするか、先に聞く
     await link([{ id: b.id, hid: h.id, apply: true }], isTe(b) ? '結んで確定しました。名前と部屋を登録に合わせました' : '結んで確定しました。名前と部屋を一覧に合わせました（記録は次の取り込みで入ります）',
-      back || (() => openBld(b.id)), { name: b.name, was, plan, after: () => dropOld(was, b.id, h.id, plan) });
+      () => { mapOff(); (back || (() => openBld(b.id)))(); }, { name: b.name, was, plan, after: () => dropOld(was, b.id, h.id, plan) }); // 地図の印を片づけてから
   }
 
   /* ---------- 家や「集」の画面（区域係だけ）：結んでいる一覧の建物 ---------- */
