@@ -59,7 +59,7 @@
 .gb-mapbar .t b{font-size:16px}
 .gb-mapbar .acts{display:flex;flex-wrap:wrap;gap:6px}
 .gb-mapbar .acts .btn{flex:1 1 auto;min-height:48px}
-.gmwin{position:fixed;z-index:2002;right:12px;top:12px;width:var(--gmw,480px);height:min(62vh,560px);resize:both;min-width:320px;min-height:260px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);display:flex;flex-direction:column;background:var(--paper);border:3px solid var(--brand-ink);border-radius:14px;box-shadow:0 6px 22px #0006;overflow:hidden}
+.gmwin{position:fixed;z-index:2002;right:12px;top:12px;width:var(--gmw,480px);height:min(62vh,560px);min-width:280px;min-height:220px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);display:flex;flex-direction:column;background:var(--paper);border:3px solid var(--brand-ink);border-radius:14px;box-shadow:0 6px 22px #0006;overflow:hidden}
 .gmwin[hidden]{display:none}
 .gmw-head{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#E3ECF6;cursor:move;user-select:none;touch-action:none}
 .gmw-head .gmw-t{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -69,7 +69,10 @@
 .gmw-q{display:flex;gap:6px;padding:6px 8px;background:#F3F6FA;border-bottom:1px solid #C9D3DF}
 .gmw-q input{flex:1;min-width:0;min-height:34px;border-radius:8px;border:2px solid var(--ink2);padding:0 8px;font-size:15px}
 .gmw-q .btn{min-height:34px;padding:0 12px;cursor:pointer}
-.gmwin.big{left:12px !important;top:12px !important;right:auto;width:calc(100vw - 24px) !important;height:calc(100vh - 24px) !important;resize:none}
+.gmwin.big{left:12px !important;top:12px !important;right:auto;width:calc(100vw - 24px) !important;height:calc(100vh - 24px) !important}
+.gmw-grip{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 0 50%,var(--brand-ink) 50% 58%,transparent 58% 68%,var(--brand-ink) 68% 76%,transparent 76%);border-top-left-radius:6px}
+.gmwin.big .gmw-grip{display:none}
+.gmwin.drag iframe{pointer-events:none}
 .gb-mapbar .x{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:20px;line-height:1;cursor:pointer}
 .gb-hn{margin:8px 0;padding:8px 12px}
 .gb-hn>summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -242,19 +245,34 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       gmWin.setAttribute('aria-label', 'Google マップ');
       gmWin.innerHTML = `<div class="gmw-head"><span class="gmw-t"></span><button type="button" class="btn small gmw-zo" aria-label="縮小">−</button><button type="button" class="btn small gmw-zi" aria-label="拡大">＋</button><button type="button" class="btn small gmw-big">大きく</button><a class="btn small gmw-tab" target="_blank" rel="noopener">別のタブ</a><button type="button" class="btn small gmw-x" aria-label="閉じる">×</button></div>
         <div class="gmw-q"><input type="search" enterkeyhint="search" placeholder="Google マップでさがす（建物名・住所）" aria-label="Google マップでさがす"><button type="button" class="btn small primary">さがす</button></div>
-        <iframe title="Google マップ" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+        <iframe title="Google マップ" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><div class="gmw-grip" title="つかんで大きさを変える" aria-hidden="true"></div>`;
       document.body.appendChild(gmWin);
       gmWin.querySelector('.gmw-x').onclick = () => { gmWin.hidden = true; gmWin.querySelector('iframe').src = 'about:blank'; };
       // 窓の幅：区域マップの画面（真ん中の640px）の右の空きに合わせる（狭いときは 320px）。右下の角をつかんで大きさを変えられ、変えた大きさは次も使う
       const sz = () => gmWin.style.setProperty('--gmw', Math.max(320, Math.min(600, window.innerWidth - (window.innerWidth / 2 + 376) - 24)) + 'px');
       sz(); window.addEventListener('resize', sz);
-      try { const v = JSON.parse(localStorage.getItem(GMW_LS) || 'null'); if (v && v.w >= 320 && v.h >= 260) { gmWin.style.width = Math.min(v.w, window.innerWidth - 8) + 'px'; gmWin.style.height = Math.min(v.h, window.innerHeight - 8) + 'px'; } } catch (e) { /* そのまま */ }
-      let szT = 0;
-      if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
-        if (gmWin.hidden || gmWin.classList.contains('big') || !gmWin.style.width) return; // 角で変えたときだけ（inline の幅が付く）
-        clearTimeout(szT);
-        szT = setTimeout(() => { try { localStorage.setItem(GMW_LS, JSON.stringify({ w: gmWin.offsetWidth, h: gmWin.offsetHeight })); } catch (e) { /* そのまま */ } }, 400);
-      }).observe(gmWin);
+      try { const v = JSON.parse(localStorage.getItem(GMW_LS) || 'null'); if (v && v.w >= 280 && v.h >= 220) { gmWin.style.width = Math.min(v.w, window.innerWidth - 8) + 'px'; gmWin.style.height = Math.min(v.h, window.innerHeight - 8) + 'px'; } } catch (e) { /* そのまま */ }
+      // 右下の角（.gmw-grip）をつかんで、大きく・小さくする。つかんでいるあいだは地図（iframe）がマウスを取らないようにする
+      // （ブラウザの resize だと、小さくする向きに動かしたとき指先が地図に入り、そこで止まってしまう）
+      const grip = gmWin.querySelector('.gmw-grip');
+      grip.addEventListener('pointerdown', e => {
+        if (gmWin.classList.contains('big')) return;
+        e.preventDefault();
+        const r = gmWin.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+        gmWin.style.left = r.left + 'px'; gmWin.style.top = r.top + 'px'; gmWin.style.right = 'auto'; // 左上を止めて、右下だけを動かす
+        gmWin.classList.add('drag');
+        grip.setPointerCapture(e.pointerId);
+        const mv = ev => {
+          gmWin.style.width = Math.max(280, Math.min(window.innerWidth - r.left - 4, r.width + ev.clientX - x0)) + 'px';
+          gmWin.style.height = Math.max(220, Math.min(window.innerHeight - r.top - 4, r.height + ev.clientY - y0)) + 'px';
+        };
+        const up = () => {
+          gmWin.classList.remove('drag');
+          grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+          try { localStorage.setItem(GMW_LS, JSON.stringify({ w: gmWin.offsetWidth, h: gmWin.offsetHeight })); } catch (x) { /* そのまま */ }
+        };
+        grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+      });
       // 「大きく」：画面いっぱいにする・もどす
       const bigB = gmWin.querySelector('.gmw-big');
       bigB.onclick = () => { const on = gmWin.classList.toggle('big'); bigB.textContent = on ? '小さく' : '大きく'; };
@@ -278,12 +296,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         if (e.target.closest('a,button,input') || gmWin.classList.contains('big')) return;
         const r = gmWin.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
         head.setPointerCapture(e.pointerId);
+        gmWin.classList.add('drag');
         const mv = ev => {
           gmWin.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)) + 'px';
           gmWin.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + 'px';
           gmWin.style.right = 'auto';
         };
-        const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); };
+        const up = () => { gmWin.classList.remove('drag'); head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); };
         head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
       });
     }
