@@ -612,6 +612,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
      続けて結んでいるあいだに順が入れかわらないよう、順は一覧を開いているあいだ覚えておく（st.rank）。
      あとから出てきた行（新しく置いた家など）は、同じ区域の いちばん近い行のすぐうしろに入れる。位置・区域の分からない行は最後（名前の順） */
   const ORDER_LS = 'kuiki_gb_order';
+  const MOVING = { wait: 1, tmp: 1, lost: 1 }; // 移行中の建物（まだ・仮・家がない）
   const TAB_LS = 'kuiki_gb_tab', COND_LS = 'kuiki_gb_cond'; // 一覧のタブ・条件（次に開いたときも同じに）
   const orderOf = () => { const v = lsGet(ORDER_LS); return v === 'near' || v === 'terr' ? v : 'name'; };
   function rowPos(r) {
@@ -889,14 +890,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
           <small>${t ? `区域${esc(t.no)}・` : ''}${h.type === 'apt' ? (isKara(h) ? '空の集' : `${(h.units || []).length}部屋`) : h.prov ? '仮の家' : '家'}</small>
           ${links ? `<small>外の一覧：${links}</small>` : ''}${gapT}`;
         open = `data-um="${esc(h.id)}"`;
-        tail = `<button type="button" class="btn small" data-uz="${esc(h.id)}">地図</button>`;
+        // 仮で結んだ建物がある集は、「地図」のかわりに その建物の「位置」（十字の地図で、位置を直す・ほかの家に結び直す）
+        const tb = r.links.find(x => stOf(x) === 'tmp');
+        tail = tb ? `<button type="button" class="btn small" data-gbfx="${esc(tb.id)}" aria-label="「${esc(tb.name || '')}」の位置を地図で直す">位置</button>`
+          : `<button type="button" class="btn small" data-uz="${esc(h.id)}">地図</button>`;
       } else {
         const b = r.b;
         tx = `<b>${esc(rowName(r))}${b.lock ? '　🔒' : ''}</b>
         <small>${esc(subOf(b))}</small>
         <small>${esc(b.addr || '')}${r.alias.length ? `　＋同じ建物：${r.alias.map(x => esc(x.label || x.src)).join('、')}` : ''}</small>${guessT}${near && !p ? '<small class="gb-gap">位置が分かりません</small>' : gapT}`;
         open = `data-gb="${esc(b.id)}"`;
-        tail = '';
+        // まだ・仮・家がない（移行中の建物）だけ、行から すぐ「位置を地図で直す」を開ける。結び終わった建物・地図の集は、建物の画面から
+        tail = MOVING[rowSt(r)] ? `<button type="button" class="btn small" data-gbfx="${esc(b.id)}" aria-label="位置を地図で直す">位置</button>` : '';
       }
       const label = `<span class="gb-st ${cls}">${U_LABEL[s] || ''}</span>`;
       if (st.sel) {
@@ -917,6 +922,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     $$('#gbRows [data-gb]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; openBld(x.dataset.gb); });
     $$('#gbRows [data-um]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; openHouse(houseById(x.dataset.um)); });
     $$('#gbRows [data-uz]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; peekHouse(houseById(x.dataset.uz)); });
+    $$('#gbRows [data-gbfx]', S).forEach(x => x.onclick = () => {
+      const b = (st.data.blds || []).find(y => y.id === x.dataset.gbfx); if (!b) return;
+      st.back = S.scrollTop;
+      fixPos(b, () => { st.restore = st.back; sheetKeep = true; render(); }, true);
+    });
   }
 
   /* ---------- 選んで、まとめて空にする・消す（区域係） ----------
@@ -1769,7 +1779,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       return best;
     } catch (e) { return null; }
   }
-  function fixPos(b, back) {
+  /* fromList：集合住宅の一覧の「位置」から来た（結んだあとも一覧にもどる。ふだんは建物の画面にもどる） */
+  function fixPos(b, back, fromList) {
     if (typeof L === 'undefined' || typeof map === 'undefined') return;
     mapOff();
     closeSheet();
@@ -1828,8 +1839,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
           .then(() => { if (!ans && !mk) toast('位置を直しました'); return true; })
           .catch(() => { toast(mk ? '位置を送れなかったので、印は置いていません。あとでもう一度ためしてください' : '位置を送れませんでした。あとでもう一度ためしてください'); return false; });
         done();
-        if (ans) await linkOnFix(b, on);
-        else if (mk && await sent) await makeOnFix(b); // 新しい印はサーバーが直した位置に置くので、位置が届いてから
+        if (ans) await linkOnFix(b, on, fromList && back);
+        else if (mk && await sent) await makeOnFix(b, fromList && back); // 新しい印はサーバーが直した位置に置くので、位置が届いてから
       }
     };
   }
@@ -1858,20 +1869,20 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     return ask('', { title: 'ここに「集」の印を置きますか？', body, ok: '置いて結ぶ', cancel: '位置だけ直す', third: 'やめる', danger: false });
   }
   /* 直した位置に新しい「集」を置いて結ぶ（一覧の「この場所に新しいアパートを置いて結ぶ」と同じ） */
-  async function makeOnFix(b) {
+  async function makeOnFix(b, back) {
     const was = b.hid || '';
     const plan = was ? await oldPlan(was, b.id) : null; // 前の場所の印をどうするか、先に聞く
     const at = b.fix || b;
     await link([{ id: b.id, make: true, terrId: typeof terrOf === 'function' ? terrOf(at.lat, at.lng) : null }],
       isTe(b) ? '「集」の印を置いて結びました。登録した部屋が入っています' : '「集」の印を置いて結びました。次の取り込みで部屋と記録が入ります',
-      () => openBld(b.id), { name: b.name, was, plan, after: () => { const nb = ((st.data && st.data.blds) || []).find(x => x.id === b.id); return dropOld(was, b.id, nb && nb.hid, plan); } });
+      back || (() => openBld(b.id)), { name: b.name, was, plan, after: () => { const nb = ((st.data && st.data.blds) || []).find(x => x.id === b.id); return dropOld(was, b.id, nb && nb.hid, plan); } });
   }
   /* 結ぶ（候補の「結ぶ」と同じ。名前と部屋を一覧に合わせる） */
-  async function linkOnFix(b, h) {
+  async function linkOnFix(b, h, back) {
     const was = b.hid && b.hid !== h.id ? b.hid : '';
     const plan = was ? await oldPlan(was, b.id) : null; // 前の場所の印をどうするか、先に聞く
     await link([{ id: b.id, hid: h.id, apply: true }], isTe(b) ? '結んで確定しました。名前と部屋を登録に合わせました' : '結んで確定しました。名前と部屋を一覧に合わせました（記録は次の取り込みで入ります）',
-      () => openBld(b.id), { name: b.name, was, plan, after: () => dropOld(was, b.id, h.id, plan) });
+      back || (() => openBld(b.id)), { name: b.name, was, plan, after: () => dropOld(was, b.id, h.id, plan) });
   }
 
   /* ---------- 家や「集」の画面（区域係だけ）：結んでいる一覧の建物 ---------- */
