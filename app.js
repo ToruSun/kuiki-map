@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.247';
+var APP_JS_VER = '2026.13.248';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.248', items: [
+    ['地', 'Mac のパソコンで、マウスのホイールや2本指のスクロールで地図を拡大・縮小するとき、少し回すだけで大きく動くようにしました（今までは回してもなかなか拡大しませんでした）。Windows とスマホは変わりません。']
+  ] },
   { v: '2026.13.247', items: [
     ['係', '集合住宅の一覧で、まだ・仮・家がない の建物の行に「位置」を出しました。押すと、すぐ「位置を地図で直す」の十字の画面になり、終わると一覧にもどります。地図に置いて結び終わった建物は、これまでどおり建物の画面から直します。']
   ], role: 'admin' },
@@ -4035,8 +4038,12 @@ function drawCongArea() {
     }
   } catch (e) { console.warn('会衆の範囲を出せませんでした', e); }
 }
+/* マウスのホイール1目盛りで拡大する量。Leaflet は Mac のホイールの量を「3×画面の倍率」で割って数える（Windows は「2×画面の倍率」）。
+   そのため同じ設定では、Mac は1目盛りの拡大が Windows の約3分の1になり、回してもなかなか大きくならなかった。
+   Mac だけ3倍に効かせて、Windows と同じくらいの手ごたえにする（Windows・スマホの指の拡大は今までどおり） */
+const WHEEL_PX = L.Browser.mac ? 40 : 120;
 function initMap() {
-  map = L.map('map', { zoomControl: false, maxZoom: 22, zoomSnap: 0.125, zoomDelta: 1, wheelPxPerZoomLevel: 120, doubleClickZoom: false }).setView(HOME_VIEW, Store.data && (Store.data.territories || []).some(t => okPoly(t.polygon)) ? 17 : HOME_ZOOM);
+  map = L.map('map', { zoomControl: false, maxZoom: 22, zoomSnap: 0.125, zoomDelta: 1, wheelPxPerZoomLevel: WHEEL_PX, doubleClickZoom: false }).setView(HOME_VIEW, Store.data && (Store.data.territories || []).some(t => okPoly(t.polygon)) ? 17 : HOME_ZOOM);
   map._kmRotOn = rotSupported(); // 回せる端末では、家の印などを「まっすぐ立たせる」準備をしておく（回していないときは何も変わらない）
   bindDoubleTap();
   map.on('zoomend', () => { zoomEndAt = Date.now(); });
