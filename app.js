@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.245';
+var APP_JS_VER = '2026.13.246';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.246', items: [
+    ['係', '集合住宅でないのに「集」になっている印（自動で集になった・空の集など）を、ふつうの家の印にもどせるようにしました。集合住宅の画面の「編集」→「区域係だけの操作」→「ふつうの家の印にもどす」。集合住宅の一覧でも、選んだ地図の集をまとめて家の印にもどせます。']
+  ], role: 'admin' },
   { v: '2026.13.245', items: [
     ['係', 'パソコンの Google マップの窓で、右下の角や上の帯をつかんで速く動かしても、途中で止まらないようにしました。']
   ], role: 'admin' },
@@ -5707,6 +5710,28 @@ function deleteHouse(hid) {
   commit('削除しました', () => deleteHouseData(hid));
 }
 function deleteHouseData(hid) { deleteHousesData([hid]); }
+/* 集合住宅を、ふつうの家の印にもどす（区域係。自動で集になった・空の集など）。場所と区域・家の記録（部屋なし）は残す。
+   部屋の記録は消す（家の印からは見えなくなるので）。部屋の拒否は、家を消すときと同じく場所だけの印にする。訪問しないの部屋があれば家を訪問しないに。
+   名前・部屋・オートロック・立ち入り・建物のメモなど、集合住宅の分は外す。外の一覧との結びつきは、呼ぶ側（gaibu.js）が外す */
+function aptToHouseData(hids) {
+  const set = new Set(hids.map(String));
+  set.forEach(hid => {
+    const h = houseById(hid);
+    if (!h || h.type !== 'apt') return;
+    skipToHouse(h);
+    (h.units || []).forEach(u => { const k = K(hid, u); dncDrop(k, h, true); delete D().follows[k]; delete D().released[k]; if (D().langs) delete D().langs[k]; });
+    h.type = 'house'; h.units = []; h.label = '';
+    ['lock', 'uk', 'ul', 'kind', 'ban', 'gbn', 'imp', 'cid', 'mu', 'bn'].forEach(k => delete h[k]);
+  });
+  D().visits = D().visits.filter(v => !(set.has(String(v.houseId)) && v.unit));
+}
+/* もどす前の確かめの文（件数つき） */
+function aptToHouseText(hids) {
+  const set = new Set(hids.map(String));
+  const vis = D().visits.filter(v => set.has(String(v.houseId)) && v.unit).length;
+  const dnc = Object.keys(D().dnc || {}).filter(k => { const p = parseKey(k); return set.has(String(p[0])) && p[1]; }).length;
+  return `地図の印は同じ場所に残り、「集」から家の印に変わります。名前・部屋・オートロック・建物のメモが消えます。${vis ? `部屋の訪問の記録 ${vis}件も消えます。` : ''}${dnc ? `部屋の拒否など ${dnc}件は、場所だけの印として残ります。` : ''}`;
+}
 /* 何軒かをまとめて消す（家と記録の一覧を1回ずつだけ見直す。1軒ずつだと、何百軒で遅くなる） */
 function deleteHousesData(hids) {
   const set = new Set(hids.map(String));
@@ -6726,6 +6751,8 @@ function openBuilding(hid, startSel) {
         <label class="field"><span>立ち入りについて</span><select id="fBan" aria-label="立ち入りについて">
           <option value=""${!h.ban ? ' selected' : ''}>ふつう</option><option value="no"${h.ban === 'no' ? ' selected' : ''}>立入禁止</option><option value="letter"${h.ban === 'letter' ? ' selected' : ''}>手紙のみ</option></select></label>
         ${h.units.length ? '<button class="btn block danger" id="fUnitBulk">部屋をえらんで、まとめて削除する</button>' : ''}
+        <button class="btn block" id="fToHouse">ふつうの家の印にもどす</button>
+        <p class="hint">集合住宅でないのに「集」になっているとき（自動で集になった・空の集など）。</p>
       </details>` : ''}
       ${canMoveHouse() ? '<button class="btn block" id="fMoveB" style="margin-top:14px">この建物の場所を直す</button>' : ''}
       ${delReqOf(h.id) ? '<p class="tag-warn">この建物は削除を申請中です（区域係の確認待ち）</p>'
@@ -6811,6 +6838,14 @@ function openBuilding(hid, startSel) {
       save(v ? '建物のメモを保存しました' : '建物のメモを消しました', h => { if (v) h.bn = v; else delete h.bn; });
     });
     on('fUnitBulk', () => openUnitBulkDel(hid));
+    on('fToHouse', async () => {
+      const h2 = houseById(hid); if (!h2 || !isAdmin()) return;
+      if (simpleBlock('家の印にもどすことは')) return;
+      if (!await ask('', { title: `「${h2.label || '集合住宅'}」を、ふつうの家の印にもどしますか？`, body: aptToHouseText([hid]) + (typeof gaibuToHouses === 'function' ? '外の一覧の建物と結んでいれば、外して「まだ」にもどします。' : '') + 'もどしたあとの「取り消す」で戻せます。', ok: '家の印にもどす', danger: true })) return;
+      closeSheet();
+      if (typeof gaibuToHouses === 'function') gaibuToHouses([hid]);
+      else commit('ふつうの家の印にもどしました', () => aptToHouseData([hid]));
+    });
     on('fDel', async () => {
       const h2 = houseById(hid); if (!h2) return;
       if (!mgrCanDel(h2)) { closeSheet(); openDelRequest(h2); return; }
