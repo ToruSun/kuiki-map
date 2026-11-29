@@ -925,12 +925,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     $$('#gbRows [data-gbck]', S).forEach(x => x.onclick = () => {
       const b = (st.data.blds || []).find(y => y.id === x.dataset.gbck), h = b && b.hid && houseById(b.hid); if (!b) return;
       st.back = S.scrollTop;
-      if (h) showOnMap(b, h); else fixPos(b, () => { st.restore = st.back; sheetKeep = true; render(); }, true);
+      const toList = () => { st.restore = st.back; sheetKeep = true; render(); };
+      if (h) showOnMap(b, h, true); else fixPos(b, toList, toList); // 一覧の「確認」から：終わったら一覧にもどる
     });
     $$('#gbRows [data-gbfx]', S).forEach(x => x.onclick = () => {
       const b = (st.data.blds || []).find(y => y.id === x.dataset.gbfx); if (!b) return;
       st.back = S.scrollTop;
-      fixPos(b, () => { st.restore = st.back; sheetKeep = true; render(); }, true);
+      const toList = () => { st.restore = st.back; sheetKeep = true; render(); };
+      fixPos(b, toList, toList);
     });
   }
 
@@ -1528,7 +1530,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     ts.forEach(x => { const q = at(x), d = q ? dist(p.lat, p.lng, q.lat, q.lng) : Infinity; if (!best || d < bd) { best = x; bd = d; } });
     return best;
   }
-  function showOnMap(b, h) {
+  /* listMode：一覧の「確認」から来たとき。確定・結ぶ・十字で結ぶ・「集」を置く のあとは、建物の画面ではなく一覧にもどる（一覧での作業を続けられるように） */
+  function showOnMap(b, h, listMode) {
     if (typeof L === 'undefined' || typeof map === 'undefined' || !h || h.lat == null) return;
     mapOff();
     if (document.getElementById('sheet') && !$('#sheet').hidden) closeSheet();
@@ -1575,18 +1578,19 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (act === 'x') { mapOff(); return; }
       if (act === 'room') { openBuilding(h.id); return; }
       if (act === 'bld') { mapOff(); openBld(b.id); return; }
-      if (act === 'pos') { fixPos(b, () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h)); return; }
+      const toList = () => { mapOff(); st.restore = st.back; open(); };
+      if (act === 'pos') { fixPos(b, () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h, listMode), listMode ? toList : undefined); return; }
       if (act === 'list') { mapOff(); st.restore = st.back; open(); return; }
       if (act === 'ok') {
         const n = nextTmp(b.id);
-        await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {})], n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', () => { // 手で登録した建物は、ここで家を登録に合わせる（建物の画面の「これでよい」と同じ）
-          if (n && houseById(n.hid)) showOnMap(n, houseById(n.hid)); else { mapOff(); open(); }
+        await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {})], listMode ? '仮を外しました' : n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', () => { // 手で登録した建物は、ここで家を登録に合わせる（建物の画面の「これでよい」と同じ）
+          if (!listMode && n && houseById(n.hid)) showOnMap(n, houseById(n.hid)); else toList();
         });
         return;
       }
       if (act === 'link') {
         if (h.type !== 'apt' && !await ask('この家はアパートではありません。結ぶと、次の取り込みでアパートになり、一覧の部屋が入ります。よろしいですか？', { ok: '結ぶ' })) return;
-        await link([{ id: b.id, hid: h.id, apply: true }], '結んで確定しました。名前と部屋を一覧に合わせました（記録は次の取り込みで入ります）', () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h));
+        await link([{ id: b.id, hid: h.id, apply: true }], '結んで確定しました。名前と部屋を一覧に合わせました（記録は次の取り込みで入ります）', listMode ? toList : () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h));
       }
     };
   }
@@ -1807,8 +1811,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       return best;
     } catch (e) { return null; }
   }
-  /* fromList：集合住宅の一覧の「位置」から来た（結んだあとも一覧にもどる。ふだんは建物の画面にもどる） */
-  function fixPos(b, back, fromList) {
+  /* back：やめた・位置だけ直したときにもどる画面。after：十字で結んだ・「集」を置いたあとに開く画面（無ければ建物の画面） */
+  function fixPos(b, back, after) {
     if (typeof L === 'undefined' || typeof map === 'undefined') return;
     mapOff();
     closeSheet();
@@ -1870,10 +1874,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         // もどすと、結び終わって次の画面を開いたあとも、古い印が地図に残る
         if (ans || mk) { if (baseBefore && typeof setBase === 'function') setBase(baseBefore); mapOff(); }
         else done();
-        if (ans) await linkOnFix(b, on, fromList && back);
+        if (ans) await linkOnFix(b, on, after);
         else if (mk) { // 新しい印はサーバーが直した位置に置くので、位置が届いてから
-          if (await sent) await makeOnFix(b, fromList && back);
-          else if (fromList && back) back(); else openBld(b.id);
+          if (await sent) await makeOnFix(b, after);
+          else if (after) after(); else openBld(b.id);
         }
       }
     };
