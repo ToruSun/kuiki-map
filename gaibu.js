@@ -64,6 +64,7 @@
 .gmw-head{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#E3ECF6;cursor:move;user-select:none;touch-action:none}
 .gmw-head .gmw-t{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gmw-head .btn{min-height:34px;padding:0 10px;cursor:pointer}
+.gmw-head .gmw-zo,.gmw-head .gmw-zi{min-width:38px;padding:0;font-size:20px;font-weight:700}
 .gmwin iframe{flex:1;width:100%;border:0;background:#EEF1F5}
 .gmw-q{display:flex;gap:6px;padding:6px 8px;background:#F3F6FA;border-bottom:1px solid #C9D3DF}
 .gmw-q input{flex:1;min-width:0;min-height:34px;border-radius:8px;border:2px solid var(--ink2);padding:0 8px;font-size:15px}
@@ -224,13 +225,22 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const useEmbed = () => !!EMBED_KEY && !(typeof isMobile === 'function' && isMobile()) && window.innerWidth >= 900;
   let gmWin = null;
   const GMW_LS = 'kuiki_gmw_size';
+  /* 窓の地図：今の言葉（gmQ）にピンを立て、縮尺 gmZoom（はじめは建物が見分けられる17。−・＋で変えた縮尺は、次の建物でも使う）で開く */
+  const GMW_ZMIN = 10, GMW_ZMAX = 21;
+  let gmQ = '', gmZoom = 17;
+  function gmLoad() {
+    if (!gmWin || !gmQ) return;
+    gmWin.querySelector('iframe').src = 'https://www.google.com/maps/embed/v1/place?key=' + encodeURIComponent(EMBED_KEY) + '&q=' + encodeURIComponent(gmQ) + '&zoom=' + gmZoom + '&language=ja&region=JP';
+    gmWin.querySelector('.gmw-zo').disabled = gmZoom <= GMW_ZMIN;
+    gmWin.querySelector('.gmw-zi').disabled = gmZoom >= GMW_ZMAX;
+  }
   function gmapWin(q, web) {
     if (!gmWin) {
       gmWin = document.createElement('div');
       gmWin.className = 'gmwin';
       gmWin.setAttribute('role', 'dialog');
       gmWin.setAttribute('aria-label', 'Google マップ');
-      gmWin.innerHTML = `<div class="gmw-head"><span class="gmw-t"></span><button type="button" class="btn small gmw-big">大きく</button><a class="btn small gmw-tab" target="_blank" rel="noopener">別のタブ</a><button type="button" class="btn small gmw-x" aria-label="閉じる">×</button></div>
+      gmWin.innerHTML = `<div class="gmw-head"><span class="gmw-t"></span><button type="button" class="btn small gmw-zo" aria-label="縮小">−</button><button type="button" class="btn small gmw-zi" aria-label="拡大">＋</button><button type="button" class="btn small gmw-big">大きく</button><a class="btn small gmw-tab" target="_blank" rel="noopener">別のタブ</a><button type="button" class="btn small gmw-x" aria-label="閉じる">×</button></div>
         <div class="gmw-q"><input type="search" enterkeyhint="search" placeholder="Google マップでさがす（建物名・住所）" aria-label="Google マップでさがす"><button type="button" class="btn small primary">さがす</button></div>
         <iframe title="Google マップ" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
       document.body.appendChild(gmWin);
@@ -248,13 +258,17 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       // 「大きく」：画面いっぱいにする・もどす
       const bigB = gmWin.querySelector('.gmw-big');
       bigB.onclick = () => { const on = gmWin.classList.toggle('big'); bigB.textContent = on ? '小さく' : '大きく'; };
-      // 同じ窓の中でさがす（Maps Embed API の search。回数の上限なし）
+      // −・＋：ピンを真ん中にしたまま、縮尺だけを変えて開き直す（マウスで拡大すると真ん中がずれるため）
+      gmWin.querySelector('.gmw-zo').onclick = () => { gmZoom = Math.max(GMW_ZMIN, gmZoom - 1); gmLoad(); };
+      gmWin.querySelector('.gmw-zi').onclick = () => { gmZoom = Math.min(GMW_ZMAX, gmZoom + 1); gmLoad(); };
+      // 同じ窓の中でさがす。いちばん合う1か所にピンを立てる（place。search だと広すぎたり、ピンが出なかったりする）
       const qi = gmWin.querySelector('.gmw-q input');
       const find = () => {
         const w = qi.value.trim(); if (!w) { qi.focus(); return; }
+        gmQ = w;
         gmWin.querySelector('.gmw-t').textContent = w;
         gmWin.querySelector('.gmw-tab').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(w);
-        gmWin.querySelector('iframe').src = 'https://www.google.com/maps/embed/v1/search?key=' + encodeURIComponent(EMBED_KEY) + '&q=' + encodeURIComponent(w) + '&language=ja&region=JP';
+        gmLoad();
       };
       gmWin.querySelector('.gmw-q .btn').onclick = find;
       qi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); find(); } });
@@ -276,7 +290,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     gmWin.querySelector('.gmw-t').textContent = q;
     gmWin.querySelector('.gmw-q input').value = q; // さがす欄にも入れておく（建物名を足して さがし直せる）
     gmWin.querySelector('.gmw-tab').href = web;
-    gmWin.querySelector('iframe').src = 'https://www.google.com/maps/embed/v1/place?key=' + encodeURIComponent(EMBED_KEY) + '&q=' + encodeURIComponent(q) + '&language=ja&region=JP';
+    gmQ = q;
+    gmLoad();
     gmWin.hidden = false;
   }
   document.addEventListener('click', e => {
