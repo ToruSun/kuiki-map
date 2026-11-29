@@ -1468,7 +1468,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       inflight.add(pkey);
       busyBar('run', `「${nm}」を結んでいます`);
       const g0 = uiGen;
-      if (info && info.onStart) { try { info.onStart(); } catch (e) { /* そのまま */ } } // 返事を待たずに次の画面へ（このあとの next はしない）
+      // 返事を待たずに次の画面へ。このあとの next はしない（次の画面が地図を片づけずに開くと uiGen が変わらないので、moved では見分けられない）
+      const started = !!(info && info.onStart);
+      if (started) { try { info.onStart(); } catch (e) { /* そのまま */ } }
       let moved = false;
       try {
         const r = await api('gb_link', { items }, { timeout: 90000 });
@@ -1508,7 +1510,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       inflight.delete(pkey);
       moved = moved || uiGen !== g0;
       reRowsIfOpen(); // 一覧を開いていれば「処理中」を外す
-      if (!moved) await go();
+      if (!moved && !started) await go();
       if (info && info.after) await info.after();
       return;
     }
