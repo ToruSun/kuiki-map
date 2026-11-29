@@ -1893,9 +1893,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     ].join('');
     return ask('', { title: `「${name}」（${kind}）に結びますか？`, body: body || '名前と部屋を一覧に合わせます。記録は次の取り込みで入ります。', ok: '結ぶ', cancel: '位置だけ直す', third: 'やめる', danger: false });
   }
-  /* 十字の下に印が無いとき、そこに「集」を置くか聞くか。今結んでいる家がすぐそば（MAKE_NEAR_M 以内）なら、位置を少し直しただけなので聞かない */
+  /* 十字の下に印が無いとき、そこに「集」を置くか聞くか。確定して結んでいる家がすぐそば（MAKE_NEAR_M 以内）なら、位置を少し直しただけなので聞かない。
+     仮で結んでいるときは、結んだ家がちがうかもしれないので、近くてもいつも聞く */
   const MAKE_NEAR_M = 30;
   function makeOnFixWanted(b, lat, lng) {
+    if (stOf(b) === 'tmp') return true;
     const h = b.hid ? houseById(b.hid) : null;
     return !(h && h.lat != null && dist(lat, lng, h.lat, h.lng) <= MAKE_NEAR_M);
   }
