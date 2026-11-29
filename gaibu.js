@@ -73,6 +73,7 @@
 .gmw-grip{position:absolute;right:0;bottom:0;width:26px;height:26px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 0 50%,var(--brand-ink) 50% 58%,transparent 58% 68%,var(--brand-ink) 68% 76%,transparent 76%);border-top-left-radius:6px}
 .gmwin.big .gmw-grip{display:none}
 .gmwin.drag iframe{pointer-events:none}
+.gmw-cover{position:fixed;inset:0;z-index:2003;background:transparent;touch-action:none}
 .gb-mapbar .x{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:20px;line-height:1;cursor:pointer}
 .gb-hn{margin:8px 0;padding:8px 12px}
 .gb-hn>summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -231,6 +232,27 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* 窓の地図：今の言葉（gmQ）にピンを立て、縮尺 gmZoom（はじめは建物が見分けられる17。−・＋で変えた縮尺は、次の建物でも使う）で開く */
   const GMW_ZMIN = 10, GMW_ZMAX = 21;
   let gmQ = '', gmZoom = 17;
+  /* 窓を動かす・大きさを変えるあいだ、画面ぜんたいに透明な幕をかけ、マウスの動きを画面（window）で受ける。
+     速く動かして指先が窓の外や地図（iframe・ほかのサイト）に入っても、そこで止まらないように */
+  function gmDrag(cursor, mv, end) {
+    const cover = document.createElement('div');
+    cover.className = 'gmw-cover';
+    cover.style.cursor = cursor;
+    document.body.appendChild(cover);
+    gmWin.classList.add('drag');
+    let raf = 0, last = null;
+    const onMove = ev => { last = ev; if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (last) mv(last); }); };
+    const stop = () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (last) mv(last);
+      window.removeEventListener('pointermove', onMove, true); window.removeEventListener('pointerup', stop, true);
+      window.removeEventListener('pointercancel', stop, true); window.removeEventListener('blur', stop);
+      cover.remove(); gmWin.classList.remove('drag');
+      if (end) end();
+    };
+    window.addEventListener('pointermove', onMove, true); window.addEventListener('pointerup', stop, true);
+    window.addEventListener('pointercancel', stop, true); window.addEventListener('blur', stop);
+  }
   function gmLoad() {
     if (!gmWin || !gmQ) return;
     gmWin.querySelector('iframe').src = 'https://www.google.com/maps/embed/v1/place?key=' + encodeURIComponent(EMBED_KEY) + '&q=' + encodeURIComponent(gmQ) + '&zoom=' + gmZoom + '&language=ja&region=JP';
@@ -260,18 +282,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         e.preventDefault();
         const r = gmWin.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
         gmWin.style.left = r.left + 'px'; gmWin.style.top = r.top + 'px'; gmWin.style.right = 'auto'; // 左上を止めて、右下だけを動かす
-        gmWin.classList.add('drag');
-        grip.setPointerCapture(e.pointerId);
-        const mv = ev => {
+        gmDrag('nwse-resize', ev => {
           gmWin.style.width = Math.max(280, Math.min(window.innerWidth - r.left - 4, r.width + ev.clientX - x0)) + 'px';
           gmWin.style.height = Math.max(220, Math.min(window.innerHeight - r.top - 4, r.height + ev.clientY - y0)) + 'px';
-        };
-        const up = () => {
-          gmWin.classList.remove('drag');
-          grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
-          try { localStorage.setItem(GMW_LS, JSON.stringify({ w: gmWin.offsetWidth, h: gmWin.offsetHeight })); } catch (x) { /* そのまま */ }
-        };
-        grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+        }, () => { try { localStorage.setItem(GMW_LS, JSON.stringify({ w: gmWin.offsetWidth, h: gmWin.offsetHeight })); } catch (x) { /* そのまま */ } });
       });
       // 「大きく」：画面いっぱいにする・もどす
       const bigB = gmWin.querySelector('.gmw-big');
@@ -295,15 +309,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       head.addEventListener('pointerdown', e => {
         if (e.target.closest('a,button,input') || gmWin.classList.contains('big')) return;
         const r = gmWin.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-        head.setPointerCapture(e.pointerId);
-        gmWin.classList.add('drag');
-        const mv = ev => {
+        e.preventDefault();
+        gmDrag('move', ev => {
           gmWin.style.left = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)) + 'px';
           gmWin.style.top = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy)) + 'px';
           gmWin.style.right = 'auto';
-        };
-        const up = () => { gmWin.classList.remove('drag'); head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); };
-        head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+        });
       });
     }
     gmWin.querySelector('.gmw-t').textContent = q;
