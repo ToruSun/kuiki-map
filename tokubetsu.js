@@ -223,14 +223,14 @@
       <label class="field">名前 <input type="text" id="spName" maxlength="20" value="${esc(F.name)}" placeholder="例：コンビニ・オートロック"></label>
       <label class="field">${OPEN ? '区域番号' : '区域番号のはじめ'} <input type="text" id="spNo" maxlength="8" value="${esc(F.prefix)}" autocomplete="off"><small class="hint">${OPEN ? `区域番号は「${esc(F.prefix || 'S1')}」になります` : `カードの番号は「${esc(F.prefix || 'S1')}-1」「${esc(F.prefix || 'S1')}-2」…になります`}</small></label>
       ${window.DS ? `<label class="check"><input type="checkbox" id="spOpen"${OPEN ? ' checked' : ''}>だれでも回れる区域にする（受け取らない・カードに分けない）</label>
-      <p class="hint">オートロックやえらんだ集合住宅を、いろいろな人が、いろいろな時間に少しずつ回れるようにします。前回からの日数が色で見えます。S-13 には出ません。</p>` : ''}
+      <p class="hint">オートロックやえらんだ集合住宅を、いろいろな人が、いろいろな時間に少しずつ回れるようにします。前に訪ねてからどれくらいたったかが、色で分かります。S-13 には出ません。</p>` : ''}
       ${spPickHtml(F)}
       ${dup.length ? `<div class="notice warn">ほかの特別区域にも入っている家が ${dup.length}件あります。<label class="check"><input type="checkbox" id="spNoDup"${F.noDup ? ' checked' : ''}>その家は入れない（同じ家を2つのカードで訪ねないように）</label></div>` : ''}
       <div class="tk-count">${ok ? `<b>${nU !== hs.length ? `合う家：${hs.length}件（部屋をふくめ ${nU}）` : `合う家：${hs.length}件`}</b>` : '種別をえらぶと、合う家の数が出ます'}</div>
       ${ok && hs.length && !OPEN ? `${hasApt ? bySeg(room, 'data-tkby') + `<p class="hint">${room ? '部屋の数で分けると、部屋の多い建物は1枚に1棟だけになることがあります。' : '建物の数で分けると、1回に訪ねる建物の数をおさえられます（オートロックなど、住民への配慮が必要なとき）。'}</p>` : ''}
         <div class="tk-size"><span>1枚あたり</span><div class="stepper"><button type="button" data-tksz="-1" aria-label="${unitWord(sp)}の数を減らす">−</button><output class="wide">${F.size}${unitWord(sp)}${room ? 'くらい' : 'まで'}</output><button type="button" data-tksz="1" aria-label="${unitWord(sp)}の数を増やす">＋</button></div>
         <b>→ ${room ? '約' : ''}${nC}枚</b></div>` : ''}
-      ${OPEN ? `${F.unmet ? '<p class="hint">だれでも回れる区域では「一度も会えていない家だけ」は使いません（会えた部屋も、前回からの日数で見せるため）。</p>' : ''}
+      ${OPEN ? `${F.unmet ? '<p class="hint">だれでも回れる区域では「一度も会えていない家だけ」は使いません（会えた部屋も、前に訪ねてからの時間で見せるため）。</p>' : ''}
       <p class="hint">この家は、ふつうの区域カードから外します（2回訪ねないように）。建物は、次の画面の地図で入れたり外したりできます。</p>
       <button class="btn primary block" id="spOpenGo"${ok && hs.length ? '' : ' disabled'}>だれでも回れる区域をつくる</button>` : `
       <label class="check"><input type="checkbox" id="spExcl"${F.excl && !F.unmet ? ' checked' : ''}${F.unmet ? ' disabled' : ''}>この家を、ふつうの区域カードから外す（2回訪ねないように）</label>

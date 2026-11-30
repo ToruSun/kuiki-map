@@ -334,7 +334,7 @@
       <div class="seg dstabs" role="group" aria-label="えらび方"><button type="button" data-dstab="reco" aria-pressed="${T === 'reco'}">アプリの提案</button><button type="button" data-dstab="self" aria-pressed="${T === 'self'}">自分でえらぶ</button></div>
       ${t0 ? legendHtml(t0) : ''}
       ${body}
-      <p class="hint">色は前回からの日数です（久しぶりほど濃い）。だれが訪ねたかは出しません。</p>
+      <p class="hint">色が濃いほど、前に訪ねてから時間がたっています。だれが訪ねたかは出しません。</p>
       <button class="btn block" data-close>閉じる</button>`);
     const S = $('#sheet');
     const again = () => { sheetKeep = true; const y = S.scrollTop; openList(); S.scrollTop = y; };
@@ -431,7 +431,7 @@
         `<span class="stamp${noCls(t.no)}"><small>だれでも</small>${esc(t.no)}</span>`, esc(t.name), sub)}</article>`;
     };
     return `<h2 class="sec">だれでも回れる区域</h2>
-      <p class="hint">受け取らずに、だれでも回れます。押すと地図がひらきます。色は前回からの日数です（久しぶりほど濃い）。</p>
+      <p class="hint">受け取らずに、だれでも回れます。押すと地図がひらきます。色が濃いほど、前に訪ねてから時間がたっています。</p>
       ${ts.map(card).join('')}
       <button class="btn block wideadd" data-dsopen="reco">建物をさがす・アプリの提案</button>`;
   }
