@@ -202,13 +202,14 @@
   /* ---------- 特別区域をつくる・直す（係の画面の「特別区域をつくる」と、区域の一覧の「条件を変える」） ---------- */
   const _openSpecialSheet = window.openSpecialSheet;
   /* ほかの特別区域にも入っている家（例：集合住宅をえらぶと、オートロックの特別区域の建物も入る）。同じ家を2つのカードで訪ねないように */
-  const otherSp = () => D().territories.filter(t => isSpecial(t));
+  const otherSp = () => D().territories.filter(t => isSpecial(t) && lendMode(t) !== 'stop'); // 止めている（貸出中止の）特別区域の家は、重なりに数えない
   const overlapOf = hs => { const os = otherSp(); return os.length ? hs.filter(h => os.some(t => inSpecial(h, t))) : []; };
-  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false };
+  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false };
   const spFromF = () => { const sp = spPickData(F); sp.by = F.by || defBy(sp); return sp; };
   function openCreate(reset) {
     if (!isAdmin()) return;
-    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false });
+    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false });
+    const OPEN = !!window.DS && F.open; // だれでも回れる区域（daredemo.js）：カードに分けない・受け取らない
     const sp = spFromF();
     const ok = spPickOk(F);
     if (!F.sizeSet) F.size = sizeDef(sp);
@@ -220,17 +221,22 @@
     setSheet(headHtml(null, '特別区域をつくる', 'コンビニ・オートロックなどを集めたカード') + `
       <p class="hint">えらんだ種別の家だけを全域から集めて、となり合う家を、決めた数ずつのカードに分けます。分け方は、次の画面の地図で確かめられます。</p>
       <label class="field">名前 <input type="text" id="spName" maxlength="20" value="${esc(F.name)}" placeholder="例：コンビニ・オートロック"></label>
-      <label class="field">区域番号のはじめ <input type="text" id="spNo" maxlength="8" value="${esc(F.prefix)}" autocomplete="off"><small class="hint">カードの番号は「${esc(F.prefix || 'S1')}-1」「${esc(F.prefix || 'S1')}-2」…になります</small></label>
+      <label class="field">${OPEN ? '区域番号' : '区域番号のはじめ'} <input type="text" id="spNo" maxlength="8" value="${esc(F.prefix)}" autocomplete="off"><small class="hint">${OPEN ? `区域番号は「${esc(F.prefix || 'S1')}」になります` : `カードの番号は「${esc(F.prefix || 'S1')}-1」「${esc(F.prefix || 'S1')}-2」…になります`}</small></label>
+      ${window.DS ? `<label class="check"><input type="checkbox" id="spOpen"${OPEN ? ' checked' : ''}>だれでも回れる区域にする（受け取らない・カードに分けない）</label>
+      <p class="hint">オートロックやえらんだ集合住宅を、いろいろな人が、いろいろな時間に少しずつ回れるようにします。前回からの日数が色で見えます。S-13 には出ません。</p>` : ''}
       ${spPickHtml(F)}
       ${dup.length ? `<div class="notice warn">ほかの特別区域にも入っている家が ${dup.length}件あります。<label class="check"><input type="checkbox" id="spNoDup"${F.noDup ? ' checked' : ''}>その家は入れない（同じ家を2つのカードで訪ねないように）</label></div>` : ''}
       <div class="tk-count">${ok ? `<b>${nU !== hs.length ? `合う家：${hs.length}件（部屋をふくめ ${nU}）` : `合う家：${hs.length}件`}</b>` : '種別をえらぶと、合う家の数が出ます'}</div>
-      ${ok && hs.length ? `${hasApt ? bySeg(room, 'data-tkby') + `<p class="hint">${room ? '部屋の数で分けると、部屋の多い建物は1枚に1棟だけになることがあります。' : '建物の数で分けると、1回に訪ねる建物の数をおさえられます（オートロックなど、住民への配慮が必要なとき）。'}</p>` : ''}
+      ${ok && hs.length && !OPEN ? `${hasApt ? bySeg(room, 'data-tkby') + `<p class="hint">${room ? '部屋の数で分けると、部屋の多い建物は1枚に1棟だけになることがあります。' : '建物の数で分けると、1回に訪ねる建物の数をおさえられます（オートロックなど、住民への配慮が必要なとき）。'}</p>` : ''}
         <div class="tk-size"><span>1枚あたり</span><div class="stepper"><button type="button" data-tksz="-1" aria-label="${unitWord(sp)}の数を減らす">−</button><output class="wide">${F.size}${unitWord(sp)}${room ? 'くらい' : 'まで'}</output><button type="button" data-tksz="1" aria-label="${unitWord(sp)}の数を増やす">＋</button></div>
         <b>→ ${room ? '約' : ''}${nC}枚</b></div>` : ''}
+      ${OPEN ? `${F.unmet ? '<p class="hint">だれでも回れる区域では「一度も会えていない家だけ」は使いません（会えた部屋も、前回からの日数で見せるため）。</p>' : ''}
+      <p class="hint">この家は、ふつうの区域カードから外します（2回訪ねないように）。建物は、次の画面の地図で入れたり外したりできます。</p>
+      <button class="btn primary block" id="spOpenGo"${ok && hs.length ? '' : ' disabled'}>だれでも回れる区域をつくる</button>` : `
       <label class="check"><input type="checkbox" id="spExcl"${F.excl && !F.unmet ? ' checked' : ''}${F.unmet ? ' disabled' : ''}>この家を、ふつうの区域カードから外す（2回訪ねないように）</label>
       ${F.unmet ? '<p class="hint">「一度も会えていない家だけ」の特別区域は、ふつうの区域カードからは外しません（会えると対象が変わるため）。</p>' : ''}
       <button class="btn primary block" id="spGo"${ok && hs.length ? '' : ' disabled'}>地図で分け方を見る</button>
-      <button class="btn block" id="spOne"${ok && hs.length ? '' : ' disabled'}>分けずに1枚のカードにする</button>
+      <button class="btn block" id="spOne"${ok && hs.length ? '' : ' disabled'}>分けずに1枚のカードにする</button>`}
       <button class="btn block" data-close>やめる</button>`);
     const S = $('#sheet');
     const keep = () => { F.name = $('#spName').value.trim(); F.prefix = normNo($('#spNo').value); const ex = $('#spExcl'); if (ex && !ex.disabled) F.excl = ex.checked; };
@@ -251,12 +257,22 @@
       if (D().territories.some(x => x.no === F.prefix || String(x.no).startsWith(F.prefix + '-'))) { toast(`「${F.prefix}」ではじまる区域が、もうあります`); return false; }
       return true;
     };
-    $('#spGo').onclick = () => {
+    if ($('#spOpen', S)) $('#spOpen', S).onchange = e => { keep(); F.open = e.target.checked; sheetKeep = true; openCreate(); };
+    if ($('#spOpenGo', S)) $('#spOpenGo', S).onclick = () => {
+      if (!check()) return;
+      const sp2 = Object.assign(spFromF(), { excl: true });
+      delete sp2.unmet;
+      const ids = pickIds(sp2);
+      if (!ids.length) { toast('入れられる建物がありません'); return; }
+      closeSheet();
+      window.DS.create({ sp: sp2, ids, no: F.prefix, name: (F.name || specialKindsText({ special: sp2 })).slice(0, 30) });
+    };
+    if ($('#spGo', S)) $('#spGo', S).onclick = () => {
       if (!check()) return;
       const sp2 = Object.assign(spFromF(), { excl: F.unmet ? false : F.excl });
       startSplit({ sp: sp2, name: F.name || specialKindsText({ special: sp2 }), prefix: F.prefix, size: F.size, hs: pickIds(sp2), back: () => openCreate() });
     };
-    $('#spOne').onclick = () => {
+    if ($('#spOne', S)) $('#spOne', S).onclick = () => {
       if (!check()) return;
       const sp2 = Object.assign(spFromF(), { excl: F.unmet ? false : F.excl });
       const name = (F.name || specialKindsText({ special: sp2 })).slice(0, 30), no = F.prefix;
@@ -281,6 +297,7 @@
   /* 組（または分けていない特別区域）の画面 */
   function openGroup(tid) {
     const t0 = terrById(tid); if (!t0 || !isAdmin()) return;
+    if (window.DS && window.DS.isOpen(t0)) { window.DS.openAdmin(tid); return; } // だれでも回れる区域（daredemo.js）
     const g = grpOf(t0), cards = g ? cardsOfGrp(g) : [t0], sp = spOf(t0);
     const back = () => openGroup(tid);
     const inCards = new Set(cards.flatMap(t => (spIds(t) ? [...spIds(t)] : [])));
@@ -530,6 +547,14 @@
       if (prev && prev.classList.contains('spgrp')) return;
       const cards = grpOf(t) ? cardsOfGrp(grpOf(t)) : [t], sp = spOf(t);
       const n = cards.reduce((a, x) => a + housesOf(x.id).length, 0), ex = sp.excl !== false && !sp.unmet;
+      if (window.DS && window.DS.isOpen(t)) { // だれでも回れる区域：受け取りも「外す／外さない」もない（daredemo.js）
+        const orph = window.DS.orphansOf(t).length;
+        row.insertAdjacentHTML('beforebegin', `<div class="spgrp"><span class="stamp sm">特</span><b>だれでも回れる区域：${esc(t.name)}</b>
+          <span class="muted">${n}件・${esc(specialKindsText(t))}${lendMode(t) === 'stop' ? '・止めている' : ''}</span>
+          <button type="button" class="btn small" data-spg="${esc(t.id)}">設定</button>
+          ${orph ? `<div class="spx"><span class="tag-warn">条件に合うのに入っていない建物が ${orph}件あります</span></div>` : ''}</div>`);
+        return;
+      }
       row.insertAdjacentHTML('beforebegin', `<div class="spgrp"><span class="stamp sm">特</span><b>特別区域：${esc(grpName(t))}</b>
         <span class="muted">${cards.length}枚・${n}件・${esc(specialKindsText(t))}</span>
         <button type="button" class="btn small" data-spg="${esc(t.id)}">設定</button>
@@ -559,6 +584,7 @@
   window.spNotice = function (h, unit) {
     if (!h) return '';
     const u = unit || '';
+    if (window.DS) { const n = window.DS.notice(h, unit); if (n !== null) return n; } // だれでも回れる区域（daredemo.js）
     if (h.type === 'apt' && !unit) return '';
     const t = coverOf(h, u);
     if (!t || myTerr(t)) return '';

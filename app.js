@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.259';
+var APP_JS_VER = '2026.13.260';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.260', items: [
+    ['特', '区域係：特別区域を「だれでも回れる区域」にできるようにしました。受け取らずに、だれでもその建物を記録できます。カードには分けず、S-13 の表にも出ません'],
+    ['特', 'だれでも回れる区域の建物は、地図の印と「続けて入力」の部屋の色で、前回からの日数が分かります（久しぶりほど濃い）。色の区切りの日数と段の数は区域係が決めます'],
+    ['特', '区域カードの画面とおすすめの画面に「だれでも回れる建物」を出しました。アプリの提案（今の時間帯にまだ訪ねていない部屋・久しぶりの部屋が多い建物）と、名前・区域番号でさがす方法があります']
+  ] },
   { v: '2026.13.259', items: [
     ['地', 'Googleマップと同じように、地図をダブルタップして、2回目のタップで指をはなさずに下へ動かすと拡大、上へ動かすと縮小するようにしました（片手で拡大・縮小できます）。指を動かさずにはなすと、今までどおり1段階拡大します。']
   ] },
@@ -4427,6 +4432,9 @@ function houseIcon(h, ff, locked) {
     const cau = !locked && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
     const ak = aptKind(h);
     const nameTag = ''; // 名前は、renderHouses で別の札として出す（小さな点のときも出せるように）
+    // だれでも回れる区域の建物：色＝前回からの日数、数字＝久しぶりの部屋の数、左上＝前回だれかが来た日（daredemo.js）
+    const dp = !locked && !ff && window.DS ? DS.pinOf(h) : null;
+    if (dp) return L.divIcon({ className: '', html: `<div class="pin apt ds${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}" style="${dp.style}">集${dp.badge}${dp.tag}${dp.ok}${nb}${rj}${sk}${cau}${kindBadge(ak) + lockBadge(h) + banBadge(h)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
     return L.divIcon({ className: '', html: `<div class="pin apt${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${doneMark(st)}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
   }
   const k = K(h.id, ''), s = pinState(k, since), fo = '';
@@ -4436,6 +4444,8 @@ function houseIcon(h, ff, locked) {
   const cau = !locked && s !== 'dnc' && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
   const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
   const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（拒否と同じ大きさ）
+  const dp = !locked && !ff && s !== 'dnc' && window.DS ? DS.pinOf(h) : null; // だれでも回れる区域の家（daredemo.js）
+  if (dp) return L.divIcon({ className: '', html: `<div class="pin ds${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}" style="${dp.style}">${dp.glyph}${dp.tag}${dp.ok}${nb}${cau}${kindBadge(hk, k)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
   return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}">${skp ? 'ー' : PIN_CHAR[s]}${fo}${doneMark(st)}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
 }
 /* ---------- 一緒に回る人（グループ） ----------
@@ -4573,6 +4583,7 @@ const lockOn = () => !isAdmin() && D().settings.lockOthers !== 0;
 function openTerrIds() {
   const s = new Set(D().territories.filter(myTerr).map(t => t.id));
   D().territories.forEach(t => { if (!t.holder && isFree(t)) s.add(t.id); }); // 「自由に受け取ってよい」区域も、地図でえらべる
+  if (window.DS) DS.areas().forEach(t => s.add(t.id)); // だれでも回れる区域（daredemo.js）
   const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
   if (c) s.add(c.terrId);
   return s;
@@ -4869,7 +4880,7 @@ function renderHouses() {
   const dense = !fkeys && map.getZoom() < (UI.mode !== 'detail' ? 18 : 19) && (list.length > 800 || list.length * pinPx * pinPx > sz.x * sz.y * 0.45);
   for (const h of list) {
     const allowed = !okT || canTapHouse(h, okT, mine);
-    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) ? 0.4 : 1);
+    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1); // だれでも回れる区域の家は薄くしない
     // 混んでいても大きく出す家：おすすめの番号・「地図で見る」でえらんだ家・留守宅カードの家
     const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) ||
       (!!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl'));
@@ -4960,6 +4971,8 @@ const DOT = {
 function dotStyle(h, ff, locked) {
   const r = (h.type === 'apt' ? 8 : 6) * (UI.mode !== 'detail' ? (UI.size === 'xlarge' ? 1.25 : 1) * 1.4 : (PINS[uiEff().pin] || PINS.normal)[0]); // 簡単モードの小さな点は半径1.4倍
   if (locked) return { s: Object.assign({ radius: r }, DOT.lock), o: 0.6 };
+  const dp = !ff && window.DS ? DS.pinOf(h) : null; // だれでも回れる区域の家：前回からの日数の色（daredemo.js）
+  if (dp) return { s: { radius: r, fillColor: dp.bg, color: '#0B5544', weight: 1.5 }, o: 1 };
   const since = periodStart(h), ks = targets(h).map(u => K(h.id, u));
   if (!ks.length) return { s: Object.assign({ radius: r }, DOT.plain), o: 1 };
   const one = k => {
@@ -4985,10 +4998,10 @@ function fillTerrJump() {
   const all = D().territories.slice().sort(byNo);
   // 区域係はすべて。伝道者は自分の区域カード（一緒に回る区域も）と、自由に受け取ってよい区域
   const freeT = t => !t.holder && isFree(t);
-  const ts = isAdmin() ? all : all.filter(t => myTerr(t) || freeT(t));
+  const ts = isAdmin() ? all : all.filter(t => myTerr(t) || freeT(t) || (window.DS && DS.isLive(t))); // だれでも回れる区域も（daredemo.js）
   const head = ts.length ? '区域をえらぶ' : '受け取っている区域はありません';
   // 枝番の区域は、親の番号ごとにまとめる（例：区域5 の中に 5-1・5-2…）
-  const opt = t => `<option value="${esc(t.id)}">区域 ${esc(t.no)}${t.rest ? '（枝番の外）' : ''}${!isAdmin() && !myTerr(t) && freeT(t) ? '（自由に受け取れる）' : ''}</option>`;
+  const opt = t => `<option value="${esc(t.id)}">区域 ${esc(t.no)}${t.rest ? '（枝番の外）' : ''}${!isAdmin() && !myTerr(t) && freeT(t) ? '（自由に受け取れる）' : ''}${window.DS && DS.isOpen(t) ? '（だれでも回れる）' : ''}</option>`;
   let html = '', gp = null;
   ts.forEach(t => {
     const p = t.pno || null;
@@ -5042,6 +5055,7 @@ function needTerrConfirm(tid, keys) {
   if (!tid || isAdmin()) return false;
   const t = terrById(tid);
   if (!t || myTerr(t) || terrAck.has(tid)) return false;
+  if (window.DS && DS.keysOpen(keys)) return false; // だれでも回れる区域の家・部屋（daredemo.js）
   // 自分が受け取っている特別区域（オートロック・一度も会えていない家など）の家は、確認しない
   const mySp = D().territories.filter(x => isSpecial(x) && myTerr(x));
   if (keys && keys.length && mySp.length && keys.some(k => {
@@ -7031,7 +7045,9 @@ function seqShowRoom(S) {
 function openAptSeq(hid, startUnit) {
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
-  const since = unitDoneSince(h0), inRound = since !== todayIso();
+  // だれでも回れる区域の建物：色＝前回からの日数・おすすめの部屋・前回の行（daredemo.js）。緑のチェックは今日
+  const dsNow = () => (window.DS ? DS.seq(houseById(hid) || h0) : null), ds0 = dsNow();
+  const since = ds0 ? todayIso() : unitDoneSince(h0), inRound = since !== todayIso();
   const isRef = u => !!dncAt(K(hid, u));
   const doneToday = u => !isRef(u) && visitedSince(K(hid, u), since); // 緑のチェックが付く部屋
   // 今日わたされた範囲が、この建物の一部の部屋だけのとき：自分の部屋だけを順に回る（ほかの部屋は薄く。押せば入力はできる）
@@ -7041,7 +7057,8 @@ function openAptSeq(hid, startUnit) {
     return us.length && us.length < h0.units.length ? new Set(us) : null;
   })();
   const isMine = u => !mine || mine.has(u);
-  let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
+  const dsFirst = ds0 && !startUnit ? ds0.firstIdx(h0.units, u => isMine(u) && !doneToday(u) && !isRef(u)) : -1;
+  let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : dsFirst >= 0 ? dsFirst : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
   if (idx < 0) idx = h0.units.length; // すべて入力済み
   const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length };
   const go = i => {
@@ -7052,7 +7069,8 @@ function openAptSeq(hid, startUnit) {
   };
   // 次に入力する部屋：まだ緑のチェックがなく、拒否でもない部屋
   const nextIdx = from => {
-    const us = (houseById(hid) || h0).units;
+    const us = (houseById(hid) || h0).units, d = dsNow();
+    if (d) return d.nextIdx(us, from, u => isMine(u) && !doneToday(u) && !isRef(u)); // おすすめの部屋を先に（daredemo.js）
     for (let i = from; i < us.length; i++) if (isMine(us[i]) && !doneToday(us[i]) && !isRef(us[i])) return i;
     return us.length;
   };
@@ -7062,9 +7080,11 @@ function openAptSeq(hid, startUnit) {
     const h = houseById(hid); if (!h) { closeSheet(); return; }
     const n = h.units.length, cnt = h.units.filter(doneToday).length, need = h.units.filter(u => !isRef(u)).length;
     const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u)).length : 0;
-    let b = headHtml(t, esc(h.label || '集合住宅'), mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
+    const ds = dsNow();
+    let b = headHtml(t, esc(h.label || '集合住宅'), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
-    const chip = u => {
+    const chip = u => (ds ? ds.chip(u, h.units.indexOf(u), h.units.indexOf(u) === idx && !st.finished, doneToday(u), chip0(u)) : chip0(u));
+    const chip0 = u => {
       // 色と字は、見出しと同じ「今の巡回（受け取ってから）」の結果で出す。前の巡回の結果は出さない（総点検 L5・2026.13.105）
       const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !inRound || visitedSince(K(hid, u), since) ? s0 : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u), g = UST_GLYPH[s];
       return `<button class="uchip st-${s}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}</button>`;
@@ -7074,8 +7094,11 @@ function openAptSeq(hid, startUnit) {
     b += groups.length > 1
       ? `<div class="ustrips">${groups.map(([g, us]) => `<p class="ugrp">${esc(g || 'そのほか')}</p><div class="unitstrip">${us.map(chip).join('')}</div>`).join('')}</div>`
       : `<div class="unitstrip">${h.units.map(chip).join('')}</div>`;
+    if (ds) b += ds.barHtml(); // 色の見本・おすすめの部屋の数（daredemo.js）
     b += banNotice(h) + bldMemoHtml(h);
+    if (ds) DS.seqOn(true); // 特別区域のお知らせは出さない（前回の行を下に出す）
     if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx]); // 注意（！）
+    if (ds) DS.seqOn(false);
     if (window.gaibuNotice) b += window.gaibuNotice(h); // 外の一覧の建物（区域係だけ・gaibu.js）
     if (st.finished) {
       b += `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
@@ -7086,7 +7109,7 @@ function openAptSeq(hid, startUnit) {
       const other = !!f && f.by !== me().id;
       const uk2 = dispUnitKind(h, u);
       b += `<p class="seqroom"><b>${esc(uName(h, u))}</b>${/\d$/.test(uName(h, u)) ? '号室' : ''}${uk2 !== 'home' ? ` <span class="kindtag">${kindBadge(uk2, K(hid, u))}${kindName(uk2)}</span>` : ''} <span class="muted">（${idx + 1} / ${n}）</span></p>`;
-      b += `<p class="muted">${last ? `前回：${fmtDate(last.at)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる部屋'}</p>`;
+      b += (ds && ds.lastLine(u)) || `<p class="muted">${last ? `前回：${fmtDate(last.at)}　${RESULT_LABEL[last.result]}` : 'はじめて訪ねる部屋'}</p>`;
       if (window.fixLineHtml) b += window.fixLineHtml(k); // 今日つけた記録を直す（naoshi.js。不具合C：2026-11-04まで、この画面には出ていなかった）
       b += recentOtherHtml(k);
       if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '次の部屋へ進んでください。');
@@ -7103,6 +7126,7 @@ function openAptSeq(hid, startUnit) {
     setSheet(b);
 
     const S = $('#sheet'), k = st.finished ? null : K(hid, h.units[idx]);
+    if (ds) ds.bind(S, () => paint());
     seqShowRoom(S); // 部屋の一覧が長いときも、今の部屋の「会えた・留守」が見えるところまで動かす（点検④U2）
     if (!st.finished && window.bindFixLine) window.bindFixLine(S, () => openAptSeq(hid, h.units[idx])); // 不具合C：直したあとも同じ部屋にもどる
     $$('[data-jump]', S).forEach(x => x.onclick = () => go(Number(x.dataset.jump)));
@@ -8745,7 +8769,7 @@ function renderCards() {
     helping.map(t => cardHtml(t, false, true)).join('') + helpC.map(c => awayCardHtml(c, 'help')).join('') : '';
   renderRequestArea();
   renderMyAwayCards();
-  $('#allCards').innerHTML = $('#allDetails').open ? ts.filter(t => !myTerr(t)).map(t => cardHtml(t, false)).join('') : '';
+  $('#allCards').innerHTML = $('#allDetails').open ? ts.filter(t => !myTerr(t) && !(window.DS && DS.isOpen(t))).map(t => cardHtml(t, false)).join('') : '';
 
   setCardTab('mine');
 }
@@ -8887,12 +8911,14 @@ function lastDoneTxt(t) {
 }
 function isFree(t) {
   if (!t || isLent(t)) return false;
+  if (window.DS && DS.isOpen(t)) return false; // だれでも回れる区域は、受け取らない（daredemo.js）
   const m = lendMode(t);
   if (m === 'stop') return false;
   if (m === 'open') return true;
   return autoFreeOf(t);
 }
 const lendTag = t => {
+  if (window.DS && DS.isOpen(t)) return lendMode(t) === 'stop' ? '<span class="lendtag stop">止めている</span>' : '<span class="lendtag open">だれでも回れる</span>'; // daredemo.js
   if (t && t.holder) return '<span class="lendtag lent">貸出中</span>';
   if (paperLent(t)) return '<span class="lendtag lent">貸出中（紙の記録）</span>';
   const m = lendMode(t);
@@ -8906,7 +8932,7 @@ const heldOf = g => D().territories.filter(t => t.holder === me().id && !!t.grou
 const hasRoom = g => heldOf(g) + pendingOf(g).length < holdMax(g);
 const canTakeFree = g => hasRoom(g) && (g || heldOf(false) < D().settings.selfTakeMax);
 const myPending = () => myPendings()[0];
-const freeTerrs = () => D().territories.filter(t => !isLent(t) && lendMode(t) !== 'stop' && !t.dummy); // 貸出中止・紙の記録で貸出中の区域は、申し込みの一覧に出さない
+const freeTerrs = () => D().territories.filter(t => !isLent(t) && lendMode(t) !== 'stop' && !t.dummy && !(window.DS && DS.isOpen(t))); // 貸出中止・紙の記録で貸出中の区域は、申し込みの一覧に出さない
 const heldCount = uid => D().territories.filter(t => t.holder === uid).length;
 const agoLabel = iso => { const d = daysSince(iso); return d === 0 ? '今日' : `${d}日前`; };
 const byLongest = (a, b) => ((a.last || '') < (b.last || '') ? -1 : 1); // 長く回っていない順（記録なしが先）
@@ -15107,7 +15133,7 @@ function s13GroupOf(name) {
 const s13Kin = t => (t.pno ? D().territories.filter(x => !x.dummy && !isSpecial(x) && x.pno === t.pno).sort(byNo) : [t]);
 function s13Rows(y) {
   const S = `${y - 1}-09-01`, E = `${y}-09-01`, today = ymd(new Date()), paper = D().s13 || [];
-  return D().territories.filter(t => !t.dummy).slice().sort(byNo).map(t => {
+  return D().territories.filter(t => !t.dummy && !(window.DS && DS.isOpen(t))).slice().sort(byNo).map(t => { // だれでも回れる区域は S-13 に出さない（daredemo.js）
     const list = [];
     D().returns.filter(r => r.terrId === t.id && r.lentAt).forEach(r =>
       list.push({ name: s13Who(r.by, r.g, r.ga), a: dstr(r.lentAt), c: r.completed ? dstr(r.at) : '', ret: dstr(r.at), lw: r.lowAuto ? 1 : 0, src: 'app', rid: r.id,
