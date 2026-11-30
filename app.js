@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.268';
+var APP_JS_VER = '2026.13.269';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.269', items: [
+    ['特', '区域係：特別区域を作るとき・あとからでも、「回る範囲」をふつうの区域でえらべるようにしました（区域番号を「1-20, 31」のように入れる・地図で区域を押す）。範囲を変えると、外に出た建物は確かめてから外し、新しく入った建物は自動で入れます']
+  ] },
   { v: '2026.13.268', items: [
     ['地', '2026.13.266・267 の「区域をえらぶ」の画面と、係の画面の一覧の枝番をたたむのは取り消して、前の形にもどしました']
   ] },
@@ -8694,6 +8697,7 @@ function openSpecialSheet(tid, keep) {
     if (!spPickOk(st)) { toast('集める種別を1つ以上えらんでください'); return; }
     const special = Object.assign(spPickData(st), { excl: st.unmet ? false : st.excl });
     if (t && spOf(t).by) special.by = spOf(t).by;
+    if (t && Array.isArray(spOf(t).rng) && spOf(t).rng.length) special.rng = spOf(t).rng.slice(); // 回る範囲はそのまま（tokubetsu.js）
     const label = specialKindsText({ special });
     if (t) { closeSheet(); commit(`特別区域 ${t.no} の条件を変えました`, () => { t.special = special; }); return; }
     const no = normNo(st.no || nextNo), name = (String(st.name || '').trim() || label).slice(0, 30);

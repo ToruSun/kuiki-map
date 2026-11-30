@@ -70,8 +70,155 @@
   /* 条件に合う家（区域の外の家はのぞく） */
   function matchHouses(sp) {
     const t = fakeT(sp);
-    return D().houses.filter(h => h.terrId && targets(h).some(u => spMatch(h, u, t)));
+    return D().houses.filter(h => h.terrId && rangeOk(sp, h) && targets(h).some(u => spMatch(h, u, t)));
   }
+
+  /* ---------- 回る範囲（ふつうの区域でえらぶ） ----------
+     special.rng … ふつうの区域の id の一覧。条件に合う家のうち、この区域に入っている家だけを集める（無ければ会衆の全体）。
+     家は名指し（special.ids）で決めるので、範囲は「集めるとき」だけに使う（サーバーは変えない） */
+  const rngOf = sp => (sp && Array.isArray(sp.rng) && sp.rng.length ? sp.rng.map(String) : null);
+  function rangeOk(sp, h) { const r = rngOf(sp); return !r || r.includes(String(h.terrId)); }
+  window.spRangeOk = rangeOk;
+  const normTerrs = () => D().territories.filter(t => !isSpecial(t) && !t.dummy);
+  const intNo = no => (/^\d+$/.test(String(no)) ? Number(no) : null);
+  const parentNo = t => String(t.pno || String(t.no).split('-')[0]);
+  /* 「1-20, 31, 5」→ 区域の id。ある区域番号そのもの（5-1 など）が先。数字の a-b は親の番号の範囲。数字だけなら枝番もふくむ */
+  function parseRange(text) {
+    const ts = normTerrs(), ids = new Set(), bad = [];
+    String(text || '').replace(/[，、]/g, ',').split(/[,\s]+/).map(x => normNo(x)).filter(Boolean).forEach(tok => {
+      const exact = ts.filter(t => normNo(t.no) === tok);
+      const kids = ts.filter(t => parentNo(t) === tok && normNo(t.no) !== tok);
+      if (exact.length || kids.length) { exact.concat(kids).forEach(t => ids.add(t.id)); return; }
+      const m = tok.match(/^(\d+)-(\d+)$/);
+      if (m) {
+        const a = Math.min(Number(m[1]), Number(m[2])), b = Math.max(Number(m[1]), Number(m[2]));
+        const hit = ts.filter(t => { const n = intNo(parentNo(t)); return n !== null && n >= a && n <= b; });
+        if (hit.length) { hit.forEach(t => ids.add(t.id)); return; }
+      }
+      bad.push(tok);
+    });
+    return { ids: [...ids], bad };
+  }
+  /* 区域の id の一覧 → 「1-20, 31, 5-1」 */
+  function rangeText(rng) {
+    if (!rng || !rng.length) return '会衆の全体';
+    const ts = rng.map(id => terrById(id)).filter(Boolean).sort(byNo);
+    const ints = [], other = [];
+    ts.forEach(t => { const n = intNo(t.no); if (n !== null) ints.push(n); else other.push(String(t.no)); });
+    const runs = [];
+    ints.forEach(n => { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); });
+    const parts = runs.map(([a, b]) => (a === b ? String(a) : b === a + 1 ? `${a}, ${b}` : `${a}-${b}`)).concat(other);
+    return parts.join(', ') + `（${ts.length}区域）`;
+  }
+  window.spRangeText = sp => rangeText(rngOf(sp));
+  /* 回る範囲をえらぶ画面。done(rng)：rng は区域の id の一覧（空＝全体） */
+  let RG = null;
+  function openRange(cur, title, done, back) {
+    if (!RG || RG.done !== done) RG = { sel: new Set((cur || []).map(String)), done, back, title, text: null };
+    const ts = [...RG.sel].map(id => terrById(id)).filter(Boolean);
+    const txt = RG.text !== null ? RG.text : rangeText([...RG.sel]).replace(/（\d+区域）$/, '').replace('会衆の全体', '');
+    setSheet(headHtml(null, '回る範囲', esc(title || '')) + `
+      <p class="hint">条件に合う家のうち、えらんだ区域に入っている家だけを集めます。えらばないときは、会衆の全体です。</p>
+      <label class="field">区域番号 <input type="text" id="rgText" value="${esc(txt)}" placeholder="例：1-20, 31, 35" autocomplete="off" inputmode="text"><small class="hint">「1-20」は1〜20番。「5」と入れると、5-1・5-2 などの枝番も入ります。</small></label>
+      <button class="btn block" id="rgApply">この番号にする</button>
+      <button class="btn block primary" id="rgMap">地図で区域を押してえらぶ</button>
+      <div class="tk-count"><b>${ts.length ? `えらんだ区域：${ts.length}` : '会衆の全体'}</b>${ts.length ? `<br><span class="muted">${esc(rangeText([...RG.sel]))}</span>` : ''}</div>
+      <button class="btn primary block" id="rgOk">この範囲にする</button>
+      ${ts.length ? '<button class="btn block" id="rgAll">全体にもどす（範囲を決めない）</button>' : ''}
+      <button class="btn block" id="rgBack">やめる</button>`);
+    const S = $('#sheet');
+    const again = () => { sheetKeep = true; openRange(null, RG.title, RG.done, RG.back); };
+    const apply = () => {
+      const v = $('#rgText', S).value; RG.text = v;
+      const r = parseRange(v);
+      if (r.bad.length) { toast(`見つからない区域番号があります：${r.bad.slice(0, 5).join('、')}`); return false; }
+      RG.sel = new Set(r.ids); RG.text = null; return true;
+    };
+    $('#rgApply', S).onclick = () => { if (apply()) again(); };
+    $('#rgMap', S).onclick = () => { const v = $('#rgText', S).value.trim(); if (v && !apply()) return; startRangeMap(); };
+    $('#rgOk', S).onclick = () => {
+      const v = $('#rgText', S).value.trim(), cur0 = rangeText([...RG.sel]).replace(/（\d+区域）$/, '').replace('会衆の全体', '');
+      if (v !== cur0 && !apply()) return;
+      const o = RG; RG = null; o.done([...o.sel]);
+    };
+    if ($('#rgAll', S)) $('#rgAll', S).onclick = () => { RG.sel = new Set(); RG.text = ''; again(); };
+    $('#rgBack', S).onclick = () => { const b = RG.back; RG = null; if (b) b(); else closeSheet(); };
+  }
+  let rgLay = null;
+  function startRangeMap() {
+    if (!RG) return;
+    closeSheet();
+    if (!$('#rgBar')) {
+      const bar = document.createElement('div');
+      bar.className = 'modebar senbar tokbar'; bar.id = 'rgBar'; bar.hidden = true;
+      bar.innerHTML = '<div class="barhead"><p><b>回る範囲：区域を押してえらぶ</b></p><button class="foldbtn" id="rgEnd">やめる</button></div><div id="rgBody"></div>';
+      const d = $('#drawBar'); d.parentNode.insertBefore(bar, d.nextSibling);
+      $('#rgEnd').onclick = () => endRangeMap(false);
+      bar.addEventListener('click', e => { if (e.target.closest('[data-rg="ok"]')) endRangeMap(true); else if (e.target.closest('[data-rg="clear"]')) { RG.sel.clear(); paintRangeMap(); } });
+    }
+    try { firstMapShow = false; zoomHintShown = true; } catch (e) { /* 何もしない */ }
+    showView('map');
+    if (!rgLay) rgLay = L.layerGroup().addTo(map);
+    setMode('tok');
+    RG.onMap = true;
+    $('#rgBar').hidden = false;
+    paintRangeMap();
+    const pts = normTerrs().filter(t => okPoly(t.polygon)).flatMap(t => t.polygon);
+    setTimeout(() => { map.invalidateSize(); if (pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [16, ($('#rgBar').offsetHeight || 0) + 20], paddingBottomRight: [16, 30] }); }, 80);
+  }
+  function paintRangeMap() {
+    if (!RG || !rgLay) return;
+    $('#rgBody').innerHTML = `<div class="tkrow"><span class="tkstat">えらんだ区域 ${RG.sel.size}</span></div>
+      <p class="senhint">区域を押すと、入れる（色つき）・外す が切りかわります。</p>
+      <div class="tkrow"><button type="button" class="btn small primary" data-rg="ok">これでよい</button><button type="button" class="btn small" data-rg="clear">全部外す</button></div>`;
+    rgLay.clearLayers();
+    normTerrs().filter(t => okPoly(t.polygon)).forEach(t => {
+      const on = RG.sel.has(t.id), col = on ? '#6A1B9A' : '#7C8A85';
+      L.polygon(t.polygon, { color: col, weight: on ? 3 : 1.5, fillColor: col, fillOpacity: on ? 0.35 : 0.05, bubblingMouseEvents: false })
+        .on('click', () => { if (on) RG.sel.delete(t.id); else RG.sel.add(t.id); paintRangeMap(); }).addTo(rgLay);
+    });
+  }
+  function endRangeMap(keep) {
+    if (rgLay) rgLay.clearLayers();
+    if ($('#rgBar')) $('#rgBar').hidden = true;
+    if (RG) RG.onMap = false;
+    if (mode === 'tok') setMode('normal');
+    showView('admin');
+    if (RG) { RG.text = null; const o = RG; if (!keep) { RG = null; if (o.back) setTimeout(o.back, 60); return; } setTimeout(() => openRange(null, o.title, o.done, o.back), 60); }
+  }
+  /* 範囲を変えたとき：範囲の外に出る建物を外し（確かめてから）、範囲に入った条件に合う建物を入れる。cards は同じ組のカード */
+  async function applyRange(cards, rng, after) {
+    const sp0 = Object.assign({}, spOf(cards[0]), { rng: rng.length ? rng : undefined, ids: undefined });
+    const inR = h => !rng.length || rng.includes(String(h.terrId));
+    const own = new Set(cards.map(t => t.id));
+    const others = D().territories.filter(t => isSpecial(t) && lendMode(t) !== 'stop' && !own.has(t.id));
+    const cur = new Set(cards.flatMap(t => housesOf(t.id).map(h => h.id)));
+    const lentIds = new Set(cards.filter(t => t.holder).flatMap(t => housesOf(t.id).map(h => h.id)));
+    const out = [...cur].map(id => HID.get(id)).filter(h => h && !inR(h) && !lentIds.has(h.id));
+    const add = matchHouses(sp0).filter(h => !cur.has(h.id) && !others.some(t => inSpecial(h, t)));
+    if (out.length && !await ask(`範囲の外になる建物が ${out.length}件あります。この特別区域から外します（家と訪問の記録は消えません。ふつうの区域カードで回る家にもどります）。よろしいですか？${lentIds.size ? '\n貸出中のカードの建物は、返されるまでそのままです。' : ''}`, { ok: '外す' })) { if (after) after(); return; }
+    const outIds = new Set(out.map(h => h.id));
+    commit(`回る範囲を「${rangeText(rng)}」にしました${out.length ? `（外した建物 ${out.length}件）` : ''}${add.length ? `（入れた建物 ${add.length}件）` : ''}`, () => {
+      const xs = cards.map(t => terrById(t.id)).filter(Boolean);
+      xs.forEach(x => {
+        const sp = Object.assign({}, x.special);
+        if (rng.length) sp.rng = rng.slice(); else delete sp.rng;
+        if (!Array.isArray(sp.ids) || !sp.ids.length) sp.ids = housesOf(x.id).map(h => h.id); // 線で集めていたカードも、家の名指しにする
+        if (!x.holder) sp.ids = sp.ids.filter(id => !outIds.has(String(id)));
+        x.special = sp;
+      });
+      // 入れる建物：いちばん近い（貸出中でない）カードへ
+      const free = xs.filter(x => !x.holder);
+      add.forEach(h => {
+        let best = null, bd = Infinity;
+        free.forEach(x => { const hs = (x.special.ids || []).map(id => HID.get(id)).filter(Boolean); const c = hs.length ? [hs.reduce((a, q) => a + q.lat, 0) / hs.length, hs.reduce((a, q) => a + q.lng, 0) / hs.length] : center(x.polygon); const d = distM(c, [h.lat, h.lng]); if (d < bd) { bd = d; best = x; } });
+        if (best) best.special.ids = best.special.ids.concat(h.id);
+      });
+      xs.forEach(x => { if (x.special.ids && x.special.ids.length) x.polygon = hullOf(x.special.ids); });
+    });
+    if (after) after();
+  }
+  window.spRange = { open: openRange, apply: applyRange, text: rangeText, of: rngOf };
   /* 緯度経度をメートルの平面に（この範囲では十分な近似） */
   function proj(hs, wf) {
     if (!hs.length) return [];
@@ -204,11 +351,11 @@
   /* ほかの特別区域にも入っている家（例：集合住宅をえらぶと、オートロックの特別区域の建物も入る）。同じ家を2つのカードで訪ねないように */
   const otherSp = () => D().territories.filter(t => isSpecial(t) && lendMode(t) !== 'stop'); // 止めている（貸出中止の）特別区域の家は、重なりに数えない
   const overlapOf = hs => { const os = otherSp(); return os.length ? hs.filter(h => os.some(t => inSpecial(h, t))) : []; };
-  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false };
-  const spFromF = () => { const sp = spPickData(F); sp.by = F.by || defBy(sp); return sp; };
+  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] };
+  const spFromF = () => { const sp = spPickData(F); sp.by = F.by || defBy(sp); if (F.rng && F.rng.length) sp.rng = F.rng.slice(); return sp; };
   function openCreate(reset) {
     if (!isAdmin()) return;
-    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false });
+    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] });
     const OPEN = !!window.DS && F.open; // だれでも回れる区域（daredemo.js）：カードに分けない・受け取らない
     const sp = spFromF();
     const ok = spPickOk(F);
@@ -225,6 +372,8 @@
       ${window.DS ? `<label class="check"><input type="checkbox" id="spOpen"${OPEN ? ' checked' : ''}>だれでも回れる区域にする（受け取らない・カードに分けない）</label>
       <p class="hint">オートロックやえらんだ集合住宅を、いろいろな人が、いろいろな時間に少しずつ回れるようにします。前に訪ねてからどれくらいたったかが、色で分かります。S-13 には出ません。</p>` : ''}
       ${spPickHtml(F)}
+      <p class="q">回る範囲</p>
+      <div class="tkrow spx"><span>${esc(rangeText(F.rng))}</span><button type="button" class="btn small" id="spRng">変える</button></div>
       ${dup.length ? `<div class="notice warn">ほかの特別区域にも入っている家が ${dup.length}件あります。<label class="check"><input type="checkbox" id="spNoDup"${F.noDup ? ' checked' : ''}>その家は入れない（同じ家を2つのカードで訪ねないように）</label></div>` : ''}
       <div class="tk-count">${ok ? `<b>${nU !== hs.length ? `合う家：${hs.length}件（部屋をふくめ ${nU}）` : `合う家：${hs.length}件`}</b>` : '種別をえらぶと、合う家の数が出ます'}</div>
       ${ok && hs.length && !OPEN ? `${hasApt ? bySeg(room, 'data-tkby') + `<p class="hint">${room ? '部屋の数で分けると、部屋の多い建物は1枚に1棟だけになることがあります。' : '建物の数で分けると、1回に訪ねる建物の数をおさえられます（オートロックなど、住民への配慮が必要なとき）。'}</p>` : ''}
@@ -257,6 +406,7 @@
       if (D().territories.some(x => x.no === F.prefix || String(x.no).startsWith(F.prefix + '-'))) { toast(`「${F.prefix}」ではじまる区域が、もうあります`); return false; }
       return true;
     };
+    $('#spRng', S).onclick = () => { keep(); openRange(F.rng, '特別区域をつくる', r => { F.rng = r; openCreate(); }, () => openCreate()); };
     if ($('#spOpen', S)) $('#spOpen', S).onchange = e => { keep(); F.open = e.target.checked; sheetKeep = true; openCreate(); };
     if ($('#spOpenGo', S)) $('#spOpenGo', S).onclick = () => {
       if (!check()) return;
@@ -280,7 +430,7 @@
       const all = pts.length ? pts : D().houses.map(h => [h.lat, h.lng]);
       closeSheet();
       // ほかの特別区域の家をのぞくときは、家を名指しした1枚のカードにする（線では分けられないため）
-      const ids = pickIds(sp2), hasDup = ids.length !== matchHouses(sp2).length;
+      const ids = pickIds(sp2), hasDup = ids.length !== matchHouses(sp2).length || !!rngOf(sp2); // 範囲を決めたときも、家を名指しする
       commit(`特別区域 ${no}（${name}）をつくりました`, () => {
         if (hasDup) D().territories.push({ id: 't' + uid(), no, name, polygon: hullOf(ids), special: Object.assign({}, sp2, { ids }), holder: null, lentAt: null, lend: 'auto' });
         else D().territories.push({ id: 't' + uid(), no, name, polygon: xlHull(all, 120), special: sp2, holder: null, lentAt: null, lend: 'auto' });
@@ -311,6 +461,8 @@
       ${sp.unmet ? '<p class="hint">「一度も会えていない家」の特別区域は、ふつうの区域カードから外しません。</p>' : `<div class="seg" role="group" aria-label="ふつうの区域カードから外すか">
         <button type="button" data-tgx="1" aria-pressed="${excl}">外す（2回訪ねない）</button><button type="button" data-tgx="0" aria-pressed="${!excl}">外さない</button></div>
         <p class="hint">「外す」にすると、この家は、ふつうの区域カードの地図に「特」の印で薄く出て、訪ねる家に数えません。貸出中止にしたカードの家は、ふつうの区域カードにもどります。</p>`}
+      <p class="q">回る範囲</p>
+      <div class="tkrow spx"><span>${esc(rangeText(rngOf(sp)))}</span><button type="button" class="btn small" id="tgRng">変える</button></div>
       <p class="q">カード</p>
       ${cards.map(t => { const n = housesOf(t.id).length, u = housesOf(t.id).reduce((a, h) => a + specialTargets(h, t).length, 0); return `<div class="tlrow"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span><div>
         <p><b>${n}件</b>${u !== n ? `（部屋 ${u}）` : ''}${typeof evTag === 'function' ? evTag(t) : ''}</p><p class="muted">${t.holder ? `貸出中：${esc(uname(t.holder))}さん` : lendMode(t) === 'stop' ? '貸出中止' : '空いています'}</p></div>
@@ -328,6 +480,7 @@
     $$('[data-tgx]', S).forEach(b => b.onclick = () => setExcl(cards, b.dataset.tgx === '1', back));
     $$('[data-tgmap]', S).forEach(b => b.onclick = () => { closeSheet(); openTerr(b.dataset.tgmap); });
     $$('[data-tgkarte]', S).forEach(b => b.onclick = () => window.KM.openKarte(b.dataset.tgkarte, back));
+    $('#tgRng', S).onclick = () => openRange(rngOf(sp), `特別区域 ${g ? prefixOf(cards) : t0.no}`, r => applyRange(cards, r, back), back);
     if ($('#tgOrphan')) $('#tgOrphan').onclick = () => addOrphans(cards, orphan, back);
     if ($('#tgCond')) $('#tgCond').onclick = () => _openSpecialSheet(tid);
     $('#tgSplit').onclick = () => {
@@ -530,7 +683,10 @@
     // できたカードの組の画面を見せる（「外す／外さない」と、カードごとの件数を確かめられる）
     setTimeout(() => { const c = D().territories.find(t => spOf(t).grp === grp); if (c) openGroup(c.id); }, 60);
   }
-  function onMode(m) { if (m !== 'tok' && P) { if (lay) lay.clearLayers(); if ($('#tokBar')) $('#tokBar').hidden = true; P = null; } }
+  function onMode(m) {
+    if (m !== 'tok' && P) { if (lay) lay.clearLayers(); if ($('#tokBar')) $('#tokBar').hidden = true; P = null; }
+    if (m !== 'tok' && RG && RG.onMap) { if (rgLay) rgLay.clearLayers(); if ($('#rgBar')) $('#rgBar').hidden = true; RG = null; }
+  }
 
   /* ---------- 係の画面「区域」の一覧：特別区域の組の見出し（外す／外さないの切りかえ） ---------- */
   function paintGroupHeads() {
