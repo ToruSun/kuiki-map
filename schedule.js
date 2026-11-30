@@ -2096,8 +2096,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     const unscr = pt => map.containerPointToLatLng(map._kmRad ? c0.add(rotPt(pt.subtract(c0), -map._kmRad)) : pt);
     for (const it of items) {
       const tl = it.text.length + (!on && sel && it.t.id === sel && canEditNo() ? 2 : 0); // ⓘ の分も
-      const dsb = !on && window.DS ? window.DS.terrBadge(it.t) : null; // だれでも回れる建物の色と、久しぶりの部屋の合計（daredemo.js）
-      const w = (cp ? 10 + 9 * tl : 18 + 11 * tl) + (dsb ? dsb.w + 4 : 0), h = cp ? 24 : 36;
+      const w = cp ? 10 + 9 * tl : 18 + 11 * tl, h = cp ? 24 : 36;
       const rectAt = pt => [pt.x - w / 2 - 2, pt.y - h / 2 - 2, pt.x + w / 2 + 2, pt.y + h / 2 + 2];
       let r = rectAt(it.p);
       if (obs.length && hitR(r, obs)) {
@@ -2124,7 +2123,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       const faint = !on && sel && it.t.id !== sel;
       const kind = on ? '' : it.gray ? ' gray' : it.t.group ? ' grp' : '';
       const ed = !on && sel && it.t.id === sel && canEditNo(); // 区域係がえらんでいる区域：札を押すとカルテ
-      const m = L.marker(it.ll, { icon: L.divIcon({ className: `terr-label duelab${cp ? ' cp' : ''}${on ? '' : ed ? ' off ed' : ' ro off'}${faint ? ' faint' : ''}${kind}`, html: `<span>${esc(it.text)}${dsb ? dsb.html : ''}${ed ? '<b aria-label="カルテを開く">ⓘ</b>' : ''}</span>`, iconSize: [0, 0] }),
+      const m = L.marker(it.ll, { icon: L.divIcon({ className: `terr-label duelab${cp ? ' cp' : ''}${on ? '' : ed ? ' off ed' : ' ro off'}${faint ? ' faint' : ''}${kind}`, html: `<span>${esc(it.text)}${ed ? '<b aria-label="カルテを開く">ⓘ</b>' : ''}</span>`, iconSize: [0, 0] }),
         interactive: on || ed, bubblingMouseEvents: false, keyboard: false, pane: 'labelPane' });
       if (on) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; openKarte(it.t.id); }); // 家の場所を直しているときは、その場所に動かす
       else if (ed) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; if (canEditNo() && terrById(it.t.id)) openKarte(it.t.id); });
