@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.266"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.267"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -133,21 +133,24 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 .tjbtn[hidden]{display:none}
 .tpq{width:100%;min-height:52px;font-size:20px;padding:0 14px;border:2px solid var(--ink);border-radius:12px;margin:2px 0 10px;box-sizing:border-box}
 .tpextra{margin-bottom:8px}
-.tph{font-size:16px;margin:14px 0 6px;color:var(--ink2)}
-.tpsec{margin:10px 0 4px;font-size:14px;font-weight:700;color:var(--ink2)}
-.tpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
-.tptile,.tpchip{min-height:56px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;cursor:pointer;padding:4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;overflow:hidden}
-.tptile b,.tpchip b{font-size:20px}
-.tptile small,.tpchip small{font-size:12px;color:var(--ink2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tptile.par{border-color:var(--ink2);background:#F4F7F6}
-.tptile.par small{font-weight:700}
-.tptile.on,.tpchip.on{border-color:var(--brand-ink);box-shadow:inset 0 0 0 2px var(--brand-ink)}
-.tpchips{display:flex;flex-wrap:wrap;gap:6px}
-.tpchip{min-width:76px;max-width:100%}
-.tpchip.sp{border-color:#0E7C66}
-.tpchip i{font-style:normal;font-size:11px;font-weight:700;color:#0B5544;background:#E3F2EC;border-radius:6px;padding:1px 5px;margin-top:2px;white-space:nowrap}
-.tpback{margin:2px 0 4px}
-.tpwrap{min-height:55vh;min-height:55dvh}
+.tpcols{display:grid;grid-template-columns:76px 1fr;gap:6px;height:min(58vh,520px);height:min(58dvh,520px)}
+.tpcols.three{grid-template-columns:76px minmax(0,1fr) minmax(0,1.35fr)}
+.tpcol{overflow-y:auto;overscroll-behavior:contain;border:2px solid var(--line);border-radius:12px;background:#F7F9F8;padding:4px;display:flex;flex-direction:column;gap:4px}
+.tpcol.c0{background:#EEF3F8}
+.tpres{display:flex;flex-direction:column;gap:4px}
+.tpr{flex:none;min-height:52px;width:100%;border:2px solid transparent;border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer;padding:4px 8px;display:flex;align-items:center;gap:8px;text-align:left;line-height:1.2}
+.tpr b{font-size:19px;white-space:nowrap}
+.tpr>span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.tpr small{font-size:12px;color:var(--ink2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpr i{font-style:normal;font-size:11px;font-weight:700;color:#0B5544;background:#E3F2EC;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.tpr em{font-style:normal;font-size:22px;color:var(--ink2);margin-left:auto}
+.tpcol.c0 .tpr{padding:4px 6px;gap:4px}
+.tpcol.c0 .tpr{justify-content:center;padding:4px 2px}
+.tpcol.c0 .tpr b{font-size:14px;white-space:nowrap}
+.tpr.nx{background:#fff}
+.tpr.on{border-color:var(--brand-ink);background:#E6EEF6}
+.tpr.on em{color:var(--brand-ink)}
+.tphint{margin:10px 6px;font-size:14px;color:var(--ink2)}
 .zoomhint{position:absolute;top:130px;left:50%;transform:translateX(-50%);z-index:500;background:var(--brand);color:var(--on-brand);border:0;border-radius:99px;padding:6px 16px;font-size:16px;font-weight:700;min-height:48px;max-width:calc(100% - 20px);display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px #0005}
 .zoomhint span{font-size:22px;line-height:1}
 .helpbtn{position:absolute;right:10px;bottom:104px;z-index:520;width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:#fff;color:var(--ink);font-size:26px;font-weight:700;line-height:1;box-shadow:0 2px 6px #0003}
@@ -164,6 +167,13 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 .terr-label.faint span{opacity:.45}
 .pgrp{display:flex;align-items:center;gap:10px;margin:14px 0 -4px;padding:6px 10px;border-left:6px solid #1E3A5F;background:#EEF3F8;border-radius:8px}
 .pgrp b{font-size:18px}
+button.pgrp{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;border-top:0;border-right:0;border-bottom:0;min-height:56px}
+.pgrp em{font-style:normal;margin-left:auto;font-size:20px;color:var(--ink2);transition:transform .15s}
+.pgrp[aria-expanded="true"] em{transform:rotate(90deg)}
+.tlist:not(.findon)>.trow1.pgfold{display:none!important}
+.tlist.findon>.pgrp em{visibility:hidden}
+.pgall{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 8px}
+.pgall .muted{font-size:14px;margin-right:auto}
 .trow .stamp.kid{background:#fff}
 .terr-label span{display:inline-block;transform:translate(-50%,-50%);background:#ffffffee;border:3px solid var(--terr);color:var(--terr);font-weight:700;font-size:18px;border-radius:10px;padding:0 10px;white-space:nowrap;font-family:"BIZ UDPGothic",sans-serif}
 
