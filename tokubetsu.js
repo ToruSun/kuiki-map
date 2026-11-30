@@ -99,16 +99,35 @@
     });
     return { ids: [...ids], bad };
   }
-  /* 区域の id の一覧 → 「1-20, 31, 5-1」 */
+  /* 区域の id の一覧 → 「1-20, 31, 5-1」。親の番号の枝番が全部入っていれば、親の番号でまとめる（入れたときの書き方に近くなるように）。
+     まとめた親の番号が3つ以上続けば「a-b」（区域の無い番号はとばして続いているとみなす。parseRange の a-b と同じ区域になる） */
   function rangeText(rng) {
     if (!rng || !rng.length) return '会衆の全体';
-    const ts = rng.map(id => terrById(id)).filter(Boolean).sort(byNo);
-    const ints = [], other = [];
-    ts.forEach(t => { const n = intNo(t.no); if (n !== null) ints.push(n); else other.push(String(t.no)); });
-    const runs = [];
-    ints.forEach(n => { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); });
-    const parts = runs.map(([a, b]) => (a === b ? String(a) : b === a + 1 ? `${a}, ${b}` : `${a}-${b}`)).concat(other);
-    return parts.join(', ') + `（${ts.length}区域）`;
+    const sel = new Set(rng.map(String)), byP = new Map();
+    normTerrs().forEach(t => { const pn = parentNo(t); if (!byP.has(pn)) byP.set(pn, []); byP.get(pn).push(t); });
+    const ps = [...byP.keys()].sort(cmpNo);
+    const items = []; // { txt, full, n }
+    ps.forEach(pn => {
+      const ms = byP.get(pn).slice().sort(byNo), on = ms.filter(t => sel.has(t.id));
+      if (!on.length) { items.push(null); return; }
+      if (on.length === ms.length) items.push({ txt: pn, full: true, n: intNo(pn) });
+      else { items.push(null); on.forEach(t => items.push({ txt: String(t.no), full: false, n: null })); items.push(null); }
+    });
+    const parts = [];
+    let run = [];
+    const flush = () => {
+      if (run.length >= 3) parts.push(`${run[0].txt}-${run[run.length - 1].txt}`);
+      else run.forEach(x => parts.push(x.txt));
+      run = [];
+    };
+    items.forEach(x => {
+      if (x && x.full && x.n !== null) { run.push(x); return; }
+      flush();
+      if (x) parts.push(x.txt);
+    });
+    flush();
+    const n = rng.filter(id => terrById(id)).length;
+    return parts.join(', ') + `（${n}区域）`;
   }
   window.spRangeText = sp => rangeText(rngOf(sp));
   /* 回る範囲をえらぶ画面。done(rng)：rng は区域の id の一覧（空＝全体） */
