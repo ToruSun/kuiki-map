@@ -503,6 +503,55 @@
   }
 
   /* 組（または分けていない特別区域）の画面 */
+  /* 特別区域の名前と番号を、まとめて変える。カードに分けたものは、番号の頭（S1-2 の S1）と見出しの名前を全部のカードで変える。
+     カードの名前が「見出しの名前 番号のうしろ」のままなら、それも新しい名前に合わせる（自分で直した名前はそのまま） */
+  function openGroupName(tid, back) {
+    const t0 = terrById(tid); if (!t0 || !isAdmin()) return;
+    const g = grpOf(t0), cards = g ? cardsOfGrp(g) : [t0];
+    const oldName = grpName(t0), oldPre = g ? prefixOf(cards) : String(t0.no);
+    setSheet(headHtml(null, '名前と番号を変える', `特別区域 ${esc(oldPre)}：${esc(oldName)}`) + `
+      <label class="field"><span>名前</span><input type="text" id="tgnName" maxlength="20" value="${esc(oldName)}" placeholder="例：コンビニ・オートロック"></label>
+      <label class="field"><span>${g ? '区域番号のはじめ' : '区域番号'}</span><input type="text" id="tgnNo" maxlength="8" value="${esc(oldPre)}" autocomplete="off">
+        <small class="hint" id="tgnHint"></small></label>
+      <p class="hint">${g ? `${cards.length}枚のカードの番号と名前を、まとめて変えます。` : ''}区域の線・家・訪問の記録・S-13 の記録は変わりません。貸し出し中のカードも、新しい番号になります。直したあとの「取り消す」で戻せます。</p>
+      <button class="btn primary block" id="tgnSave">保存する</button>
+      <button class="btn block" id="tgnBack">やめる</button>`);
+    const S = $('#sheet');
+    const sufOf = t => { const s = String(t.no); return s.indexOf(oldPre + '-') === 0 ? s.slice(oldPre.length + 1) : s.split('-').pop(); };
+    const plan = (pre) => cards.map(t => ({ t, no: g ? `${pre}-${sufOf(t)}` : pre }));
+    const hint = () => {
+      const pre = normNo($('#tgnNo', S).value);
+      $('#tgnHint', S).textContent = g ? `カードの番号は「${plan(pre || oldPre).slice(0, 3).map(x => x.no).join('」「')}」${cards.length > 3 ? '…' : ''}になります` : '';
+    };
+    hint();
+    $('#tgnNo', S).oninput = hint;
+    $('#tgnBack', S).onclick = back;
+    $('#tgnSave', S).onclick = () => {
+      const name = $('#tgnName', S).value.trim().slice(0, 20), pre = normNo($('#tgnNo', S).value);
+      if (!name) { toast('名前を入れてください'); return; }
+      if (!(g ? /^[0-9A-Za-z]+$/ : NO_RE).test(pre)) { toast(g ? '番号のはじめは、英数字だけで入れてください（例：S1）' : '区域番号は「S1」「53-1」のように入力してください'); return; }
+      const pl = plan(pre), own = new Set(cards.map(t => t.id));
+      const clash = pl.find(x => D().territories.some(t => !own.has(t.id) && String(t.no) === x.no));
+      if (clash) { toast(`区域${clash.no}はすでにあります。ほかの番号にしてください`); return; }
+      if (new Set(pl.map(x => x.no)).size < pl.length) { toast('カードの番号が重なります。ほかの番号にしてください'); return; }
+      if (name === oldName && pre === oldPre) { back(); return; }
+      commit(`特別区域「${name}」の名前と番号を変えました`, () => {
+        pl.forEach(x => {
+          const t = terrById(x.t.id); if (!t) return;
+          const suf = g ? sufOf(t) : '';
+          if (g) {
+            if (!t.name || t.name === `${oldName} ${suf}` || t.name === `${oldName} ${String(t.no).split('-').pop()}`) t.name = `${name} ${suf}`;
+            t.special = Object.assign({}, t.special, { gn: name });
+          } else {
+            t.name = name;
+            if (t.special && t.special.gn) t.special = Object.assign({}, t.special, { gn: name });
+          }
+          t.no = x.no;
+        });
+      });
+      back();
+    };
+  }
   function openGroup(tid) {
     const t0 = terrById(tid); if (!t0 || !isAdmin()) return;
     if (window.DS && window.DS.isOpen(t0)) { window.DS.openAdmin(tid); return; } // だれでも回れる区域（daredemo.js）
@@ -521,6 +570,8 @@
         <p class="hint">「外す」にすると、この家は、ふつうの区域カードの地図に「特」の印で薄く出て、訪ねる家に数えません。貸出中止にしたカードの家は、ふつうの区域カードにもどります。</p>`}
       <p class="q">回る範囲</p>
       <div class="tkrow spx"><span>${esc(rangeText(rngOf(sp)))}</span><button type="button" class="btn small" id="tgRng">変える</button></div>
+      <p class="q">名前と番号</p>
+      <div class="tkrow spx"><span>${esc(grpName(t0))}・${g ? `${esc(prefixOf(cards))}-1〜` : esc(t0.no)}</span><button type="button" class="btn small" id="tgName">変える</button></div>
       <p class="q">カード</p>
       ${cards.map(t => { const n = housesOf(t.id).length, u = housesOf(t.id).reduce((a, h) => a + specialTargets(h, t).length, 0); return `<div class="tlrow"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span><div>
         <p><b>${n}件</b>${u !== n ? `（部屋 ${u}）` : ''}${typeof evTag === 'function' ? evTag(t) : ''}</p><p class="muted">${t.holder ? `貸出中：${esc(uname(t.holder))}さん` : lendMode(t) === 'stop' ? '貸出中止' : '空いています'}</p></div>
@@ -539,6 +590,7 @@
     $$('[data-tgmap]', S).forEach(b => b.onclick = () => { closeSheet(); openTerr(b.dataset.tgmap); });
     $$('[data-tgkarte]', S).forEach(b => b.onclick = () => window.KM.openKarte(b.dataset.tgkarte, back));
     $('#tgRng', S).onclick = () => openRange(rngOf(sp), `特別区域 ${g ? prefixOf(cards) : t0.no}`, r => applyRange(cards, r, back), back);
+    $('#tgName', S).onclick = () => openGroupName(tid, back);
     if ($('#tgOrphan')) $('#tgOrphan').onclick = () => addOrphans(cards, orphan, back);
     if ($('#tgCond')) $('#tgCond').onclick = () => _openSpecialSheet(tid);
     $('#tgSplit').onclick = () => {
