@@ -22,7 +22,7 @@
 
   const CUT0 = [60, 120, 180], MIN_STEPS = 2, MAX_STEPS = 5, MAX_DAYS = 3650;
   const SUG_KEY = 'kuiki_ds_sug'; // おすすめの部屋（太い枠）を使うか（'on' で使う。はじめは使わない。このスマホだけ）
-  const N_KEY = 'kuiki_ds_n', ORG_KEY = 'kuiki_ds_org', TAB_KEY = 'kuiki_ds_tab', SORT_KEY = 'kuiki_ds_sort';
+  const N_KEY = 'kuiki_ds_n', SORT_KEY = 'kuiki_ds_sort2';
   /* 段の色（灰色 → いちばん濃い）。段の数ごとに決めておく。文字は背景に合わせる */
   const PAL = {
     2: ['#E4E7EB', '#0F6E56'],
@@ -265,44 +265,46 @@
   }
 
   /* ---------- だれでも回れる建物の画面 ---------- */
-  const tabNow = () => (lsGet(TAB_KEY) === 'self' ? 'self' : 'reco');
-  const orgNow = () => (lsGet(ORG_KEY) === 'hall' || !myPos ? 'hall' : 'pos');
-  function hallPos() { const c = window.KUIKI_CONFIG && window.KUIKI_CONFIG.hall; return Array.isArray(c) && c.length === 2 && isFinite(c[0]) && isFinite(c[1]) ? [Number(c[0]), Number(c[1])] : null; }
-  const originPos = () => (orgNow() === 'pos' && myPos ? myPos : hallPos());
+  /* 1つの画面で、さがす（名前・区域番号）と並べ方（おすすめ順・前回から長い順・近い順・名前順）をえらぶ。
+     近さは今いる場所から（会館からは出さない） */
   let q = '', shown = 10;
   function listAll() {
-    const o = originPos();
+    const o = myPos || null;
     return allHouses().map(({ h, t }) => { const b = bldInfo(h, t); return b && b.n ? Object.assign(b, { dist: o ? distM(o, [h.lat, h.lng]) : null }) : null; }).filter(Boolean);
   }
-  /* 提案の順：今の時間帯にまだの部屋と久しぶりの部屋が多い → 前回からが長い → 近い */
+  /* おすすめ順：今の時間帯にまだの部屋と久しぶりの部屋が多い → 前回からが長い → 近い */
   const recoScore = b => b.top * 2 + b.untried;
-  const byReco = (a, b) => (recoScore(b) - recoScore(a)) || ((a.lastAt || '') < (b.lastAt || '') ? -1 : (a.lastAt || '') > (b.lastAt || '') ? 1 : 0) || ((a.dist == null ? 1e12 : a.dist) - (b.dist == null ? 1e12 : b.dist));
+  const byLong = (a, b) => ((a.lastAt || '') < (b.lastAt || '') ? -1 : (a.lastAt || '') > (b.lastAt || '') ? 1 : 0);
+  const byNear = (a, b) => (a.dist == null ? 1e12 : a.dist) - (b.dist == null ? 1e12 : b.dist);
+  const byReco = (a, b) => (recoScore(b) - recoScore(a)) || byLong(a, b) || byNear(a, b);
   const SORTS = {
-    long: (a, b) => ((a.lastAt || '') < (b.lastAt || '') ? -1 : (a.lastAt || '') > (b.lastAt || '') ? 1 : 0),
-    near: (a, b) => (a.dist == null ? 1e12 : a.dist) - (b.dist == null ? 1e12 : b.dist),
+    reco: byReco,
+    long: byLong,
+    near: byNear,
     name: (a, b) => String(a.h.label || '').localeCompare(String(b.h.label || ''), 'ja', { numeric: true })
   };
-  const sortNow = () => (SORTS[lsGet(SORT_KEY)] ? lsGet(SORT_KEY) : 'long');
+  const SORT_LABEL = [['reco', 'おすすめ順'], ['long', '前回から長い順'], ['near', '近い順'], ['name', '名前順']];
+  const sortNow = () => (SORTS[lsGet(SORT_KEY)] ? lsGet(SORT_KEY) : 'reco');
   const normQ = s => normNo(String(s || '')).toLowerCase();
   function matchQ(b) {
     if (!q) return true;
     const nq = normQ(q), nt = b.h.terrId ? terrById(b.h.terrId) : null;
     return normQ(b.h.label).includes(nq) || (!!nt && normNo(nt.no).toLowerCase() === nq) || (!!nt && normNo(nt.no).toLowerCase().startsWith(nq + '-'));
   }
-  function rowHtml(b, reco) {
+  function rowHtml(b) {
     const h = b.h, c = colorOf(b.t, b.maxTier), nt = h.terrId ? terrById(h.terrId) : null;
     const name = h.label || (h.type === 'apt' ? '集合住宅' : '家');
     const sub = [`久しぶり ${b.top} / ${b.n}`, `前回 ${b.lastAt ? agoTxt(daysAgo(b.lastAt)) : '記録なし'}`];
-    if (reco && b.untried) sub.push(`${slotName(curSlot())}にまだ ${b.untried}部屋`);
-    if (b.dist != null) sub.push(`${orgNow() === 'pos' ? 'ここから' : '会館から'}約${fmtDist(b.dist)}`);
+    if (b.untried) sub.push(`${slotName(curSlot())}にまだ ${b.untried}部屋`);
+    if (b.dist != null) sub.push(`ここから約${fmtDist(b.dist)}`);
     return `<article class="dsitem">
       <span class="dspin${h.type === 'apt' ? '' : ' r'}" style="${styleOf(c)}">${h.type === 'apt' ? '集' : ''}${b.today ? '<b class="dsok">✓</b>' : ''}</span>
       <div class="dsitxt"><b>${esc(name)}</b>${nt ? ` <span class="muted">区域${esc(nt.no)}</span>` : ''}<p class="muted">${esc(sub.join('・'))}</p></div>
       <div class="dsibtn"><button type="button" class="btn small primary" data-dsgo="${esc(h.id)}">開く</button><button type="button" class="btn small" data-dsmap="${esc(h.id)}">地図</button></div></article>`;
   }
-  function selfListHtml(all) {
+  function listHtml(all) {
     const list = all.filter(matchQ).sort(SORTS[sortNow()]);
-    return `${list.length ? list.slice(0, shown).map(b => rowHtml(b, false)).join('') : '<p class="muted">合う建物がありません。</p>'}
+    return `${list.length ? list.slice(0, shown).map(rowHtml).join('') : '<p class="muted">合う建物がありません。</p>'}
       ${list.length > shown ? `<button class="btn block" id="dsMore">もっと見る（あと${list.length - shown}件）</button>` : ''}`;
   }
   function bindRows(S, again) {
@@ -310,53 +312,35 @@
     $$('[data-dsgo]', S).forEach(x => x.onclick = () => openHouse(x.dataset.dsgo));
     $$('[data-dsmap]', S).forEach(x => x.onclick = () => { closeSheet(); goTo(x.dataset.dsmap); });
   }
-  function openList(tab) {
-    if (tab) lsSet(TAB_KEY, tab);
-    const T = tabNow(), all = listAll(), t0 = areas()[0];
+  function openList(sort) {
+    if (sort && SORTS[sort]) lsSet(SORT_KEY, sort);
+    const all = listAll(), t0 = areas()[0], s = sortNow();
     if (!all.length) {
       setSheet(headHtml(null, 'だれでも回れる建物', '') + '<p class="notice">今は、だれでも回れる建物がありません。</p><button class="btn block" data-close>閉じる</button>');
       return;
     }
-    let body = '';
-    if (T === 'reco') {
-      const list = all.sort(byReco);
-      const opts = Array.from({ length: 15 }, (_, i) => `<option value="${i}"${slotSel === i ? ' selected' : ''}>${slotName(i)}</option>`).join('');
-      body = `<div class="dsctl"><label>いつ <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label>
-          <div class="seg" role="group" aria-label="近さの起点"><button type="button" data-dsorg="pos" aria-pressed="${orgNow() === 'pos'}">今いる場所</button><button type="button" data-dsorg="hall" aria-pressed="${orgNow() === 'hall'}">会館</button></div></div>
-        <p class="hint">今の時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。${sugOn() ? '開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。' : ''}</p>
-        ${list.slice(0, shown).map(b => rowHtml(b, true)).join('')}
-        ${list.length > shown ? `<button class="btn block" id="dsMore">もっと見る（あと${list.length - shown}件）</button>` : ''}`;
-    } else {
-      const s = sortNow();
-      body = `<label class="field">建物の名前・区域番号でさがす <input type="search" id="dsQ" value="${esc(q)}" placeholder="例：コーポ・53" autocomplete="off"></label>
-        <div class="seg" role="group" aria-label="並べ方">${[['long', '前回から長い順'], ['near', '近い順'], ['name', '名前順']].map(([k, l]) => `<button type="button" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
-        <div id="dsList">${selfListHtml(all)}</div>`;
-    }
+    const opts = Array.from({ length: 15 }, (_, i) => `<option value="${i}"${slotSel === i ? ' selected' : ''}>${slotName(i)}</option>`).join('');
     setSheet(headHtml(null, 'だれでも回れる建物', `カードを受け取らずに回れます（${all.length}件）`) + `
-      <div class="seg dstabs" role="group" aria-label="えらび方"><button type="button" data-dstab="reco" aria-pressed="${T === 'reco'}">アプリの提案</button><button type="button" data-dstab="self" aria-pressed="${T === 'self'}">自分でえらぶ</button></div>
+      <label class="field">建物の名前・区域番号でさがす <input type="search" id="dsQ" value="${esc(q)}" placeholder="例：コーポ・53" autocomplete="off"></label>
+      <div class="seg dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
+      <div class="dsctl"><label>いつ <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label></div>
+      ${s === 'reco' ? `<p class="hint">この時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。${sugOn() ? '開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。' : ''}</p>` : ''}
+      ${s === 'near' && !myPos ? '<p class="hint">今いる場所が分からないので、近い順にできません。位置の使用を許してください。</p>' : ''}
       ${t0 ? legendHtml(t0) : ''}
-      ${body}
+      <div id="dsList">${listHtml(all)}</div>
       <p class="hint">色が濃いほど、前に訪ねてから時間がたっています。だれが訪ねたかは出しません。</p>
       <button class="btn block" data-close>閉じる</button>`);
     const S = $('#sheet');
     const again = () => { sheetKeep = true; const y = S.scrollTop; openList(); S.scrollTop = y; };
-    $$('[data-dstab]', S).forEach(x => x.onclick = () => { shown = 10; openList(x.dataset.dstab); });
-    $$('[data-dsorg]', S).forEach(x => x.onclick = () => {
-      lsSet(ORG_KEY, x.dataset.dsorg);
-      if (x.dataset.dsorg === 'pos' && !myPos) { locate(() => { if ($('[data-dstab]')) again(); }); return; }
-      again();
-    });
     $$('[data-dssort]', S).forEach(x => x.onclick = () => {
-      lsSet(SORT_KEY, x.dataset.dssort);
-      if (x.dataset.dssort === 'near' && !myPos) { lsSet(ORG_KEY, 'pos'); locate(() => { if ($('[data-dstab]')) again(); }); }
+      lsSet(SORT_KEY, x.dataset.dssort); shown = 10;
+      if (x.dataset.dssort === 'near' && !myPos) locate(() => { if ($('#dsQ')) again(); });
       again();
     });
-    if ($('#dsSlot', S)) $('#dsSlot', S).onchange = e => { slotSel = Number(e.target.value); again(); };
-    if ($('#dsQ', S)) {
-      const inp = $('#dsQ', S);
-      // 打つたびに一覧だけを作り直す（入力欄はそのまま。スマホのキーボードが閉じないように）
-      inp.oninput = () => { q = inp.value.trim(); shown = 10; const box = $('#dsList', S); if (box) { box.innerHTML = selfListHtml(all); bindRows(box, again); } };
-    }
+    $('#dsSlot', S).onchange = e => { slotSel = Number(e.target.value); again(); };
+    const inp = $('#dsQ', S);
+    // 打つたびに一覧だけを作り直す（入力欄はそのまま。スマホのキーボードが閉じないように）
+    inp.oninput = () => { q = inp.value.trim(); shown = 10; const box = $('#dsList', S); if (box) { box.innerHTML = listHtml(all); bindRows(box, again); } };
     bindRows(S, again);
   }
   function openHouse(hid) {
@@ -394,7 +378,8 @@
 .dsibtn{display:flex;flex-direction:column;gap:6px}
 .dsctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .dsctl select{min-height:46px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:16px}
-.dstabs{margin:6px 0 4px}
+.seg.dssort{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:8px 0 2px}
+.seg.dssort button{min-height:48px}
 .dsentry{margin:14px 0}
 .dscard .dsdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid;margin-left:6px;vertical-align:-2px}
 .ds-cl{position:relative;width:46px;height:46px;border-radius:50%;border:3px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 0 0 4px rgba(255,255,255,.75),0 1px 4px #0006}
@@ -435,7 +420,7 @@
     return `<h2 class="sec">だれでも回れる区域</h2>
       <p class="hint">受け取らずに、だれでも回れます。押すと地図がひらきます。色が濃いほど、前に訪ねてから時間がたっています。</p>
       ${ts.map(card).join('')}
-      <button class="btn block wideadd" data-dsopen="reco">建物をさがす・アプリの提案</button>`;
+      <button class="btn block wideadd" data-dsopen="">建物をさがす（おすすめ順・名前・区域番号）</button>`;
   }
   const _renderCards = window.renderCards;
   window.renderCards = function () {
@@ -458,7 +443,7 @@
           const list = listAll().sort(byReco).slice(0, 3);
           if (list.length) {
             body.insertAdjacentHTML('afterbegin', `<section class="dsreco"><h2 class="sec">だれでも回れる建物</h2>
-              ${list.map(b => rowHtml(b, true)).join('')}
+              ${list.map(b => rowHtml(b)).join('')}
               <button class="btn block" data-dsopen="reco">もっと見る</button></section>`);
           }
         }
