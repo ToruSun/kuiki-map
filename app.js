@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.260';
+var APP_JS_VER = '2026.13.261';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.261', items: [
+    ['特', '地図を広く見ているときも、だれでも回れる建物は色の点で出るようにしました（少し拡大すると、久しぶりの部屋の数も出ます）'],
+    ['特', '区域番号の札に、その区域にある「だれでも回れる建物」の色と、久しぶりの部屋の合計を付けました']
+  ] },
   { v: '2026.13.260', items: [
     ['特', '区域係：特別区域を「だれでも回れる区域」にできるようにしました。受け取らずに、だれでもその建物を記録できます。カードには分けず、S-13 の表にも出ません'],
     ['特', 'だれでも回れる区域の建物は、地図の印と「続けて入力」の部屋の色で、前回からの日数が分かります（久しぶりほど濃い）。色の区切りの日数と段の数は区域係が決めます'],
@@ -4871,7 +4875,7 @@ function renderHouses() {
       : null;
   const show = !!list && list.length <= 4000; // 小さな点なら多くても軽い。それ以上は拡大してから出す
   setZoomHint(!show);
-  if (!show) { houseNameLabels(null, false); return; }
+  if (!show) { houseNameLabels(null, false); if (window.DS && !fkeys && mode === 'normal') DS.renderFar(houseLayer, b, vis, sel); return; } // 縮めていても、だれでも回れる建物は色の点で出す（daredemo.js）
   const mine = myPlaces(), dimOthers = !sel && !isAdmin(); // 何も選んでいないときは、自分の区域以外を薄く
   const okT = lockOn() && mode === 'normal' ? openTerrIds() : null;
   // 家が混んでいるとき（印を並べると画面の半分近くをおおうとき）は、小さな点で出す
@@ -4880,7 +4884,8 @@ function renderHouses() {
   const dense = !fkeys && map.getZoom() < (UI.mode !== 'detail' ? 18 : 19) && (list.length > 800 || list.length * pinPx * pinPx > sz.x * sz.y * 0.45);
   for (const h of list) {
     const allowed = !okT || canTapHouse(h, okT, mine);
-    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1); // だれでも回れる区域の家は薄くしない
+    const dsH = !!window.DS && allowed && !!DS.areaOfHouse(h); // だれでも回れる区域の家は、薄くしない・縮めても消さない（daredemo.js）
+    const op = dsH ? 1 : fade * (allowed && dimOthers && !isMyHouse(h, mine) ? 0.4 : 1);
     // 混んでいても大きく出す家：おすすめの番号・「地図で見る」でえらんだ家・留守宅カードの家
     const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) ||
       (!!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl'));
