@@ -161,54 +161,6 @@
     };
   }
 
-  /* ---------- 広い範囲を見ているとき ----------
-     ・ふつうの家の印が消える広さでも、だれでも回れる建物は色の点で出す（app.js の renderHouses から）。
-       少し拡大すると（FAR_NUM_Z 以上）、久しぶりの部屋の数も出す。押すと、その建物の近くまで拡大する
-     ・区域番号の札に、その区域にある「だれでも回れる建物」の色と、久しぶりの部屋の合計を付ける（schedule.js の paintDueMap から） */
-  const FAR_NUM_Z = 14;
-  let AGG = null;
-  /* 区域ごとのまとめ（区域番号の札に使う）。地図を動かすたびに作り直さないよう、記録・区域が変わったときだけ作る */
-  function terrAgg() {
-    const sig = [D().visits.length, D().territories.length, D().houses.length, new Date().toDateString(), areas().map(t => t.id + ':' + cutsOf(t).join(',') + ':' + (spOf(t).ids || []).length).join('|')].join('#');
-    if (AGG && AGG.sig === sig) return AGG.map;
-    const map = new Map();
-    allHouses().forEach(({ h, t }) => {
-      const b = bldInfo(h, t);
-      if (!b || !b.n || !h.terrId) return;
-      const rel = b.maxTier < 0 ? -1 : b.maxTier / Math.max(1, stepsOf(t) - 1); // 区域ごとに段の数がちがっても比べられるように
-      let a = map.get(h.terrId);
-      if (!a) map.set(h.terrId, a = { top: 0, rel: -2, c: null, n: 0 });
-      a.top += b.top; a.n++;
-      if (rel > a.rel) { a.rel = rel; a.c = colorOf(t, b.maxTier); }
-    });
-    AGG = { sig, map };
-    return map;
-  }
-  function terrBadge(t) {
-    const a = t ? terrAgg().get(t.id) : null;
-    if (!a || !a.c) return null;
-    return { html: `<i class="dsb" style="${styleOf(a.c)}" title="だれでも回れる建物（久しぶりの部屋 ${a.top}）">${a.top || ''}</i>`, w: a.top ? 14 + 8 * String(a.top).length : 16 };
-  }
-  function renderFar(layer, bounds, vis, sel) {
-    if (!areas().length) return;
-    const z = map.getZoom(), num = z >= FAR_NUM_Z;
-    allHouses().forEach(({ h, t }) => {
-      if (!bounds.contains([h.lat, h.lng]) || (vis && !vis(h.lat, h.lng))) return;
-      if (sel && !houseInTerr(h, sel)) return;
-      const b = bldInfo(h, t);
-      if (!b || !b.n) return;
-      const c = colorOf(t, b.maxTier);
-      const go = () => { if (typeof onHouseTap === 'function') onHouseTap(h.id); };
-      if (num && b.top) {
-        L.marker([h.lat, h.lng], { icon: L.divIcon({ className: '', html: `<div class="ds-far" style="${styleOf(c)}">${b.top}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }), keyboard: false, title: h.label || '', zIndexOffset: 500 })
-          .on('click', go).addTo(layer);
-      } else {
-        L.circleMarker([h.lat, h.lng], { renderer: typeof dotRenderer !== 'undefined' ? dotRenderer : undefined, radius: 7, fillColor: c.bg, fillOpacity: 1, color: c.bd, weight: 2, bubblingMouseEvents: false })
-          .on('click', go).addTo(layer);
-      }
-    });
-  }
-
   /* ---------- 続けて入力（app.js の openAptSeq から） ---------- */
   let inSeq = false;
   function seqCtx(h) {
@@ -402,8 +354,6 @@
 .dsctl select{min-height:46px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:16px}
 .dstabs{margin:6px 0 4px}
 .dsentry{margin:14px 0}
-.terr-label .dsb{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:4px;padding:0 4px;border-radius:99px;border:2px solid;font-style:normal;font-size:11px;font-weight:700;line-height:1;vertical-align:middle;box-sizing:border-box}
-.ds-far{width:26px;height:26px;border-radius:50%;border:2.5px solid;display:grid;place-items:center;font-size:12px;font-weight:700;box-shadow:0 1px 3px #0006}
 .dscut{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
 .dscut input{width:6em;min-height:44px;font-size:17px}
 .dsmon td,.dsmon th{padding:6px 4px;font-size:14px;text-align:left;border-bottom:1px solid var(--line)}
@@ -627,7 +577,7 @@
   }
 
   window.DS = {
-    isOpen, isLive, areas, areaOf, areaOfHouse, keysOpen, pinOf, notice, renderFar, terrBadge, cutsOf, tierOf, create, openAdmin, openList, orphansOf,
+    isOpen, isLive, areas, areaOf, areaOfHouse, keysOpen, pinOf, notice, cutsOf, tierOf, create, openAdmin, openList, orphansOf,
     seq: h => seqCtx(h),
     seqOn(v) { inSeq = !!v; }
   };
