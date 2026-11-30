@@ -1682,6 +1682,7 @@ button.ktag{cursor:pointer}
   function openKarte(tid, back) {
     const t = terrById(tid);
     if (!t || !isAdmin() || lkLocked()) return;
+    if (window.DS && window.DS.isOpen(t)) { window.DS.openAdmin(tid); return; } // だれでも回れる区域は、受け取り・返却がないので専用の画面（daredemo.js）
     setSheet(karteHtml(t));
     const S = $('#sheet');
     // もどる：下のボタンだけ（上の丸い × は、そのまま閉じる。丸いボタンに「もどる」の文字が縦に入って崩れていた）

@@ -1416,10 +1416,13 @@ function mask_(user, c, v, pv) {
   const me = user.id;
   if (c === 'visits') {
     if (v.by === me) return v;
-    const o = Object.assign({}, v, { by: '' });
+    // 外の一覧から取り込んだ記録（by・src が 'imp'）は人ではないので、その印は残す（時刻がないので、画面が時間帯に数えないように）
+    const imp = v.by === 'imp' || v.src === 'imp';
+    const o = Object.assign({}, v, { by: imp ? 'imp' : '' });
     if (!pv || !pv.allows(o)) { delete o.age; delete o.interest; }
     delete o.t;
     delete o.src;
+    if (imp) o.src = 'imp';
     return o;
   }
   if (c === 'follows' || c === 'awayCards') return v.by === me ? v : Object.assign({}, v, { by: 'x' });
@@ -2837,6 +2840,7 @@ function ruleTerritory0_(ctx, old, t) {
   if (!old.holder && t.holder === me) {
     const lm = lendMode_(old);
     if (lm === 'stop' || old.paperLentAt) return null; // 貸出中止・紙の記録で貸出中は、自分では受け取れない
+    if (old.special && typeof old.special === 'object' && old.special.open === true) return null; // だれでも回れる区域は受け取らない（古い画面から押されたとき・daredemo.js）
     if (lm !== 'open' && !autoFree_(ctx.settings, old)) return null;
     const u = ctx.user;
     const asGroup = !!(t.group && canGroupTerr_(u) && u.group === t.group);
