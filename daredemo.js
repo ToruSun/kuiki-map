@@ -394,6 +394,7 @@
 .dsctl select{min-height:46px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:16px}
 .dstabs{margin:6px 0 4px}
 .dsentry{margin:14px 0}
+.dscard .dsdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid;margin-left:6px;vertical-align:-2px}
 .ds-cl{position:relative;width:46px;height:46px;border-radius:50%;border:3px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 0 0 4px rgba(255,255,255,.75),0 1px 4px #0006}
 .ds-cl b{font-size:16px}.ds-cl.big b{font-size:13px}
 .ds-cl small{font-size:10px;font-weight:700}
@@ -408,6 +409,32 @@
 `;
   document.head.appendChild(CSS);
 
+  /* 区域カードのタブ：「個人の区域」と同じ並びの見出し「だれでも回れる区域」。1区域1枚のカード。押すと地図でその区域（まとめた札） */
+  function areaSum(t) {
+    let n = 0, top = 0, maxTier = null, today = false;
+    housesOf(t.id).forEach(h => {
+      if (banNo(h)) return;
+      const b = bldInfo(h, t);
+      if (!b || !b.n) return;
+      n++; top += b.top; if (b.today) today = true;
+      if (maxTier === null || b.maxTier > maxTier) maxTier = b.maxTier;
+    });
+    return { n, top, today, maxTier: maxTier === null ? -1 : maxTier };
+  }
+  function cardsSection() {
+    const ts = areas().slice().sort(byNo);
+    if (!ts.length) return '';
+    const card = t => {
+      const a = areaSum(t), c = colorOf(t, a.maxTier);
+      const sub = `${a.n}棟・久しぶりの部屋 ${a.top}<i class="dsdot" style="${styleOf(c)}" aria-hidden="true"></i>${a.today ? '・今日だれかが訪ねました' : ''}`;
+      return `<article class="tcard tc2 dscard">${openHead(`data-open="${esc(t.id)}"`, `だれでも回れる区域${esc(t.no)} ${esc(t.name)}`,
+        `<span class="stamp${noCls(t.no)}"><small>だれでも</small>${esc(t.no)}</span>`, esc(t.name), sub)}</article>`;
+    };
+    return `<h2 class="sec">だれでも回れる区域</h2>
+      <p class="hint">受け取らずに、だれでも回れます。押すと地図がひらきます。色は前回からの日数です（久しぶりほど濃い）。</p>
+      ${ts.map(card).join('')}
+      <button class="btn block wideadd" data-dsopen="reco">建物をさがす・アプリの提案</button>`;
+  }
   const _renderCards = window.renderCards;
   window.renderCards = function () {
     const r = _renderCards.apply(this, arguments);
@@ -415,10 +442,7 @@
       let box = document.getElementById('dsEntry');
       const ra = document.getElementById('reqArea');
       if (!box && ra) { box = document.createElement('div'); box.id = 'dsEntry'; ra.after(box); }
-      if (box) {
-        const n = areas().length ? allHouses().length : 0;
-        box.innerHTML = n ? `<div class="dsentry"><button class="btn block wideadd twoline" data-dsopen="self"><b>だれでも回れる建物</b><small>カードを受け取らずに回れます（${n}件）</small></button></div>` : '';
-      }
+      if (box) box.innerHTML = cardsSection();
     } catch (e) { console.error(e); }
     return r;
   };
