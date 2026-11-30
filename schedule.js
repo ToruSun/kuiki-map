@@ -2014,6 +2014,24 @@ body.duemode .terr-label:not(.duelab){display:none}
      まとめの札は親の線（t.pp）の中、無ければいちばん広い枝番の中に置く。広さは枝番の合計で測る */
   // 親の番号：取り込みで付いた t.pno。無ければ番号の「-」の前（12-3 → 12）。線を引いて作った区域には t.pno が無いため
   const parNo = t => (t.pno ? String(t.pno) : ((/^(.+)-[^-]+$/.exec(String(t.no || '')) || [])[1] || ''));
+  /* まとまり全体の真ん中：枝番の重心を広さで重みづけ。その点がどの枝番にも入らないとき（L字・ドーナツの形）は、
+     真ん中にいちばん近い枝番の中の点。親の線（t.pp）があれば、その線の中の点 */
+  function groupCenter(u) {
+    if (u.pp) return labelPoint(u.pp);
+    let A = 0, X = 0, Y = 0;
+    u.kids.forEach(k => {
+      const p = k.polygon; let a = 0, cx = 0, cy = 0;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const f = p[j][0] * p[i][1] - p[i][0] * p[j][1]; a += f; cx += (p[j][0] + p[i][0]) * f; cy += (p[j][1] + p[i][1]) * f; }
+      if (!a) return;
+      const w = Math.abs(a / 2); A += w; X += cx / (3 * a) * w; Y += cy / (3 * a) * w;
+    });
+    if (!A) return labelPoint(u.polygon);
+    const c = [X / A, Y / A];
+    if (u.kids.some(k => inPoly(c[0], c[1], k.polygon))) return c;
+    let best = null, bd = Infinity;
+    u.kids.forEach(k => { const q = labelPoint(k.polygon), d = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2; if (d < bd) { bd = d; best = q; } });
+    return best || labelPoint(u.polygon);
+  }
   function labelPlan(ts, on) {
     const mode = dmLabelMode(ts, on);
     if (mode === 'full' || !ts.some(parNo)) return { mode, show: mode, units: null };
@@ -2024,7 +2042,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       let u = pm.get(pn);
       if (!u) { u = { t, kids: [], polygon: null, no: pn, par: true, area: 0 }; pm.set(pn, u); units.push(u); }
       u.kids.push(t); u.area += terrScreenArea(t);
-      if (!u.polygon && okPoly(t.pp)) u.polygon = t.pp; // 親の線は、取り込みで最初の枝番にだけ入っている
+      if (!u.polygon && okPoly(t.pp)) u.polygon = u.pp = t.pp; // 親の線は、取り込みで最初の枝番にだけ入っている
     });
     pm.forEach(u => {
       if (u.kids.length === 1 && !u.kids[0].pno) { Object.assign(u, { polygon: u.kids[0].polygon, no: String(u.kids[0].no), par: false }); delete u.area; return; } // 枝番が1つだけなら、まとめない
@@ -2136,7 +2154,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     units.forEach(u => {
       const t = u.t;
       if (mode === 'none' && t.id !== sel) return;
-      const ll = labelPoint(u.polygon), p = scr(ll); // 札は区域の中に置く（点の平均だと、L字などの区域で外に出るため）
+      const ll = u.par ? groupCenter(u) : labelPoint(u.polygon), p = scr(ll); // まとめの札は、まとまり全体の真ん中 // 札は区域の中に置く（点の平均だと、L字などの区域で外に出るため）
       if (p.x < -20 || p.y < -20 || p.x > sz.x + 20 || p.y > sz.y + 20) return;
       let text, pri, gray = false;
       if (on && u.par) { // まとめの札：中でいちばん期限が近い区域の記号
@@ -2158,7 +2176,7 @@ body.duemode .terr-label:not(.duelab){display:none}
           pri = sel && t.id === sel ? 0 : myTerr(t) ? 1 : gray ? 3 : 2; // えらんだ区域 → 自分の区域 → ほかの区域 → 選べない区域
         }
       }
-      items.push({ t, ll, p, text, pri, gray, poly: u.polygon, par: !!u.par, no: u.par ? u.no : t.no });
+      items.push({ t, ll, p, text, pri, gray, polys: u.par && !u.pp ? u.kids.map(k => k.polygon) : [u.polygon], par: !!u.par, no: u.par ? u.no : t.no });
     });
     items.sort((a, b) => a.pri - b.pri || cmpNo(a.no, b.no));
     const placed = [];
@@ -2186,7 +2204,7 @@ body.duemode .terr-label:not(.duelab){display:none}
             const rr = rectAt(pt);
             if (hitR(rr, obs) || hitR(rr, placed)) continue;
             const ll = unscr(pt);
-            if (!inPoly(ll.lat, ll.lng, it.poly)) continue;
+            if (!it.polys.some(pl => inPoly(ll.lat, ll.lng, pl))) continue;
             found = { pt, ll, rr };
           }
           if (found) break;
@@ -2200,7 +2218,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       const ed = !on && !it.par && sel && it.t.id === sel && canEditNo(); // 区域係がえらんでいる区域：札を押すとカルテ
       const m = L.marker(it.ll, { icon: L.divIcon({ className: `terr-label duelab${cp ? ' cp' : ''}${on ? '' : ed ? ' off ed' : ' ro off'}${faint ? ' faint' : ''}${kind}`, html: `<span>${esc(it.text)}${ed ? '<b aria-label="カルテを開く">ⓘ</b>' : ''}</span>`, iconSize: [0, 0] }),
         interactive: on || ed, bubblingMouseEvents: false, keyboard: false, pane: 'labelPane' });
-      if (on && it.par) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; map.fitBounds(L.latLngBounds(it.poly), { padding: [40, 40] }); }); // まとめの札を押すと、その親の番号の所まで拡大
+      if (on && it.par) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; map.fitBounds(L.latLngBounds(it.polys.flat()), { padding: [40, 40] }); }); // まとめの札を押すと、その親の番号の所まで拡大
       else if (on) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; openKarte(it.t.id); }); // 家の場所を直しているときは、その場所に動かす
       else if (ed) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; if (canEditNo() && terrById(it.t.id)) openKarte(it.t.id); });
       m.addTo(dueLayer);
