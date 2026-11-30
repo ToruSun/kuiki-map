@@ -475,7 +475,7 @@
   /* ---------- 区域係：だれでも回れる区域の画面 ---------- */
   function matchHouses(sp) {
     const t = { special: sp, lentAt: '' };
-    return D().houses.filter(h => h.terrId && !banNo(h) && targets(h).some(u => spMatch(h, u, t)));
+    return D().houses.filter(h => h.terrId && !banNo(h) && (!window.spRangeOk || window.spRangeOk(sp, h)) && targets(h).some(u => spMatch(h, u, t))); // 回る範囲（tokubetsu.js）
   }
   /* ほかの（止めていない）特別区域に入っている家 */
   const inOther = (h, t) => D().territories.some(x => x.id !== t.id && isSpecial(x) && lendMode(x) !== 'stop' && inSpecial(h, x));
@@ -504,6 +504,8 @@
       ${legendHtml(prev)}
       <p class="hint">いちばん濃い段が「久しぶり」です。地図の数字は、その部屋の数です。止めることはしません（見せ方の区切りだけ）。</p>
       ${changed ? '<button class="btn primary block" id="dsCutSave">色の区切りを保存する</button>' : ''}
+      ${window.spRange ? `<p class="q">回る範囲</p>
+      <div class="tkrow spx"><span>${esc(window.spRangeText(spOf(t)))}</span><button type="button" class="btn small" id="dsRng">変える</button></div>` : ''}
       <p class="q">建物</p>
       ${orph.length ? `<div class="notice warn">条件に合うのに、入っていない建物が ${orph.length}件あります（あとから登録した建物など）。<span class="actions"><button class="btn small primary" id="dsOrphAdd">全部入れる</button></span></div>` : ''}
       <button class="btn block primary" id="dsMapEdit">地図で建物を入れる・外す</button>
@@ -544,6 +546,7 @@
       back();
     };
     $('#dsMapEdit').onclick = () => startEdit(tid);
+    if ($('#dsRng', S)) $('#dsRng', S).onclick = () => window.spRange.open(window.spRange.of(spOf(t)), `だれでも回れる区域 ${t.no}`, r => window.spRange.apply([terrById(tid)], r, back), back);
     $('#dsLend').onclick = () => {
       const v = $('#dsLend').dataset.v;
       commit(v === 'stop' ? `だれでも回れる区域「${t.name}」を止めました` : `だれでも回れる区域「${t.name}」を再開しました`, () => { const x = terrById(tid); if (x) { x.lend = v; delete x.free; } });
