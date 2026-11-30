@@ -3249,8 +3249,6 @@ window.KUIKI_I18N.es = {
 "区域をえらばない（地図の全体）": "Sin territorio (todo el mapa)",
 "さいきん": "Recientes",
 "枝番 {0}": "{0} subterritorios",
-"区域 {0} の枝番": "Subterritorios del {0}",
-"‹ 番号の一覧にもどる": "‹ Volver a los números",
 "見つかりません": "No se encontró",
 "もっと番号をくわしく入れてください": "Escriba el número con más detalle",
 "えらべる区域はありません": "No hay territorios para elegir",
@@ -3259,4 +3257,9 @@ window.KUIKI_I18N.es = {
 "自由に受け取れる": "Libre",
 "枝番の外": "Fuera de subterritorios",
 "{0}〜{1}": "{0}–{1}",
+"‹ 番号をえらぶと、枝番が出ます": "‹ Elija un número para ver sus subterritorios",
+"枝番の区域は、親の番号を押すと開きます": "Toque el número principal para ver sus subterritorios",
+"すべて開く": "Abrir todo",
+"すべてたたむ": "Cerrar todo",
+"・貸出中 {0}": " · prestados {0}",
 };

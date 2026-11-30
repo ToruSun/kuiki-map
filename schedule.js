@@ -2504,6 +2504,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     });
     // 見出し（親番号・特別区域の組）は、その下に出ている行がないときは隠す
     const tl = list.querySelector('.tlist'), kids = tl ? [...tl.children] : [];
+    if (tl) tl.classList.toggle('findon', !!q || findChip !== 'all'); // さがす・絞り込みのときは、たたんだ枝番も見せる（app.js の pgOpen）
     kids.forEach((el, i) => {
       const isP = el.classList.contains('pgrp'), isS = el.classList.contains('spgrp');
       if (!isP && !isS) return;
