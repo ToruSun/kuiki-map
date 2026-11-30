@@ -10,7 +10,7 @@
        色は前回からの日数だけを表す。久しぶりほど濃く、最近ほど灰色。今日訪ねた部屋は灰色＋✓
        「久しぶり」＝いちばん濃い段（いちばん長い区切りより後と、記録なし）。地図の数字はその部屋の数
    ・時間帯は 平日・土曜・日曜（祝日は日曜）× 朝・昼・午後・夕方・夜 の15通り。取り込んだ記録は時刻がないので時間帯に数えない
-   ・押さえ（今行く・予定に入れる）は使わない。おすすめの部屋は、えらんで見せるだけ（数は回る人が変えられる。このスマホだけ）
+   ・押さえ（今行く・予定に入れる）は使わない。おすすめの部屋は、えらんで見せるだけ（数はアプリの設定で回る人が変えられる。このスマホだけ・どの建物でも同じ数）
    ・S-13 の表には出さない（app.js の s13Rows）。区域係の画面で、建物ごとの様子を見る
    ・見せるのは日付・会えた／留守・時間帯だけ。だれが訪ねたか・メモは出さない
 
@@ -21,6 +21,7 @@
   if (typeof Store === 'undefined' || typeof D !== 'function' || typeof setSheet !== 'function') return;
 
   const CUT0 = [60, 120, 180], MIN_STEPS = 2, MAX_STEPS = 5, MAX_DAYS = 3650;
+  const SUG_KEY = 'kuiki_ds_sug'; // おすすめの部屋（太い枠）を使うか（'off' で使わない。このスマホだけ）
   const N_KEY = 'kuiki_ds_n', ORG_KEY = 'kuiki_ds_org', TAB_KEY = 'kuiki_ds_tab', SORT_KEY = 'kuiki_ds_sort';
   /* 段の色（灰色 → いちばん濃い）。段の数ごとに決めておく。文字は背景に合わせる */
   const PAL = {
@@ -143,7 +144,9 @@
       || ((y.days == null ? 1e9 : y.days) - (x.days == null ? 1e9 : x.days)) || ((order.get(x.u) || 0) - (order.get(y.u) || 0)));
   }
   const sugN = () => { const v = Number(lsGet(N_KEY)); return v >= 1 && v <= 30 ? v : 4; };
-  const sugSet = b => new Set(rankRooms(b).slice(0, sugN()).map(r => r.u));
+  const sugOn = () => lsGet(SUG_KEY) !== 'off';
+  // 使わないときは空：太い枠は付かず、はじめの部屋・次の部屋は部屋の順（app.js のいつもの動き）
+  const sugSet = b => new Set(sugOn() ? rankRooms(b).slice(0, sugN()).map(r => r.u) : []);
   const agoTxt = d => (d == null ? '記録なし' : d <= 0 ? '今日' : `${d}日前`);
 
   /* ---------- 地図の印（app.js の houseIcon・dotStyle から） ---------- */
@@ -232,10 +235,9 @@
       },
       barHtml() {
         return `<div class="dsbar">${legendHtml(t)}
-          <div class="dsrow1"><span>☆＝今の時間帯（${esc(slotName(curSlot()))}）にまだ訪ねていない　太い枠＝おすすめ</span>
-          <div class="stepper" role="group" aria-label="おすすめの部屋の数"><button type="button" data-dsn="-1" aria-label="おすすめの部屋を減らす">−</button><output>${sugN()}部屋</output><button type="button" data-dsn="1" aria-label="おすすめの部屋を増やす">＋</button></div></div></div>`;
+          <div class="dsrow1"><span>☆＝今の時間帯（${esc(slotName(curSlot()))}）にまだ訪ねていない　${sugOn() ? `太い枠＝おすすめ（${sugN()}部屋${typeof isSimple === 'function' && isSimple() ? '' : '。数は設定で変えられます'}）` : ''}</span></div></div>`;
       },
-      bind(S, again) { $$('[data-dsn]', S).forEach(x => x.onclick = () => { lsSet(N_KEY, String(Math.max(1, Math.min(30, sugN() + Number(x.dataset.dsn))))); again(); }); },
+      bind() { /* おすすめの部屋の数は、アプリの設定（app.js の「家の画面に出すもの」）で変える */ },
       /* はじめの部屋・記録したあとの部屋：おすすめの部屋（今日まだ）→ 部屋の順で今日まだの部屋 */
       firstIdx(units, ok) { const u = rank.find(x => ok(x) && sug.has(x)); return u ? units.indexOf(u) : -1; },
       nextIdx(units, from, ok) {
@@ -321,7 +323,7 @@
       const opts = Array.from({ length: 15 }, (_, i) => `<option value="${i}"${slotSel === i ? ' selected' : ''}>${slotName(i)}</option>`).join('');
       body = `<div class="dsctl"><label>いつ <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label>
           <div class="seg" role="group" aria-label="近さの起点"><button type="button" data-dsorg="pos" aria-pressed="${orgNow() === 'pos'}">今いる場所</button><button type="button" data-dsorg="hall" aria-pressed="${orgNow() === 'hall'}">会館</button></div></div>
-        <p class="hint">今の時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。</p>
+        <p class="hint">今の時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。${sugOn() ? '開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。' : ''}</p>
         ${list.slice(0, shown).map(b => rowHtml(b, true)).join('')}
         ${list.length > shown ? `<button class="btn block" id="dsMore">もっと見る（あと${list.length - shown}件）</button>` : ''}`;
     } else {
@@ -673,6 +675,9 @@
   window.DS = {
     isOpen, isLive, areas, areaOf, areaOfHouse, keysOpen, pinOf, notice, renderCluster, cutsOf, tierOf, create, openAdmin, openList, orphansOf,
     seq: h => seqCtx(h),
+    sugN, sugOn, // おすすめの部屋の数・使うか（このスマホだけ。どの建物でも同じ）
+    setSugOn(v) { lsSet(SUG_KEY, v ? 'on' : 'off'); },
+    setSugN(n) { lsSet(N_KEY, String(Math.max(1, Math.min(30, Math.round(Number(n) || 4))))); },
     seqOn(v) { inSeq = !!v; }
   };
 })();
