@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.280';
+var APP_JS_VER = '2026.13.281';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.281', items: [
+    ['特', 'だれでも回れる建物の「おすすめの部屋の数（− ＋）」を、部屋の記録の画面から、設定（歯車）の「家の画面に出すもの」に移しました。このスマホだけで、どの建物でも同じ数です。部屋の画面には「太い枠＝おすすめ（○部屋）」だけ出ます。']
+  ] },
   { v: '2026.13.280', items: [
     ['係', '地図の上の「← 集合住宅の一覧」が、下から出た画面の見出しや × に重ならないようにしました。画面の上に地図が見えているときはその所に出し、画面が大きく開いているときは出しません（閉じるとまた出ます）。']
   ], role: 'admin' },
@@ -11379,7 +11382,9 @@ function openUiSheet() {
       <h3 class="sub">奉仕の予定</h3>
       <div class="featrow"><p><b>予定の一覧</b><small>ホームの「奉仕の予定」で、カレンダーの下の一覧に出す予定</small></p>${seg('calList', [['upcoming', '今日から'], ['all', 'その月すべて']], UI.calList || 'upcoming')}</div>
       <h3 class="sub">家の画面に出すもの</h3>
-      <div class="featrow"><p><b>これまで留守だった時間帯</b><small>「平日の朝・土日の昼に留守でした。ほかの時間帯に訪ねてみてください」の案内</small></p>${seg('cSlot', [['off', '出さない'], ['on', '出す']])}</div>`;
+      <div class="featrow"><p><b>これまで留守だった時間帯</b><small>「平日の朝・土日の昼に留守でした。ほかの時間帯に訪ねてみてください」の案内</small></p>${seg('cSlot', [['off', '出さない'], ['on', '出す']])}</div>
+      ${window.DS && DS.sugN && DS.areas().length ? `<div class="featrow"><p><b>だれでも回れる建物の、おすすめの部屋の数</b><small>部屋の記録の画面で、太い枠を付ける部屋の数です。久しぶりの部屋・今の時間帯にまだ訪ねていない部屋から順に付け、記録すると次の部屋に移ります。このスマホだけで、どの建物でも同じ数です</small></p>
+        <div class="stepper" role="group" aria-label="おすすめの部屋の数" style="margin-top:8px"><button type="button" data-dsn="-1" aria-label="おすすめの部屋を減らす">−</button><output>${DS.sugN()}部屋</output><button type="button" data-dsn="1" aria-label="おすすめの部屋を増やす">＋</button></div></div>` : ''}`;
     // 地図の画面から開いたときは、地図の見た目（ふつうの地図／写真）をいちばん上に出す
     const S_BASE = tab === 'map' ? `<h3 class="sub feathead">地図の見た目</h3>
       <div class="choices two basepick">
@@ -11460,6 +11465,7 @@ function openUiSheet() {
       rg.onchange = () => { UI.pct = Number(rg.value); uiSave(); applyUi(); };
       $('#uiPct100').onclick = () => { UI.pct = 100; uiSave(); applyUi(); paint(true); };
     }
+    $$('[data-dsn]', $('#sheet')).forEach(x => x.onclick = () => { DS.setSugN(DS.sugN() + Number(x.dataset.dsn)); paint(true); }); // だれでも回れる建物のおすすめの部屋の数（daredemo.js）
     $$('[data-ui]', $('#sheet')).forEach(x => x.onclick = async () => {
       const k = x.dataset.ui, v = x.dataset.v;
       if (k === 'round') { me().roundMode = v; Store.save(); renderHouses(); paint(true); return; }
