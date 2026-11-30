@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.260';
+var APP_JS_VER = '2026.13.262';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.262', items: [
+    ['特', '「区域をえらぶ」でだれでも回れる区域をえらぶと、近くの建物を1つの札にまとめて出すようにしました（色＝いちばん久しぶりの色、数字＝久しぶりの部屋の合計。押すか拡大すると分かれます）'],
+    ['特', '2026.13.261 の、区域番号の札の丸と、縮めたときの色の点は取り消しました']
+  ] },
   { v: '2026.13.260', items: [
     ['特', '区域係：特別区域を「だれでも回れる区域」にできるようにしました。受け取らずに、だれでもその建物を記録できます。カードには分けず、S-13 の表にも出ません'],
     ['特', 'だれでも回れる区域の建物は、地図の印と「続けて入力」の部屋の色で、前回からの日数が分かります（久しぶりほど濃い）。色の区切りの日数と段の数は区域係が決めます'],
@@ -4864,6 +4868,18 @@ function renderHouses() {
   const fade = fkeys ? 1 : iconFade();
   const b = map.getBounds().pad(0.2), vis = rotVisTest(0.2); // vis：地図を回しているときの、画面に入っているかの確かめ
   const sel = mode === 'normal' ? selTerrId() : null; // 区域をえらんでいるときは、その区域の家だけ
+  // だれでも回れる区域をえらんでいるとき：近くの建物を1つの札にまとめる（拡大すると分かれる。daredemo.js）
+  const selT = sel && !fkeys && window.DS ? terrById(sel) : null;
+  if (selT && DS.isOpen(selT)) {
+    setZoomHint(false);
+    const singles = DS.renderCluster(houseLayer, selT, b, vis, h => {
+      const m = L.marker([h.lat, h.lng], { icon: houseIcon(h, ff, false), title: h.label || '', keyboard: true });
+      m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
+      return m;
+    });
+    houseNameLabels(singles, false);
+    return;
+  }
   const list = fkeys
     ? D().houses.filter(h => targets(h).some(u => fkeys.has(K(h.id, u)))) // 再訪問を地図で見る：自分の再訪問だけ
     : fade > 0.05

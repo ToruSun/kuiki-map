@@ -161,6 +161,46 @@
     };
   }
 
+  /* ---------- 「区域をえらぶ」でだれでも回れる区域をえらんだとき：近くの建物をまとめた札 ----------
+     ・画面の上で近い建物（CL_PX 以内）を1つの札にまとめる。色＝中でいちばん久しぶりの色、数字＝久しぶりの部屋の合計、下＝建物の数
+     ・札を押すと、その建物が入る大きさまで拡大する。拡大すると札が分かれ、1つだけの建物はふだんの印（色・数字・前回の日）になる
+     ・家の印が薄くなる・消える広さでも出す（区域が広いため）。app.js の renderHouses から呼ぶ。1つだけの建物の一覧を返す */
+  const CL_PX = 56;
+  function renderCluster(layer, t, bounds, vis, single) {
+    const pad = bounds.pad(0.3), items = [];
+    housesOf(t.id).forEach(h => {
+      if (banNo(h) || !pad.contains([h.lat, h.lng]) || (vis && !vis(h.lat, h.lng))) return;
+      const b = bldInfo(h, t);
+      if (b && b.n) items.push({ b, p: map.latLngToContainerPoint([h.lat, h.lng]) });
+    });
+    // 久しぶりの部屋が多い建物から、まとまりの中心にする
+    items.sort((x, y) => (y.b.top - x.b.top) || (y.b.maxTier - x.b.maxTier));
+    const groups = [];
+    items.forEach(it => {
+      const g = groups.find(q => q.p.distanceTo(it.p) <= CL_PX);
+      if (g) g.list.push(it); else groups.push({ p: it.p, list: [it] });
+    });
+    const singles = [];
+    groups.forEach(g => {
+      if (g.list.length === 1) { const h = g.list[0].b.h; single(h).addTo(layer); singles.push(h); return; }
+      let top = 0, maxTier = -1, today = false, la = 0, ln = 0;
+      g.list.forEach(({ b }) => { top += b.top; if (b.maxTier > maxTier) maxTier = b.maxTier; if (b.today) today = true; la += b.h.lat; ln += b.h.lng; });
+      const c = colorOf(t, maxTier), n = g.list.length, big = top >= 100;
+      const m = L.marker([la / n, ln / n], {
+        icon: L.divIcon({ className: '', html: `<div class="ds-cl${big ? ' big' : ''}" style="${styleOf(c)}"><b>${top}</b><small>${n}棟</small>${today ? '<i class="dsok">✓</i>' : ''}</div>`, iconSize: [46, 46], iconAnchor: [23, 23] }),
+        title: `${n}棟・久しぶりの部屋 ${top}`, keyboard: true, zIndexOffset: 800
+      });
+      m.on('click', () => {
+        const bb = L.latLngBounds(g.list.map(x => [x.b.h.lat, x.b.h.lng]));
+        const z = map.getZoom(), fz = map.getBoundsZoom(bb, false, L.point(60, 60));
+        if (fz > z) map.fitBounds(bb, { padding: [60, 60], maxZoom: Math.max(z + 1, Math.min(fz, map.getMaxZoom())) });
+        else map.setView(bb.getCenter(), Math.min(map.getMaxZoom(), z + 2)); // 同じ所に重なっている建物
+      });
+      m.addTo(layer);
+    });
+    return singles;
+  }
+
   /* ---------- 続けて入力（app.js の openAptSeq から） ---------- */
   let inSeq = false;
   function seqCtx(h) {
@@ -354,6 +394,10 @@
 .dsctl select{min-height:46px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:16px}
 .dstabs{margin:6px 0 4px}
 .dsentry{margin:14px 0}
+.ds-cl{position:relative;width:46px;height:46px;border-radius:50%;border:3px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 0 0 4px rgba(255,255,255,.75),0 1px 4px #0006}
+.ds-cl b{font-size:16px}.ds-cl.big b{font-size:13px}
+.ds-cl small{font-size:10px;font-weight:700}
+.ds-cl .dsok{position:absolute;right:-6px;bottom:-6px;width:18px;height:18px;border-radius:99px;background:var(--ok);color:#fff;font-size:11px;font-style:normal;display:grid;place-items:center;border:2px solid #fff}
 .dscut{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
 .dscut input{width:6em;min-height:44px;font-size:17px}
 .dsmon td,.dsmon th{padding:6px 4px;font-size:14px;text-align:left;border-bottom:1px solid var(--line)}
@@ -577,7 +621,7 @@
   }
 
   window.DS = {
-    isOpen, isLive, areas, areaOf, areaOfHouse, keysOpen, pinOf, notice, cutsOf, tierOf, create, openAdmin, openList, orphansOf,
+    isOpen, isLive, areas, areaOf, areaOfHouse, keysOpen, pinOf, notice, renderCluster, cutsOf, tierOf, create, openAdmin, openList, orphansOf,
     seq: h => seqCtx(h),
     seqOn(v) { inSeq = !!v; }
   };
