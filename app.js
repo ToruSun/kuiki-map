@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.262';
+var APP_JS_VER = '2026.13.263';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.263', items: [
+    ['地', '地図の「区域をえらぶ」で、特別区域（だれでも回れる区域が先）をいちばん上にまとめて出すようにしました']
+  ] },
   { v: '2026.13.262', items: [
     ['特', '「区域をえらぶ」でだれでも回れる区域をえらぶと、近くの建物を1つの札にまとめて出すようにしました（色＝いちばん久しぶりの色、数字＝久しぶりの部屋の合計。押すか拡大すると分かれます）'],
     ['特', '2026.13.261 の、区域番号の札の丸と、縮めたときの色の点は取り消しました']
@@ -5018,8 +5021,10 @@ function fillTerrJump() {
   const head = ts.length ? '区域をえらぶ' : '受け取っている区域はありません';
   // 枝番の区域は、親の番号ごとにまとめる（例：区域5 の中に 5-1・5-2…）
   const opt = t => `<option value="${esc(t.id)}">区域 ${esc(t.no)}${t.rest ? '（枝番の外）' : ''}${!isAdmin() && !myTerr(t) && freeT(t) ? '（自由に受け取れる）' : ''}${window.DS && DS.isOpen(t) ? '（だれでも回れる）' : ''}</option>`;
-  let html = '', gp = null;
-  ts.forEach(t => {
+  // 特別区域（だれでも回れる区域が先）は、いちばん上にまとめる
+  const spT = ts.filter(t => isSpecial(t)).sort((a, b) => ((window.DS && DS.isOpen(b) ? 1 : 0) - (window.DS && DS.isOpen(a) ? 1 : 0)) || byNo(a, b));
+  let html = spT.length ? `<optgroup label="特別区域">${spT.map(opt).join('')}</optgroup>` : '', gp = null;
+  ts.filter(t => !isSpecial(t)).forEach(t => {
     const p = t.pno || null;
     if (p !== gp) { if (gp) html += '</optgroup>'; if (p) html += `<optgroup label="区域 ${esc(p)}（枝番）">`; gp = p; }
     html += opt(t);
