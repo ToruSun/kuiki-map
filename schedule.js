@@ -2034,6 +2034,41 @@ body.duemode .terr-label:not(.duelab){display:none}
     const um = dmLabelMode(units, on);
     return { mode, show: um === 'full' ? 'cp' : um, units }; // まとめの札は小さい札のまま
   }
+  const PB_COLORS = ['#4C8BD9', '#E39B2D', '#3AA675', '#C65BA8', '#7A6FD6', '#C9A227'];
+  let pbCache = null; // 色と外まわりの線は、区域の線が変わらないあいだは同じ（地図を動かすたびに数え直さない）
+  function parentBorders(groups) {
+    const sig = groups.map(g => g.no + ':' + g.kids.map(k => k.id + '/' + k.polygon.length + '/' + k.polygon[0]).join(',')).join(';');
+    if (pbCache && pbCache.sig === sig) return pbCache;
+    // 外まわり：まとまりの中で1回しか出てこない辺（となりの枝番と共有する辺は2回出る）。点は約10cmで丸めて比べる
+    const key = v => Math.round(v[0] * 1e6) + ',' + Math.round(v[1] * 1e6);
+    const lines = groups.map(g => {
+      const cnt = new Map(), segs = [];
+      g.kids.forEach(k => { const p = k.polygon; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], ka = key(a), kb = key(b); if (ka === kb) continue; const e = ka < kb ? ka + '|' + kb : kb + '|' + ka; cnt.set(e, (cnt.get(e) || 0) + 1); segs.push([e, a, b]); } });
+      return segs.filter(s => cnt.get(s[0]) === 1).map(s => [s[1], s[2]]);
+    });
+    // 色：となり（囲む四角が重なる・接する）のまとまりと同じ色にならないように、番号の順に決める
+    const bb = groups.map(g => { const b = L.latLngBounds(g.kids.map(k => k.polygon).flat()); return b.pad(0.02); });
+    const col = [];
+    groups.forEach((g, i) => {
+      const used = new Set();
+      for (let j = 0; j < i; j++) if (bb[i].intersects(bb[j])) used.add(col[j]);
+      let c = 0; while (used.has(c) && c < PB_COLORS.length - 1) c++;
+      col.push(c);
+    });
+    pbCache = { sig, lines, col };
+    return pbCache;
+  }
+  function paintParentBorders(units, on) {
+    const groups = units.filter(u => u.par).slice().sort((a, b) => cmpNo(a.no, b.no));
+    if (!groups.length) return;
+    const pb = parentBorders(groups), b = map.getBounds().pad(0.2);
+    groups.forEach((g, i) => {
+      if (!g.kids.some(k => b.intersects(L.latLngBounds(k.polygon)))) return;
+      const c = PB_COLORS[pb.col[i]];
+      if (!on) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: c, fillOpacity: 0.22, interactive: false }).addTo(dueLayer)); // 色分けの「入」のときは期限の色のまま
+      if (pb.lines[i].length) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: 3.5, opacity: 0.95, interactive: false }).addTo(dueLayer);
+    });
+  }
   function paintDueMap() {
     if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
     // 地図の右下の「Leaflet」の文字は消す（国土地理院の出典表示だけ残す）
@@ -2084,6 +2119,8 @@ body.duemode .terr-label:not(.duelab){display:none}
           .on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; openKarte(t.id); }).addTo(dueLayer);
       }
     }
+    // 親の番号にまとめているとき：親の番号ごとに、うすい色で塗り分け（となりどうしは別の色）、まとまりの外まわりを太い線で囲む
+    if (plan.units) paintParentBorders(plan.units, on);
     // 番号の札：縮尺で出し分け、重なるものは優先順で残す
     // 縮めて番号を出さないとき（none）も、えらんだ区域の札だけは出す（色分けの「入」のときは今までどおり出さない）
     const sel = on ? null : selTerrId();
