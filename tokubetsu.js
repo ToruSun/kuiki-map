@@ -133,7 +133,7 @@
   /* 回る範囲をえらぶ画面。done(rng)：rng は区域の id の一覧（空＝全体） */
   let RG = null;
   function openRange(cur, title, done, back) {
-    if (!RG || RG.done !== done) RG = { sel: new Set((cur || []).map(String)), done, back, title, text: null };
+    if (!RG || RG.done !== done) RG = { sel: new Set((cur || []).map(String)), done, back, title, text: null, from: currentView, peek: false };
     const ts = [...RG.sel].map(id => terrById(id)).filter(Boolean);
     const txt = RG.text !== null ? RG.text : rangeText([...RG.sel]).replace(/（\d+区域）$/, '').replace('会衆の全体', '');
     setSheet(headHtml(null, '回る範囲', esc(title || '')) + `
@@ -141,12 +141,36 @@
       <label class="field">区域番号 <input type="text" id="rgText" value="${esc(txt)}" placeholder="例：1-20, 31, 35" autocomplete="off" inputmode="text"><small class="hint">「1-20」は1〜20番。「5」と入れると、5-1・5-2 などの枝番も入ります。</small></label>
       <button class="btn block" id="rgApply">この番号にする</button>
       <button class="btn block primary" id="rgMap">地図で区域を押してえらぶ</button>
+      <button class="btn block" id="rgPeek">${RG.peek ? '地図を閉じる（もとの画面へ）' : '地図で区域番号を見る（この画面はそのまま）'}</button>
       <div class="tk-count"><b>${ts.length ? `えらんだ区域：${ts.length}` : '会衆の全体'}</b>${ts.length ? `<br><span class="muted">${esc(rangeText([...RG.sel]))}</span>` : ''}</div>
       <button class="btn primary block" id="rgOk">この範囲にする</button>
       ${ts.length ? '<button class="btn block" id="rgAll">全体にもどす（範囲を決めない）</button>' : ''}
       <button class="btn block" id="rgBack">やめる</button>`);
     const S = $('#sheet');
+    // この画面は、外側をさわっても閉じない（うしろの地図を動かして区域番号を調べられるように）。暗いおおいも出さない
+    $('#backdrop').hidden = true;
+    document.body.classList.toggle('rgpeek', !!RG.peek);
+    const finish = () => { // 閉じる・決める・やめる：地図を見ていたら、もとの画面にもどす
+      const o = RG; document.body.classList.remove('rgpeek');
+      if (o && o.peek) { if (mode === 'tok' && !o.onMap) setMode('normal'); showView(o.from || 'admin'); }
+      return o;
+    };
+    $$('[data-close]', S).forEach(b => { b.onclick = () => { finish(); RG = null; closeSheet(); }; });
     const again = () => { sheetKeep = true; openRange(null, RG.title, RG.done, RG.back); };
+    $('#rgPeek', S).onclick = () => {
+      RG.peek = !RG.peek;
+      if (RG.peek) {
+        try { firstMapShow = false; } catch (e) { /* 何もしない */ }
+        showView('map'); setMode('tok'); // 家の印は出さない（押しても家の画面が開かないように）。区域の線と番号だけ
+        const pts = normTerrs().filter(t => okPoly(t.polygon)).flatMap(t => t.polygon);
+        setTimeout(() => { // 下の画面に隠れない所に、全部の区域が入るように
+          map.invalidateSize();
+          const sh = $('#sheet'), hb = sh && !sh.hidden ? sh.offsetHeight : 0;
+          if (pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [16, 16], paddingBottomRight: [16, hb + 16] });
+        }, 120);
+      } else { if (mode === 'tok') setMode('normal'); showView(RG.from || 'admin'); }
+      again();
+    };
     const apply = () => {
       const v = $('#rgText', S).value; RG.text = v;
       const r = parseRange(v);
@@ -154,14 +178,14 @@
       RG.sel = new Set(r.ids); RG.text = null; return true;
     };
     $('#rgApply', S).onclick = () => { if (apply()) again(); };
-    $('#rgMap', S).onclick = () => { const v = $('#rgText', S).value.trim(); if (v && !apply()) return; startRangeMap(); };
+    $('#rgMap', S).onclick = () => { const v = $('#rgText', S).value.trim(); if (v && !apply()) return; document.body.classList.remove('rgpeek'); RG.peek = false; startRangeMap(); };
     $('#rgOk', S).onclick = () => {
       const v = $('#rgText', S).value.trim(), cur0 = rangeText([...RG.sel]).replace(/（\d+区域）$/, '').replace('会衆の全体', '');
       if (v !== cur0 && !apply()) return;
-      const o = RG; RG = null; o.done([...o.sel]);
+      const o = finish(); RG = null; o.done([...o.sel]);
     };
     if ($('#rgAll', S)) $('#rgAll', S).onclick = () => { RG.sel = new Set(); RG.text = ''; again(); };
-    $('#rgBack', S).onclick = () => { const b = RG.back; RG = null; if (b) b(); else closeSheet(); };
+    $('#rgBack', S).onclick = () => { const b = finish().back; RG = null; if (b) b(); else closeSheet(); };
   }
   let rgLay = null;
   function startRangeMap() {
@@ -202,7 +226,7 @@
     if ($('#rgBar')) $('#rgBar').hidden = true;
     if (RG) RG.onMap = false;
     if (mode === 'tok') setMode('normal');
-    showView('admin');
+    showView((RG && RG.from) || 'admin');
     if (RG) { RG.text = null; const o = RG; if (!keep) { RG = null; if (o.back) setTimeout(o.back, 60); return; } setTimeout(() => openRange(null, o.title, o.done, o.back), 60); }
   }
   /* 範囲を変えたとき：範囲の外に出る建物を外し（確かめてから）、範囲に入った条件に合う建物を入れる。cards は同じ組のカード */
@@ -237,7 +261,22 @@
     });
     if (after) after();
   }
-  window.spRange = { open: openRange, apply: applyRange, text: rangeText, of: rngOf };
+  window.spRange = { open: openRange, apply: applyRange, text: rangeText, of: rngOf, busy: () => !!document.querySelector('#sheet:not([hidden]) #rgText') };
+  const rgCss = document.createElement('style');
+  rgCss.textContent = 'body.rgpeek #sheet:has(#rgText){max-height:46vh;max-height:46dvh}'; // 地図で区域番号を見ているあいだは、画面を低くして地図を見せる
+  document.head.appendChild(rgCss);
+  // 下にスワイプして閉じたときも、地図を見ていたら元にもどす
+  const _closeSheet = window.closeSheet;
+  window.closeSheet = function () {
+    const busy = window.spRange.busy(), o = RG;
+    const r = _closeSheet.apply(this, arguments);
+    if (busy && o && !o.onMap) {
+      document.body.classList.remove('rgpeek');
+      if (o.peek) { if (mode === 'tok') setMode('normal'); showView(o.from || 'admin'); }
+      RG = null;
+    }
+    return r;
+  };
   /* 緯度経度をメートルの平面に（この範囲では十分な近似） */
   function proj(hs, wf) {
     if (!hs.length) return [];
@@ -704,7 +743,7 @@
   }
   function onMode(m) {
     if (m !== 'tok' && P) { if (lay) lay.clearLayers(); if ($('#tokBar')) $('#tokBar').hidden = true; P = null; }
-    if (m !== 'tok' && RG && RG.onMap) { if (rgLay) rgLay.clearLayers(); if ($('#rgBar')) $('#rgBar').hidden = true; RG = null; }
+    if (m !== 'tok' && RG && RG.onMap && !RG.peek) { if (rgLay) rgLay.clearLayers(); if ($('#rgBar')) $('#rgBar').hidden = true; RG = null; }
   }
 
   /* ---------- 係の画面「区域」の一覧：特別区域の組の見出し（外す／外さないの切りかえ） ---------- */

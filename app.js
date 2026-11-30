@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.273';
+var APP_JS_VER = '2026.13.274';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.274', items: [
+    ['特', '特別区域の「回る範囲」の画面は、外側や地図をさわっても閉じないようにしました。「地図で区域番号を見る」で、画面を開いたまま地図で番号を調べられます']
+  ] },
   { v: '2026.13.273', items: [
     ['地', '地図を縮めて親の番号の札にまとまったときは、親の番号ごとにうすい色で塗り分け（となりどうしは別の色）、まとまりの外まわりを太い線で囲むようにしました（期限の色分け「入」のときは、太い線だけ）']
   ] },
@@ -5130,6 +5133,7 @@ function guardTerr(tid, keys, proceed) {
 }
 async function onHouseTap(id) {
   const h = houseById(id); if (!h) return;
+  if (window.spRange && spRange.busy()) return; // 特別区域の回る範囲をえらんでいるあいだは、家の画面を開かない（tokubetsu.js）
   if (window.dncPickHouse && window.dncPickHouse(id)) return; // 区域係が拒否の家を地図でえらんでいるとき（kyohi.js）
   if (mode === 'part') { // 回る範囲を分けている最中：記録の画面は出さない
     if (partDraw && window.heyaWake && window.heyaWake.can(h)) { window.heyaWake.open(h.id); return; } // 集合住宅：部屋ごとに分ける（heya-wake.js）
