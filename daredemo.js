@@ -21,7 +21,7 @@
   if (typeof Store === 'undefined' || typeof D !== 'function' || typeof setSheet !== 'function') return;
 
   const CUT0 = [60, 120, 180], MIN_STEPS = 2, MAX_STEPS = 5, MAX_DAYS = 3650;
-  const SUG_KEY = 'kuiki_ds_sug'; // おすすめの部屋（太い枠）を使うか（'off' で使わない。このスマホだけ）
+  const SUG_KEY = 'kuiki_ds_sug'; // おすすめの部屋（太い枠）を使うか（'on' で使う。はじめは使わない。このスマホだけ）
   const N_KEY = 'kuiki_ds_n', ORG_KEY = 'kuiki_ds_org', TAB_KEY = 'kuiki_ds_tab', SORT_KEY = 'kuiki_ds_sort';
   /* 段の色（灰色 → いちばん濃い）。段の数ごとに決めておく。文字は背景に合わせる */
   const PAL = {
@@ -144,7 +144,7 @@
       || ((y.days == null ? 1e9 : y.days) - (x.days == null ? 1e9 : x.days)) || ((order.get(x.u) || 0) - (order.get(y.u) || 0)));
   }
   const sugN = () => { const v = Number(lsGet(N_KEY)); return v >= 1 && v <= 30 ? v : 4; };
-  const sugOn = () => lsGet(SUG_KEY) !== 'off';
+  const sugOn = () => lsGet(SUG_KEY) === 'on'; // はじめは使わない（部屋の順に進む方が分かりやすい）
   // 使わないときは空：太い枠は付かず、はじめの部屋・次の部屋は部屋の順（app.js のいつもの動き）
   const sugSet = b => new Set(sugOn() ? rankRooms(b).slice(0, sugN()).map(r => r.u) : []);
   const agoTxt = d => (d == null ? '記録なし' : d <= 0 ? '今日' : `${d}日前`);
