@@ -1988,7 +1988,7 @@ body.duemode .terr-label:not(.duelab){display:none}
   window.terrNumHidden = () => {
     try {
       const on = isAdmin() && !lkLocked() && dmState.on;
-      return dmLabelMode(polyTerrs().filter(t => on ? !t.dummy : true), on) === 'none';
+      return labelPlan(polyTerrs().filter(t => on ? !t.dummy : true), on).show === 'none';
     } catch (e) { return false; }
   };
   function dmClass(t) {
@@ -2002,13 +2002,32 @@ body.duemode .terr-label:not(.duelab){display:none}
     const b = map.getBounds(), areas = [];
     list.forEach(t => {
       if (!b.intersects(L.latLngBounds(t.polygon))) return;
-      const a = terrScreenArea(t);
+      const a = t.area != null ? t.area : terrScreenArea(t);
       if (a > 0) areas.push(a);
     });
     if (!areas.length) return 'full';
     areas.sort((x, y) => x - y);
     const med = areas[Math.floor(areas.length / 2)];
     return med < (on ? 1500 : 400) ? 'none' : med < 6000 ? 'cp' : 'full';
+  }
+  /* 枝番の区域は、縮めて番号の札が小さくなる・出なくなる縮尺では、親番号の札1つにまとめる（色分けの「入」のときは区域ごとのまま）。
+     まとめの札は親の線（t.pp）の中、無ければいちばん広い枝番の中に置く。広さは枝番の合計で測る */
+  function labelPlan(ts, on) {
+    const mode = dmLabelMode(ts, on);
+    if (on || mode === 'full' || !ts.some(t => t.pno)) return { mode, show: mode, units: null };
+    const pm = new Map(), units = [];
+    ts.forEach(t => {
+      if (!t.pno) { units.push({ t, kids: [t], polygon: t.polygon, no: String(t.no), par: false }); return; }
+      let u = pm.get(t.pno);
+      if (!u) { u = { t, kids: [], polygon: okPoly(t.pp) ? t.pp : null, no: String(t.pno), par: true, area: 0 }; pm.set(t.pno, u); units.push(u); }
+      u.kids.push(t); u.area += terrScreenArea(t);
+    });
+    pm.forEach(u => {
+      if (!u.polygon) u.polygon = u.kids.reduce((a, k) => (terrScreenArea(k) > terrScreenArea(a) ? k : a)).polygon;
+      u.t = u.kids.slice().sort(byNo)[0];
+    });
+    const um = dmLabelMode(units, on);
+    return { mode, show: um === 'full' ? 'cp' : um, units }; // まとめの札は小さい札のまま
   }
   function paintDueMap() {
     if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
@@ -2038,7 +2057,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     ctl.hidden = !show;
     if (window.kyoukai && window.kyoukai.syncMapEntry) window.kyoukai.syncMapEntry(); // 地図の上の「区域の線」（区域係だけ）も合わせる
     const ts = polyTerrs().filter(t => on ? !t.dummy : true);
-    const mode = dmLabelMode(ts, on);
+    const plan = labelPlan(ts, on), mode = plan.show;
     // 操作の枠：中身が変わったときだけ作り直す（開いている凡例が、地図を動かすたびに閉じないように）
     // ボタンは1つだけを同じ行に置く。説明と凡例は、ボタンの下に重ねて出す（行の高さを変えないため）
     const html = `<button type="button" class="btn small ${on ? 'primary' : ''}" data-dmtog aria-pressed="${on}" aria-label="期限で色分け：${on ? '入' : '切'}">期限：${on ? '入' : '切'}</button>` +
@@ -2069,9 +2088,13 @@ body.duemode .terr-label:not(.duelab){display:none}
     const cp = mode !== 'full';
     const lock = !on && typeof lockOn === 'function' && lockOn(), okT = lock ? openTerrIds() : null; // 選べない区域は灰色（今までの札と同じ）
     const items = [];
-    ts.forEach(t => {
+    // まとめるとき：えらんだ区域のまとまりは、えらんだ区域の札だけ（番号のまま）。ほかは親番号の札1つ
+    const units = plan.units ? plan.units.map(u => (sel && u.kids.some(k => k.id === sel)) ? { t: terrById(sel), polygon: terrById(sel).polygon } : u)
+      : ts.map(t => ({ t, polygon: t.polygon }));
+    units.forEach(u => {
+      const t = u.t;
       if (mode === 'none' && t.id !== sel) return;
-      const ll = labelPoint(t.polygon), p = scr(ll); // 札は区域の中に置く（点の平均だと、L字などの区域で外に出るため）
+      const ll = labelPoint(u.polygon), p = scr(ll); // 札は区域の中に置く（点の平均だと、L字などの区域で外に出るため）
       if (p.x < -20 || p.y < -20 || p.x > sz.x + 20 || p.y > sz.y + 20) return;
       let text, pri, gray = false;
       if (on) {
@@ -2079,13 +2102,19 @@ body.duemode .terr-label:not(.duelab){display:none}
         text = cp ? `${c[1]}${t.no}` : `${c[1]} ${t.no}${held ? ' 貸' : stop ? ' 止' : ''}`;
         pri = DM_PRI[k];
       } else {
-        gray = !!lock && !okT.has(t.id);
-        text = `${t.group ? 'G ' : ''}${t.no}`;
-        pri = sel && t.id === sel ? 0 : myTerr(t) ? 1 : gray ? 3 : 2; // えらんだ区域 → 自分の区域 → ほかの区域 → 選べない区域
+        if (u.par) {
+          gray = !!lock && u.kids.every(k => !okT.has(k.id));
+          text = u.no;
+          pri = u.kids.some(myTerr) ? 1 : gray ? 3 : 2;
+        } else {
+          gray = !!lock && !okT.has(t.id);
+          text = `${t.group ? 'G ' : ''}${t.no}`;
+          pri = sel && t.id === sel ? 0 : myTerr(t) ? 1 : gray ? 3 : 2; // えらんだ区域 → 自分の区域 → ほかの区域 → 選べない区域
+        }
       }
-      items.push({ t, ll, p, text, pri, gray });
+      items.push({ t, ll, p, text, pri, gray, poly: u.polygon, par: !!u.par, no: u.par ? u.no : t.no });
     });
-    items.sort((a, b) => a.pri - b.pri || cmpNo(a.t.no, b.t.no));
+    items.sort((a, b) => a.pri - b.pri || cmpNo(a.no, b.no));
     const placed = [];
     // 家の印・建物の名前と重ならないように、札を少しずらす。
     // 今の画面に出ている家の印・名前の大きさを、そのまま障害物として使う（拡大・回転・文字の大きさに合わせられる）
@@ -2095,7 +2124,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     const topM = tlEl && !tlEl.hidden ? tlEl.offsetHeight + 8 : 0, botM = cbEl && !cbEl.hidden ? cbEl.offsetHeight + 8 : 0;
     const unscr = pt => map.containerPointToLatLng(map._kmRad ? c0.add(rotPt(pt.subtract(c0), -map._kmRad)) : pt);
     for (const it of items) {
-      const tl = it.text.length + (!on && sel && it.t.id === sel && canEditNo() ? 2 : 0); // ⓘ の分も
+      const tl = it.text.length + (!on && !it.par && sel && it.t.id === sel && canEditNo() ? 2 : 0); // ⓘ の分も
       const w = cp ? 10 + 9 * tl : 18 + 11 * tl, h = cp ? 24 : 36;
       const rectAt = pt => [pt.x - w / 2 - 2, pt.y - h / 2 - 2, pt.x + w / 2 + 2, pt.y + h / 2 + 2];
       let r = rectAt(it.p);
@@ -2111,7 +2140,7 @@ body.duemode .terr-label:not(.duelab){display:none}
             const rr = rectAt(pt);
             if (hitR(rr, obs) || hitR(rr, placed)) continue;
             const ll = unscr(pt);
-            if (!inPoly(ll.lat, ll.lng, it.t.polygon)) continue;
+            if (!inPoly(ll.lat, ll.lng, it.poly)) continue;
             found = { pt, ll, rr };
           }
           if (found) break;
@@ -2120,9 +2149,9 @@ body.duemode .terr-label:not(.duelab){display:none}
       }
       if (hitR(r, placed)) continue;   // 先に置いた札と重なるものは出さない
       placed.push(r);
-      const faint = !on && sel && it.t.id !== sel;
-      const kind = on ? '' : it.gray ? ' gray' : it.t.group ? ' grp' : '';
-      const ed = !on && sel && it.t.id === sel && canEditNo(); // 区域係がえらんでいる区域：札を押すとカルテ
+      const faint = !on && sel && (it.par || it.t.id !== sel);
+      const kind = on ? '' : it.gray ? ' gray' : !it.par && it.t.group ? ' grp' : '';
+      const ed = !on && !it.par && sel && it.t.id === sel && canEditNo(); // 区域係がえらんでいる区域：札を押すとカルテ
       const m = L.marker(it.ll, { icon: L.divIcon({ className: `terr-label duelab${cp ? ' cp' : ''}${on ? '' : ed ? ' off ed' : ' ro off'}${faint ? ' faint' : ''}${kind}`, html: `<span>${esc(it.text)}${ed ? '<b aria-label="カルテを開く">ⓘ</b>' : ''}</span>`, iconSize: [0, 0] }),
         interactive: on || ed, bubblingMouseEvents: false, keyboard: false, pane: 'labelPane' });
       if (on) m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; openKarte(it.t.id); }); // 家の場所を直しているときは、その場所に動かす
