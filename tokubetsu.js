@@ -47,6 +47,10 @@
 .spgrp .spx > span{font-size:14px}
 .spgrp .seg button{min-height:40px;padding:0 12px;font-size:15px}
 .spgrp .btn.small{margin-left:auto}
+.trow1 .spmeta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px;color:var(--ink2);font-weight:400}
+.spnew{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;width:100%;margin:6px 0;padding:10px 12px;border:2px dashed #CDB6E3;border-radius:12px;background:#FBF8FE;color:#4A148C;font:inherit;text-align:left;min-height:56px}
+.spnew .stamp{background:#6A1B9A;border-color:#6A1B9A;color:#fff}
+.spnew b{font-size:16px}.spnew small{font-size:14px;color:var(--ink2)}
 .spnote{background:#F4EEFA;border-left:5px solid #6A1B9A}
 .tokbar .tkchips{display:flex;gap:6px;overflow-x:auto;padding:4px 0;-webkit-overflow-scrolling:touch}
 .tokbar .tkchip{flex:none;min-height:42px;border-radius:21px;border:3px solid var(--line);background:#fff;padding:0 12px;font-size:15px;font-weight:700;white-space:nowrap}
@@ -813,12 +817,13 @@
       if (prev && prev.classList.contains('spgrp')) return;
       const cards = grpOf(t) ? cardsOfGrp(grpOf(t)) : [t], sp = spOf(t);
       const n = cards.reduce((a, x) => a + housesOf(x.id).length, 0), ex = sp.excl !== false && !sp.unmet;
-      if (window.DS && window.DS.isOpen(t)) { // だれでも回れる区域：受け取りも「外す／外さない」もない（daredemo.js）
-        const orph = window.DS.orphansOf(t).length;
-        row.insertAdjacentHTML('beforebegin', `<div class="spgrp"><span class="stamp sm">特</span><b>だれでも回れる区域：${esc(t.name)}</b>
-          <span class="muted">${n}件・${esc(specialKindsText(t))}${lendMode(t) === 'stop' ? '・止めている' : ''}</span>
-          <button type="button" class="btn small" data-spg="${esc(t.id)}">設定</button>
-          ${orph ? `<div class="spx"><span class="tag-warn">条件に合うのに入っていない建物が ${orph}件あります</span></div>` : ''}</div>`);
+      if (window.DS && window.DS.isOpen(t)) {
+        // だれでも回れる区域（daredemo.js）：カードに分けないので、組の帯は出さない（行と同じものが2回出ないように）。
+        // 件数・種別と「入っていない建物」の知らせは、行の名前の下に出す。行を押すと設定の画面
+        if (row.dataset.spdone) return;
+        row.dataset.spdone = '1';
+        const orph = window.DS.orphansOf(t).length, b = row.querySelector('.tl-n b');
+        if (b) b.insertAdjacentHTML('afterend', `<span class="spmeta">${n}件・${esc(specialKindsText(t))}${lendMode(t) === 'stop' ? '・止めている' : ''}${orph ? `<span class="tag-warn">条件に合うのに入っていない建物が ${orph}件あります</span>` : ''}</span>`);
         return;
       }
       row.insertAdjacentHTML('beforebegin', `<div class="spgrp"><span class="stamp sm">特</span><b>特別区域：${esc(grpName(t))}</b>
@@ -827,9 +832,17 @@
         ${sp.unmet ? '' : `<div class="spx"><span>ふつうの区域カードから</span><div class="seg" role="group" aria-label="ふつうの区域カードから外すか">
           <button type="button" data-spx="${esc(t.id)}" data-v="1" aria-pressed="${ex}">外す</button><button type="button" data-spx="${esc(t.id)}" data-v="0" aria-pressed="${!ex}">外さない</button></div></div>`}</div>`);
     });
+    // 一覧の特別区域の最後に「＋ 特別区域をつくる」の行（特別区域が無いときは一覧の最後）。さがす・絞り込みでの出し方は schedule.js の applyFind
+    if (!document.getElementById('spNewRow')) {
+      const sps = $$('.trow1', list).filter(r => { const x = r.dataset.tid ? terrById(r.dataset.tid) : null; return x && isSpecial(x); });
+      const html = '<button type="button" class="spnew" id="spNewRow"><span class="stamp sm">＋</span><b>特別区域をつくる</b><small>オートロック・集合住宅・コンビニなどを集める</small></button>';
+      if (sps.length) sps[sps.length - 1].insertAdjacentHTML('afterend', html);
+      else { const tl = list.querySelector('.tlist') || list; tl.insertAdjacentHTML('beforeend', html); }
+    }
     if (!list.dataset.spbound) {
       list.dataset.spbound = '1';
       list.addEventListener('click', e => {
+        if (e.target.closest('#spNewRow')) { openCreate(true); return; }
         const g = e.target.closest('[data-spg]'); if (g) { openGroup(g.dataset.spg); return; }
         const x = e.target.closest('[data-spx]'); if (!x) return;
         const t = terrById(x.dataset.spx); if (!t) return;
