@@ -485,6 +485,26 @@
     return matchHouses(Object.assign({}, spOf(t), { ids: undefined })).filter(h => !ids.has(h.id) && !inOther(h, t));
   }
   let cutsDraft = null;
+  /* 名前と番号を変える（カルテを開くとこの区域の画面になるので、ここで変える） */
+  function openName(tid, back) {
+    const t = terrById(tid); if (!t || !isAdmin()) return;
+    setSheet(headHtml(t, '名前と番号を変える', `だれでも回れる区域：${esc(t.name)}`) + `
+      <label class="field"><span>区域番号</span><input type="text" id="dsnNo" maxlength="10" autocomplete="off" value="${esc(t.no)}"></label>
+      <label class="field"><span>名前</span><input type="text" id="dsnName" maxlength="30" value="${esc(t.name)}"></label>
+      <p class="hint">建物・訪問の記録・色の区切りは変わりません。直したあとの「取り消す」で戻せます。</p>
+      <button class="btn primary block" id="dsnSave">保存する</button>
+      <button class="btn block" id="dsnBack">やめる</button>`);
+    const S = $('#sheet');
+    $('#dsnBack', S).onclick = back;
+    $('#dsnSave', S).onclick = () => {
+      const no = normNo($('#dsnNo', S).value), name = $('#dsnName', S).value.trim();
+      if (!NO_RE.test(no)) { toast('区域番号は「S1」「53-1」のように入力してください'); return; }
+      if (!name) { toast('名前を入れてください'); return; }
+      if (D().territories.some(x => String(x.no) === no && x.id !== tid)) { toast(`区域${no}はすでにあります`); return; }
+      if (no !== t.no || name !== t.name) commit(`だれでも回れる区域の名前と番号を変えました（${no}・${name}）`, () => { const x = terrById(tid); if (x) { x.no = no; x.name = name; } });
+      back();
+    };
+  }
   function openAdmin(tid) {
     const t = terrById(tid); if (!t || !isAdmin()) return;
     const back = () => { sheetKeep = true; openAdmin(tid); };
@@ -504,6 +524,8 @@
       ${legendHtml(prev)}
       <p class="hint">いちばん濃い段が「久しぶり」です。地図の数字は、その部屋の数です。止めることはしません（見せ方の区切りだけ）。</p>
       ${changed ? '<button class="btn primary block" id="dsCutSave">色の区切りを保存する</button>' : ''}
+      <p class="q">名前と番号</p>
+      <div class="tkrow spx"><span>${esc(t.no)}・${esc(t.name)}</span><button type="button" class="btn small" id="dsName">変える</button></div>
       ${window.spRange ? `<p class="q">回る範囲</p>
       <div class="tkrow spx"><span>${esc(window.spRangeText(spOf(t)))}</span><button type="button" class="btn small" id="dsRng">変える</button></div>` : ''}
       <p class="q">建物</p>
@@ -546,6 +568,7 @@
       back();
     };
     $('#dsMapEdit').onclick = () => startEdit(tid);
+    $('#dsName', S).onclick = () => openName(tid, back);
     if ($('#dsRng', S)) $('#dsRng', S).onclick = () => window.spRange.open(window.spRange.of(spOf(t)), `だれでも回れる区域 ${t.no}`, r => window.spRange.apply([terrById(tid)], r, back), back);
     $('#dsLend').onclick = () => {
       const v = $('#dsLend').dataset.v;
