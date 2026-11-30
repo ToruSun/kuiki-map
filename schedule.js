@@ -2609,6 +2609,8 @@ body.duemode .terr-label:not(.duelab){display:none}
       }
       el.hidden = !any;
     });
+    const nr = document.getElementById('spNewRow'); // 「＋ 特別区域をつくる」の行（tokubetsu.js）：さがしていないとき、すべて・特別区域で出す
+    if (nr) nr.hidden = !!q || (findChip !== 'all' && findChip !== 'sp');
     const out = document.getElementById('adTerrQn');
     if (out) out.textContent = q || findChip !== 'all' ? (hits.length ? `${hits.length}区域` : '見つかりません') : '';
     return hits;
@@ -2626,8 +2628,8 @@ body.duemode .terr-label:not(.duelab){display:none}
       box.addEventListener('click', e => { const b = e.target.closest('[data-tchip]'); if (!b) return; if (b.getAttribute('aria-disabled') === 'true') { toast('0件です'); return; } findChip = b.dataset.tchip; paintTerrChips(); applyFind(); });
     }
     const ts = D().territories, cnt = TCHIPS.map(c => ts.filter(c[2]).length);
-    if (findChip !== 'all' && !cnt[TCHIPS.findIndex(c => c[0] === findChip)]) findChip = 'all';
-    box.innerHTML = TCHIPS.map((c, i) => `<button type="button" class="chip${cnt[i] ? '' : ' chip0'}" data-tchip="${c[0]}" aria-pressed="${findChip === c[0]}"${cnt[i] ? '' : ' aria-disabled="true"'}>${c[1]} ${cnt[i]}</button>`).join('');
+    if (findChip !== 'all' && findChip !== 'sp' && !cnt[TCHIPS.findIndex(c => c[0] === findChip)]) findChip = 'all'; // 特別区域は0件でもえらべる（「＋ 特別区域をつくる」を出すため）
+    box.innerHTML = TCHIPS.map((c, i) => `<button type="button" class="chip${cnt[i] || c[0] === 'sp' ? '' : ' chip0'}" data-tchip="${c[0]}" aria-pressed="${findChip === c[0]}"${cnt[i] || c[0] === 'sp' ? '' : ' aria-disabled="true"'}>${c[1]} ${cnt[i]}</button>`).join('');
   }
   function paintTerrFind() {
     const list = document.getElementById('adTerrs');
