@@ -149,8 +149,21 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       document.body.appendChild(backBtn);
     }
     const m = document.getElementById('map'), r = m ? m.getBoundingClientRect() : null;
-    const open1 = document.body.classList.contains('sheet-open');
-    backBtn.style.top = Math.round((r ? r.top : 60) + (open1 ? 8 : 64)) + 'px'; // 画面が出ているときは、上のはし（下から出た画面にかくれない）
+    const S = document.getElementById('sheet'), open1 = document.body.classList.contains('sheet-open') && S && !S.hidden;
+    const top0 = (r ? r.top : 60) + 64;
+    let top = top0;
+    if (open1) {
+      // 下から出た画面があるときは、その画面のすぐ上の、地図が見えている所に出す。
+      // 画面が高くて地図がほとんど見えない（スマホで大きく開いた）ときは、画面の見出しや × に重なるので出さない。
+      // 集合住宅の一覧から開いた画面には「← 集合住宅の一覧にもどる」があり、閉じればまたここに出る
+      const sr = S.getBoundingClientRect(), w = innerWidth;
+      const side = sr.left > 330 || w - sr.right > 330; // パソコンで横に出た画面（地図の上は空いている）
+      if (!side) {
+        top = Math.min(top0, sr.top - 48 - 12);
+        if (top < (r ? r.top : 60) + 8) { backBtn.hidden = true; return; }
+      }
+    }
+    backBtn.style.top = Math.round(top) + 'px';
     backBtn.style.right = Math.round(r ? Math.max(10, innerWidth - r.right + 10) : 10) + 'px';
     backBtn.hidden = false;
   }
@@ -161,6 +174,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     window.closeSheet = function () { keepTop(); const r = c0.apply(this, arguments); paintSoon(); return r; };
     if (typeof v0 === 'function') window.showView = function () { keepTop(); const r = v0.apply(this, arguments); paintSoon(); return r; };
     window.addEventListener('resize', paintSoon);
+    // 画面を指で上下に動かしたときも、重ならない所に出し直す
+    const S0 = document.getElementById('sheet');
+    if (S0 && typeof ResizeObserver === 'function') new ResizeObserver(paintSoon).observe(S0);
+    if (S0) S0.addEventListener('transitionend', paintSoon);
   }
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・･\-ー―‐－〜~()（）]/g, '');
   const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; };
