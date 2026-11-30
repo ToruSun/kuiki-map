@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.265';
+var APP_JS_VER = '2026.13.266';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.266', items: [
+    ['地', '区域が多いときは、地図の「区域をえらぶ」を押すと、えらぶ画面が開くようにしました（番号か町の名前でさがす・さいきんえらんだ区域・特別区域・番号の四角。枝番のある番号は、押すと中の枝番が出ます）']
+  ] },
   { v: '2026.13.265', items: [
     ['特', 'だれでも回れる区域の説明を「色が濃いほど、前に訪ねてから時間がたっています」に直しました（「日数」だと数字のことと思いやすいため）']
   ] },
@@ -5052,6 +5055,128 @@ function syncTerrJump() {
     return;
   }
   sel.value = [...sel.options].some(x => x.value === (curTerr || '')) ? (curTerr || '') : '';
+  tpSync();
+}
+/* ---------- 区域をえらぶ画面（区域が多いとき）：番号・町の名前でさがす／さいきん／特別区域／親の番号→枝番 ----------
+   左上のえらび欄（#terrJump）はそのまま残し、その上にかぶせたボタンでこの画面を開く。えらんだら欄の値を変えて change を送る
+   （ほかのファイルが #terrJump を読んだり書いたりしているので、しくみは変えない）。区域が少ないときは、今までの欄のまま */
+const TP_MIN = 16; // これより多いときだけ、この画面にする
+const TP_RECENT = 'kuiki_terr_recent';
+let tpPar = null; // 枝番を見ている親の番号
+function tpSync() {
+  const b = $('#terrJumpBtn'), sel = $('#terrJump'); if (!b || !sel) return;
+  const n = [...sel.options].filter(o => o.value && o.value.indexOf('__') !== 0).length;
+  b.hidden = n < TP_MIN;
+}
+function tpRecent() {
+  try { const a = JSON.parse(lsGet(TP_RECENT) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch (e) { return []; }
+}
+function tpRemember(id) {
+  if (!id || id.indexOf('__') === 0) return;
+  lsSet(TP_RECENT, JSON.stringify([id].concat(tpRecent().filter(x => x !== id)).slice(0, 8)));
+}
+/* えらべる区域（欄に出ているもの）と、その印 */
+function tpItems() {
+  const sel = $('#terrJump');
+  return [...sel.options].filter(o => o.value && o.value.indexOf('__') !== 0).map(o => {
+    const t = terrById(o.value); if (!t) return null;
+    const tags = [];
+    if (t.rest) tags.push('枝番の外');
+    if (window.DS && DS.isOpen(t)) tags.push('だれでも回れる');
+    else if (/（自由に受け取れる）/.test(o.textContent)) tags.push('自由に受け取れる');
+    if (!isAdmin() && myTerr(t)) tags.push('自分の区域');
+    return { t, tags, sp: isSpecial(t) };
+  }).filter(Boolean);
+}
+function tpChip(x) {
+  const t = x.t, cur = t.id === curTerr;
+  return `<button type="button" class="tpchip${cur ? ' on' : ''}${x.sp ? ' sp' : ''}" data-tpick="${esc(t.id)}"${cur ? ' aria-current="true"' : ''}>`
+    + `<b>${esc(t.no)}</b>${t.name ? `<small>${esc(t.name)}</small>` : ''}${x.tags.map(g => `<i>${esc(g)}</i>`).join('')}</button>`;
+}
+/* さがす：番号はそのもの → 枝番 → 頭が同じ、の順。町の名前は含むもの */
+function tpFind(items, q) {
+  const n = normNo(q), raw = String(q || '').trim(), numOnly = /^[\d-]+$/.test(n); // 数字だけのときは、町の名前ではさがさない
+  const score = x => {
+    const no = String(x.t.no);
+    if (n && no === n) return 0;
+    if (n && x.t.pno && String(x.t.pno) === n) return 1;
+    if (n && no.indexOf(n) === 0) return 2;
+    if (raw && !numOnly && String(x.t.name || '').indexOf(raw) >= 0) return 3;
+    return -1;
+  };
+  return items.map(x => [score(x), x]).filter(a => a[0] >= 0).sort((a, b) => a[0] - b[0] || byNo(a[1].t, b[1].t)).map(a => a[1]);
+}
+function tpBody(q) {
+  const items = tpItems();
+  if (q && String(q).trim()) {
+    const hit = tpFind(items, q);
+    return hit.length ? `<div class="tpchips">${hit.slice(0, 80).map(tpChip).join('')}</div>${hit.length > 80 ? '<p class="muted">もっと番号をくわしく入れてください</p>' : ''}`
+      : '<p class="muted">見つかりません</p>';
+  }
+  if (tpPar) {
+    const kids = items.filter(x => !x.sp && String(x.t.pno || x.t.no) === tpPar).sort((a, b) => byNo(a.t, b.t));
+    if (kids.length) return `<button type="button" class="btn tpback" data-tpback>‹ 番号の一覧にもどる</button><h3 class="tph">区域 ${esc(tpPar)} の枝番</h3><div class="tpchips">${kids.map(tpChip).join('')}</div>`;
+    tpPar = null;
+  }
+  let html = '';
+  const byId = new Map(items.map(x => [x.t.id, x]));
+  const rec = tpRecent().map(id => byId.get(id)).filter(Boolean).slice(0, 6);
+  if (rec.length) html += `<h3 class="tph">さいきん</h3><div class="tpchips">${rec.map(tpChip).join('')}</div>`;
+  const sp = items.filter(x => x.sp).sort((a, b) => ((window.DS && DS.isOpen(b.t) ? 1 : 0) - (window.DS && DS.isOpen(a.t) ? 1 : 0)) || byNo(a.t, b.t));
+  if (sp.length) html += `<h3 class="tph">特別区域</h3><div class="tpchips">${sp.map(tpChip).join('')}</div>`;
+  // ふつうの区域：親の番号ごとに1つの四角。枝番があれば押すと中が出る
+  const groups = new Map();
+  items.filter(x => !x.sp).forEach(x => { const k = String(x.t.pno || x.t.no); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+  const keys = [...groups.keys()].sort(cmpNo);
+  const curP = (() => { const t = curTerr ? terrById(curTerr) : null; return t ? String(t.pno || t.no) : ''; })();
+  const tile = k => {
+    const g = groups.get(k), one = g.length === 1 && String(g[0].t.no) === k ? g[0] : null;
+    const on = k === curP ? ' on' : '';
+    if (one) return `<button type="button" class="tptile${on}" data-tpick="${esc(one.t.id)}"><b>${esc(k)}</b>${one.t.name ? `<small>${esc(one.t.name)}</small>` : ''}</button>`;
+    return `<button type="button" class="tptile par${on}" data-tpar="${esc(k)}"><b>${esc(k)}</b><small>枝番 ${g.length}</small></button>`;
+  };
+  if (keys.length) {
+    html += '<h3 class="tph">番号</h3>';
+    if (keys.length > 40) { // 多いときは10ずつに見出しを付ける
+      const sec = new Map();
+      keys.forEach(k => { const m = /^\d+/.exec(k), d = m ? Math.floor((+m[0] - 1) / 10) : -1; if (!sec.has(d)) sec.set(d, []); sec.get(d).push(k); });
+      [...sec.keys()].sort((a, b) => (a < 0) - (b < 0) || a - b).forEach(d => {
+        html += `<p class="tpsec">${d < 0 ? 'そのほか' : `${d * 10 + 1}〜${d * 10 + 10}`}</p><div class="tpgrid">${sec.get(d).map(tile).join('')}</div>`;
+      });
+    } else html += `<div class="tpgrid">${keys.map(tile).join('')}</div>`;
+  }
+  return html || '<p class="muted">えらべる区域はありません</p>';
+}
+function openTerrPicker() {
+  const sel = $('#terrJump'); if (!sel) return;
+  tpPar = null;
+  // 今見ている留守宅カード・おすすめの家など（欄のいちばん上の特別な行）は、そのまま上に出す
+  const extra = [...sel.options].filter(o => o.value.indexOf('__') === 0).map(o => `<button type="button" class="btn block tpextra" data-tpick="${esc(o.value)}">${esc(o.textContent)}</button>`).join('');
+  const none = sel.value ? '<button type="button" class="btn block tpextra" data-tpick="">区域をえらばない（地図の全体）</button>' : '';
+  setSheet(headHtml(null, '区域をえらぶ', '') + `
+    <input type="search" id="tpQ" class="tpq" placeholder="番号か町の名前（例：13、13-5）" autocomplete="off" enterkeyhint="search" aria-label="番号か町の名前でさがす">
+    <div id="tpWrap" class="tpwrap">${extra}${none}<div id="tpList">${tpBody('')}</div></div>`);
+  const S = $('#sheet'), q = $('#tpQ'), list = $('#tpList');
+  const redraw = () => { list.innerHTML = tpBody(q.value); };
+  q.oninput = redraw;
+  q.onkeydown = e => { if (e.key === 'Enter') { const f = list.querySelector('[data-tpick]'); if (f && q.value.trim()) { e.preventDefault(); f.click(); } } };
+  $('#tpWrap').onclick = e => {
+    const p = e.target.closest('[data-tpick], [data-tpar], [data-tpback]'); if (!p) return;
+    if (p.dataset.tpar != null) { tpPar = p.dataset.tpar; redraw(); S.scrollTop = 0; return; }
+    if (p.dataset.tpback != null) { tpPar = null; redraw(); return; }
+    const id = p.dataset.tpick;
+    closeSheet();
+    sel.value = id;
+    sel.dispatchEvent(new Event('change'));
+  };
+}
+function tpMarkup() { // 欄の上にかぶせるボタン（index.html に無い古い画面でも動くように、ここで足す）
+  const sel = $('#terrJump'); if (!sel || $('#terrJumpBtn')) return;
+  const w = document.createElement('span'); w.className = 'tjwrap';
+  sel.parentNode.insertBefore(w, sel); w.appendChild(sel);
+  w.insertAdjacentHTML('beforeend', '<button type="button" id="terrJumpBtn" class="tjbtn" aria-label="区域をえらぶ" hidden></button>');
+  $('#terrJumpBtn').onclick = openTerrPicker;
+  tpSync();
 }
 /* 自分の区域・自分の受け持ち・自分の留守宅カードの家か */
 function myPlaces() {
@@ -16504,7 +16629,9 @@ function bindStatic() {
   bindAgeAdmin();
 
   // 地図
+  tpMarkup();
   $('#terrJump').onchange = e => {
+    tpRemember(e.target.value);
     if (e.target.value === '__card') { const c = activeCards().find(x => x.id === focusCard); if (c) openAwayCard(c.id); return; }
     selectTerr(e.target.value || null, { fit: true });
   };
