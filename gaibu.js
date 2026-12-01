@@ -229,9 +229,17 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
      （各社のロゴは使わない。読み上げ・長押しの説明には正しい名前） */
   const PIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
   const MAP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15 4 9 2 3 4v18l6-2 6 2 6-2V2zM10 4.4l4 1.3v13.9l-4-1.3zM5 5.4l3-1v13.9l-3 1zm11 14.2V5.7l3-1v13.9z"/></svg>';
+  /* 一覧のもとのシート（取り込み用プログラムが一覧の ID を送っていて、建物の k が g＋シートの番号のとき）。
+     iPhone・iPad ではスプレッドシートのアプリを直接呼ぶ（app.js）。Android はリンクのままでアプリが開く */
+  const sheetUrl = b => {
+    if (!b || !/^g\d+$/.test(String(b.k || ''))) return '';
+    const x = ((st.data && st.data.srcs) || []).find(y => y.src === b.src);
+    return x && /^[A-Za-z0-9_-]{25,80}$/.test(String(x.bid || '')) ? `https://docs.google.com/spreadsheets/d/${x.bid}/edit#gid=${String(b.k).slice(1)}` : '';
+  };
   const mapLinks = b => {
-    const g = gmapUrl(b), y = ymapUrl(b);
-    return (g ? `<a class="btn gb-map" href="${esc(g)}" target="_blank" rel="noopener noreferrer" data-gmap="1" aria-label="Google マップで見る" title="Google マップで見る">${PIN_SVG}Google</a>` : '')
+    const g = gmapUrl(b), y = ymapUrl(b), sh = sheetUrl(b);
+    return (sh ? `<a class="btn gb-map" href="${esc(sh)}" target="_blank" rel="noopener noreferrer" aria-label="一覧のシートを開く" title="一覧のシートを開く">一覧</a>` : '')
+      + (g ? `<a class="btn gb-map" href="${esc(g)}" target="_blank" rel="noopener noreferrer" data-gmap="1" aria-label="Google マップで見る" title="Google マップで見る">${PIN_SVG}Google</a>` : '')
       + (y ? `<a class="btn gb-map" href="${esc(y)}" target="kuiki-ymap" data-ymap="1" aria-label="Yahoo!マップで見る" title="Yahoo!マップで見る">${PIN_SVG}Yahoo!</a>` : '');
   };
   /* 地図のボタンを、つながった細いボタン1本（.gb-seg）にまとめて出す。front は前に足すボタン（「地図」など） */
