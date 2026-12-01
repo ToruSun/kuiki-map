@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.291"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.292"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -193,7 +193,7 @@ details.all>summary,details.more>summary{min-height:52px;display:flex;align-item
 @media (min-width:760px){#sheet{left:calc(50% - 320px);right:auto;width:640px;bottom:16px;border-radius:20px}}
 .sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .sheet-head h2{font-size:22px;outline:none}
-.gs-link{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:-6px 0;vertical-align:middle;color:var(--ink2);border-radius:8px}.gs-link svg{width:20px;height:20px}
+.gs-link{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:-6px 0;padding:0;vertical-align:middle;color:var(--ink2);background:none;border:0;border-radius:8px;cursor:pointer}.gs-link svg{width:20px;height:20px}.gs-link.busy svg{animation:gsspin 1s linear infinite}@keyframes gsspin{to{transform:rotate(360deg)}}
 /* 設定画面など、説明文なしで見出しを小さくまとめたいときの見た目（①の対応：見出しをコンパクトにして画面を広く使う） */
 .sheet-head-mini{margin-bottom:2px}
 .sheet-head-mini h2{font-size:17px;outline:none}

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.291';
+var APP_JS_VER = '2026.13.292';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.292', items: [
+    ['集', '外の一覧から取り込んでいる集合住宅の「続けて入力」の画面で、リンクの印の横に「今すぐ取り込む」の印を足しました。押すと、その建物だけ一覧の今の内容を取り込みます（「くわしく」の表示のときだけ。区域係が取り込み用のプログラムを準備すると使えます）']
+  ] },
   { v: '2026.13.291', items: [
     ['集', '外の一覧（スプレッドシート）から取り込んでいる集合住宅は、「続けて入力」の画面の建物の名前の横に、小さなリンクの印が出ます。押すと、その建物のシートが開きます（「くわしく」の表示のときだけ）']
   ] },
@@ -7149,8 +7152,36 @@ function seqShowRoom(S) {
 function sheetLink(h) {
   const m = /^([A-Za-z0-9_-]{25,80}):(\d+)$/.exec(String((h && h.gs) || ''));
   if (!m || !(isAdmin() || !isSimple())) return '';
-  return ` <a class="gs-link" href="https://docs.google.com/spreadsheets/d/${m[1]}/edit#gid=${m[2]}" target="_blank" rel="noopener noreferrer" aria-label="一覧のシートを開く" title="一覧のシートを開く">${SVG('<path d="M9 15l6-6"/><path d="M11 6l.46-.54a5 5 0 0 1 7.08 7.08l-.54.46"/><path d="M13 18l-.4.53a5.07 5.07 0 0 1-7.13 0 4.97 4.97 0 0 1 0-7.07l.53-.46"/>')}</a>`;
+  return ` <a class="gs-link" href="https://docs.google.com/spreadsheets/d/${m[1]}/edit#gid=${m[2]}" target="_blank" rel="noopener noreferrer" aria-label="一覧のシートを開く" title="一覧のシートを開く">${SVG('<path d="M9 15l6-6"/><path d="M11 6l.46-.54a5 5 0 0 1 7.08 7.08l-.54.46"/><path d="M13 18l-.4.53a5.07 5.07 0 0 1-7.13 0 4.97 4.97 0 0 1 0-7.07l.53-.46"/>')}</a>`
+    + `<button type="button" class="gs-link" data-gspull="${esc(h.id)}" aria-label="一覧から今すぐ取り込む" title="一覧から今すぐ取り込む">${SVG('<path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>')}</button>`;
 }
+/* 「一覧から今すぐ取り込む」：サーバーが、取り込み用プログラムにこの建物の今の内容を聞いて入れる（gb_pull）。
+   終わったら最新の変更を読み、続けて入力の画面を開いていれば描き直す */
+let seqLive = null; // { hid, paint }：開いている続けて入力の画面
+let gsPulling = false;
+document.addEventListener('click', async e => {
+  const bt = e.target && e.target.closest ? e.target.closest('[data-gspull]') : null;
+  if (!bt) return;
+  e.preventDefault();
+  if (gsPulling) return;
+  if (!LIVE) { toast('練習モードでは取り込めません'); return; }
+  const hid = bt.dataset.gspull;
+  gsPulling = true; bt.classList.add('busy');
+  toast('一覧から取り込んでいます（10秒ほど）');
+  try {
+    const r = await api('gb_pull', { hid }, { timeout: 90000 });
+    const n = r.n || {}, c = (n.add || 0) + (n.upd || 0) + (n.del || 0);
+    try { await refresh(true); } catch (e2) { /* 次の読み込みで入る */ }
+    if (seqLive && seqLive.hid === hid && document.querySelector(`[data-gspull="${CSS.escape(hid)}"]`)) seqLive.paint();
+    toast(c ? `一覧から取り込みました（${[n.add ? '新しい記録 ' + n.add + '件' : '', n.upd ? '直した記録 ' + n.upd + '件' : '', n.del ? '消した記録 ' + n.del + '件' : ''].filter(Boolean).join('・')}）` : '一覧と同じでした（変わった記録はありません）');
+  } catch (err) {
+    const code = err && err.code;
+    toast({ slow: '少し前に取り込んだばかりです。少し待ってから、もう一度押してください', nohook: '取り込み用のプログラムの準備がまだです。区域係に伝えてください',
+      hookauth: '取り込み用のプログラムとの合言葉が合いません。区域係に伝えてください', hookfail: '一覧を読めませんでした。少し待ってから、もう一度押してください',
+      nolink: 'この建物は、外の一覧と結ばれていません', busy: 'サーバーが混んでいました。少し待ってから、もう一度押してください',
+      unknown_action: 'サーバーがまだ新しくなっていません' }[code] || '取り込めませんでした。電波のよい所で、もう一度押してください');
+  } finally { gsPulling = false; bt.classList.remove('busy'); }
+});
 function openAptSeq(hid, startUnit) {
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
@@ -7190,6 +7221,7 @@ function openAptSeq(hid, startUnit) {
     const n = h.units.length, cnt = h.units.filter(doneToday).length, need = h.units.filter(u => !isRef(u)).length;
     const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u)).length : 0;
     const ds = dsNow();
+    seqLive = { hid, paint };
     let b = headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
     const chip = u => (ds ? ds.chip(u, h.units.indexOf(u), h.units.indexOf(u) === idx && !st.finished, doneToday(u), chip0(u)) : chip0(u));
