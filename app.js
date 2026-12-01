@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.290';
+var APP_JS_VER = '2026.13.291';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.291', items: [
+    ['集', '外の一覧（スプレッドシート）から取り込んでいる集合住宅は、「続けて入力」の画面の建物の名前の横に、小さなリンクの印が出ます。押すと、その建物のシートが開きます（「くわしく」の表示のときだけ）']
+  ] },
   { v: '2026.13.290', items: [
     ['係', '外の一覧から取り込んでいる建物に「一覧」のボタンを足しました。押すと、もとのスプレッドシートのその建物のシートが開きます（スマホでは Google スプレッドシートのアプリで）。取り込み用のスプレッドシートのプログラムを新しくして、一度取り込むと出ます']
   ] },
@@ -7141,6 +7144,13 @@ function seqShowRoom(S) {
   const z = S.clientHeight ? sr.height / S.clientHeight : 1;
   S.scrollTop += Math.min(top - sr.top - 12, Math.max(0, bot - sr.bottom + 16)) / (z > 0 ? z : 1);
 }
+/* 外の一覧のもとのシートを開く小さな印（家の gs：サーバーが、確定して結んだ一覧の建物から付ける）。
+   区域係と「くわしく」の表示の人だけ。iPhone・iPad ではスプレッドシートのアプリを直接呼ぶ（GSHEET_LINK_RE） */
+function sheetLink(h) {
+  const m = /^([A-Za-z0-9_-]{25,80}):(\d+)$/.exec(String((h && h.gs) || ''));
+  if (!m || !(isAdmin() || !isSimple())) return '';
+  return ` <a class="gs-link" href="https://docs.google.com/spreadsheets/d/${m[1]}/edit#gid=${m[2]}" target="_blank" rel="noopener noreferrer" aria-label="一覧のシートを開く" title="一覧のシートを開く">${SVG('<path d="M9 15l6-6"/><path d="M11 6l.46-.54a5 5 0 0 1 7.08 7.08l-.54.46"/><path d="M13 18l-.4.53a5.07 5.07 0 0 1-7.13 0 4.97 4.97 0 0 1 0-7.07l.53-.46"/>')}</a>`;
+}
 function openAptSeq(hid, startUnit) {
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
@@ -7180,7 +7190,7 @@ function openAptSeq(hid, startUnit) {
     const n = h.units.length, cnt = h.units.filter(doneToday).length, need = h.units.filter(u => !isRef(u)).length;
     const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u)).length : 0;
     const ds = dsNow();
-    let b = headHtml(t, esc(h.label || '集合住宅'), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
+    let b = headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
     const chip = u => (ds ? ds.chip(u, h.units.indexOf(u), h.units.indexOf(u) === idx && !st.finished, doneToday(u), chip0(u)) : chip0(u));
     const chip0 = u => {

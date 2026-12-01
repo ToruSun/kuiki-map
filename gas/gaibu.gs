@@ -43,6 +43,13 @@ const GB_BK_MS = 3600000;              // まとめて直す前のバックア�
 const GB_TE = 'te';                    // 区域係が手で登録した集合住宅の元（取り込みでは送れない。一覧にない にならない）
 
 function gbH_(s, n) { return hash_(s).replace(/[^A-Za-z0-9]/g, '').slice(0, n); }
+/* 一覧のもとのシートの印（家の gs）：'スプレッドシートのID:シートの番号'。一覧の ID が分からない・k が g＋番号でないときは ''
+   家に付けるので、伝道者の画面にも届く（「くわしく」の表示で、続けて入力の画面からシートを開く） */
+function gbSheetRef_(src, k, bid) {
+  if (!/^g\d+$/.test(String(k || ''))) return '';
+  if (bid === undefined) { const v = parseJson_(props_().getProperty('GB_SRC_' + src), null); bid = v && v.bid; }
+  return /^[A-Za-z0-9_-]{25,80}$/.test(String(bid || '')) ? String(bid) + ':' + String(k).slice(1) : '';
+}
 function gbPre_(src, k) { return 'imp.' + src + '.' + gbH_('k|' + k, 6) + '.'; }
 function gbVid_(src, k, r, d) { return gbPre_(src, k) + gbH_(r + '|' + d, 10); }
 function gbDay_(iso) { const t = Date.parse(iso); return isFinite(t) ? Utilities.formatDate(new Date(t), 'Asia/Tokyo', 'yyyy-MM-dd') : ''; }
@@ -140,6 +147,7 @@ function gbSync_(req) {
 }
 
 function gbSyncCore_(src, label, blds, dry, bid) {
+  const sbid = bid || (parseJson_(props_().getProperty('GB_SRC_' + src), null) || {}).bid || ''; // 一覧の ID（今回送られなければ、前に届いた値）
   const gm = gbRead_();
   const nowIso = nowIso_();
   const ctx = { cols: {}, hcache: new Map() };
@@ -214,6 +222,8 @@ function gbSyncCore_(src, label, blds, dry, bid) {
     delete nh.prov;
     const ename = x.ename || b.name;
     if (!hd.label && ename && !x.tmp) { nh.label = ename; nh.gbn = str_(ename, 40); } // 仮のあいだは、家に名前を付けない
+    const gref = gbSheetRef_(src, b.k, sbid);
+    if (gref && !x.tmp) nh.gs = gref; // もとのシートの印（仮のあいだは付けない）
     if (stable_(nh) !== stable_(hd)) hups.push(Object.assign({ id: hid }, nh));
   });
   Object.keys(mine).forEach(function (id) {
@@ -392,6 +402,7 @@ function gbLink_(user, items) {
       const h = { id: hid, terrId: tid, type: 'apt', lat: Number(b.lat), lng: Number(b.lng), label: str_(b.ed && b.ed.name ? b.ed.name : b.name, 40), units: [], createdAt: nowIso_(), createdBy: user.id };
       if (b.lock) h.lock = true;
       if (h.label) h.gbn = h.label; // 一覧から付けた名前
+      if (!it.tmp) { const gref = gbSheetRef_(b.src, b.k); if (gref) h.gs = gref; } // もとのシートの印
       if (b.src === GB_TE) gbTeHouse_(h, b); // 手で登録した集合住宅：登録した部屋・エレベーター・メモ・立ち入りも
       else h.units = gbUnits_([], gbRooms_(b), {}); // 一覧の部屋も、取り込みを待たずに入れる（記録は次の取り込みで入る）
       mk.push(h);
@@ -459,6 +470,22 @@ function gbLink_(user, items) {
     named[b.hid] = true;
     if (nh) { nh.label = name; nh.gbn = name; }
     else { hu.push(Object.assign({}, hd, { label: name, gbn: name })); huId[b.hid] = true; }
+  });
+  // もとのシートの印（gs）：確定して結んだ家に付け、結びを外した・ほかへ移した前の家からは外す（その建物の印のときだけ）
+  const huGet = function (hid) {
+    for (let i = 0; i < hu.length; i++) if (hu[i].id === hid) return { h: hu[i], fresh: false };
+    const hd = houseData_(ctx, hid);
+    return hd ? { h: Object.assign({}, hd), fresh: true } : null;
+  };
+  const huPut = function (g) { if (g.fresh) { hu.push(g.h); huId[g.h.id] = true; g.fresh = false; } };
+  items.forEach(function (it) {
+    if (!it) return;
+    const id = String(it.id), x = gm.get(id), b = x && x.data, p = prev[id];
+    if (!b || madeIds[id]) return;
+    const gref = gbSheetRef_(b.src, b.k);
+    if (!gref) return;
+    if (p && p.hid && p.hid !== b.hid) { const g = huGet(p.hid); if (g && g.h.gs === gref) { delete g.h.gs; huPut(g); } }
+    if (b.hid && !b.tmp && !b.skip) { const g = huGet(b.hid); if (g && g.h.gs !== gref) { g.h.gs = gref; huPut(g); } }
   });
   let applied = 0;
   if (hu.length) {
