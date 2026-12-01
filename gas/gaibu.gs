@@ -143,10 +143,15 @@ function gbSync_(req) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
   const bid = /^[A-Za-z0-9_-]{25,80}$/.test(String(req.bid || '')) ? String(req.bid) : ''; // 一覧のスプレッドシートの ID（画面から元のシートを開くため。古い取り込み用プログラムは送らない）
+  // 問い合わせ先（取り込み用プログラムのウェブアプリ）と合言葉：画面の「取り込む」で、1棟だけをその場で聞くため（gbPull_）
+  const hk = req.hook || {};
+  if (!dry && /^https:\/\/[^\s"'<>]{10,300}$/.test(String(hk.url || '')) && /^[A-Za-z0-9_-]{24,80}$/.test(String(hk.sec || '')))
+    props_().setProperty('GB_HOOK_' + src, JSON.stringify({ url: String(hk.url), sec: String(hk.sec) }));
   try { return gbSyncCore_(src, label, blds, dry, bid); } finally { lock.releaseLock(); }
 }
 
-function gbSyncCore_(src, label, blds, dry, bid) {
+/* part：その建物だけの取り込み（gbPull_）。送られなかった建物に「一覧にない」を付けず、届いた一覧の数も変えない */
+function gbSyncCore_(src, label, blds, dry, bid, part) {
   const sbid = bid || (parseJson_(props_().getProperty('GB_SRC_' + src), null) || {}).bid || ''; // 一覧の ID（今回送られなければ、前に届いた値）
   const gm = gbRead_();
   const nowIso = nowIso_();
@@ -255,13 +260,13 @@ function gbSyncCore_(src, label, blds, dry, bid) {
         res: { st: o.st, add: o.add, upd: o.upd, del: o.del, dup: o.dup }
       }]);
     });
-    gm.forEach(function (x, id) { // 一覧からなくなった建物
+    if (!part) gm.forEach(function (x, id) { // 一覧からなくなった建物
       if (id.indexOf(src + '~') === 0 && !here[id] && x.data && !x.data.gone) ups.push([id, Object.assign({}, x.data, { gone: true })]);
     });
     gbWrite_(gm, ups, GB_USER);
     const sp = props_();
     const old = parseJson_(sp.getProperty('GB_SRC_' + src), null) || {};
-    sp.setProperty('GB_SRC_' + src, JSON.stringify({ label: label, at: nowIso, n: blds.length, bid: bid || old.bid || '' }));
+    if (!part) sp.setProperty('GB_SRC_' + src, JSON.stringify({ label: label, at: nowIso, n: blds.length, bid: bid || old.bid || '' }));
   }
 
   const n = { blds: blds.length, linked: 0, wait: 0, skip: 0, add: 0, upd: 0, del: 0, same: same, dup: 0, rej: rej };
@@ -274,6 +279,7 @@ function gbSyncCore_(src, label, blds, dry, bid) {
 
 /* ---------- 区域係の画面から ---------- */
 function gbApi_(user, req) {
+  if (req.action === 'gb_pull') return gbPull_(user, req); // だれでも（続けて入力の画面の「取り込む」）
   if (user.role !== 'admin') return { ok: false, error: 'admin' };
   const a = req.action;
   if (a === 'gb_list') return gbList_();
@@ -692,6 +698,7 @@ function gbSrcDel_(user, src, dry) {
   gbWrite_(gm, ups, user.id);
   if (rows.length) deleteRowsFast_(dataSheet_(GB_SHEET), rows);
   props_().deleteProperty('GB_SRC_' + src);
+  props_().deleteProperty('GB_HOOK_' + src);
   return { ok: true, n: n };
 }
 
@@ -705,4 +712,45 @@ function gbTeHouse_(h, b) {
   if (['ev', 'no', 'st'].indexOf(b.ac) >= 0) h.ac = b.ac;
   const bn = bldNote_(b.bn); if (bn) h.bn = bn;
   if (b.ban === 'no' || b.ban === 'letter') h.ban = b.ban;
+}
+
+/* ---------- その場で1棟だけ取り込む（続けて入力の画面の「取り込む」。だれでも） ----------
+   取り込み用プログラムが gb_sync で届けた問い合わせ先（GB_HOOK_<src>：{ url, sec }）に、{ sec, src, k } を送って
+   その建物の今の内容を聞く。返事は { ok: true, bld: 送る形の blds の1つ }。届いた1棟を、その建物だけ取り込む（part）。
+   本体は一覧の形を知らない（問い合わせ先が、いつもの送る形で返す） */
+function gbPull_(user, req) {
+  const hid = String(req.hid || '');
+  if (!ID_RE.test(hid)) return { ok: false, error: 'bad_request' };
+  try { // 同じ家は20秒に1回
+    const c = CacheService.getScriptCache(), ck = 'gbpull_' + hid;
+    if (c.get(ck)) return { ok: false, error: 'slow' };
+    c.put(ck, '1', 20);
+  } catch (e) { /* 一時保存が使えないときは、止めない */ }
+  if (!rateOk_('gb_pull')) return { ok: false, error: 'slow' };
+  const list = [];
+  gbRead_().forEach(function (x) { const d = x.data; if (d && d.hid === hid && !d.skip && d.src !== GB_TE) list.push(d); });
+  if (!list.length) return { ok: false, error: 'nolink' };
+  const n = { add: 0, upd: 0, del: 0 };
+  let done = 0, why = '';
+  list.forEach(function (d) {
+    const hk = parseJson_(props_().getProperty('GB_HOOK_' + d.src), null);
+    if (!hk || !hk.url || !hk.sec) { why = why || 'nohook'; return; }
+    let j = null;
+    try {
+      const r = UrlFetchApp.fetch(hk.url, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ sec: hk.sec, src: d.src, k: d.k }), muteHttpExceptions: true, followRedirects: true });
+      j = parseJson_(r.getContentText(), null);
+      if (!j) console.warn('取り込みの問い合わせ先の返事が読めませんでした（' + r.getResponseCode() + '）');
+    } catch (e) { console.warn('取り込みの問い合わせ先に届きませんでした：' + e); }
+    if (!j || !j.ok || !j.bld) { why = (j && j.error === 'auth') ? 'hookauth' : 'hookfail'; return; }
+    const b = gbClean_(j.bld);
+    if (!b || b.k !== d.k) { why = 'hookfail'; return; }
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(25000)) { why = 'busy'; return; }
+    let res;
+    try { res = gbSyncCore_(d.src, String(d.label || ''), [b], false, '', true); } finally { lock.releaseLock(); }
+    done++;
+    if (res && res.n) { n.add += res.n.add; n.upd += res.n.upd; n.del += res.n.del; }
+  });
+  if (!done) return { ok: false, error: why || 'hookfail' };
+  return { ok: true, n: n, part: done < list.length };
 }
