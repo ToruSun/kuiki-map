@@ -361,7 +361,8 @@ function gbListOut_(sp, blds, srcs) {
 }
 
 /* items: [{ id: '元~建物', hid: '家id' または '', skip: true|false, make: true（建物の場所に新しいアパートを置く）, terrId, tmp: true（仮で結ぶ。あとで係が確かめる）,
-             apply: true（係が選んで結んだ：家の名前・部屋・オートロックを、すぐ一覧の建物に合わせる） }]（まとめて送れる）
+             apply: true（係が選んで結んだ：家の名前・部屋・オートロックを、すぐ一覧の建物に合わせる）,
+             nm: true（仮から確定するとき、家にちがう名前があっても一覧の名前に変える。名前が空の家には nm が無くても付ける） }]（まとめて送れる）
    make：家はサーバーで作る（画面で作ると、サーバーに届くまで結べないため）。区域は画面が場所から決めて送る */
 function gbLink_(user, items) {
   if (!Array.isArray(items) || !items.length || items.length > 300) return { ok: false, error: 'bad_request' };
@@ -437,6 +438,25 @@ function gbLink_(user, items) {
     if (b.lock) nh.lock = true;
     delete nh.prov;
     if (stable_(nh) !== stable_(hd)) { hu.push(nh); huId[nh.id] = true; }
+  });
+  // 仮から確定したとき（これでよい）：家の名前が空なら、一覧の名前を付ける（取り込みを待たない）。
+  // nm：家にちがう名前があっても、一覧の名前に変える（画面で係に聞いて選ばれたとき）
+  const named = {};
+  items.forEach(function (it) {
+    if (!it || it.apply || it.skip || it.make || it.tmp || !it.hid) return;
+    const id = String(it.id), p = prev[id];
+    if (!p || !p.tmp || p.hid !== String(it.hid) || p.src === GB_TE || named[p.hid]) return;
+    const x = gm.get(id), b = x && x.data;
+    if (!b || b.hid !== p.hid) return;
+    const name = str_(b.ed && b.ed.name ? b.ed.name : b.name, 40);
+    if (!name) return;
+    let nh = null;
+    hu.forEach(function (h) { if (h.id === b.hid) nh = h; });
+    const hd = nh || houseData_(ctx, b.hid);
+    if (!hd || (hd.label && !it.nm) || (hd.label === name && hd.gbn === name)) return;
+    named[b.hid] = true;
+    if (nh) { nh.label = name; nh.gbn = name; }
+    else { hu.push(Object.assign({}, hd, { label: name, gbn: name })); huId[b.hid] = true; }
   });
   let applied = 0;
   if (hu.length) {

@@ -1466,6 +1466,17 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* 結ぶ・外す。新しく置くとき以外は、手元の一覧をすぐ直して先へ進み、サーバーへはうしろで送る
      next：手元を直したあとにすること（なければ一覧の画面）。返事を待つあいだに係が画面を閉じたり移ったりしたときは、しない
      info.after：画面が変わっていてもすること（前の場所の印を消すか聞く など） */
+  /* 仮を確定する前に：地図の家に、一覧とちがう名前がもう入っていれば聞く。
+     返す：結ぶときに足すもの（{} か { nm: true }）・'un'（結びつきを外す）・null（やめる）。
+     家の名前が空なら聞かない（サーバーが確定のときに一覧の名前を付ける） */
+  async function okName(b) {
+    const h = b && b.hid ? houseById(b.hid) : null, name = b ? (b.ed && b.ed.name ? b.ed.name : b.name) : '';
+    if (!h || !h.label || !name || norm(h.label) === norm(name)) return {};
+    const r = await ask('', { title: '家の名前が一覧とちがいます', body: `地図の家は「${h.label}」、一覧の建物は「${name}」です。確定すると、家の名前を一覧の名前に変えます。ちがう建物なら、結びつきを外してください。`,
+      ok: '一覧の名前にして確定', cancel: '結びつきを外す', third: 'やめる', danger: false });
+    return r === true ? { nm: true } : r === false ? 'un' : null;
+  }
+
   async function link(items, msg, next, info) {
     const go = next || (() => { st.restore = st.back; sheetKeep = true; render(); });
     // 同じ建物とまとめた行（same）も、一緒に結ぶ・外す。新しく置くときは、置いた家の id が分かってから
@@ -1474,7 +1485,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       const al = bl.filter(x => x.same === it.id && x.id !== it.id);
       if (!al.length) return [it];
       if (it.make) { al.forEach(x => later.push({ from: it.id, id: x.id, tmp: !!it.tmp })); return [it]; }
-      return [it].concat(al.map(x => Object.assign({}, it, { id: x.id, apply: false })));
+      return [it].concat(al.map(x => Object.assign({}, it, { id: x.id, apply: false, nm: false })));
     });
     const setB = setBld;
     if (items.some(it => it.make || it.apply)) { // 新しく置く・家を一覧に合わせる：サーバーの返事を待って、家を読み直す
@@ -1615,10 +1626,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (act === 'pos') { fixPos(b, () => showOnMap((st.data.blds || []).find(x => x.id === b.id) || b, h, listMode), listMode ? toList : undefined, listMode ? goNext : undefined); return; }
       if (act === 'list') { mapOff(); st.restore = st.back; open(); return; }
       if (act === 'ok') {
+        const nm = await okName(b);
+        if (!nm) return;
         const n = nextTmp(b.id);
-        await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {})], n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', () => { // 手で登録した建物は、ここで家を登録に合わせる（建物の画面の「これでよい」と同じ）
-          if (n && houseById(n.hid)) showOnMap(n, houseById(n.hid), listMode); else toList();
-        }, listMode && isTe(b) ? { name: b.name, onStart: goNext } : undefined); // 手で登録した建物は返事を待つので、待たずに次へ
+        const after = () => { if (n && houseById(n.hid)) showOnMap(n, houseById(n.hid), listMode); else toList(); };
+        if (nm === 'un') { await link([{ id: b.id, hid: '' }], n ? '結びつきを外しました。次の建物です' : '結びつきを外しました', after); return; }
+        await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {}, nm)], n ? '仮を外しました。次の建物です' : '仮を外しました。仮の建物はもうありません', after, // 手で登録した建物は、ここで家を登録に合わせる（建物の画面の「これでよい」と同じ）
+          listMode && isTe(b) ? { name: b.name, onStart: goNext } : undefined); // 手で登録した建物は返事を待つので、待たずに次へ
         return;
       }
       if (act === 'link') {
@@ -1689,8 +1703,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     $$('[data-gbmap]', S).forEach(x => x.onclick = () => showOnMap(b, houseById(x.dataset.gbmap)));
     $$('[data-dupgo]', S).forEach(x => x.onclick = () => openBld(x.dataset.dupgo)); // 同じ位置になった建物を開く
     if ($('#gbOkTmp')) $('#gbOkTmp').onclick = async () => {
+      const nm = await okName(b);
+      if (!nm) return;
       const n = nextTmp(b.id); // 続けて次の仮へ
-      await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {})], n ? '仮を外しました。次の建物です' : '仮を外しました', n ? () => openBld(n.id) : null); // 手で登録した建物は取り込みが無いので、ここで家を登録に合わせる
+      if (nm === 'un') { await link([{ id: b.id, hid: '' }], '結びつきを外しました', () => openBld(b.id)); return; }
+      await link([Object.assign({ id: b.id, hid: b.hid }, isTe(b) ? { apply: true } : {}, nm)], n ? '仮を外しました。次の建物です' : '仮を外しました', n ? () => openBld(n.id) : null); // 手で登録した建物は取り込みが無いので、ここで家を登録に合わせる
     };
     if ($('#gbMake')) $('#gbMake').onclick = async () => {
       if (!await ask(`「${b.name}」の場所に、新しいアパートを置いて結びます。近くに同じ建物があるときは、そちらを結んでください。よろしいですか？`, { ok: '置いて結ぶ' })) return;
@@ -2003,7 +2020,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (el) { el.outerHTML = houseNotice(h); const n = document.querySelector(`[data-gbn-h="${CSS.escape(h.id)}"]`); if (n) n.open = true; }
     };
     const act = a.dataset.gbn;
-    if (act === 'ok' && b) await link([{ id: b.id, hid: h.id }], '仮を外しました', repaint);
+    if (act === 'ok' && b) {
+      const nm = await okName(b);
+      if (nm === 'un') await link([{ id: b.id, hid: '' }], '結びつきを外しました', repaint);
+      else if (nm) await link([Object.assign({ id: b.id, hid: h.id }, isTe(b) ? { apply: true } : {}, nm)], '仮を外しました', repaint);
+    }
     else if (act === 'un' && b) {
       if (!await ask(`「${b.name}」との結びつきを外します。この建物から入れた記録は、次の取り込みで消えます（アプリで入れた記録は残ります）。よろしいですか？`, { ok: '外す' })) return;
       await link([{ id: b.id, hid: '' }], '外しました', repaint);
