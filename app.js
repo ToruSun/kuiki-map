@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.288';
+var APP_JS_VER = '2026.13.289';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.289', items: [
+    ['係', '集合住宅の「続けて入力」の画面と一戸建ての家の画面から、確定した「外の一覧」の欄を外しました（切り替えは編集の画面で）。仮のときは、一覧の建物の名前と［これでよい］［外す］［切り替える］・地図だけを短く出します。2つ以上の一覧の建物が結ばれているときの注意は、今までどおり出ます']
+  ] },
   { v: '2026.13.288', items: [
     ['係', '外の一覧の仮の建物を「これでよい」で確定したとき、地図の家に名前が無ければ、その場で一覧の名前を付けるようにしました（前は次の取り込みまで「集合住宅」のままでした）。家にちがう名前が入っているときは、一覧の名前に変えて確定するか、結びつきを外すかを聞きます']
   ] },
@@ -5521,7 +5524,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     if (h.ban) b += banNotice(h);
     if (unit) b += bldMemoHtml(h);
     if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
-    if (!unit && h.type !== 'apt' && window.gaibuNotice) b += window.gaibuNotice(h); // 外の一覧の建物を結ぶ（区域係だけ・gaibu.js）
+    if (!unit && h.type !== 'apt' && window.gaibuNotice) b += window.gaibuNotice(h, true); // 外の一覧の建物を結ぶ（区域係だけ・gaibu.js）
     if (!dnc && other) b += `<div class="notice warn"><b>ほかの人が再訪問している${unit ? '部屋' : '家'}です。</b>${recentMet(k) ? '最近会えているので、訪問は控えてください。' : 'しばらく会えていないので、訪ねてもかまいません。'}${blocked ? '<span class="actions"><button class="btn small" id="shOverride">それでも記録する</button></span>' : ''}</div>`;
 
 
@@ -7189,7 +7192,7 @@ function openAptSeq(hid, startUnit) {
     if (ds) DS.seqOn(true); // 特別区域のお知らせは出さない（前回の行を下に出す）
     if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx]); // 注意（！）
     if (ds) DS.seqOn(false);
-    if (window.gaibuNotice) b += window.gaibuNotice(h); // 外の一覧の建物（区域係だけ・gaibu.js）
+    if (window.gaibuNotice) b += window.gaibuNotice(h, true); // 外の一覧の建物（区域係だけ・gaibu.js）。仮のときだけ短く（確定したら編集の画面で）
     if (st.finished) {
       b += `<div class="okmsg"><b>${cnt === need ? 'すべての部屋に緑のチェックがつきました。' : '最後の部屋まで進みました。'}</b>部屋番号をタップすると、その部屋を入力できます。</div>
         <button class="btn primary block" data-close>閉じる</button>

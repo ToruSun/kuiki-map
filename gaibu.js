@@ -76,6 +76,7 @@
 .gmw-cover{position:fixed;inset:0;z-index:2003;background:transparent;touch-action:none}
 .gb-mapbar .x{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:20px;line-height:1;cursor:pointer}
 .gb-hn{margin:8px 0;padding:8px 12px}
+.gb-hn[data-gbn-s]{padding:4px 12px}.gb-hn[data-gbn-s]>.gb-hrow:first-child{border-top:0}
 .gb-hn>summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .gb-hrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .gb-map{gap:4px}
@@ -1986,10 +1987,21 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   setTimeout(() => { try { if (typeof LIVE !== 'undefined' && LIVE) preload(); } catch (e) { /* そのまま */ } }, 8000);
   const backTo = h => () => { if (!houseById(h.id)) { closeSheet(); return; } if (h.type === 'apt') openBuilding(h.id); else openTarget(h.id, '', false); };
 
-  function houseNotice(h) {
+  /* short：「続けて入力」・一戸建ての家の画面。確定だけなら出さない（切り替えは編集の画面で）。
+     仮の建物は、一覧の名前を1行と［これでよい］［外す］［切り替える］・地図。2棟以上結んでいれば注意はいつも出す */
+  function houseNotice(h, short) {
     if (!h || typeof isAdmin !== 'function' || !isAdmin()) return '';
     if (!st.data) { preload(); return ''; }
     const linked = (st.data.blds || []).filter(b => b.hid === h.id && !b.skip);
+    if (short) {
+      const tl = linked.filter(b => stOf(b) === 'tmp');
+      if (!tl.length && linked.length < 2) return '';
+      const trow = tl.map(b => `<div class="gb-hrow"><span class="tx"><span class="gb-st wait">仮</span> <b>${esc(b.name || '（名前なし）')}</b>
+          <small>${esc(b.label || b.src)}${hasPos(b) && h.lat != null ? `・一覧の位置から${fmtM(dist(b.lat, b.lng, h.lat, h.lng))}` : ''}</small></span>
+          <button type="button" class="btn small primary" data-gbn="ok" data-b="${esc(b.id)}">これでよい</button><button type="button" class="btn small" data-gbn="un" data-b="${esc(b.id)}">外す</button><button type="button" class="btn small" data-gbn="pick">切り替える</button>${mapSeg(b)}</div>`).join('');
+      return `<div class="notice gb-hn" data-gbn-h="${esc(h.id)}" data-gbn-s="1">${trow}
+        ${linked.length > 1 ? `<p class="hint">2つ以上の一覧の建物が結ばれています（${esc(linked.map(b => b.name || '（名前なし）').join('、'))}）。同じ建物でなければ、編集の画面で、ちがう方を外してください。</p>` : ''}</div>`;
+    }
     const tmp = linked.some(b => stOf(b) === 'tmp');
     const rows = linked.map(b => `<div class="gb-hrow"><span class="tx"><b>${esc(b.name || '（名前なし）')}</b>${stOf(b) === 'tmp' ? ' <span class="gb-st wait">仮</span>' : ' <span class="gb-st ok">確定</span>'}
         <small>${esc(b.label || b.src)}・${b.n}部屋・記録${b.nv}件${b.gone ? '・今の一覧にない' : ''}${hasPos(b) && h.lat != null ? `・一覧の位置から${fmtM(dist(b.lat, b.lng, h.lat, h.lng))}` : ''}</small></span>
@@ -2002,7 +2014,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       ${linked.length > 1 ? '<p class="hint">2つ以上の一覧の建物が結ばれています。同じ建物でなければ、ちがう方を外してください。</p>' : ''}
       <small class="hint" style="display:block">区域係だけに出ます。</small></details>`;
   }
-  window.gaibuNotice = h => (h && fromList(h) && typeof isAdmin === 'function' && isAdmin() ? '<button type="button" class="btn block" data-gbback="1">← 集合住宅の一覧にもどる</button>' : '') + houseNotice(h);
+  window.gaibuNotice = (h, short) => (h && fromList(h) && typeof isAdmin === 'function' && isAdmin() ? '<button type="button" class="btn block" data-gbback="1">← 集合住宅の一覧にもどる</button>' : '') + houseNotice(h, short);
 
   document.addEventListener('click', e => {
     if (!e.target || !e.target.closest || !e.target.closest('[data-gbback]')) return;
@@ -2017,7 +2029,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const b = a.dataset.b ? (st.data.blds || []).find(x => x.id === a.dataset.b) : null;
     const repaint = () => {
       const el = document.querySelector(`[data-gbn-h="${CSS.escape(h.id)}"]`);
-      if (el) { el.outerHTML = houseNotice(h); const n = document.querySelector(`[data-gbn-h="${CSS.escape(h.id)}"]`); if (n) n.open = true; }
+      if (el) { el.outerHTML = houseNotice(h, !!el.dataset.gbnS); const n = document.querySelector(`[data-gbn-h="${CSS.escape(h.id)}"]`); if (n && n.tagName === 'DETAILS') n.open = true; }
     };
     const act = a.dataset.gbn;
     if (act === 'ok' && b) {
