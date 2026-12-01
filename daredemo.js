@@ -381,6 +381,8 @@
 .chips.dssort{margin:8px 0 4px}
 .chips.dssort .chip{min-height:44px;padding:0 14px}
 .dsentry{margin:14px 0}
+.btn.block.wideadd.dsfind{margin:2px 0 14px;white-space:normal}
+.dsfind svg{flex:none;width:20px;height:20px}
 .dscard .dsdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid;margin-left:6px;vertical-align:-2px}
 .ds-cl{position:relative;width:46px;height:46px;border-radius:50%;border:3px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 0 0 4px rgba(255,255,255,.75),0 1px 4px #0006}
 .ds-cl b{font-size:16px}.ds-cl.big b{font-size:13px}
@@ -419,8 +421,8 @@
     };
     return `<h2 class="sec">だれでも回れる区域</h2>
       <p class="hint">受け取らずに、だれでも回れます。押すと地図がひらきます。色が濃いほど、前に訪ねてから時間がたっています。</p>
-      ${ts.map(card).join('')}
-      <button class="btn block wideadd" data-dsopen="">建物をさがす（おすすめ順・名前・区域番号）</button>`;
+      <button class="btn block wideadd dsfind" data-dsopen=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>建物をさがす（おすすめ順・名前・区域番号）</button>
+      ${ts.map(card).join('')}`;
   }
   const _renderCards = window.renderCards;
   window.renderCards = function () {
