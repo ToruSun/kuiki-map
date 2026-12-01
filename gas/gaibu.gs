@@ -25,7 +25,7 @@
        lat・lng は一覧から届いた位置（取り込みのたびに入れかわる）。fix は画面で直した位置で、取り込みでは変えない（gb_pos）
 
    送る形（action: 'gb_sync'。token の代わりに key）：
-     { key, src: '元（英数字12字まで）', label: '一覧の名前', dry: true で確かめだけ,
+     { key, src: '元（英数字12字まで）', label: '一覧の名前', dry: true で確かめだけ, bid: '一覧のスプレッドシートの ID（あれば。建物の k が g＋シートの番号なら、画面がそのシートを開ける）',
        blds: [{ k: '建物（英数字・._- 40字まで）', name, addr, laddr: '一覧のリンクに入っていた住所', lat, lng, lock,
                 rooms: [{ r: '101', v: [['2024-05-01', 'm' または 'a'], …] }] }] }
    返事：{ ok, n: { blds, linked, wait, skip, add, upd, del, same, dup, rej }, blds: [{ k, st, add, upd, del, dup }] }
@@ -135,10 +135,11 @@ function gbSync_(req) {
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
-  try { return gbSyncCore_(src, label, blds, dry); } finally { lock.releaseLock(); }
+  const bid = /^[A-Za-z0-9_-]{25,80}$/.test(String(req.bid || '')) ? String(req.bid) : ''; // 一覧のスプレッドシートの ID（画面から元のシートを開くため。古い取り込み用プログラムは送らない）
+  try { return gbSyncCore_(src, label, blds, dry, bid); } finally { lock.releaseLock(); }
 }
 
-function gbSyncCore_(src, label, blds, dry) {
+function gbSyncCore_(src, label, blds, dry, bid) {
   const gm = gbRead_();
   const nowIso = nowIso_();
   const ctx = { cols: {}, hcache: new Map() };
@@ -249,7 +250,8 @@ function gbSyncCore_(src, label, blds, dry) {
     });
     gbWrite_(gm, ups, GB_USER);
     const sp = props_();
-    sp.setProperty('GB_SRC_' + src, JSON.stringify({ label: label, at: nowIso, n: blds.length }));
+    const old = parseJson_(sp.getProperty('GB_SRC_' + src), null) || {};
+    sp.setProperty('GB_SRC_' + src, JSON.stringify({ label: label, at: nowIso, n: blds.length, bid: bid || old.bid || '' }));
   }
 
   const n = { blds: blds.length, linked: 0, wait: 0, skip: 0, add: 0, upd: 0, del: 0, same: same, dup: 0, rej: rej };

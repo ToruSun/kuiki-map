@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.289';
+var APP_JS_VER = '2026.13.290';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.290', items: [
+    ['係', '外の一覧から取り込んでいる建物に「一覧」のボタンを足しました。押すと、もとのスプレッドシートのその建物のシートが開きます（スマホでは Google スプレッドシートのアプリで）。取り込み用のスプレッドシートのプログラムを新しくして、一度取り込むと出ます']
+  ] },
   { v: '2026.13.289', items: [
     ['係', '集合住宅の「続けて入力」の画面と一戸建ての家の画面から、確定した「外の一覧」の欄を外しました（切り替えは編集の画面で）。仮のときは、一覧の建物の名前と［これでよい］［外す］［切り替える］・地図だけを短く出します。2つ以上の一覧の建物が結ばれているときの注意は、今までどおり出ます']
   ] },
@@ -3862,6 +3865,8 @@ function openMapApp(web, app, name) {
       toast(name + 'のアプリが開かないときは、ウェブで開けます', null, { label: 'ウェブで開く', fn: () => window.open(web, '_blank', 'noopener') });
   }, 1800);
 }
+/* Google スプレッドシートのリンク（集合住宅の一覧の「一覧」）も、iPhone・iPad ではアプリ（googlesheets://）を直接呼ぶ */
+const GSHEET_LINK_RE = /^https:\/\/docs\.google\.com\/spreadsheets\/d\//i;
 function openGmapApp(web) { openMapApp(web, gmapAppUrl(web), 'Googleマップ'); }
 document.addEventListener('click', e => {
   if (!isIOS() || e.defaultPrevented || e.button) return;
@@ -3869,6 +3874,7 @@ document.addEventListener('click', e => {
   if (!a) return;
   if (GMAP_LINK_RE.test(a.href)) { e.preventDefault(); openGmapApp(a.href); }
   else if (YMAP_LINK_RE.test(a.href)) { e.preventDefault(); openMapApp(a.href, ymapAppUrl(a.href), 'Yahoo!マップ'); }
+  else if (GSHEET_LINK_RE.test(a.href)) { e.preventDefault(); openMapApp(a.href, 'googlesheets://' + a.href.replace(/^https:\/\//i, ''), 'Google スプレッドシート'); }
 }, true); // 地図の吹き出し（長押しの道順）の中のリンクにも効くように、先に受ける
 
 /* ---------- 地図 ---------- */
