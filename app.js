@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.283';
+var APP_JS_VER = '2026.13.284';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.284', items: [
+    ['特', '「だれでも回れる建物」の並べ方のボタンを、区域の一覧の絞り込みと同じ丸いボタンにしました']
+  ] },
   { v: '2026.13.283', items: [
     ['特', '「だれでも回れる建物」の画面を1つにまとめました。名前・区域番号でさがしながら、おすすめ順・前回から長い順・近い順・名前順に並べかえられます。近さは今いる場所からだけにしました（会館からは出しません）']
   ] },
