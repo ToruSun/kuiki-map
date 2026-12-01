@@ -322,7 +322,7 @@
     const opts = Array.from({ length: 15 }, (_, i) => `<option value="${i}"${slotSel === i ? ' selected' : ''}>${slotName(i)}</option>`).join('');
     setSheet(headHtml(null, 'だれでも回れる建物', `カードを受け取らずに回れます（${all.length}件）`) + `
       <label class="field">建物の名前・区域番号でさがす <input type="search" id="dsQ" value="${esc(q)}" placeholder="例：コーポ・53" autocomplete="off"></label>
-      <div class="seg dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
+      <div class="chips dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" class="chip" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
       <div class="dsctl"><label>いつ <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label></div>
       ${s === 'reco' ? `<p class="hint">この時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。${sugOn() ? '開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。' : ''}</p>` : ''}
       ${s === 'near' && !myPos ? '<p class="hint">今いる場所が分からないので、近い順にできません。位置の使用を許してください。</p>' : ''}
@@ -378,8 +378,8 @@
 .dsibtn{display:flex;flex-direction:column;gap:6px}
 .dsctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .dsctl select{min-height:46px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:16px}
-.seg.dssort{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:8px 0 2px}
-.seg.dssort button{min-height:48px}
+.chips.dssort{margin:8px 0 4px}
+.chips.dssort .chip{min-height:44px;padding:0 14px}
 .dsentry{margin:14px 0}
 .dscard .dsdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid;margin-left:6px;vertical-align:-2px}
 .ds-cl{position:relative;width:46px;height:46px;border-radius:50%;border:3px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 0 0 4px rgba(255,255,255,.75),0 1px 4px #0006}
