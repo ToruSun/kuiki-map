@@ -183,8 +183,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
   const appDay = {};     // 家|部屋|日 → true（アプリで入れた記録）
   const recUnits = {};   // 家 → { 部屋: true }（記録のある部屋）
   const vsh = dataSheet_('visits'), vn = vsh.getLastRow();
-  if (vn >= 2) {
-    vsh.getRange(2, 1, vn - 1, 2).getValues().forEach(function (r) {
+  const scan = function (r) {
       const id = String(r[0]), s = String(r[1]);
       const isMine = id.indexOf(pre) === 0;
       const m = s.match(/"houseId":"([^"]+)"/);
@@ -197,7 +196,12 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
       const u = String(v.unit || '');
       (recUnits[hid] || (recUnits[hid] = {}))[u] = true;
       if (String(v.src || '') !== GB_SRC) appDay[hid + '|' + u + '|' + gbDay_(v.at)] = true;
-    });
+  };
+  if (vn >= 2) {
+    // その建物だけの取り込み（part）：会衆全体の記録は読まず、この建物の取り込みの記録と、結んだ家の記録の行だけを探して読む
+    const few = part ? gbVisitRows_(vsh, vn, blds.map(function (b) { return gbPre_(src, b.k); }), Object.keys(hids)) : null;
+    if (few) few.forEach(scan);
+    else vsh.getRange(2, 1, vn - 1, 2).getValues().forEach(scan);
   }
 
   const vups = [], vdels = [], hups = [];
@@ -714,6 +718,36 @@ function gbTeHouse_(h, b) {
   if (b.ban === 'no' || b.ban === 'letter') h.ban = b.ban;
 }
 
+/* 訪問記録のシートから、id が pres のどれかで始まる行と、houseId が hids のどれかの行だけを読む（[id, data] の配列）。
+   シートの検索（TextFinder）で行を探し、近い行はまとめて1回で読む。多すぎるときは null（全部を読むほうが速い） */
+function gbVisitRows_(vsh, vn, pres, hids) {
+  const rows = {};
+  try {
+    const add = function (rs) { rs.forEach(function (r) { rows[r.getRow()] = true; }); };
+    pres.forEach(function (p) { add(vsh.getRange(2, 1, vn - 1, 1).createTextFinder(p).matchCase(true).findAll()); });
+    hids.forEach(function (h) { add(vsh.getRange(2, 2, vn - 1, 1).createTextFinder('"houseId":"' + h + '"').matchCase(true).findAll()); });
+  } catch (e) { console.warn('訪問記録の検索ができませんでした（全部を読みます）：' + e); return null; }
+  const ns = Object.keys(rows).map(Number).sort(function (a, b) { return a - b; });
+  if (ns.length > 3000) return null;
+  const blocks = []; // [はじめの行, 終わりの行]。20行より近い行は、あいだも一緒に読む（読む回数を減らす）
+  ns.forEach(function (n) { const l = blocks[blocks.length - 1]; if (l && n - l[1] <= 20) l[1] = n; else blocks.push([n, n]); });
+  if (blocks.length > 60) return null;
+  const out = [];
+  blocks.forEach(function (b) { vsh.getRange(b[0], 1, b[1] - b[0] + 1, 2).getValues().forEach(function (r) { out.push(r); }); });
+  return out;
+}
+
+/* その家に結んだ外の一覧の建物（取り込まない・手で登録は除く）。一覧の建物の表は読まず、検索で行を探す */
+function gbLinkedOf_(hid) {
+  const sh = dataSheet_(GB_SHEET), n = sh.getLastRow(), out = [];
+  if (n < 2) return out;
+  let rs = [];
+  try { rs = sh.getRange(2, 2, n - 1, 1).createTextFinder('"hid":"' + hid + '"').matchCase(true).findAll(); }
+  catch (e) { gbRead_().forEach(function (x) { const d = x.data; if (d && d.hid === hid && !d.skip && d.src !== GB_TE) out.push(d); }); return out; }
+  rs.forEach(function (r) { const d = parseJson_(r.getValue(), null); if (d && d.hid === hid && !d.skip && d.src !== GB_TE) out.push(d); });
+  return out;
+}
+
 /* ---------- その場で1棟だけ取り込む（続けて入力の画面の「取り込む」。だれでも） ----------
    取り込み用プログラムが gb_sync で届けた問い合わせ先（GB_HOOK_<src>：{ url, sec }）に、{ sec, src, k } を送って
    その建物の今の内容を聞く。返事は { ok: true, bld: 送る形の blds の1つ }。届いた1棟を、その建物だけ取り込む（part）。
@@ -728,7 +762,7 @@ function gbPull_(user, req) {
   } catch (e) { /* 一時保存が使えないときは、止めない */ }
   if (!rateOk_('gb_pull')) return { ok: false, error: 'slow' };
   const list = [];
-  gbRead_().forEach(function (x) { const d = x.data; if (d && d.hid === hid && !d.skip && d.src !== GB_TE) list.push(d); });
+  gbLinkedOf_(hid).forEach(function (d) { list.push(d); });
   if (!list.length) return { ok: false, error: 'nolink' };
   const n = { add: 0, upd: 0, del: 0 };
   let done = 0, why = '';
