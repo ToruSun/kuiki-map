@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.292';
+var APP_JS_VER = '2026.13.293';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.293', items: [
+    ['地', 'ダブルタップで拡大・縮小しようとすると、1回目のタップで「この区域のようす」や家の記録の画面が出てしまい、2回目のタップが地図に届かなかったのを直しました。指のタップは少しだけ待ってから画面を出し、2回目のタップが来たら拡大・縮小だけにします。']
+  ] },
   { v: '2026.13.292', items: [
     ['集', '外の一覧から取り込んでいる集合住宅の「続けて入力」の画面で、リンクの印の横に「今すぐ取り込む」の印を足しました。押すと、その建物だけ一覧の今の内容を取り込みます（「くわしく」の表示のときだけ。区域係が取り込み用のプログラムを準備すると使えます）']
   ] },
@@ -4374,29 +4377,46 @@ const TAP_MIN_ZOOM = 17;
 let zoomEndAt = 0;
 /* 地図をダブルタップすると、その場所を中心に1段階ズームする（線引き・家の追加の最中は使わない）
    Googleマップと同じく、2回目のタップで指をはなさずに上下に動かすと、ズームする（下へ＝拡大・上へ＝縮小。片手で使える）。
-   タップした場所を動かさずに拡大・縮小する。地図を動かす（1本指のドラッグ）は、その間だけ止める */
+   タップした場所を動かさずに拡大・縮小する。地図を動かす（1本指のドラッグ）は、その間だけ止める。
+   指のタップは、少し（DT_MS）待ってから家・区域のタップにする。待つ間に2回目のタップが来たら、ズームだけにする
+   （すぐ家の記録や「区域のようす」の画面が出ると、地図がかくれて2回目のタップが地図に届かなかった） */
 const QZ_PX = 100; // 指をこれだけ（px）動かすと1段階ズームする
+const DT_MS = 300; // 2回目のタップを待つ時間
 let qzOn = false;  // 2回目のタップで指をおいている間（長押しの道順を出さない）
 function bindDoubleTap() {
   const el = map.getContainer();
-  let down = null, last = null, qz = null, qzEndAt = 0;
-  const near = e => last && Date.now() - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40;
+  let down = null, last = null, qz = null, swallowAt = 0, pend = null, replay = false, lastType = '';
+  const near = e => last && Date.now() - last.t < DT_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40;
   const qzCenter = z => map.unproject(map.project(qz.ll, z).subtract(qz.off), z); // タップした場所が、指の下から動かない中心
   const qzStop = () => { // 指をはなした・2本目の指が来た
     if (!qz) return;
     cancelAnimationFrame(qz.raf);
     if (qz.drag) map.dragging.enable();
     if (qz.on) {
-      qzEndAt = Date.now();
+      swallowAt = Date.now();
       const z = map._limitZoom(qz.z), c = qzCenter(z);
       if (map.options.zoomAnimation) map._animateZoom(c, z, true, map.options.zoomSnap); else map._resetView(c, z);
     }
     qz = null; qzOn = false;
   };
+  // 待たせていた1回目のタップを、家・区域のタップとして届ける
+  const firePend = () => {
+    const p = pend; pend = null;
+    if (!p) return;
+    const t = p.target.isConnected ? p.target : document.elementFromPoint(p.x, p.y);
+    if (!t || !el.contains(t)) return;
+    replay = true;
+    try { t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: p.x, clientY: p.y, screenX: p.sx, screenY: p.sy })); }
+    finally { replay = false; }
+  };
+  const dropPend = () => { if (pend) { clearTimeout(pend.timer); pend = null; } };
   el.addEventListener('pointerdown', e => {
+    lastType = e.pointerType;
     if (!e.isPrimary) { qzStop(); down = null; last = null; return; } // 2本指（拡大・回す）にしたときは、やめる
-    down = { x: e.clientX, y: e.clientY };
-    if (e.pointerType === 'mouse' || mode !== 'normal' || map._animatingZoom || !near(e)) return;
+    const second = !!near(e) && mode === 'normal';
+    down = { x: e.clientX, y: e.clientY, second };
+    if (second) dropPend(); // ダブルタップ：1回目のタップは家・区域のタップにしない
+    if (!second || e.pointerType === 'mouse' || map._animatingZoom) return;
     // 2回目のタップ：上下に動かしたらズーム、動かさずにはなしたら1段階拡大（下の pointerup）
     const p = map.mouseEventToContainerPoint(e); // 回していても、タップした場所
     qz = { id: e.pointerId, y0: e.clientY, ll: map.containerPointToLatLng(p), off: p.subtract(map.getSize().divideBy(2)),
@@ -4429,8 +4449,8 @@ function bindDoubleTap() {
     if (e.type === 'pointercancel' || !e.isPrimary || !down || mode !== 'normal' || Date.now() - rotEndAt < 450) { last = null; down = null; return; } // 回した直後は数えない
     const d = down; down = null;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) { last = null; return; } // 地図を動かしたときは数えない
-    if (near(e)) {
-      last = null;
+    if (d.second) {
+      last = null; swallowAt = Date.now();
       map.setZoomAround(map.mouseEventToContainerPoint(e), Math.min(map.getMaxZoom(), Math.round(map.getZoom()) + 1)); // 回していても、タップした場所を中心に
       return;
     }
@@ -4438,9 +4458,18 @@ function bindDoubleTap() {
   };
   document.addEventListener('pointerup', up, true);
   document.addEventListener('pointercancel', up, true);
-  // 指でズームしたあとのタップで、家の記録の画面などが出ないように
-  el.addEventListener('click', e => { if (Date.now() - qzEndAt < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
-  window.addEventListener('blur', () => { qzStop(); down = null; last = null; });
+  el.addEventListener('click', e => {
+    if (replay) return;
+    // ダブルタップ・指でズームしたあとのタップで、家の記録の画面などが出ないように
+    if (Date.now() - swallowAt < 450) { e.stopPropagation(); e.preventDefault(); return; }
+    // 指の1回目のタップ：2回目が来るか、少し待つ（吹き出し・ボタンの中は待たない）
+    if (lastType === 'mouse' || mode !== 'normal' || !last || Date.now() - last.t > 100 || Date.now() - rotEndAt < 450) return;
+    if (e.target.closest && e.target.closest('.leaflet-popup-pane, .leaflet-control-container, a, button, input, select, textarea')) return;
+    e.stopPropagation(); e.preventDefault();
+    dropPend();
+    pend = { target: e.target, x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY, timer: setTimeout(firePend, DT_MS) };
+  }, true);
+  window.addEventListener('blur', () => { qzStop(); dropPend(); down = null; last = null; });
 }
 /* 種別をえらぶボタン（住居・会社・店舗・事務所・工場） */
 /* lo（外国語をえらべるとき）：{ key: 家id|部屋, l: えらんでいる言語（区域係だけ分かる） }。
