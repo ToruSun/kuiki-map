@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.287';
+var APP_JS_VER = '2026.13.288';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.288', items: [
+    ['係', '外の一覧の仮の建物を「これでよい」で確定したとき、地図の家に名前が無ければ、その場で一覧の名前を付けるようにしました（前は次の取り込みまで「集合住宅」のままでした）。家にちがう名前が入っているときは、一覧の名前に変えて確定するか、結びつきを外すかを聞きます']
+  ] },
   { v: '2026.13.287', items: [
     ['地', 'OpenStreetMap の地図をいちばん拡大したときの見え方を、もとに戻しました']
   ] },
