@@ -313,7 +313,9 @@
       return `<div class="floorrow"><b>${i + 1}階</b>${dis ? '<span class="muted">部屋なし</span>' : stepper(`data-fc="${i}"`, s.cnt[i] == null ? s.cnt0 : s.cnt[i], `${i + 1}階の部屋`)}</div>`;
     }).join('')}</div>` : '';
     setSheet(headHtml(t, s.reg ? (s.reg.v ? '登録した集合住宅を直す' : '集合住宅を登録') : edit ? '部屋を入力する・直す' : 'アパート・マンションの登録', s.reg ? '集合住宅の一覧に入れます（地図にはまだ置きません）' : t ? `区域${esc(t.no)}　${esc(t.name)}` : '') + `
-      ${s.reg ? '' : s.cand ? `<div class="aw-from"><b>${s.cand.gb ? `集合住宅の一覧の「${esc(s.cand.n || '（名前なし）')}」として登録します` : `候補：${esc(s.cand.n || '（名前なし）')}`}</b><button id="awBack">選びなおす</button></div>` : (!edit && !s.cand ? `<div class="aw-from"><b>${s.gbOff ? '候補を使わずに登録します' : '集合住宅の一覧から選ばずに登録します'}</b><button id="awBack">${s.gbOff ? '候補を見る' : '一覧から選ぶ'}</button></div>` : '')}
+      ${s.reg || (edit && !s.cand) ? '' : s.cand && !s.cand.gb ? `<div class="aw-from"><b>候補：${esc(s.cand.n || '（名前なし）')}</b><button id="awBack">選びなおす</button></div>`
+        : s.gbOff ? '<div class="aw-from"><b>候補を使わずに登録します</b><button id="awBack">候補を見る</button></div>'
+        : `<div class="aw-from"><b>入力せずに集合住宅の一覧から選択します</b><button id="awBack">${s.cand ? '選びなおす' : '一覧から選ぶ'}</button></div>`}
       ${s.cand && s.ban ? `<div class="notice refnote"><b>${s.ban === 'no' ? '立入禁止の建物です。' : '手紙のみの建物です。'}</b>${isAdmin() ? '' : '係の確認のあと、地図に注意が出ます。'}</div>` : ''}
       <label class="field"><span>建物名</span><input type="text" id="awName" maxlength="30" value="${esc(s.name)}" placeholder="例：〇〇ハイツ"><small class="hint">住んでいる人の名前は書かないでください。</small></label>
       ${s.reg ? `<label class="field"><span>住所（必ず）</span><input type="text" id="awAddr" maxlength="80" value="${esc(s.addr)}" placeholder="例：〇〇町1-2-3"><small class="hint">地図に置くとき、この住所で場所をさがします。</small></label>` : ''}
