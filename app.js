@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.302';
+var APP_JS_VER = '2026.13.303';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2857,6 +2857,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.303', items: [
+    ['集', '集合住宅の画面の「一覧から今すぐ取り込む」で「取り込みました」と出ても、記録が出ないことがあったのを直しました。まだ送っていない変更があると、取り込んだ記録を読みにいけていませんでした（アパートを登録した直後・電波が弱いときに起きやすい）。今は先に送ってから読みにいきます。それでも送れないときは、そうお知らせします']
+  ] },
   { v: '2026.13.302', items: [
     ['係', 'アパート・マンションの登録で、区域係がほかの「集」に結んでいる一覧の建物を選んで結び直すとき、「一覧の建物を切り替える」と同じく、前の場所の印を消すか・家の印にするか・残すかを聞くようにしました（前は残すだけでした）。結べたあとに、選んだとおりにします']
   ] },
@@ -7338,9 +7341,17 @@ document.addEventListener('click', async e => {
   try {
     const r = await api('gb_pull', { hid }, { timeout: 90000 });
     const n = r.n || {}, c = (n.add || 0) + (n.upd || 0) + (n.del || 0);
-    try { await refresh(true); } catch (e2) { /* 次の読み込みで入る */ }
+    // 取り込んだ記録を読みにいく。まだ送っていない変更があると読みにいけない（refresh が何もしない）ので、先に送る。
+    // 送り終わるまで少し待つ（アパートを登録した直後・電波が弱いときに、記録が出なかった）
+    let got = false;
+    for (let i = 0; i < 6 && !got; i++) {
+      if (Store.queue.length && !flushing) { try { await flush(true); } catch (e2) { /* 次でもう一度 */ } }
+      if (!Store.queue.length && !flushing) { try { await refresh(true); got = true; } catch (e2) { /* 次でもう一度 */ } }
+      if (!got) await new Promise(res => setTimeout(res, 3000));
+    }
     if (seqLive && seqLive.hid === hid && document.querySelector(`[data-gspull="${CSS.escape(hid)}"]`)) seqLive.paint();
-    toast(c ? `一覧から取り込みました（${[n.add ? '新しい記録 ' + n.add + '件' : '', n.upd ? '直した記録 ' + n.upd + '件' : '', n.del ? '消した記録 ' + n.del + '件' : ''].filter(Boolean).join('・')}）` : '一覧と同じでした（変わった記録はありません）');
+    toast((c ? `一覧から取り込みました（${[n.add ? '新しい記録 ' + n.add + '件' : '', n.upd ? '直した記録 ' + n.upd + '件' : '', n.del ? '消した記録 ' + n.del + '件' : ''].filter(Boolean).join('・')}）` : '一覧と同じでした（変わった記録はありません）')
+      + (c && !got ? '。まだ送っていない変更があるので、記録は送り終わってから出ます' : ''));
   } catch (err) {
     const code = err && err.code;
     toast({ slow: '少し前に取り込んだばかりです。少し待ってから、もう一度押してください', nohook: '取り込み用のプログラムの準備がまだです。区域係に伝えてください',
