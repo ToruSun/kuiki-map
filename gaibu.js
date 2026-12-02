@@ -2105,13 +2105,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (h.nw.pub || !o) {
         if (!o) { toast(`「${b.name || '建物'}」は、もう地図にあります`); return; }
         const msg = `「${b.name}」は、もう地図にあります（${otherHouseT(o, h)}）。同じ建物なら、新しく登録しないで、その「集」に入力してください。`;
-        if (await ask(msg, { title: 'もう地図にある建物です', body: msg, ok: 'その「集」を開く', danger: false })) { mapOff(); closeSheet(); openTarget(o.id, '', false); }
+        if (await ask(msg, { title: 'もう地図にある建物です', body: msg, ok: 'その「集」を開く', danger: false })) { mapOff(); closeSheet(); openHouseLike(o); }
         return;
       }
       if (!await ask(`「${b.name}」は、いま${otherHouseT(o, h)}に結んでいます。登録する集合住宅に結び直しますか？前の「集」は地図に残ります（あとで消せます）。`, { ok: '結び直す' })) return;
     }
     mapOff();
     h.nw.onPick(b, !!b.hid);
+  }
+  /* 地図で家を押したときと同じ画面を開く（集合住宅は部屋の並ぶ入力の画面。部屋がまだ無ければ建物の画面） */
+  function openHouseLike(o) {
+    if (o.type === 'apt') { if ((o.units || []).length) openAptSeq(o.id); else openBuilding(o.id); }
+    else openTarget(o.id, '', false);
   }
   /* アパートの登録（apt-wizard.js）から：まだ地図に無い集合住宅の、一覧の建物を選ぶ。
      opt：{ ll, name, terrId, onPick(建物, 結び直す), onBack(), onSelf()（自分で入力）, onFail()（使えない：古いサーバー・読めない） } */
