@@ -239,7 +239,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     Object.keys(skipKs).forEach(function (p) { if (id.indexOf(p) === 0) { skipKs[p].del++; vdels.push(id); } });
   });
 
-  let rej = 0;
+  let rej = 0, why = {};
   if (!dry && (vups.length || vdels.length || hups.length)) {
     // 直す記録：サーバーは、少し前に書いた記録を「送り直し」として飛ばすので、その覚えを消してから送る
     const updIds = vups.filter(function (w) { return mine[w.id]; }).map(function (w) { return 'vi_' + w.id; });
@@ -247,7 +247,8 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     const user = { id: GB_USER, role: 'admin', name: '取り込み', active: true };
     const res = applyChanges_(user, { houses: hups.length ? { up: hups } : undefined, visits: { up: vups, del: vdels } }, { re: true, gb: true });
     rej = (res.rejected || []).length;
-    if (rej) console.warn('外の一覧の取り込みで、入れられなかったもの：' + rej + '件');
+    (res.rejected || []).forEach(function (x) { const w = String(x.c || '') + ':' + String(x.why || ''); why[w] = (why[w] || 0) + 1; });
+    if (rej) console.warn('外の一覧の取り込みで、入れられなかったもの：' + rej + '件 ' + JSON.stringify(why));
   }
 
   // 建物の一覧を書く（結びつき・取り込まない は残す）
@@ -278,7 +279,25 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     if (o.st === 'linked') n.linked++; else if (o.st === 'skip') n.skip++; else n.wait++;
     n.add += o.add; n.upd += o.upd; n.del += o.del; n.dup += o.dup;
   });
-  return { ok: true, dry: dry, n: n, blds: out };
+  const ret = { ok: true, dry: dry, n: n, blds: out };
+  if (rej) ret.why = why;
+  // その建物だけの取り込み（gb_pull）：書いたあと、この建物の取り込みの記録がシートに何件あるかを数えて返す（記録が画面に出ないときに調べるため）
+  if (part && !dry) {
+    try {
+      const vn2 = vsh.getLastRow(), hidOf = {};
+      linked.forEach(function (x) { hidOf[gbPre_(src, x.b.k)] = x.hid; });
+      const rows = vn2 >= 2 ? gbVisitRows_(vsh, vn2, Object.keys(hidOf), []) : [];
+      let have = 0, other = 0;
+      (rows || []).forEach(function (r) {
+        const id = String(r[0]), p = Object.keys(hidOf).filter(function (q) { return id.indexOf(q) === 0; })[0];
+        if (!p) return;
+        const v = parseJson_(String(r[1]), null);
+        if (v && String(v.houseId) === hidOf[p]) have++; else other++;
+      });
+      ret.have = have; if (other) ret.other = other;
+    } catch (e) { console.warn('取り込んだ記録を数えられませんでした：' + e); }
+  }
+  return ret;
 }
 
 /* ---------- 区域係の画面から ---------- */
@@ -840,7 +859,7 @@ function gbPull_(user, req) {
   const list = [];
   gbLinkedOf_(hid).forEach(function (d) { list.push(d); });
   if (!list.length) return { ok: false, error: 'nolink' };
-  const n = { add: 0, upd: 0, del: 0 };
+  const n = { add: 0, upd: 0, del: 0, rej: 0, have: 0, other: 0 }, rw = {};
   let done = 0, why = '';
   list.forEach(function (d) {
     const hk = parseJson_(props_().getProperty('GB_HOOK_' + d.src), null);
@@ -859,8 +878,9 @@ function gbPull_(user, req) {
     let res;
     try { res = gbSyncCore_(d.src, String(d.label || ''), [b], false, '', true); } finally { lock.releaseLock(); }
     done++;
-    if (res && res.n) { n.add += res.n.add; n.upd += res.n.upd; n.del += res.n.del; }
+    if (res && res.n) { n.add += res.n.add; n.upd += res.n.upd; n.del += res.n.del; n.rej += res.n.rej || 0; }
+    if (res) { n.have += res.have || 0; n.other += res.other || 0; Object.keys(res.why || {}).forEach(function (k) { rw[k] = (rw[k] || 0) + res.why[k]; }); }
   });
   if (!done) return { ok: false, error: why || 'hookfail' };
-  return { ok: true, n: n, part: done < list.length };
+  return { ok: true, n: n, why: rw, part: done < list.length };
 }
