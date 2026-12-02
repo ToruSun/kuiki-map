@@ -758,7 +758,7 @@ function gbNear_(user, req) {
   out.sort(function (a, b) { return (a.m == null ? Infinity : a.m) - (b.m == null ? Infinity : b.m); });
   return { ok: true, blds: out.slice(0, GB_NEAR_MAX) };
 }
-/* えらんだ一覧の建物を、その場で登録したアパートに結ぶ。req: { id: 一覧の行, hid: 家, fix: 区域係が確定で結ぶ }
+/* えらんだ一覧の建物を、その場で登録したアパートに結ぶ。req: { id: 一覧の行, hid: 家, fix: 区域係が確定で結ぶ, re: 区域係が、ほかの家から結び直す }
    伝道者：「仮で結ぶ」。家の名前は変えない（仮のあいだは今の決まりと同じ）。区域係が集合住宅の一覧の「仮」で確かめる。
    区域係（fix）：切り替える画面と同じく確定で結び、家の名前・部屋・オートロックを一覧に合わせる（gb_link の apply）。
    返事の error：nohouse（家がまだサーバーに無い。送り終えてから、もう一度）・taken（ほかの家に結んだ）・closed（取り込まない・一覧にない・まとめた行・行が無い）・notapt */
@@ -768,9 +768,9 @@ function gbTmpLink_(user, req) {
   const adm = user.role === 'admin' && req.fix === true;
   const gm = gbRead_(), cur = gm.get(id), d = cur && cur.data;
   if (!d) return { ok: false, error: 'closed' };
-  if (d.hid && d.hid !== hid) return { ok: false, error: 'taken' };
+  if (d.hid && d.hid !== hid && !(adm && req.re === true)) return { ok: false, error: 'taken' }; // 区域係は re で結び直せる（切り替える画面と同じ）
   if (d.hid === hid) { if (!adm || !d.tmp) return { ok: true, same: true }; } // 区域係が、仮で結んだ建物を確定にするときだけ続ける
-  else if (!gbOpen_(d) && !(adm && d.skip && !d.gone && !d.same)) return { ok: false, error: 'closed' };
+  else if (d.gone || (!adm && !gbOpen_(d))) return { ok: false, error: 'closed' };
   const hd = houseData_({ cols: {}, hcache: new Map() }, hid);
   if (!hd) return { ok: false, error: 'nohouse' };
   if (hd.type !== 'apt') return { ok: false, error: 'notapt' };
