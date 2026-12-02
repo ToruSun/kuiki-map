@@ -123,6 +123,9 @@
         try { await api('gb_tmp_link', Object.assign({ id: p.id, hid: p.hid }, p.adm ? { fix: true } : {}, p.adm && p.re ? { re: true } : {}), { timeout: 30000 }); } catch (e) { code = (e && e.code) || 'network'; }
         if (code && (TL_LATER.includes(code) || /^http/.test(code))) continue; // あとで、もう一度
         tlDrop(p);
+        if (!code && p.adm && p.was && window.gaibu && window.gaibu.dropOldAfter) { // 区域係が結び直した：前の家を、選んでおいたとおりに（消す・家の印にする・残す）
+          try { await window.gaibu.dropOldAfter(p.was, p.id, p.hid, p.plan == null ? null : p.plan); } catch (e) { /* 前の家は、集合住宅の一覧で直せる */ }
+        }
         if (code === 'taken') toast(`「${p.n || '建物'}」は、ほかの家に先に結ばれていました。区域係が確かめます`);
       }
     } finally { tlBusy = false; }
@@ -268,7 +271,7 @@
   function openPicker(s) {
     window.gaibu.pickNew({
       ll: s.ll, name: s.name, terrId: s.tid,
-      onPick: (b, relink) => { s.relink = !!relink; choose(s, gbCand(b)); },
+      onPick: (b, relink, old) => { s.relink = !!relink; s.old = old || null; choose(s, gbCand(b)); },
       onSelf: () => { s.step = 'form'; paint(s); },
       onBack: () => { if (s.add || s.cand || s.picked) { s.step = 'form'; paint(s); return; } closeSheet(); if (s.hid) openTarget(s.hid, '', false); },
       onFail: () => { s.gbOff = true; paint(s); } // 古いサーバー・読めない：古い候補の画面
@@ -418,7 +421,7 @@
       if (s.cand && s.cand.r && !s.edit) { s.extra = []; s.mode = 'floor'; s.fmt = 'n3'; }
       if (s.cand && s.ac === (s.cand.ac || s.ac0)) s.ac = s.ac0;                       // 候補から入ったものは、えらびなおすと元にもどす
       if (s.cand && s.cand.m && s.bn === cleanMemo(s.cand.m)) { s.bn = s.bn0; s.noteOpen = false; }
-      s.step = 'pick'; s.cand = null; s.relink = false; s.picked = true;
+      s.step = 'pick'; s.cand = null; s.relink = false; s.old = null; s.picked = true;
       paint(s);
     };
     if ($('#awClose')) $('#awClose').onclick = () => { if (s.reg) { s.reg.onClose ? s.reg.onClose() : closeSheet(); return; } closeSheet(); if (s.hid) (s.edit ? openBuilding : (id) => openTarget(id, '', false))(s.hid); };
@@ -473,7 +476,7 @@
       if (h.uk) { Object.keys(h.uk).forEach(u => { if (!us.includes(u)) delete h.uk[u]; }); if (!Object.keys(h.uk).length) delete h.uk; }
     });
     if (s.cand && s.cand.gb && !s.edit) { // 一覧の建物：家がサーバーに届いたら、仮で結ぶ
-      tlSet(tlGet().filter(p => p.id !== s.cand.gb).concat([Object.assign({ id: s.cand.gb, hid, n: label, at: Date.now() }, isAdmin() ? { adm: 1 } : {}, isAdmin() && s.relink ? { re: 1 } : {})]));
+      tlSet(tlGet().filter(p => p.id !== s.cand.gb).concat([Object.assign({ id: s.cand.gb, hid, n: label, at: Date.now() }, isAdmin() ? { adm: 1 } : {}, isAdmin() && s.relink ? { re: 1 } : {}, isAdmin() && s.relink && s.old ? { was: s.old.was, plan: s.old.plan } : {})]));
       setTimeout(() => { tlRun().catch(() => 0); }, 3000);
     }
     if (lost) toast(`部屋 ${lost}件が、置きかわりました。まちがえたら「取り消す」でもどせます`);
