@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.296';
+var APP_JS_VER = '2026.13.297';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.297', items: [
+    ['地', '右下の現在地のボタンを押したあと、地図を出しているあいだは、歩くと青い点が一緒に、すーっと動くようにしました（前は押した場所に残ったままでした）。ボタンが青いあいだは地図も付いていきます。地図を指で動かすとボタンは白にもどり、2分たつと電池のため追いかけるのを止めて、点が灰色になります。灰色の点は古い位置です。ボタンを押すと、また追いかけます']
+  ] },
   { v: '2026.13.296', items: [
     ['画', '開いて中を見る見出し（「この部屋の編集」など）に枠と › を付けました。押すと › が下を向いて中が開きます']
   ] },
@@ -4214,17 +4217,12 @@ function compassStart() {
 }
 function compassGo(denied) {
   if (compass) return;
-  const st = compass = { target: head && head.deg != null ? -head.deg : null, raf: 0, watch: null, drawn: mapDeg, drawAt: 0 };
+  const st = compass = { target: head && head.deg != null ? -head.deg : null, raf: 0, drawn: mapDeg, drawAt: 0 };
   cancelAnimationFrame(rotAnim);
   if (st.target != null) st.raf = requestAnimationFrame(compassStep);
   const lb = $('#btnLocate');
   if (lb) { lb.classList.add('on', 'compass'); lb.setAttribute('aria-label', '北を上にもどす（いまは向いている方が上）'); }
-  // 歩くと付いていく
-  if (navigator.geolocation) st.watch = navigator.geolocation.watchPosition(p => {
-    if (compass !== st) return;
-    showMyPos(p);
-    map.panTo(myPos, { animate: true, duration: 0.5 });
-  }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+  posWatchSync(); // 歩くと付いていく
   setTimeout(() => {
     if (compass !== st || st.target != null) return;
     compassStop(false);
@@ -4253,7 +4251,7 @@ function compassStop(toNorth) {
   if (!st) return;
   compass = null;
   cancelAnimationFrame(st.raf);
-  if (st.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(st.watch);
+  posWatchSync();
   const lb = $('#btnLocate');
   if (lb) { lb.classList.remove('compass'); lb.setAttribute('aria-label', '現在地を表示'); }
   if (toNorth) animateMapDeg(0);
@@ -5409,6 +5407,7 @@ function setMode(m) {
   $('#legendBtn').hidden = m === 'draw' || m === 'sen' || m === 'tok';
   $('#btnLocate').hidden = m !== 'normal';
   if (m !== 'normal') compassStop(false);
+  posWatchSync();
   if (map) {
     if (m === 'normal') zoomCtl.remove(); else zoomCtl.addTo(map); // ふだんは指で拡大・縮小。作業中だけ＋−を出す
     map.options.zoomDelta = m === 'draw' ? 0.25 : 1;
@@ -11203,17 +11202,70 @@ function goTo(hid, unit, route, rk) {
     if (beginner()) toast(route ? 'オレンジの枠の家を押すと、メモ・記録（会えた・留守）と道順が開きます' : 'オレンジの枠の家をタップすると、これまでの記録とメモが見られます');
   }, 80);
 }
-/* Googleマップのような、青い点と、だいたいの範囲の薄い円 */
+/* ---------- 現在地の青い点（Googleマップのような、青い点と、だいたいの範囲の薄い円） ----------
+   設定は使わず、右下のボタンの見た目で分かるようにする：
+   ・白（灰色の照準）：位置がない・古い。押すと位置を取って青になる
+   ・青い照準：追いかけ中。歩くと点がすーっと動き、地図も付いていく
+   ・青い矢印：追いかけ中で、向いている方が上（青のときにもう一度押す）
+   電池のため：指で地図を動かすとボタンは白にもどり（点は動き続ける）、2分たったら追いかけるのを止める。
+   ほかのタブ・ほかのアプリに切りかえたときも止める（ボタンが青いままなら、地図にもどるとまた追いかける）。
+   追いかけていないときの点と扇は灰色（古い位置） */
+var POS_IDLE_MS = 120000;
+const POS_BLUE = '#1A73E8', POS_GRAY = '#9AA0A6';
+var posW = null, posWant = false, posIdle = 0, posAnim = 0, posDot = null, posRing = null;
+const posOld = () => !!myPos && posW == null;
 function showMyPos(p) {
-  myPos = [p.coords.latitude, p.coords.longitude];
+  const to = [p.coords.latitude, p.coords.longitude], from = myPos;
+  myPos = to;
   if (!map) return;
-  if (posMarker) map.removeLayer(posMarker);
-  posMarker = L.layerGroup([
-    L.circle(myPos, { radius: Math.min(p.coords.accuracy || 30, 300), color: '#1A73E8', weight: 1, opacity: 0.35, fillColor: '#1A73E8', fillOpacity: 0.12, interactive: false }),
-    L.circleMarker(myPos, { radius: 9, color: '#fff', weight: 3, fillColor: '#1A73E8', fillOpacity: 1, interactive: false })
-  ]).addTo(map);
-  if (beamMarker) beamMarker.setLatLng(myPos);
+  const acc = Math.min(p.coords.accuracy || 30, 300);
+  if (!posDot) {
+    posRing = L.circle(to, { radius: acc, color: POS_BLUE, weight: 1, opacity: 0.35, fillColor: POS_BLUE, fillOpacity: 0.12, interactive: false });
+    posDot = L.circleMarker(to, { radius: 9, color: '#fff', weight: 3, fillColor: POS_BLUE, fillOpacity: 1, interactive: false });
+    posMarker = L.layerGroup([posRing, posDot]).addTo(map);
+  }
+  posRing.setRadius(acc);
+  posColor();
+  // 前の点から、すーっと動かす（遠くにとんだとき・動きを減らす設定のときは、すぐ）
+  cancelAnimationFrame(posAnim);
+  const put = ll => { posRing.setLatLng(ll); posDot.setLatLng(ll); if (beamMarker) beamMarker.setLatLng(ll); };
+  const far = !from || map.distance(from, to) > 150;
+  if (far || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { put(to); beamTurn(); return; }
+  const t0 = performance.now(), ms = 800;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 2);
+    put([from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e]);
+    if (k < 1) posAnim = requestAnimationFrame(step);
+  };
+  posAnim = requestAnimationFrame(step);
   beamTurn();
+}
+/* 点の色：新しい位置なら青、古い位置なら灰色 */
+function posColor() {
+  if (!posDot) return;
+  const old = posOld(), c = old ? POS_GRAY : POS_BLUE;
+  if (posDot.options.fillColor !== c) {
+    posDot.setStyle({ fillColor: c });
+    posRing.setStyle({ color: c, fillColor: c });
+    if (old && !posWant && $('#btnLocate')) $('#btnLocate').classList.remove('on'); // 古い位置に地図を合わせたままにしない（タブを切りかえただけなら青のまま）
+  }
+  const be = beamMarker && beamMarker.getElement();
+  if (be) be.style.filter = old ? 'grayscale(1)' : '';
+}
+/* 位置を追いかけるかどうかを、今の状態に合わせる */
+function posWatchSync() {
+  const want = !!navigator.geolocation && !document.hidden && currentView === 'map' && mode === 'normal' && (compass || posWant);
+  if (want && posW == null) {
+    posW = navigator.geolocation.watchPosition(p => {
+      showMyPos(p);
+      const lb = $('#btnLocate');
+      if (lb && lb.classList.contains('on') && map) map.panTo(myPos, { animate: true, duration: 0.6 }); // 青いあいだは地図も付いていく
+    }, e => { if (e && e.code === 1) { posWant = false; posWatchSync(); } }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+  } else if (!want && posW != null) {
+    navigator.geolocation.clearWatch(posW);
+    posW = null;
+  }
+  posColor();
 }
 function locate(after) {
   if (!navigator.geolocation) { toast('この端末では現在地を使えません'); return; }
@@ -16553,6 +16605,7 @@ function showView(name) {
   if (name !== 'map') { clearTarget(); followMap = false; hideNextPanel(); if (window.dncPickEnd) window.dncPickEnd(true); }
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
+  if (window.posWatchSync) posWatchSync(); // 地図を出していないあいだは、現在地を追いかけない
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
   $$('#tabs button').forEach(b => { if (b.dataset.view === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (name === 'map') {
@@ -16819,15 +16872,22 @@ function bindStatic() {
   $('#btnLocate').onclick = () => {
     const lb = $('#btnLocate');
     if (compass) { compassStop(true); return; }
-    if (lb.classList.contains('on') && myPos && compassAllowed()) { map.panTo(myPos); compassStart(); return; }
+    if (lb.classList.contains('on') && myPos && !posOld() && compassAllowed()) { map.panTo(myPos); compassStart(); return; }
     headingStart(); // 青い点から扇を出す（iPhone で許可を聞くのは、押したその場でないとできない）
-    locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); lb.classList.add('on'); });
+    locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); lb.classList.add('on'); clearTimeout(posIdle); posWant = true; posWatchSync(); });
   };
-  map.on('dragstart', () => { compassStop(false); $('#btnLocate').classList.remove('on'); }); // 地図を動かしたら、青い（追いかけ中の）表示をやめる
+  // 地図を動かしたら、青い（追いかけ中の）表示をやめる。点は動き続け、2分たったら追いかけるのを止める（電池のため）
+  map.on('dragstart', () => {
+    compassStop(false);
+    const lb = $('#btnLocate');
+    if (lb.classList.contains('on') && posWant) { clearTimeout(posIdle); posIdle = setTimeout(() => { if (!lb.classList.contains('on')) { posWant = false; posWatchSync(); } }, POS_IDLE_MS); }
+    lb.classList.remove('on');
+  });
   // ほかのアプリに切りかえたら、方位と位置を見るのをやめる（電池のため）。もどったら扇はまた出す
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { compassStop(false); if (head) { headingStop(); headingStop.was = true; } }
     else if (headingStop.was) { headingStop.was = false; headingStart(null, true); }
+    posWatchSync();
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
