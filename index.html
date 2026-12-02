@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.309"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.310"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -350,8 +350,8 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin.spr{box-shadow:0 0 0 3px var(--spc),0 1px 3px #0006}
 .pin.spr.dim.sp{opacity:.7}
 .pin u.spm{background:var(--spc);font-size:12px;width:22px;height:22px;left:-11px;top:-11px}
-.spban{display:flex;gap:10px;align-items:flex-start;background:var(--spc);color:#fff;font-weight:700;font-size:17px;line-height:1.5;padding:10px 12px;border-radius:12px;margin:0 0 10px}
-.spban .spbm{flex:none;width:30px;height:30px;border-radius:99px;background:#fff;color:var(--spc);display:grid;place-items:center;font-size:18px;margin-top:1px}
+.spban{display:flex;gap:10px;align-items:center;background:var(--spc);color:#fff;font-weight:700;font-size:17px;line-height:1.4;padding:8px 12px;border-radius:12px;margin:0 0 10px}
+.spban .spbm{flex:none;width:26px;height:26px;border-radius:99px;background:#fff;color:var(--spc);display:grid;place-items:center;font:700 18px/1 Georgia,"Times New Roman",serif}
 .spmprev{display:flex;gap:28px;padding:14px 18px}
 .spmchars{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .spmchars .btn{min-width:48px;font-size:20px}
