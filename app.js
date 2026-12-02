@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.294';
+var APP_JS_VER = '2026.13.295';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.295', items: [
+    ['地', '現在地の青い点から、スマホの向いている方へ扇形が出るようにしました（Googleマップと同じ）。体の向きを変えると、扇も一緒に回ります。地図は北が上のままです']
+  ] },
   { v: '2026.13.294', items: [
     ['地', '地図の右下の現在地のボタンが青いときに、もう一度押すと、スマホの向いている方が上になるように地図が回り、歩くと付いていきます（Googleマップと同じ）。もう一度押すと北が上にもどります。地図を指で動かすとやめます（簡単モードでも使えます）']
   ] },
@@ -4048,6 +4051,7 @@ function setMapDeg(deg) {
   if (was !== !!deg) rotCover();
   const nb = $('#btnNorth');
   if (nb) { nb.hidden = !deg; nb.style.setProperty('--ndeg', `${deg}deg`); }
+  beamTurn();
 }
 /* 回し始め・北にもどしたとき：地図の画像と点を描く範囲を、あらためて読み込む */
 function rotCover() {
@@ -4152,31 +4156,64 @@ function applyRotSetting() {
    もう一度押す → 北が上にもどる。地図を指で動かす・2本指で回す・「北」のボタン → やめる（向きはそのまま）。
    「2本指で地図を回す」を「回さない」にしていなければ、簡単モードでも使える（簡単モードで2本指で回さないのは、うっかり回るのを防ぐため。
    これは自分で押したときだけ回り、回っているあいだは「北」のボタンが出るので、もどせる） */
+/* ---------- 向いている方角（スマホの方位）：青い点から出る扇（Googleマップと同じ） ----------
+   地図は北が上のまま、扇だけがスマホの向きに合わせて回る。方位がわからない端末では扇を出さない */
+var head = null, beamMarker = null;
+function headingStart(after, noAsk) {
+  if (head) { if (after) after(true, head.denied); return; }
+  const D = window.DeviceOrientationEvent;
+  if (!D) { if (after) after(false); return; }
+  const go = denied => {
+    if (head) { if (after) after(true, head.denied); return; }
+    const abs = 'ondeviceorientationabsolute' in window; // Android：北を基準にした向き
+    const st = head = { evt: abs ? 'deviceorientationabsolute' : 'deviceorientation', deg: null, denied };
+    st.fn = e => {
+      let h = null;
+      if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading; // iPhone
+      else if ((abs || e.absolute) && typeof e.alpha === 'number') h = 360 - e.alpha;
+      if (h == null) return;
+      const sa = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0); // 横向きのとき
+      h += sa;
+      st.deg = st.deg == null ? h : st.deg + degNorm(h - st.deg) * 0.35; // 細かいゆれをならす
+      beamTurn();
+      if (compass) { compass.target = -st.deg; if (!compass.raf) compass.raf = requestAnimationFrame(compassStep); }
+    };
+    window.addEventListener(st.evt, st.fn, true);
+    if (after) after(true, denied);
+  };
+  // iPhone：方位を使ってよいか聞く（ボタンを押したその場で聞かないと、聞けない）。
+  // 許可されなかったときも、方位が届くかだけ試す（Android の Chrome にもこの問い合わせがあり、断られても方位が届く端末がある）
+  if (!noAsk && typeof D.requestPermission === 'function') D.requestPermission().then(r => go(r !== 'granted')).catch(() => go(true));
+  else go(false);
+}
+function headingStop() {
+  if (!head) return;
+  window.removeEventListener(head.evt, head.fn, true);
+  head = null;
+  if (beamMarker && map) { map.removeLayer(beamMarker); beamMarker = null; }
+}
+/* 扇の向き：印は地図を回してもまっすぐ立つので、地図を回した分も足す */
+function beamTurn() {
+  if (!map || !myPos || !head || head.deg == null) return;
+  if (!beamMarker) {
+    beamMarker = L.marker(myPos, { interactive: false, keyboard: false, zIndexOffset: -1000,
+      icon: L.divIcon({ className: 'headbeam', iconSize: [96, 96], iconAnchor: [48, 48],
+        html: '<svg viewBox="0 0 96 96" aria-hidden="true"><defs><radialGradient id="hbG" cx="48" cy="48" r="46" gradientUnits="userSpaceOnUse"><stop offset="0.15" stop-color="#1A73E8" stop-opacity="0.55"/><stop offset="1" stop-color="#1A73E8" stop-opacity="0"/></radialGradient></defs><path d="M48 48 25 8.2A46 46 0 0 1 71 8.2Z" fill="url(#hbG)"/></svg>' }) }).addTo(map);
+  }
+  const svg = beamMarker.getElement() && beamMarker.getElement().firstChild;
+  if (svg) svg.style.rotate = `${head.deg + mapDeg}deg`;
+}
+
+/* ---------- 向いている方を上にする（現在地のボタンが青いときに、もう一度押す・Googleマップと同じ） ---------- */
 var compass = null;
 function compassStart() {
-  const D = window.DeviceOrientationEvent;
-  if (!D) { toast('この端末では、向いている方角がわかりません'); return; }
-  // iPhone：方位を使ってよいか聞く（ボタンを押したその場で聞かないと、聞けない）
-  if (typeof D.requestPermission === 'function') {
-    // 許可されなかったときも、方位が届くかだけ試す（Android の Chrome にもこの問い合わせがあり、断られても方位が届く端末がある）
-    D.requestPermission().then(r => compassGo(r !== 'granted')).catch(() => compassGo(true));
-  } else compassGo();
+  headingStart((ok, denied) => { if (!ok) toast('この端末では、向いている方角がわかりません'); else compassGo(denied); });
 }
 function compassGo(denied) {
   if (compass) return;
-  const abs = 'ondeviceorientationabsolute' in window; // Android：北を基準にした向き
-  const st = compass = { evt: abs ? 'deviceorientationabsolute' : 'deviceorientation', target: null, raf: 0, watch: null, drawn: mapDeg, drawAt: 0 };
-  st.fn = e => {
-    let h = null;
-    if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading; // iPhone
-    else if ((abs || e.absolute) && typeof e.alpha === 'number') h = 360 - e.alpha;
-    if (h == null) return;
-    const sa = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0); // 横向きのとき
-    st.target = -(h + sa);
-    if (!st.raf) st.raf = requestAnimationFrame(compassStep);
-  };
-  window.addEventListener(st.evt, st.fn, true);
+  const st = compass = { target: head && head.deg != null ? -head.deg : null, raf: 0, watch: null, drawn: mapDeg, drawAt: 0 };
   cancelAnimationFrame(rotAnim);
+  if (st.target != null) st.raf = requestAnimationFrame(compassStep);
   const lb = $('#btnLocate');
   if (lb) { lb.classList.add('on', 'compass'); lb.setAttribute('aria-label', '北を上にもどす（いまは向いている方が上）'); }
   // 歩くと付いていく
@@ -4212,7 +4249,6 @@ function compassStop(toNorth) {
   const st = compass;
   if (!st) return;
   compass = null;
-  window.removeEventListener(st.evt, st.fn, true);
   cancelAnimationFrame(st.raf);
   if (st.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(st.watch);
   const lb = $('#btnLocate');
@@ -11173,6 +11209,8 @@ function showMyPos(p) {
     L.circle(myPos, { radius: Math.min(p.coords.accuracy || 30, 300), color: '#1A73E8', weight: 1, opacity: 0.35, fillColor: '#1A73E8', fillOpacity: 0.12, interactive: false }),
     L.circleMarker(myPos, { radius: 9, color: '#fff', weight: 3, fillColor: '#1A73E8', fillOpacity: 1, interactive: false })
   ]).addTo(map);
+  if (beamMarker) beamMarker.setLatLng(myPos);
+  beamTurn();
 }
 function locate(after) {
   if (!navigator.geolocation) { toast('この端末では現在地を使えません'); return; }
@@ -16779,10 +16817,15 @@ function bindStatic() {
     const lb = $('#btnLocate');
     if (compass) { compassStop(true); return; }
     if (lb.classList.contains('on') && myPos && compassAllowed()) { map.panTo(myPos); compassStart(); return; }
+    headingStart(); // 青い点から扇を出す（iPhone で許可を聞くのは、押したその場でないとできない）
     locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); lb.classList.add('on'); });
   };
   map.on('dragstart', () => { compassStop(false); $('#btnLocate').classList.remove('on'); }); // 地図を動かしたら、青い（追いかけ中の）表示をやめる
-  document.addEventListener('visibilitychange', () => { if (document.hidden) compassStop(false); }); // ほかのアプリに切りかえたら、方位と位置を見るのをやめる（電池のため）
+  // ほかのアプリに切りかえたら、方位と位置を見るのをやめる（電池のため）。もどったら扇はまた出す
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { compassStop(false); if (head) { headingStop(); headingStop.was = true; } }
+    else if (headingStop.was) { headingStop.was = false; headingStart(null, true); }
+  });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
   $('#legendBtn').onclick = () => {
