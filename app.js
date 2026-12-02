@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.306';
+var APP_JS_VER = '2026.13.307';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2857,6 +2857,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.307', items: [
+    ['集', '外の一覧の建物を別の「集」に結び直して、前の「集」を消す・家の印にすると、結び直した「集」の取り込んだ記録まで消えていたのを直しました。そのあと「今すぐ取り込む」をしても6時間は入りませんでした。今は取り込んだ記録は画面からは消さず、取り込みで入れ直すと、すぐ入ります']
+  ] },
   { v: '2026.13.306', items: [
     ['係', '集合住宅の一覧の建物を、ほかの「集」へ結び直したとき、前の「集」が入っていた特別区域・だれでも回れる区域に、結び直した「集」を入れるようにしました。前の「集」を消す・家の印にしたときは、前の方を区域から外します（前は、家の印にしても区域に残っていました）'],
     ['係', '家を消したとき、特別区域・だれでも回れる区域の名指しの一覧からも外すようにしました']
@@ -6134,8 +6137,11 @@ function aptToHouseData(hids) {
     h.type = 'house'; h.units = []; h.label = '';
     ['lock', 'uk', 'ul', 'kind', 'ban', 'gbn', 'imp', 'cid', 'mu', 'bn'].forEach(k => delete h[k]);
   });
-  D().visits = D().visits.filter(v => !(set.has(String(v.houseId)) && v.unit));
+  D().visits = D().visits.filter(v => !(set.has(String(v.houseId)) && v.unit) || isImpVisit(v)); // 取り込んだ記録は消さない（下の isImpVisit）
 }
+/* 外の一覧から取り込んだ記録。画面からは消さない：id は一覧の建物・部屋・日から決まり、結び直すとサーバーで新しい家に移る。
+   前の家を消す・家の印にするときに同じ id を消すと、新しい家の記録まで消えていた（サーバーも断る） */
+const isImpVisit = v => !!v && (v.src === 'imp' || v.by === 'imp');
 /* もどす前の確かめの文（件数つき） */
 function aptToHouseText(hids) {
   const set = new Set(hids.map(String));
@@ -6153,7 +6159,7 @@ function deleteHousesData(hids) {
     targets(h).forEach(u => { const k = K(hid, u); delete D().follows[k]; delete D().released[k]; });
   });
   D().houses = D().houses.filter(x => !set.has(x.id));
-  D().visits = D().visits.filter(v => !set.has(v.houseId));
+  D().visits = D().visits.filter(v => !set.has(v.houseId) || isImpVisit(v)); // 取り込んだ記録は消さない（isImpVisit）
   set.forEach(hid => spSwapIds(hid, '', true)); // 特別区域・だれでも回れる区域の名指しからも外す
 }
 /* ---------- 家の削除の申請（伝道者 → 区域係が確認して消す） ---------- */
