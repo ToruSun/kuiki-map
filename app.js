@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.293';
+var APP_JS_VER = '2026.13.294';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2856,6 +2856,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.294', items: [
+    ['地', '地図の右下の現在地のボタンが青いときに、もう一度押すと、スマホの向いている方が上になるように地図が回り、歩くと付いていきます（Googleマップと同じ）。もう一度押すと北が上にもどります。地図を指で動かすとやめます（「くわしく」の表示で、地図を回せる設定のとき）']
+  ] },
   { v: '2026.13.293', items: [
     ['地', 'ダブルタップで拡大・縮小しようとすると、1回目のタップで「この区域のようす」や家の記録の画面が出てしまい、2回目のタップが地図に届かなかったのを直しました。指のタップは少しだけ待ってから画面を出し、2回目のタップが来たら拡大・縮小だけにします。']
   ] },
@@ -4106,6 +4109,7 @@ function bindRotate() {
     if (!g.on) {
       if (Math.abs(d) < ROT_START) return;
       g.on = true; g.base = d;
+      compassStop(false);
       cancelAnimationFrame(rotAnim);
       map.closePopup();
     }
@@ -4134,11 +4138,85 @@ function bindRotate() {
   el.addEventListener('click', e => { if (Date.now() - rotEndAt < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
   map.on('resize', () => { if (mapDeg) setMapDeg(mapDeg); });
   map.on('moveend', () => { lastMoveEnd = Date.now(); });
-  $('#btnNorth').onclick = () => animateMapDeg(0);
+  $('#btnNorth').onclick = () => { compassStop(false); animateMapDeg(0); };
 }
 /* 設定で「回さない」にしたとき */
 function applyRotSetting() {
+  if (!rotAllowed()) compassStop(false);
   if (!rotAllowed() && mapDeg) { cancelAnimationFrame(rotAnim); setMapDeg(0); renderHouses(); if (window.repaintTerrLabels) repaintTerrLabels(); }
+}
+
+/* ---------- 向いている方を上にする（現在地のボタンが青いときに、もう一度押す・Googleマップと同じ） ----------
+   スマホの方位（コンパス）に合わせて地図を回し、歩くと青い点に付いていく。
+   もう一度押す → 北が上にもどる。地図を指で動かす・2本指で回す・「北」のボタン → やめる（向きはそのまま）。
+   「くわしく」で「2本指で地図を回す」が「回せる」のときだけ（簡単モードでは地図を回さない・指示書3.6） */
+var compass = null;
+function compassStart() {
+  const D = window.DeviceOrientationEvent;
+  if (!D) { toast('この端末では、向いている方角がわかりません'); return; }
+  // iPhone：方位を使ってよいか聞く（ボタンを押したその場で聞かないと、聞けない）
+  if (typeof D.requestPermission === 'function') {
+    // 許可されなかったときも、方位が届くかだけ試す（Android の Chrome にもこの問い合わせがあり、断られても方位が届く端末がある）
+    D.requestPermission().then(r => compassGo(r !== 'granted')).catch(() => compassGo(true));
+  } else compassGo();
+}
+function compassGo(denied) {
+  if (compass) return;
+  const abs = 'ondeviceorientationabsolute' in window; // Android：北を基準にした向き
+  const st = compass = { evt: abs ? 'deviceorientationabsolute' : 'deviceorientation', target: null, raf: 0, watch: null, drawn: mapDeg, drawAt: 0 };
+  st.fn = e => {
+    let h = null;
+    if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading; // iPhone
+    else if ((abs || e.absolute) && typeof e.alpha === 'number') h = 360 - e.alpha;
+    if (h == null) return;
+    const sa = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0); // 横向きのとき
+    st.target = -(h + sa);
+    if (!st.raf) st.raf = requestAnimationFrame(compassStep);
+  };
+  window.addEventListener(st.evt, st.fn, true);
+  cancelAnimationFrame(rotAnim);
+  const lb = $('#btnLocate');
+  if (lb) { lb.classList.add('on', 'compass'); lb.setAttribute('aria-label', '北を上にもどす（いまは向いている方が上）'); }
+  // 歩くと付いていく
+  if (navigator.geolocation) st.watch = navigator.geolocation.watchPosition(p => {
+    if (compass !== st) return;
+    showMyPos(p);
+    map.panTo(myPos, { animate: true, duration: 0.5 });
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+  setTimeout(() => {
+    if (compass !== st || st.target != null) return;
+    compassStop(false);
+    toast(denied ? '方角の使用が許可されていません（スマホの設定で、ブラウザに「動作と方向」を許可してください）' : 'この端末では、向いている方角がわかりませんでした');
+  }, 2500);
+  if (!lsGet('kuiki_compass_tip')) { lsSet('kuiki_compass_tip', '1'); toast('向いている方が上になるように、地図が回ります。もう一度押すと、北が上にもどります'); }
+}
+/* 方位の細かいゆれをならして、少しずつ回す */
+function compassStep() {
+  const st = compass;
+  if (!st) return;
+  st.raf = 0;
+  const d = degNorm(st.target - mapDeg), now = performance.now();
+  if (Math.abs(d) >= 0.3) setMapDeg(mapDeg + (Math.abs(d) < 2 ? d : d * 0.2));
+  // 回して新しく画面に入った四すみの家の印・区域の番号を出す（重くならないよう、ときどき）
+  const moved = Math.abs(degNorm(mapDeg - st.drawn));
+  if ((moved > 12 || (Math.abs(d) < 0.3 && moved > 1)) && now - st.drawAt > 700) {
+    st.drawn = mapDeg; st.drawAt = now;
+    renderHouses(); if (window.repaintTerrLabels) repaintTerrLabels();
+  }
+  if (Math.abs(d) >= 0.3) st.raf = requestAnimationFrame(compassStep);
+}
+/* やめる（toNorth：北が上にもどす） */
+function compassStop(toNorth) {
+  const st = compass;
+  if (!st) return;
+  compass = null;
+  window.removeEventListener(st.evt, st.fn, true);
+  cancelAnimationFrame(st.raf);
+  if (st.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(st.watch);
+  const lb = $('#btnLocate');
+  if (lb) { lb.classList.remove('compass'); lb.setAttribute('aria-label', '現在地を表示'); }
+  if (toNorth) animateMapDeg(0);
+  else if (Math.abs(degNorm(mapDeg - st.drawn)) > 1) { renderHouses(); if (window.repaintTerrLabels) repaintTerrLabels(); }
 }
 
 /* 会衆の範囲（config.js の area：[[緯度, 経度], …]）。区域の線を引くときの目安に、うすい点線で出す（配布パック）。
@@ -5289,6 +5367,7 @@ function setMode(m) {
   toggleLegend(false);
   $('#legendBtn').hidden = m === 'draw' || m === 'sen' || m === 'tok';
   $('#btnLocate').hidden = m !== 'normal';
+  if (m !== 'normal') compassStop(false);
   if (map) {
     if (m === 'normal') zoomCtl.remove(); else zoomCtl.addTo(map); // ふだんは指で拡大・縮小。作業中だけ＋−を出す
     map.options.zoomDelta = m === 'draw' ? 0.25 : 1;
@@ -11083,20 +11162,23 @@ function goTo(hid, unit, route, rk) {
     if (beginner()) toast(route ? 'オレンジの枠の家を押すと、メモ・記録（会えた・留守）と道順が開きます' : 'オレンジの枠の家をタップすると、これまでの記録とメモが見られます');
   }, 80);
 }
+/* Googleマップのような、青い点と、だいたいの範囲の薄い円 */
+function showMyPos(p) {
+  myPos = [p.coords.latitude, p.coords.longitude];
+  if (!map) return;
+  if (posMarker) map.removeLayer(posMarker);
+  posMarker = L.layerGroup([
+    L.circle(myPos, { radius: Math.min(p.coords.accuracy || 30, 300), color: '#1A73E8', weight: 1, opacity: 0.35, fillColor: '#1A73E8', fillOpacity: 0.12, interactive: false }),
+    L.circleMarker(myPos, { radius: 9, color: '#fff', weight: 3, fillColor: '#1A73E8', fillOpacity: 1, interactive: false })
+  ]).addTo(map);
+}
 function locate(after) {
   if (!navigator.geolocation) { toast('この端末では現在地を使えません'); return; }
   const lb = $('#btnLocate');
   if (lb) lb.classList.add('busy');
   navigator.geolocation.getCurrentPosition(p => {
     if (lb) lb.classList.remove('busy');
-    myPos = [p.coords.latitude, p.coords.longitude];
-    if (map) { // Googleマップのような、青い点と、だいたいの範囲の薄い円
-      if (posMarker) map.removeLayer(posMarker);
-      posMarker = L.layerGroup([
-        L.circle(myPos, { radius: Math.min(p.coords.accuracy || 30, 300), color: '#1A73E8', weight: 1, opacity: 0.35, fillColor: '#1A73E8', fillOpacity: 0.12, interactive: false }),
-        L.circleMarker(myPos, { radius: 9, color: '#fff', weight: 3, fillColor: '#1A73E8', fillOpacity: 1, interactive: false })
-      ]).addTo(map);
-    }
+    showMyPos(p);
     after && after();
   }, () => {
     if (lb) lb.classList.remove('busy', 'on');
@@ -16690,8 +16772,15 @@ function bindStatic() {
       if (!flushing) flush();
     }
   };
-  $('#btnLocate').onclick = () => locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); $('#btnLocate').classList.add('on'); });
-  map.on('dragstart', () => $('#btnLocate').classList.remove('on')); // 地図を動かしたら、青い（追いかけ中の）表示をやめる
+  // 1回目：現在地を真ん中に（青くなる）。青いときにもう一度：向いている方を上に。その次：北を上にもどす（Googleマップと同じ）
+  $('#btnLocate').onclick = () => {
+    const lb = $('#btnLocate');
+    if (compass) { compassStop(true); return; }
+    if (lb.classList.contains('on') && myPos && rotAllowed()) { map.panTo(myPos); compassStart(); return; }
+    locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); lb.classList.add('on'); });
+  };
+  map.on('dragstart', () => { compassStop(false); $('#btnLocate').classList.remove('on'); }); // 地図を動かしたら、青い（追いかけ中の）表示をやめる
+  document.addEventListener('visibilitychange', () => { if (document.hidden) compassStop(false); }); // ほかのアプリに切りかえたら、方位と位置を見るのをやめる（電池のため）
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
   // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
   $('#legendBtn').onclick = () => {
