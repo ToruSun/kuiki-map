@@ -242,7 +242,8 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
   let rej = 0, why = {};
   if (!dry && (vups.length || vdels.length || hups.length)) {
     // 直す記録：サーバーは、少し前に書いた記録を「送り直し」として飛ばすので、その覚えを消してから送る
-    const updIds = vups.filter(function (w) { return mine[w.id]; }).map(function (w) { return 'vi_' + w.id; });
+    // 新しく入れる記録も消す：前に書いた記録が消されたあと（6時間のうち）に入れ直すと、覚えのせいで黙って飛ばされていた
+    const updIds = vups.map(function (w) { return 'vi_' + w.id; });
     if (updIds.length) { try { CacheService.getScriptCache().removeAll(updIds); } catch (e) { /* 消せなければ次の取り込みで直る */ } }
     const user = { id: GB_USER, role: 'admin', name: '取り込み', active: true };
     const res = applyChanges_(user, { houses: hups.length ? { up: hups } : undefined, visits: { up: vups, del: vdels } }, { re: true, gb: true });

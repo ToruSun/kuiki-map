@@ -2038,6 +2038,9 @@ function applyChanges_(user, ch, opt) {
   }
   applySet_(ctx, 'visits', ch.visits, ruleVisit_, function (c) {
     if (ctx.houseStop && c.data && ctx.houseStop[String(c.data.houseId || '')]) return false; // 消さなかった家の記録（点検M-1）
+    // 外の一覧から取り込んだ記録は、取り込み（gaibu.gs）だけが消す。id は一覧の建物・部屋・日から決まり、結び直すとサーバーで
+    // 新しい家に移るので、画面が前の家を消すときに同じ id を消すと、新しい家の記録が消えていた
+    if (!ctx.gb && c.data && (c.data.src === 'imp' || c.data.by === 'imp')) return false;
     return visitCanDelete_(ctx, c);
   }, reject);
   if (ctx.fixLog && ctx.fixLog.length) fixLogWrite_(ctx);
