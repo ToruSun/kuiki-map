@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.297';
+var APP_JS_VER = '2026.13.298';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1980,6 +1980,7 @@ async function flush(force) {
   applyInbox();
   checkPermGain(); // 送り終えたので、新しく受け持った分の記録の詳細を受け取る（送る前には頼まない）
   if (!Store.queue.length && window.kmlAfterFlush) window.kmlAfterFlush(); // 区域をまとめて新しくしたあと：家の区域をサーバーで決め直す（kml-koushin.js）
+  if (!Store.queue.length && window.gbAfterFlush) window.gbAfterFlush(); // 登録したアパートを、えらんだ一覧の建物に仮で結ぶ（apt-wizard.js）
   if (Store.needFull && !Store.queue.length) reloadAll(true).catch(() => {});
 }
 /* 最新の変更を取りに行く */
@@ -2856,6 +2857,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.298', items: [
+    ['集', '家の画面の「アパート・マンションだった」でえらべる建物を、集合住宅の一覧の「地図にまだ無い建物」にしました（前は古い候補だけでした）。近い順に出て、えらぶと名前・部屋・オートロックが入ります。登録すると、その建物は登録したアパートに「仮」で結ばれ、区域係が集合住宅の一覧の「仮」で確かめます。40m以内に地図にまだ無い建物があるときは、上にお知らせが出ます（同じ建物が2つできないように）。住所は届きません']
+  ] },
   { v: '2026.13.297', items: [
     ['地', '右下の現在地のボタンを押したあと、地図を出しているあいだは、歩くと青い点が一緒に、すーっと動くようにしました（前は押した場所に残ったままでした）。ボタンが青いあいだは地図も付いていきます。地図を指で動かすとボタンは白にもどり、2分たつと電池のため追いかけるのを止めて、点が灰色になります。灰色の点は古い位置です。ボタンを押すと、また追いかけます']
   ] },
