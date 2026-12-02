@@ -214,6 +214,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const A = typeof CFG_AREA !== 'undefined' ? CFG_AREA : null;
     let addr = String(b.addr || '').trim();
     if (A && addr && !A.names.concat([A.muni]).some(n => n && addr.includes(n))) addr = A.prefOf(A.muni) + A.muni + addr;
+    if (!addr && b._pub && hasPos(b)) return `${b.lat},${b.lng}`; // 伝道者の画面の建物には住所が届かないので、位置で開く
     return addr || String(b.name || '').trim(); // 住所だけで検索する（建物名を前に付けると、うまく見つからない）。住所が無いときだけ建物名
   }
   function gmapUrl(b) {
@@ -2054,24 +2055,75 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* この家の一覧の建物を切り替える（近い順・名前でさがせる）。
      選ぶと、その建物をこの家に結び、前に結んでいた建物は「まだ」にもどす（「今の建物も残す」なら残す） */
   function pickFor(h, q, keep) {
-    const cur = (st.data.blds || []).filter(b => b.hid === h.id && !b.skip);
-    gbSheet(headHtml(terrById(h.terrId), cur.length ? '一覧の建物を切り替える' : '一覧の建物を選ぶ', esc(h.label || '名前のない家')) + `
+    const nw = h.nw, pub = !!(nw && nw.pub); // nw：アパートの登録から（まだ地図に無い集合住宅に選ぶ・apt-wizard.js）。pub：伝道者
+    const cur = nw ? [] : (st.data.blds || []).filter(b => b.hid === h.id && !b.skip);
+    gbSheet(headHtml(terrById(h.terrId), cur.length ? '一覧の建物を切り替える' : '一覧の建物を選ぶ', esc(h.label || (nw ? '登録する集合住宅' : '名前のない家'))) + `
       ${cur.length ? `<p class="gb-src">今：<b>${esc(cur.map(b => b.name || '（名前なし）').join('、'))}</b></p>` : ''}
-      <p class="hint">この${h.type === 'apt' ? '集合住宅' : '家'}の、一覧の建物を選んでください。近い順です（名前が同じものを先に）。</p>
+      <p class="hint">この${h.type === 'apt' ? '集合住宅' : '家'}の、一覧の建物を選んでください。近い順です（名前が同じものを先に）。${pub ? '名前でさがすと、遠くの建物も出ます。' : ''}</p>
       ${cur.length ? `<label class="check"><input type="checkbox" id="gbKeep"${keep ? ' checked' : ''}>今の建物も残す（同じ建物が2つの一覧に載っているとき）</label>` : ''}
-      <input type="search" id="gbPq" value="${esc(q)}" placeholder="建物名・住所・一覧の名前でさがす" aria-label="一覧の建物をさがす" style="width:100%;min-height:50px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:17px;margin:4px 0 8px">
+      <input type="search" id="gbPq" value="${esc(q)}" placeholder="${pub ? '建物名でさがす' : '建物名・住所・一覧の名前でさがす'}" aria-label="一覧の建物をさがす" style="width:100%;min-height:50px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:17px;margin:4px 0 8px">
       <div id="gbPRows">${pickRows(h, q)}</div>
+      ${nw ? '<button type="button" class="btn block" id="gbPSelf">一覧にない建物（自分で入力する）</button>' : ''}
       <button type="button" class="btn block" id="gbPBack">もどる</button>`);
     const S = $('#sheet');
-    $('#gbPBack').onclick = backTo(h);
+    $('#gbPBack').onclick = nw ? () => nw.onBack() : backTo(h);
+    if ($('#gbPSelf')) $('#gbPSelf').onclick = () => nw.onSelf();
     const qi = $('#gbPq');
     const keepOn = () => !!($('#gbKeep') && $('#gbKeep').checked);
     const bind = () => {
-      $$('#gbPRows [data-gbp]', S).forEach(x => x.onclick = () => chooseFor(h, (st.data.blds || []).find(y => y.id === x.dataset.gbp), keepOn()));
-      $$('#gbPRows [data-gbpm]', S).forEach(x => x.onclick = () => showCompare(h, (st.data.blds || []).find(y => y.id === x.dataset.gbpm), qi.value, keepOn()));
+      $$('#gbPRows [data-gbp]', S).forEach(x => x.onclick = () => { const b = srcB(h).find(y => y.id === x.dataset.gbp); if (nw) chooseNew(h, b); else chooseFor(h, b, keepOn()); });
+      $$('#gbPRows [data-gbpm]', S).forEach(x => x.onclick = () => showCompare(h, srcB(h).find(y => y.id === x.dataset.gbpm), qi.value, keepOn()));
+      const ag = $('#gbPAgain'); if (ag) ag.onclick = () => pubFind(h, qi.value);
     };
     bind();
-    bindSearch(qi, v => { const el = $('#gbPRows'); if (el) { el.innerHTML = pickRows(h, v); bind(); } });
+    h.nw && (h.nw.repaint = () => { const el = $('#gbPRows'); if (el && $('#gbPq') === qi) { el.innerHTML = pickRows(h, qi.value); bind(); } });
+    bindSearch(qi, v => { if (pub) { pubFind(h, v); return; } const el = $('#gbPRows'); if (el) { el.innerHTML = pickRows(h, v); bind(); } });
+  }
+  /* 選ぶ画面の建物：ふだんは集合住宅の一覧（gb_list）。伝道者は gb_near で聞いた分（住所・一覧の名前は届かない） */
+  const srcB = h => (h.nw && h.nw.pub ? h.nw.blds : st.data && st.data.blds) || [];
+  /* 伝道者：近くの建物・名前でさがした建物をサーバーに聞く（名前でさがすと遠くも出る） */
+  async function pubFind(h, q) {
+    const nw = h.nw, qq = String(q || '').trim().slice(0, 40), my = (nw.seq = (nw.seq || 0) + 1);
+    nw.st = 'load'; if (nw.repaint) nw.repaint();
+    try {
+      const r = await api('gb_near', Object.assign({ lat: h.lat, lng: h.lng }, qq ? { q: qq } : {}), { timeout: 25000 });
+      if (my !== nw.seq) return;
+      nw.blds = (r.blds || []).map(b => Object.assign({ _pub: 1 }, b)); nw.st = 'ok';
+    } catch (e) {
+      if (my !== nw.seq) return;
+      const c = e && e.code;
+      if (c === 'admin' || c === 'unknown_action') { nw.onFail(); return; } // 古いサーバー
+      nw.st = 'ng';
+    }
+    if (nw.repaint) nw.repaint();
+  }
+  /* アパートの登録から選んだ：入力の画面にもどす。ほかの家に結んだ建物は、区域係なら結び直すか聞く。伝道者は、その「集」を開くか聞く */
+  async function chooseNew(h, b) {
+    if (!b) return;
+    const o = b.hid && houseById(b.hid);
+    if (b.hid) {
+      if (h.nw.pub || !o) {
+        if (!o) { toast(`「${b.name || '建物'}」は、もう地図にあります`); return; }
+        const msg = `「${b.name}」は、もう地図にあります（${otherHouseT(o, h)}）。同じ建物なら、新しく登録しないで、その「集」に入力してください。`;
+        if (await ask(msg, { title: 'もう地図にある建物です', body: msg, ok: 'その「集」を開く', danger: false })) { mapOff(); closeSheet(); openTarget(o.id, '', false); }
+        return;
+      }
+      if (!await ask(`「${b.name}」は、いま${otherHouseT(o, h)}に結んでいます。登録する集合住宅に結び直しますか？前の「集」は地図に残ります（あとで消せます）。`, { ok: '結び直す' })) return;
+    }
+    mapOff();
+    h.nw.onPick(b, !!b.hid);
+  }
+  /* アパートの登録（apt-wizard.js）から：まだ地図に無い集合住宅の、一覧の建物を選ぶ。
+     opt：{ ll, name, terrId, onPick(建物, 結び直す), onBack(), onSelf()（自分で入力）, onFail()（使えない：古いサーバー・読めない） } */
+  async function pickNew(opt) {
+    const pub = !isAdmin();
+    const h = { id: '', label: opt.name || '', lat: opt.ll.lat, lng: opt.ll.lng, terrId: opt.terrId || null, type: 'apt', nw: Object.assign({ pub }, opt) };
+    if (pub) { h.nw.st = 'load'; pickFor(h, ''); pubFind(h, ''); return; }
+    if (!st.data) {
+      gbSheet(headHtml(terrById(h.terrId), '一覧の建物を選ぶ', '読み込み中…') + '<p class="hint">読み込んでいます…</p>');
+      if (!await load()) { opt.onFail(); return; }
+    }
+    pickFor(h, '');
   }
   /* ほかの家の呼び方：名前は結んだ建物と同じになりがちで まぎらわしいので、名前は出さず「ほかの「集」（区域○・ここから○m）」 */
   function otherHouseT(o, h) {
@@ -2087,16 +2139,20 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   }
   /* 選ぶ画面の行：近い順（名前が同じものを先に）。名前・住所・一覧の名前でしぼる */
   function pickRows(h, q) {
-    const nq = norm(q), nh = norm(h.label);
-    const rows = (st.data.blds || []).filter(b => !b.gone)
+    const pub = !!(h.nw && h.nw.pub);
+    if (pub && h.nw.st === 'load') return '<p class="hint">読み込んでいます…</p>';
+    if (pub && h.nw.st === 'ng') return '<div class="notice">一覧の建物を読めませんでした。電波の良い所で、もう一度読んでください。<button type="button" class="btn small" id="gbPAgain" style="margin-top:6px">もう一度読む</button></div>';
+    const nq = pub ? '' : norm(q), nh = norm(h.label); // 伝道者は、サーバーが名前でしぼった
+    const rows = srcB(h).filter(b => !b.gone)
       .map(b => ({ b, m: hasPos(b) && h.lat != null ? dist(b.lat, b.lng, h.lat, h.lng) : Infinity, same: sameName(norm(b.name), h) }))
       .filter(x => !nq || norm(x.b.name).includes(nq) || norm(x.b.addr).includes(nq) || norm(x.b.label).includes(nq))
       .sort((x, y) => (y.same - x.same) || (x.m - y.m)).slice(0, 40);
     const here = h.type === 'apt' ? 'この「集」' : 'この家';
-    const now = b => { const o = b.hid && b.hid !== h.id && houseById(b.hid); return b.hid === h.id ? `${here}に結んでいます` : o ? `→ ${esc(otherHouseT(o, h))}に結んでいます${stOf(b) === 'tmp' ? '（仮）' : ''}` : b.hid ? '→ 結んだ家がもうありません' : b.skip ? '取り込まない' : 'まだ結んでいません'; };
+    const mine = b => !!h.id && b.hid === h.id; // まだ地図に無い集合住宅（アパートの登録）には、結んだ建物は無い
+    const now = b => { const o = b.hid && b.hid !== h.id && houseById(b.hid); return mine(b) ? `${here}に結んでいます` : o ? `→ ${esc(otherHouseT(o, h))}に結んでいます${stOf(b) === 'tmp' ? '（仮）' : ''}` : b.hid ? (pub ? '→ もう地図にあります' : '→ 結んだ家がもうありません') : b.skip ? '取り込まない' : 'まだ結んでいません'; };
     return rows.map(x => `<div class="gb-row gb-cand"><div class="hd"><span class="tx"><b>${esc(x.b.name || '（名前なし）')}${x.same ? '　（名前が同じ）' : ''}</b>
-        <small>${esc(x.b.label || x.b.src)}・${x.b.n}部屋・${fmtM(x.m)}</small><small>${now(x.b)}</small></span>
-        <button type="button" class="btn small primary" data-gbp="${esc(x.b.id)}"${x.b.hid === h.id ? ' disabled' : ''}>${x.b.hid === h.id ? '今の建物' : 'これにする'}</button></div>
+        <small>${pub ? '' : `${esc(x.b.label || x.b.src)}・`}${x.b.n}部屋・${fmtM(x.m)}</small><small>${now(x.b)}</small></span>
+        <button type="button" class="btn small primary" data-gbp="${esc(x.b.id)}"${mine(x.b) ? ' disabled' : ''}>${mine(x.b) ? '今の建物' : 'これにする'}</button></div>
         ${mapSeg(x.b, (hasPos(x.b) || (x.b.hid && x.b.hid !== h.id && houseById(x.b.hid))) ? `<button type="button" class="btn" data-gbpm="${esc(x.b.id)}">${MAP_SVG}地図</button>` : '')}</div>`).join('') || '<div class="empty">ありません</div>';
   }
 
@@ -2162,6 +2218,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     closeSheet();
     showView('map');
     const o = b.hid && b.hid !== h.id ? houseById(b.hid) : null;
+    const here = h.nw ? '登録する場所' : 'この家', pub = !!(h.nw && h.nw.pub), mine = !!h.id && b.hid === h.id;
     const hp = [h.lat, h.lng], bp = hasPos(b) ? [b.lat, b.lng] : null, op = o && o.lat != null ? [o.lat, o.lng] : null;
     const tip = cls => ({ permanent: true, direction: 'top', offset: [0, -14], className: cls, opacity: 1 });
     mapLayer = L.layerGroup();
@@ -2173,7 +2230,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (bp) L.polyline([bp, op], { color: '#5b6776', weight: 3, dashArray: '2 6', interactive: false }).addTo(mapLayer);
       L.circleMarker(op, { radius: 16, color: '#5b6776', weight: 4, fillColor: '#EEF1F5', fillOpacity: .5 }).bindTooltip('今の結び先：' + esc(o.label || '名前のない家'), tip('gb-pin-o')).addTo(mapLayer);
     }
-    L.circleMarker(hp, { radius: 20, color: '#1d3a5a', weight: 5, fillColor: '#5B8DEF', fillOpacity: .18 }).bindTooltip('この家：' + esc(h.label || '名前のない家'), tip('gb-pin-h')).addTo(mapLayer);
+    L.circleMarker(hp, { radius: 20, color: '#1d3a5a', weight: 5, fillColor: '#5B8DEF', fillOpacity: .18 }).bindTooltip(here + '：' + esc(h.label || (h.nw ? '登録する集合住宅' : '名前のない家')), tip('gb-pin-h')).addTo(mapLayer);
     mapLayer.addTo(map);
     const pts = [hp].concat(bp ? [bp] : [], op ? [op] : []);
     const fit = () => {
@@ -2187,10 +2244,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     mapBar = document.createElement('div');
     mapBar.className = 'gb-mapbar';
     mapBar.innerHTML = `<button type="button" class="x" data-a="x" aria-label="閉じる">×</button>
-      <p class="t">一覧：<b>${esc(b.name || '（名前なし）')}</b>（${esc(b.label || b.src)}・${b.n}部屋）${bp ? `<br>一覧の位置：この家から ${fmtM(dist(b.lat, b.lng, h.lat, h.lng))}` : '<br>一覧の位置：分かりません'}
-        <br>今の結び先：${b.hid === h.id ? '<b>この家</b>' : o ? `<b>${esc(o.label || '名前のない家')}</b>（この家から ${fmtM(dist(o.lat, o.lng, h.lat, h.lng))}）${stOf(b) === 'tmp' ? '・仮' : ''}` : 'まだ結んでいません'}</p>
+      <p class="t">一覧：<b>${esc(b.name || '（名前なし）')}</b>（${pub ? '' : `${esc(b.label || b.src)}・`}${b.n}部屋）${bp ? `<br>一覧の位置：${here}から ${fmtM(dist(b.lat, b.lng, h.lat, h.lng))}` : '<br>一覧の位置：分かりません'}
+        <br>今の結び先：${mine ? '<b>この家</b>' : o ? `<b>${esc(o.label || '名前のない家')}</b>（${here}から ${fmtM(dist(o.lat, o.lng, h.lat, h.lng))}）${(b._pub ? b.tmp : stOf(b) === 'tmp') ? '・仮' : ''}` : b.hid ? 'もう地図にあります' : 'まだ結んでいません'}</p>
       <div class="acts">
-        ${b.hid !== h.id ? '<button type="button" class="btn primary" data-a="go">この家に切り替える</button>' : ''}
+        ${mine ? '' : `<button type="button" class="btn primary" data-a="go">${h.nw ? 'これにする' : 'この家に切り替える'}</button>`}
         ${mapSeg(b)}
         <button type="button" class="btn" data-a="back">選ぶ画面へ</button>
       </div>`;
@@ -2199,11 +2256,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       const a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'x') { mapOff(); return; }
       if (a.dataset.a === 'back') { mapOff(); pickFor(h, q, keep); return; }
-      if (a.dataset.a === 'go') chooseFor(h, b, keep);
+      if (a.dataset.a === 'go') { if (h.nw) chooseNew(h, b); else chooseFor(h, b, keep); }
     };
   }
 
-  window.gaibu = { open };
+  window.gaibu = { open, pickNew };
   // 入口：係の画面の「区域」タブのボタン
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adGaibu')) open(); });
 })();

@@ -78,34 +78,9 @@
     out.sort((a, b) => a.d - b.d);
     return { list: out, left };
   }
-  /* ---------- 外の一覧の建物（gaibu.gs の gb_near）----------
-     集合住宅の一覧の「一覧の建物を切り替える」と同じ並び：近い順・名前でさがすと遠くの建物も出る。
-     区域係には一覧の名前も出し、住所・一覧の名前でもさがせる。伝道者には一覧の名前・住所は届かない。
-     5分のあいだ、同じあたり・同じことばは聞き直さない */
-  const GB_TTL = 5 * 60000, NEAR_WARN = 40;
-  const gbMemo = new Map(); // 場所と、さがすことば → { at, blds }
-  let curS = null;          // いま開いている画面の状態（読み終えたとき、同じ画面なら描き直す）
-  const gbKey = (ll, q) => `${ll.lat.toFixed(3)},${ll.lng.toFixed(3)}|${q || ''}`;
-  const gbHit = (ll, q) => { const m = ll && gbMemo.get(gbKey(ll, q)); return m && Date.now() - m.at < GB_TTL ? m.blds : null; };
-  function gbFetch(s) {
-    if (!s.ll) { s.gbSt = 'none'; return; }
-    const q = s.q || '', hit = gbHit(s.ll, q);
-    if (hit) { s.gb = hit; s.gbSt = 'ok'; return; }
-    s.gbSt = 'load';
-    api('gb_near', Object.assign({ lat: s.ll.lat, lng: s.ll.lng }, q ? { q } : {}), { timeout: 25000 }).then(r => {
-      if (!r || !Array.isArray(r.blds)) throw Object.assign(new Error('gb'), { code: 'bad' });
-      gbMemo.set(gbKey(s.ll, q), { at: Date.now(), blds: r.blds });
-      if ((s.q || '') !== q) return;
-      s.gb = r.blds; s.gbSt = 'ok';
-    }, e => {
-      if ((s.q || '') !== q) return;
-      const c = e && e.code;
-      s.gbSt = c === 'admin' || c === 'unknown_action' ? 'none' : 'ng'; // 古いサーバー：古い候補だけ
-    }).then(() => {
-      if (curS !== s || s.step !== 'pick' || (s.q || '') !== q || !$('#awNew')) return;
-      if (s.gbSt === 'none') paint(s, true); else gbPaint(s);
-    });
-  }
+  /* ---------- 外の一覧の建物 ----------
+     選ぶ画面は、集合住宅の一覧の「一覧の建物を切り替える」と同じ画面（gaibu.js の pickNew）。
+     伝道者には一覧の名前・住所・一覧のシートは出ない（gb_near）。区域係は切り替える画面と全く同じ */
   const floorsOf = units => {
     let m = 0;
     (units || []).forEach(u => {
@@ -118,59 +93,14 @@
   // 一覧の建物を、古い候補と同じ形にする（えらんだときの入れ方を同じにするため）
   function gbCand(b) {
     const rooms = (b.rooms || []).map(u => cleanUnit(String(u))).filter(Boolean).slice(0, 300);
-    const c = { i: 'gb:' + b.id, gb: b.id, n: b.name || '', k: !!b.lock };
+    const c = { i: 'gb:' + b.id, gb: b.id, n: (b.ed && b.ed.name) || b.name || '', k: !!b.lock };
+    if (['ev', 'no', 'st'].includes(b.ac)) c.ac = b.ac;          // 手で登録した建物（区域係の画面だけに届く）
+    if (b.ban === 'no' || b.ban === 'letter') c.b = b.ban;
+    if (b.bn) c.m = String(b.bn);
     if (rooms.length && rooms.every(u => FRAME.test(u))) { c.f = Math.min(MAX_FLOORS, floorsOf(rooms) || 1); c.g = rooms.includes('1階') ? 1 : 0; }
     else if (rooms.length) { c.r = rooms; const f = floorsOf(rooms); if (f) c.f = Math.min(MAX_FLOORS, f); }
     return c;
   }
-  const fmtM = m => !isFinite(m) ? '場所不明' : m < 1000 ? `${Math.round(m)}m` : `${(m / 1000).toFixed(1)}km`;
-  // 並べる行：近い順。結ぶのを待っている建物（この端末で登録したばかり）は出さない
-  function gbRows(s) {
-    const wait = new Set(tlGet().map(p => p.id));
-    return (s.gb || []).filter(b => b.hid || !wait.has(b.id))
-      .map(b => ({ b, m: s.ll && b.lat != null && b.lng != null ? distM([s.ll.lat, s.ll.lng], [b.lat, b.lng]) : Infinity }))
-      .sort((x, y) => x.m - y.m);
-  }
-  // 結んでいる家の呼び方（集合住宅の一覧と同じ）：「ほかの「集」（区域12・ここから 40m）」
-  function otherT(o, ll) {
-    const t = o.terrId && terrById(o.terrId), m = ll && o.lat != null ? distM([ll.lat, ll.lng], [o.lat, o.lng]) : null;
-    const more = [t ? `区域${t.no}` : '', m != null ? `ここから ${fmtM(m)}` : ''].filter(Boolean).join('・');
-    return `ほかの${o.type === 'apt' ? '「集」' : '家'}${more ? `（${more}）` : ''}`;
-  }
-  function gbRowHtml(s, x) {
-    const b = x.b, o = b.hid && houseById(b.hid), adm = isAdmin();
-    const now = b.hid ? (o ? `→ ${esc(otherT(o, s.ll))}に結んでいます${b.tmp ? '（仮）' : ''}` : '→ もう地図にあります') : b.skip ? '取り込まない' : 'まだ結んでいません';
-    const btn = b.hid ? (o ? `<button type="button" class="btn small" data-gbo="${esc(b.hid)}">その「集」を開く</button>` : '<button type="button" class="btn small" disabled>地図にあります</button>')
-      : `<button type="button" class="btn small primary" data-gbw="${esc(b.id)}">これにする</button>`;
-    return `<div class="gb-row gb-cand"><div class="hd"><span class="tx"><b>${esc(b.name || '（名前なし）')}</b>
-        <small>${adm && b.label ? `${esc(b.label)}・` : ''}${b.n != null ? b.n : (b.rooms || []).length}部屋・${fmtM(x.m)}</small><small>${now}</small></span>${btn}</div></div>`;
-  }
-  // 一覧の建物の欄（さがす欄の下）。読み終えたときは、ここだけ描き直す（さがす欄の入力を消さない）
-  function gbBox(s) {
-    if (s.gbSt === 'none') return '';
-    if (s.gbSt === 'load') return '<p class="hint">一覧の建物を読んでいます…</p>';
-    if (s.gbSt === 'ng') return '<div class="notice">一覧の建物を読めませんでした。電波の良い所で、もう一度読んでください。<button type="button" class="btn small" id="awGbAgain" style="margin-top:6px">もう一度読む</button></div>';
-    const rows = gbRows(s);
-    const close = s.q ? 0 : rows.filter(x => !x.b.hid && !x.b.skip && x.m <= NEAR_WARN).length;
-    return `${close ? `<div class="notice warn"><b>すぐ近く（${NEAR_WARN}m以内）に、地図にまだ無い建物が${close}棟あります。</b>同じ建物なら、下からえらんでください（同じ建物が地図に2つできないように）。</div>` : ''}
-      ${rows.map(x => gbRowHtml(s, x)).join('') || `<div class="empty">${s.q ? '見つかりません' : 'ありません'}</div>`}`;
-  }
-  function gbPaint(s) { const el = $('#awGbBox'); if (el) { el.innerHTML = gbBox(s); gbBind(s); } }
-  function gbBind(s) {
-    const S = $('#sheet');
-    $$('#awGbBox [data-gbw]', S).forEach(x => x.onclick = () => { const b = (s.gb || []).find(y => y.id === x.dataset.gbw); if (b) choose(s, gbCand(b)); });
-    $$('#awGbBox [data-gbo]', S).forEach(x => x.onclick = () => { closeSheet(); openTarget(x.dataset.gbo, '', false); });
-    const ag = $('#awGbAgain'); if (ag) ag.onclick = () => { gbFetch(s); gbPaint(s); };
-  }
-  // さがす欄：日本語入力の変換中は待つ（集合住宅の一覧と同じ）
-  function bindSearch(input, onSearch) {
-    let composing = false, tm = null;
-    const go = () => { clearTimeout(tm); tm = setTimeout(() => onSearch(input.value), 350); };
-    input.addEventListener('compositionstart', () => { composing = true; clearTimeout(tm); });
-    input.addEventListener('compositionend', () => { composing = false; go(); });
-    input.addEventListener('input', e => { if (composing || e.isComposing) return; go(); });
-  }
-
   /* ---------- 仮で結ぶのを待つ（家がサーバーに届いてから gb_tmp_link。届く前は nohouse） ----------
      端末に { id: 一覧の行, hid: 家, n: 建物名, at, adm: 区域係（確定で結び、名前・部屋を一覧に合わせる） } を残し、送り終えたとき（gbAfterFlush）と、開いたときに送る。7日で止める */
   const TL_KEY = 'kuiki_gb_tl', TL_MS = 7 * 86400000;
@@ -190,10 +120,9 @@
       for (const p of keep) {
         if (!houseById(p.hid)) { tlDrop(p); continue; } // 登録を取り消した
         let code = '';
-        try { await api('gb_tmp_link', Object.assign({ id: p.id, hid: p.hid }, p.adm ? { fix: true } : {}), { timeout: 30000 }); } catch (e) { code = (e && e.code) || 'network'; }
+        try { await api('gb_tmp_link', Object.assign({ id: p.id, hid: p.hid }, p.adm ? { fix: true } : {}, p.adm && p.re ? { re: true } : {}), { timeout: 30000 }); } catch (e) { code = (e && e.code) || 'network'; }
         if (code && (TL_LATER.includes(code) || /^http/.test(code))) continue; // あとで、もう一度
         tlDrop(p);
-        gbMemo.clear(); // 結んだので、次は読み直す
         if (code === 'taken') toast(`「${p.n || '建物'}」は、ほかの家に先に結ばれていました。区域係が確かめます`);
       }
     } finally { tlBusy = false; }
@@ -301,8 +230,6 @@
     if (edit && h.units.every(u => FRAME.test(u))) s.mode = 'room';
     if (opt.fromAdd) { s.step = 'form'; s.mode = 'room'; if (opt.label) s.name = opt.label; }
     if (opt.reg) regStart(s, opt.reg); // 部屋がまだ無い建物（取り込みで「集」になったもの・階の枠だけ）は、はじめから「部屋番号まで入れる」
-    curS = s;
-    if (s.step === 'pick') gbFetch(s); // 近くの一覧の建物を聞く（読み終えたら描き直す）
     paint(s);
   }
 
@@ -324,7 +251,8 @@
   /* ---------- 画面 ---------- */
   function paint(s, keepScroll) {
     if (keepScroll) { try { sheetKeep = true; } catch (e) { /* なくてもよい */ } }
-    s.step === 'pick' ? paintPick(s) : paintForm(s);
+    if (s.step !== 'pick') { paintForm(s); return; }
+    if (s.ll && !s.gbOff && window.gaibu && window.gaibu.pickNew) openPicker(s); else paintPick(s);
   }
 
   // えらんだ建物（一覧の建物・古い候補）の内容を、入力の画面に入れる
@@ -336,27 +264,31 @@
     if (c.r && c.r.length && !s.edit) { s.mode = 'room'; s.fmt = 'free'; s.extra = c.r.slice(0, 300); s.del = new Set(); } // 一覧の部屋・旧区域カードの部屋（apt-heya.js）
     paint(s);
   }
+  // 一覧の建物を選ぶ画面（集合住宅の一覧の「一覧の建物を切り替える」と同じ）
+  function openPicker(s) {
+    window.gaibu.pickNew({
+      ll: s.ll, name: s.name, terrId: s.tid,
+      onPick: (b, relink) => { s.relink = !!relink; choose(s, gbCand(b)); },
+      onSelf: () => { s.step = 'form'; paint(s); },
+      onBack: () => { if (s.add || s.cand || s.picked) { s.step = 'form'; paint(s); return; } closeSheet(); if (s.hid) openTarget(s.hid, '', false); },
+      onFail: () => { s.gbOff = true; paint(s); } // 古いサーバー・読めない：古い候補の画面
+    });
+  }
 
+  // 古い候補の画面（一覧の建物が使えないときだけ。古いサーバー）
   function paintPick(s) {
-    const t = terrById(s.tid), { list, left } = nearby(s.ll, s.tid); // 古い候補（残っている会衆だけ）
+    const t = terrById(s.tid), { list, left } = nearby(s.ll, s.tid);
     const shown = s.more ? list.slice(0, 30) : list.slice(0, SHOW);
-    const gbOn = s.gbSt !== 'none', adm = isAdmin();
     setSheet(headHtml(t, 'アパート・マンションをえらぶ', t ? `区域${esc(t.no)}　${esc(t.name)}` : '区域の線の外') + `
-      ${gbOn ? `<p class="hint">この建物を、集合住宅の一覧から選んでください。近い順です。名前でさがすと、遠くの建物も出ます。${adm ? '選ぶと、一覧の建物に確定で結び、名前と部屋を一覧に合わせます。' : '選ぶと名前・部屋・オートロックが入り、一覧の建物に「仮」で結ばれます（区域係があとで確かめます）。'}</p>
-      <input type="search" id="awGbQ" value="${esc(s.q || '')}" placeholder="${adm ? '建物名・住所・一覧の名前でさがす' : '建物名でさがす'}" aria-label="一覧の建物をさがす" style="width:100%;min-height:50px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:17px;margin:4px 0 8px">
-      <div id="awGbBox">${gbBox(s)}</div>` : ''}
-      ${list.length ? `<p class="q">${gbOn ? '古い候補' : 'この付近の建物（近い順）'}</p><p class="hint">えらぶと、名前・階数・オートロックが自動で入ります。使った建物は、次から出ません。</p>` : ''}
+      ${list.length ? `<p class="q">この付近の建物（近い順）</p><p class="hint">えらぶと、名前・階数・オートロックが自動で入ります。使った建物は、次から出ません。</p>` : ''}
       ${shown.map(x => `<button class="aw-cand" data-ci="${esc(x.c.i)}"><b>${esc(x.c.n || '（名前なし）')}</b><span>${dTxt(x.d)}${x.tid !== s.tid ? '　別の区域' : ''}</span>${tags(x.c)}</button>`).join('')}
       ${list.length > shown.length ? `<button class="btn block" id="awMore">ほかの候補も見る（あと${list.length - shown.length}件）</button>` : ''}
-      ${list.length || gbOn ? '' : `<p class="notice">この付近（${RADIUS}m）には、使える候補がありません。${left ? '' : '候補が入っていない区域です。'}</p>`}
-      <button class="btn block" id="awNew">${gbOn ? '一覧にない建物（自分で入力する）' : '候補にない建物（自分で入力する）'}</button>
+      ${list.length ? '' : `<p class="notice">この付近（${RADIUS}m）には、使える候補がありません。${left ? '' : '候補が入っていない区域です。'}</p>`}
+      <button class="btn block" id="awNew">候補にない建物（自分で入力する）</button>
       <button class="btn block" id="awClose">やめる</button>`);
     const S = $('#sheet');
     $$('[data-ci]', S).forEach(b => b.onclick = () => { const f = list.find(x => x.c.i === b.dataset.ci); if (f) choose(s, f.c); });
     if ($('#awMore')) $('#awMore').onclick = () => { s.more = true; paint(s, true); };
-    gbBind(s);
-    const qi = $('#awGbQ');
-    if (qi) bindSearch(qi, v => { const q = String(v || '').trim().slice(0, 40); if (q === (s.q || '')) return; s.q = q; gbFetch(s); gbPaint(s); });
     $('#awNew').onclick = () => { s.step = 'form'; paint(s); };
     $('#awClose').onclick = () => { closeSheet(); if (s.hid) openTarget(s.hid, '', false); };
   }
@@ -381,7 +313,7 @@
       return `<div class="floorrow"><b>${i + 1}階</b>${dis ? '<span class="muted">部屋なし</span>' : stepper(`data-fc="${i}"`, s.cnt[i] == null ? s.cnt0 : s.cnt[i], `${i + 1}階の部屋`)}</div>`;
     }).join('')}</div>` : '';
     setSheet(headHtml(t, s.reg ? (s.reg.v ? '登録した集合住宅を直す' : '集合住宅を登録') : edit ? '部屋を入力する・直す' : 'アパート・マンションの登録', s.reg ? '集合住宅の一覧に入れます（地図にはまだ置きません）' : t ? `区域${esc(t.no)}　${esc(t.name)}` : '') + `
-      ${s.reg ? '' : s.cand ? `<div class="aw-from"><b>${s.cand.gb ? '一覧の建物' : '候補'}：${esc(s.cand.n || '（名前なし）')}</b><button id="awBack">えらびなおす</button></div>` : (!edit && !s.cand ? '<div class="aw-from"><b>候補を使わず、自分で入力</b><button id="awBack">候補を見る</button></div>' : '')}
+      ${s.reg ? '' : s.cand ? `<div class="aw-from"><b>${s.cand.gb ? `集合住宅の一覧の「${esc(s.cand.n || '（名前なし）')}」として登録します` : `候補：${esc(s.cand.n || '（名前なし）')}`}</b><button id="awBack">選びなおす</button></div>` : (!edit && !s.cand ? `<div class="aw-from"><b>${s.gbOff ? '候補を使わずに登録します' : '集合住宅の一覧から選ばずに登録します'}</b><button id="awBack">${s.gbOff ? '候補を見る' : '一覧から選ぶ'}</button></div>` : '')}
       ${s.cand && s.ban ? `<div class="notice refnote"><b>${s.ban === 'no' ? '立入禁止の建物です。' : '手紙のみの建物です。'}</b>${isAdmin() ? '' : '係の確認のあと、地図に注意が出ます。'}</div>` : ''}
       <label class="field"><span>建物名</span><input type="text" id="awName" maxlength="30" value="${esc(s.name)}" placeholder="例：〇〇ハイツ"><small class="hint">住んでいる人の名前は書かないでください。</small></label>
       ${s.reg ? `<label class="field"><span>住所（必ず）</span><input type="text" id="awAddr" maxlength="80" value="${esc(s.addr)}" placeholder="例：〇〇町1-2-3"><small class="hint">地図に置くとき、この住所で場所をさがします。</small></label>` : ''}
@@ -484,8 +416,7 @@
       if (s.cand && s.cand.r && !s.edit) { s.extra = []; s.mode = 'floor'; s.fmt = 'n3'; }
       if (s.cand && s.ac === (s.cand.ac || s.ac0)) s.ac = s.ac0;                       // 候補から入ったものは、えらびなおすと元にもどす
       if (s.cand && s.cand.m && s.bn === cleanMemo(s.cand.m)) { s.bn = s.bn0; s.noteOpen = false; }
-      s.step = 'pick'; s.cand = null;
-      if (s.gbSt !== 'ok' && s.gbSt !== 'load') gbFetch(s);
+      s.step = 'pick'; s.cand = null; s.relink = false; s.picked = true;
       paint(s);
     };
     if ($('#awClose')) $('#awClose').onclick = () => { if (s.reg) { s.reg.onClose ? s.reg.onClose() : closeSheet(); return; } closeSheet(); if (s.hid) (s.edit ? openBuilding : (id) => openTarget(id, '', false))(s.hid); };
@@ -540,7 +471,7 @@
       if (h.uk) { Object.keys(h.uk).forEach(u => { if (!us.includes(u)) delete h.uk[u]; }); if (!Object.keys(h.uk).length) delete h.uk; }
     });
     if (s.cand && s.cand.gb && !s.edit) { // 一覧の建物：家がサーバーに届いたら、仮で結ぶ
-      tlSet(tlGet().filter(p => p.id !== s.cand.gb).concat([Object.assign({ id: s.cand.gb, hid, n: label, at: Date.now() }, isAdmin() ? { adm: 1 } : {})]));
+      tlSet(tlGet().filter(p => p.id !== s.cand.gb).concat([Object.assign({ id: s.cand.gb, hid, n: label, at: Date.now() }, isAdmin() ? { adm: 1 } : {}, isAdmin() && s.relink ? { re: 1 } : {})]));
       setTimeout(() => { tlRun().catch(() => 0); }, 3000);
     }
     if (lost) toast(`部屋 ${lost}件が、置きかわりました。まちがえたら「取り消す」でもどせます`);
@@ -553,8 +484,7 @@
   window.openConvertApt = hid => openWizard(hid);   // 「アパート・マンションに変える」も、この画面にする
   window.aptQuickHtml = h => {
     if (!h || h.type !== 'house') return '';
-    const n = nearby({ lat: h.lat, lng: h.lng }, h.terrId).list.length;
-    return `<p class="q">気づいたこと</p><button class="btn block" data-aptwiz="${esc(h.id)}">アパート・マンションだった<small style="display:block;font-weight:400">集合住宅の一覧から えらべます${n ? `（古い候補 ${n}件も）` : ''}</small></button>`;
+    return `<p class="q">気づいたこと</p><button class="btn block" data-aptwiz="${esc(h.id)}">アパート・マンションだった<small style="display:block;font-weight:400">集合住宅の一覧から えらべます</small></button>`;
   };
   window.aptRoomsHtml = h => {
     if (!h || h.type !== 'apt') return '';
