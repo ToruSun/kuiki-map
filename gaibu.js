@@ -2108,10 +2108,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         if (await ask(msg, { title: 'もう地図にある建物です', body: msg, ok: 'その「集」を開く', danger: false })) { mapOff(); closeSheet(); openHouseLike(o); }
         return;
       }
-      if (!await ask(`「${b.name}」は、いま${otherHouseT(o, h)}に結んでいます。登録する集合住宅に結び直しますか？前の「集」は地図に残ります（あとで消せます）。`, { ok: '結び直す' })) return;
+      if (!await ask(`「${b.name}」は、いま${otherHouseT(o, h)}に結んでいます。登録する集合住宅に結び直しますか？次の取り込みで、記録もこちらに移ります。`, { ok: '結び直す' })) return;
     }
+    // 区域係が結び直すとき：前の家（まちがった場所に残る印）をどうするか、切り替える画面と同じく先に聞く（結べたあと、apt-wizard.js が dropOldAfter で行う）
+    const plan = b.hid && o ? await oldPlan(b.hid, b.id) : null;
     mapOff();
-    h.nw.onPick(b, !!b.hid);
+    h.nw.onPick(b, !!b.hid, b.hid && o ? { was: b.hid, plan } : null);
   }
   /* 地図で家を押したときと同じ画面を開く（集合住宅は部屋の並ぶ入力の画面。部屋がまだ無ければ建物の画面） */
   function openHouseLike(o) {
@@ -2265,7 +2267,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     };
   }
 
-  window.gaibu = { open, pickNew };
+  /* アパートの登録で結び直したあと（家がサーバーに届いて結べたあと）：前の家に、選んでおいたことをする（切り替える画面の dropOld と同じ） */
+  async function dropOldAfter(was, bid, nid, plan) {
+    if (!was || !isAdmin()) return;
+    if (!await load(true)) return;
+    await dropOld(was, bid, nid, plan);
+  }
+  window.gaibu = { open, pickNew, dropOldAfter };
   // 入口：係の画面の「区域」タブのボタン
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adGaibu')) open(); });
 })();
