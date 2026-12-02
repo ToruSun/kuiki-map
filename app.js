@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.304';
+var APP_JS_VER = '2026.13.305';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2857,6 +2857,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.305', items: [
+    ['係', '「一覧から今すぐ取り込む」のあと、区域係には「取り込みのようす」（サーバーとこの端末の記録の数）をいつも出すようにしました（記録が出ない件を調べるため。直ったら外します）']
+  ] },
   { v: '2026.13.304', items: [
     ['集', '「一覧から今すぐ取り込む」で記録が出ないときに調べられるよう、サーバーにある記録の数・この端末にある数・入れられなかった数を、取り込みのあとに出すようにしました（数が合わないときだけ）']
   ] },
@@ -7356,12 +7359,15 @@ document.addEventListener('click', async e => {
     toast((c ? `一覧から取り込みました（${[n.add ? '新しい記録 ' + n.add + '件' : '', n.upd ? '直した記録 ' + n.upd + '件' : '', n.del ? '消した記録 ' + n.del + '件' : ''].filter(Boolean).join('・')}）` : '一覧と同じでした（変わった記録はありません）')
       + (c && !got ? '。まだ送っていない変更があるので、記録は送り終わってから出ます' : ''));
     // 入れられなかった記録があるとき・画面に記録が届いていないときは、調べるための数を出す（サーバーの数とこの端末の数）
-    if (n.rej || n.other || (n.have != null && n.have > 0)) {
-      const mine = (D().visits || []).filter(v => v.houseId === hid && (v.src === 'imp' || v.by === 'imp')).length;
-      if (n.rej || n.other || mine < n.have) {
-        const ws = Object.keys(r.why || {}).map(k => `${k}×${r.why[k]}`).join('、');
-        setTimeout(() => toast(`取り込みのようす：サーバーにある記録 ${n.have}件・この端末 ${mine}件${n.rej ? `・入れられなかった ${n.rej}件（${ws}）` : ''}${n.other ? `・ほかの家の記録 ${n.other}件` : ''}。この画面を区域係に見せてください`), 4500);
-      }
+    // 区域係には、いつも数を出す（記録が画面に出ないことがあるので調べるため）。サーバーの数・この端末の数・部屋の画面が見ている数
+    if (isAdmin() && c) {
+      const hh = houseById(hid) || { units: [] };
+      const mine = (D().visits || []).filter(v => v.houseId === hid).length;
+      const imp = (D().visits || []).filter(v => v.houseId === hid && (v.src === 'imp' || v.by === 'imp')).length;
+      const seen = (hh.units || []).reduce((a, u) => a + visitsOf(K(hid, u)).length, 0);
+      const ws = Object.keys(r.why || {}).map(k => `${k}×${r.why[k]}`).join('、');
+      const msg = `取り込みのようす：サーバー ${n.have != null ? n.have + '件' : '不明（サーバーが古い）'}・入れられなかった ${n.rej || 0}件${ws ? `（${ws}）` : ''}${n.other ? `・ほかの家 ${n.other}件` : ''}／この端末：この家の記録 ${mine}件（取り込み ${imp}件）・部屋の画面 ${seen}件／読み込み ${got ? 'した' : 'できなかった'}・未送信 ${Store.queue.length}件`;
+      setTimeout(() => ask(msg, { title: '取り込みのようす（区域係だけ）', body: msg, ok: '閉じる', danger: false }), 4500);
     }
   } catch (err) {
     const code = err && err.code;
