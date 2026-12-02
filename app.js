@@ -2857,7 +2857,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.294', items: [
-    ['地', '地図の右下の現在地のボタンが青いときに、もう一度押すと、スマホの向いている方が上になるように地図が回り、歩くと付いていきます（Googleマップと同じ）。もう一度押すと北が上にもどります。地図を指で動かすとやめます（「くわしく」の表示で、地図を回せる設定のとき）']
+    ['地', '地図の右下の現在地のボタンが青いときに、もう一度押すと、スマホの向いている方が上になるように地図が回り、歩くと付いていきます（Googleマップと同じ）。もう一度押すと北が上にもどります。地図を指で動かすとやめます（簡単モードでも使えます）']
   ] },
   { v: '2026.13.293', items: [
     ['地', 'ダブルタップで拡大・縮小しようとすると、1回目のタップで「この区域のようす」や家の記録の画面が出てしまい、2回目のタップが地図に届かなかったのを直しました。指のタップは少しだけ待ってから画面を出し、2回目のタップが来たら拡大・縮小だけにします。']
@@ -3909,6 +3909,7 @@ const ROT_SNAP = 8;   // 北からこの角度以内で指をはなしたら、�
 let mapDeg = 0, rotEndAt = 0, rotAnim = 0, lastMoveEnd = 0;
 const rotSupported = () => !!(window.CSS && CSS.supports && CSS.supports('rotate', '1deg'));
 const rotAllowed = () => rotSupported() && UI.mapRot !== 'off' && UI.mode === 'detail'; // 簡単モードでは2本指で回さない（右下の「北」も出ない・指示書3.6）
+const compassAllowed = () => rotSupported() && UI.mapRot !== 'off'; // 現在地のボタンで向いている方を上にする：自分で押したときだけ回るので、簡単モードでも使える
 const rotPt = (p, rad) => { const c = Math.cos(rad), s = Math.sin(rad); return L.point(p.x * c - p.y * s, p.x * s + p.y * c); };
 const degNorm = d => ((d % 360) + 540) % 360 - 180; // -180〜180度に
 (function patchLeafletForRotation() {
@@ -4142,14 +4143,15 @@ function bindRotate() {
 }
 /* 設定で「回さない」にしたとき */
 function applyRotSetting() {
-  if (!rotAllowed()) compassStop(false);
-  if (!rotAllowed() && mapDeg) { cancelAnimationFrame(rotAnim); setMapDeg(0); renderHouses(); if (window.repaintTerrLabels) repaintTerrLabels(); }
+  if (!compassAllowed()) compassStop(false);
+  if (!rotAllowed() && mapDeg && !compass) { cancelAnimationFrame(rotAnim); setMapDeg(0); renderHouses(); if (window.repaintTerrLabels) repaintTerrLabels(); }
 }
 
 /* ---------- 向いている方を上にする（現在地のボタンが青いときに、もう一度押す・Googleマップと同じ） ----------
    スマホの方位（コンパス）に合わせて地図を回し、歩くと青い点に付いていく。
    もう一度押す → 北が上にもどる。地図を指で動かす・2本指で回す・「北」のボタン → やめる（向きはそのまま）。
-   「くわしく」で「2本指で地図を回す」が「回せる」のときだけ（簡単モードでは地図を回さない・指示書3.6） */
+   「2本指で地図を回す」を「回さない」にしていなければ、簡単モードでも使える（簡単モードで2本指で回さないのは、うっかり回るのを防ぐため。
+   これは自分で押したときだけ回り、回っているあいだは「北」のボタンが出るので、もどせる） */
 var compass = null;
 function compassStart() {
   const D = window.DeviceOrientationEvent;
@@ -16776,7 +16778,7 @@ function bindStatic() {
   $('#btnLocate').onclick = () => {
     const lb = $('#btnLocate');
     if (compass) { compassStop(true); return; }
-    if (lb.classList.contains('on') && myPos && rotAllowed()) { map.panTo(myPos); compassStart(); return; }
+    if (lb.classList.contains('on') && myPos && compassAllowed()) { map.panTo(myPos); compassStart(); return; }
     locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); lb.classList.add('on'); });
   };
   map.on('dragstart', () => { compassStop(false); $('#btnLocate').classList.remove('on'); }); // 地図を動かしたら、青い（追いかけ中の）表示をやめる
