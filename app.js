@@ -2857,7 +2857,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.296', items: [
-    ['地', '右下の現在地のボタンを押したあと、地図を出しているあいだは、歩くと青い点が一緒に、すーっと動くようにしました（前は押した場所に残ったままでした）。ボタンが青いあいだは地図も付いていきます。設定の「現在地を追いかける」で「追いかけない」にすると、押したときだけ位置を取り、1分たつと点が灰色になります（もう一度押すと取り直します）']
+    ['地', '右下の現在地のボタンを押したあと、地図を出しているあいだは、歩くと青い点が一緒に、すーっと動くようにしました（前は押した場所に残ったままでした）。ボタンが青いあいだは地図も付いていきます。地図を指で動かすとボタンは白にもどり、2分たつと電池のため追いかけるのを止めて、点が灰色になります。灰色の点は古い位置です。ボタンを押すと、また追いかけます']
   ] },
   { v: '2026.13.295', items: [
     ['地', '現在地の青い点から、スマホの向いている方へ扇形が出るようにしました（Googleマップと同じ）。体の向きを変えると、扇も一緒に回ります。地図は北が上のままです']
@@ -11200,19 +11200,20 @@ function goTo(hid, unit, route, rk) {
   }, 80);
 }
 /* ---------- 現在地の青い点（Googleマップのような、青い点と、だいたいの範囲の薄い円） ----------
-   ・設定「現在地を追いかける」が「追いかける」（はじめ）：ボタンを押したあと、地図を出しているあいだは位置を追いかけ、点がすーっと動く。
-     ボタンが青いあいだは、地図も点に付いていく（指で地図を動かすと、地図は止まり、点だけ動く）。
-     ほかのタブ・ほかのアプリに切りかえたら、追いかけるのを止める（電池のため）。もどったら、また追いかける
-   ・「追いかけない」：ボタンを押したときに1回だけ位置を取る
-   ・位置を取ってから1分たっても新しい位置が来ない（追いかけていない）ときは、点を灰色にする（「古い位置。押すと取り直す」の印） */
-const POS_OLD_MS = 60000;
+   設定は使わず、右下のボタンの見た目で分かるようにする：
+   ・白（灰色の照準）：位置がない・古い。押すと位置を取って青になる
+   ・青い照準：追いかけ中。歩くと点がすーっと動き、地図も付いていく
+   ・青い矢印：追いかけ中で、向いている方が上（青のときにもう一度押す）
+   電池のため：指で地図を動かすとボタンは白にもどり（点は動き続ける）、2分たったら追いかけるのを止める。
+   ほかのタブ・ほかのアプリに切りかえたときも止める（ボタンが青いままなら、地図にもどるとまた追いかける）。
+   追いかけていないときの点と扇は灰色（古い位置） */
+var POS_IDLE_MS = 120000;
 const POS_BLUE = '#1A73E8', POS_GRAY = '#9AA0A6';
-var posW = null, posWant = false, posAt = 0, posAnim = 0, posDot = null, posRing = null, posTick = 0;
-const followOn = () => UI.locFollow !== 'off';
-const posOld = () => !!myPos && posW == null && Date.now() - posAt > POS_OLD_MS;
+var posW = null, posWant = false, posIdle = 0, posAnim = 0, posDot = null, posRing = null;
+const posOld = () => !!myPos && posW == null;
 function showMyPos(p) {
   const to = [p.coords.latitude, p.coords.longitude], from = myPos;
-  myPos = to; posAt = Date.now();
+  myPos = to;
   if (!map) return;
   const acc = Math.min(p.coords.accuracy || 30, 300);
   if (!posDot) {
@@ -11221,7 +11222,6 @@ function showMyPos(p) {
     posMarker = L.layerGroup([posRing, posDot]).addTo(map);
   }
   posRing.setRadius(acc);
-  if (!posTick) posTick = setInterval(posColor, 10000);
   posColor();
   // 前の点から、すーっと動かす（遠くにとんだとき・動きを減らす設定のときは、すぐ）
   cancelAnimationFrame(posAnim);
@@ -11244,14 +11244,14 @@ function posColor() {
   if (posDot.options.fillColor !== c) {
     posDot.setStyle({ fillColor: c });
     posRing.setStyle({ color: c, fillColor: c });
-    if (old) $('#btnLocate') && $('#btnLocate').classList.remove('on'); // 古い位置に地図を合わせたままにしない
+    if (old && !posWant && $('#btnLocate')) $('#btnLocate').classList.remove('on'); // 古い位置に地図を合わせたままにしない（タブを切りかえただけなら青のまま）
   }
   const be = beamMarker && beamMarker.getElement();
   if (be) be.style.filter = old ? 'grayscale(1)' : '';
 }
 /* 位置を追いかけるかどうかを、今の状態に合わせる */
 function posWatchSync() {
-  const want = !!navigator.geolocation && !document.hidden && currentView === 'map' && mode === 'normal' && (compass || (posWant && followOn()));
+  const want = !!navigator.geolocation && !document.hidden && currentView === 'map' && mode === 'normal' && (compass || posWant);
   if (want && posW == null) {
     posW = navigator.geolocation.watchPosition(p => {
       showMyPos(p);
@@ -11261,7 +11261,6 @@ function posWatchSync() {
   } else if (!want && posW != null) {
     navigator.geolocation.clearWatch(posW);
     posW = null;
-    if (myPos) posAt = Date.now(); // 止めた時から1分で灰色に（止める前は追いかけていたので、そこまでは今の位置）
   }
   posColor();
 }
@@ -11289,7 +11288,7 @@ function nameZoomSlider(key) {
     <p class="nzends"><span>← 縮めても出す</span><span>拡大したときだけ →</span></p></div>`;
 }
 const ICONS = ['区', '家', '図', '心', '🏠', '🗺️', '📖', '🚪', '✅', '⭐', '🚶', '☀️'];
-const UI_DEFAULT = { fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'off', fcName: 'off', nameScope: 'sel', aptZoom: 0, fcZoom: 0, calList: 'upcoming', terrColor: 'theme', terrWidth: 'normal', mapRot: 'on', locFollow: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale', senBtn: 'on', dueBtn: 'on' };
+const UI_DEFAULT = { fTime: 'off', fTimer: 'on', hello: 'on', fFollow: 'off', todayOn: 'off', cProg: 'off', cReco: 'off', cSlot: 'on', aptName: 'off', fcName: 'off', nameScope: 'sel', aptZoom: 0, fcZoom: 0, calList: 'upcoming', terrColor: 'theme', terrWidth: 'normal', mapRot: 'on', mode: 'simple', size: 'normal', pct: 0, icon: '区', iconText: '', appName: '区域マップ', splash: 'on', splashSec: 1.8, guide: 'auto', font: 'ud', theme: 'standard', custom: '', contrast: 'normal', density: 'normal', hints: 'show', start: 'home', pin: 'normal', base: 'pale', senBtn: 'on', dueBtn: 'on' };
 /* [濃い色（上の帯・主なボタン）, アクセント（線・区域番号など）, うすい色（選んでいる背景）, 名前] */
 const THEMES = {
   standard: ['#17324D', '#0E7C66', '#E5F2EE', '標準'],
@@ -11669,8 +11668,6 @@ function openUiSheet() {
       <div class="linecolors">${Object.entries(TERR_COLORS).map(([k, v]) =>
         `<button type="button" class="lcbtn" data-ui="terrColor" data-v="${k}" aria-pressed="${(UI.terrColor || 'theme') === k}"><i style="background:${k === 'theme' ? accentColor() : v[0]}"></i>${v[1]}</button>`).join('')}</div>
       <p class="q">区域の線の太さ</p>${seg('terrWidth', [['thin', '細い'], ['normal', 'ふつう'], ['thick', '太い']], UI.terrWidth || 'normal')}
-      <p class="q">現在地を追いかける</p>${seg('locFollow', [['on', '追いかける'], ['off', '追いかけない']], UI.locFollow || 'on')}
-      <p class="hint">追いかける：右下の現在地のボタンを押したあと、地図を出しているあいだは、歩くと青い点が一緒に動きます。<br>追いかけない：押したときに1回だけ位置を取ります（電池が少し長くもちます）。1分たつと点が灰色になるので、もう一度押して取り直してください。</p>
       ${rotSupported() ? `<p class="q">2本指で地図を回す</p>${seg('mapRot', [['on', '回せる'], ['off', '回さない']], UI.mapRot || 'on')}
       <p class="hint">2本の指でひねるように動かすと、地図の向きが変わります。右下の「北」のボタンで、北が上にもどります。</p>` : ''}` : '';
     let S_VIEW = `<h3 class="sub feathead">画面の見え方</h3>
@@ -11764,7 +11761,6 @@ function openUiSheet() {
       if (k === 'cProg' || k === 'cReco') renderAll();
       if (k === 'terrColor' || k === 'terrWidth') renderTerrs();
       if (k === 'mapRot') applyRotSetting();
-      if (k === 'locFollow') posWatchSync();
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
       if (k === 'calList' || k === 'todayOn' || k === 'fTimer') renderHome();
       paint(k !== 'mode');
@@ -16875,9 +16871,15 @@ function bindStatic() {
     if (compass) { compassStop(true); return; }
     if (lb.classList.contains('on') && myPos && !posOld() && compassAllowed()) { map.panTo(myPos); compassStart(); return; }
     headingStart(); // 青い点から扇を出す（iPhone で許可を聞くのは、押したその場でないとできない）
-    locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); lb.classList.add('on'); posWant = true; posWatchSync(); });
+    locate(() => { map.setView(myPos, Math.max(map.getZoom(), 18)); lb.classList.add('on'); clearTimeout(posIdle); posWant = true; posWatchSync(); });
   };
-  map.on('dragstart', () => { compassStop(false); $('#btnLocate').classList.remove('on'); }); // 地図を動かしたら、青い（追いかけ中の）表示をやめる
+  // 地図を動かしたら、青い（追いかけ中の）表示をやめる。点は動き続け、2分たったら追いかけるのを止める（電池のため）
+  map.on('dragstart', () => {
+    compassStop(false);
+    const lb = $('#btnLocate');
+    if (lb.classList.contains('on') && posWant) { clearTimeout(posIdle); posIdle = setTimeout(() => { if (!lb.classList.contains('on')) { posWant = false; posWatchSync(); } }, POS_IDLE_MS); }
+    lb.classList.remove('on');
+  });
   // ほかのアプリに切りかえたら、方位と位置を見るのをやめる（電池のため）。もどったら扇はまた出す
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { compassStop(false); if (head) { headingStop(); headingStop.was = true; } }
