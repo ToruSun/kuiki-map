@@ -2211,10 +2211,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (!nb || nb.hid !== nid) return; // 結べなかった
     if (plan === undefined) plan = await oldPlan(oid, bid);
     const x = oldInfo(oid, bid); // 結んでいるあいだに変わっていないか、もう一度見る
+    // 前の家が入っていた特別区域・だれでも回れる区域には、結び直した家を入れる（記録も新しい方に移るため）。前の家を消す・家の印にするときは、前の家を外す
+    const gone = !!x && (plan === 'del' || (plan === 'house' && x.apt && !x.more.length));
+    const sp = typeof spSwapIds === 'function' && D().territories.some(t => t.special && Array.isArray(t.special.ids) && t.special.ids.map(String).includes(String(oid)));
+    if (!gone && sp) commit('特別区域に入っていた前の建物の代わりに、結び直した建物を入れました', () => spSwapIds(oid, nid, false));
     if (!plan || plan === 'keep' || !x) return;
-    if (plan === 'del') { commit(`前の場所に残っていた「${x.name}」の印を、地図から消しました`, () => deleteHouseData(oid)); return; }
+    if (plan === 'del') { commit(`前の場所に残っていた「${x.name}」の印を、地図から消しました`, () => { if (sp) spSwapIds(oid, nid, true); deleteHouseData(oid); }); return; }
     if (plan === 'house' && x.apt && !x.more.length) {
-      commit('前の場所の印を、ふつうの家の印にしました', () => aptToHouseData([oid])); // 集合住宅の名前・部屋・オートロックは今の方に移ったので、ここには残さない
+      commit('前の場所の印を、ふつうの家の印にしました', () => { if (sp) spSwapIds(oid, nid, true); aptToHouseData([oid]); }); // 集合住宅の名前・部屋・オートロックは今の方に移ったので、ここには残さない
     }
   }
 

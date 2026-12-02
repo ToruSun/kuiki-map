@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.305';
+var APP_JS_VER = '2026.13.306';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2857,6 +2857,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.306', items: [
+    ['係', '集合住宅の一覧の建物を、ほかの「集」へ結び直したとき、前の「集」が入っていた特別区域・だれでも回れる区域に、結び直した「集」を入れるようにしました。前の「集」を消す・家の印にしたときは、前の方を区域から外します（前は、家の印にしても区域に残っていました）'],
+    ['係', '家を消したとき、特別区域・だれでも回れる区域の名指しの一覧からも外すようにしました']
+  ] },
   { v: '2026.13.305', items: [
     ['係', '「一覧から今すぐ取り込む」のあと、区域係には「取り込みのようす」（サーバーとこの端末の記録の数）をいつも出すようにしました（記録が出ない件を調べるため。直ったら外します）']
   ] },
@@ -6103,6 +6107,20 @@ function deleteHouse(hid) {
   commit('削除しました', () => deleteHouseData(hid));
 }
 function deleteHouseData(hid) { deleteHousesData([hid]); }
+/* 特別区域・だれでも回れる区域の、名指しの家（special.ids）を入れかえる（commit の中で呼ぶ）。
+   oid の家が入っている区域に nid を足す（無ければ）。dropOid なら oid は外す。変えた区域の数を返す */
+function spSwapIds(oid, nid, dropOid) {
+  let n = 0;
+  D().territories.forEach(t => {
+    const sp = t && t.special;
+    if (!sp || !Array.isArray(sp.ids) || !sp.ids.map(String).includes(String(oid))) return;
+    let ids = sp.ids.slice();
+    if (nid && !ids.map(String).includes(String(nid))) ids.push(nid);
+    if (dropOid) ids = ids.filter(id => String(id) !== String(oid));
+    if (ids.length !== sp.ids.length || ids.some((id, i) => id !== sp.ids[i])) { t.special = Object.assign({}, sp, { ids }); n++; }
+  });
+  return n;
+}
 /* 集合住宅を、ふつうの家の印にもどす（区域係。自動で集になった・空の集など）。場所と区域・家の記録（部屋なし）は残す。
    部屋の記録は消す（家の印からは見えなくなるので）。部屋の拒否は、家を消すときと同じく場所だけの印にする。訪問しないの部屋があれば家を訪問しないに。
    名前・部屋・オートロック・立ち入り・建物のメモなど、集合住宅の分は外す。外の一覧との結びつきは、呼ぶ側（gaibu.js）が外す */
@@ -6136,6 +6154,7 @@ function deleteHousesData(hids) {
   });
   D().houses = D().houses.filter(x => !set.has(x.id));
   D().visits = D().visits.filter(v => !set.has(v.houseId));
+  set.forEach(hid => spSwapIds(hid, '', true)); // 特別区域・だれでも回れる区域の名指しからも外す
 }
 /* ---------- 家の削除の申請（伝道者 → 区域係が確認して消す） ---------- */
 const delReqs = () => D().requests.filter(r => r.type === 'delHouse' && r.status === 'pending');
