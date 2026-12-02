@@ -284,6 +284,17 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
 /* ---------- 区域係の画面から ---------- */
 function gbApi_(user, req) {
   if (req.action === 'gb_pull') return gbPull_(user, req); // だれでも（続けて入力の画面の「取り込む」）
+  // gb_near・gb_tmp_link もだれでも（下の gbNear_・gbTmpLink_）。ほかは区域係だけ
+  if (req.action === 'gb_near') { // だれでも（アパートの登録の「候補を見る」）
+    if (!rateOk_('gb_near')) return { ok: false, error: 'slow' };
+    return gbNear_(user, req);
+  }
+  if (req.action === 'gb_tmp_link') { // だれでも（「候補を見る」でえらんだ建物を、登録したアパートに仮で結ぶ）
+    if (!rateOk_('gb_tmp_link')) return { ok: false, error: 'slow' };
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
+    try { return gbTmpLink_(user, req); } finally { lock.releaseLock(); }
+  }
   if (user.role !== 'admin') return { ok: false, error: 'admin' };
   const a = req.action;
   if (a === 'gb_list') return gbList_();
@@ -704,6 +715,71 @@ function gbSrcDel_(user, src, dry) {
   props_().deleteProperty('GB_SRC_' + src);
   props_().deleteProperty('GB_HOOK_' + src);
   return { ok: true, n: n };
+}
+
+/* ---------- アパートの登録の「候補を見る」（だれでも。apt-wizard.js） ----------
+   集合住宅の一覧の「一覧の建物を切り替える」と同じ並び：近い順（q があれば名前でしぼる。遠くても出す）。
+   伝道者には id・建物名・部屋・オートロック・位置・結んだ家（hid・仮）だけを返す（住所・一覧の名前・記録の数は返さない。
+   伝道者の端末に住所を置かない）。q は建物名だけでさがす。取り込まない・まとめた行（same）は返さない。
+   区域係には、切り替える画面と同じく一覧の名前（label）・住所も返し、q は住所・一覧の名前でもさがす。
+   一覧にない（gone）は、だれにも返さない */
+const GB_NEAR_MAX = 40;
+function gbPosOf_(d) {
+  const f = d && d.fix;
+  const lat = f && f.lat != null ? Number(f.lat) : d && d.lat != null ? Number(d.lat) : NaN;
+  const lng = f && f.lat != null ? Number(f.lng) : d && d.lng != null ? Number(d.lng) : NaN;
+  return isFinite(lat) && isFinite(lng) && (lat || lng) ? { lat: lat, lng: lng } : null;
+}
+function gbDistM_(a, b) {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+function gbOpen_(d) { return !!d && !d.hid && !d.skip && !d.gone && !d.same; }
+function gbNorm_(t) { return String(t || '').normalize('NFKC').toLowerCase().replace(/[\s・･\-ー―‐－〜~()（）]/g, ''); }
+function gbNear_(user, req) {
+  const lat = gbNum_(req.lat), lng = gbNum_(req.lng);
+  if (lat === null || lng === null || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { ok: false, error: 'bad_request' };
+  const adm = user.role === 'admin', q = gbNorm_(str_(req.q, 40));
+  const me = { lat: lat, lng: lng }, out = [];
+  gbRead_().forEach(function (x, id) {
+    const d = x.data;
+    if (!d || d.gone || (!adm && (d.skip || d.same))) return;
+    const name = str_(d.ed && d.ed.name ? d.ed.name : d.name, 40), addr = str_(d.ed && d.ed.addr ? d.ed.addr : d.addr, 80);
+    if (q && gbNorm_(name).indexOf(q) < 0 && gbNorm_(d.name).indexOf(q) < 0 &&
+        !(adm && (gbNorm_(addr).indexOf(q) >= 0 || gbNorm_(d.label).indexOf(q) >= 0))) return;
+    const p = gbPosOf_(d);
+    const o = { id: id, name: name, n: gbRooms_(d).length, rooms: gbRooms_(d), lock: d.lock === true,
+      lat: p ? Math.round(p.lat * 1e5) / 1e5 : null, lng: p ? Math.round(p.lng * 1e5) / 1e5 : null, m: p ? Math.round(gbDistM_(me, p)) : null,
+      hid: d.hid || '', tmp: !!(d.hid && d.tmp) };
+    if (adm) { o.label = str_(d.label || d.src, 40); o.addr = addr; o.skip = !!d.skip; o.same = d.same || ''; }
+    out.push(o);
+  });
+  out.sort(function (a, b) { return (a.m == null ? Infinity : a.m) - (b.m == null ? Infinity : b.m); });
+  return { ok: true, blds: out.slice(0, GB_NEAR_MAX) };
+}
+/* えらんだ一覧の建物を、その場で登録したアパートに結ぶ。req: { id: 一覧の行, hid: 家, fix: 区域係が確定で結ぶ }
+   伝道者：「仮で結ぶ」。家の名前は変えない（仮のあいだは今の決まりと同じ）。区域係が集合住宅の一覧の「仮」で確かめる。
+   区域係（fix）：切り替える画面と同じく確定で結び、家の名前・部屋・オートロックを一覧に合わせる（gb_link の apply）。
+   返事の error：nohouse（家がまだサーバーに無い。送り終えてから、もう一度）・taken（ほかの家に結んだ）・closed（取り込まない・一覧にない・まとめた行・行が無い）・notapt */
+function gbTmpLink_(user, req) {
+  const id = String(req.id || ''), hid = String(req.hid || '');
+  if (!id || !ID_RE.test(hid)) return { ok: false, error: 'bad_request' };
+  const adm = user.role === 'admin' && req.fix === true;
+  const gm = gbRead_(), cur = gm.get(id), d = cur && cur.data;
+  if (!d) return { ok: false, error: 'closed' };
+  if (d.hid && d.hid !== hid) return { ok: false, error: 'taken' };
+  if (d.hid === hid) { if (!adm || !d.tmp) return { ok: true, same: true }; } // 区域係が、仮で結んだ建物を確定にするときだけ続ける
+  else if (!gbOpen_(d) && !(adm && d.skip && !d.gone && !d.same)) return { ok: false, error: 'closed' };
+  const hd = houseData_({ cols: {}, hcache: new Map() }, hid);
+  if (!hd) return { ok: false, error: 'nohouse' };
+  if (hd.type !== 'apt') return { ok: false, error: 'notapt' };
+  if (adm) {
+    const r = gbLink_(user, [{ id: id, hid: hid, apply: true }]);
+    return r.ok && !(r.bad || []).length ? { ok: true, fix: true } : { ok: false, error: 'closed' };
+  }
+  gbWrite_(gm, [[id, Object.assign({}, d, { hid: hid, tmp: true, skip: false })]], user.id);
+  return { ok: true };
 }
 
 /* 一覧の建物の部屋番号（家に入れてよいものだけ） */

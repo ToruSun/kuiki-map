@@ -947,7 +947,7 @@ function deviceLabel_(v) {
    数えるのは一時保存（CacheService）。ロックを使わないので、同時に来たときは少しずれるが、連打を止めるには十分。
    join_scan（共通リンクの申し込み）は、説明会で十数人が一斉に QR を読んでも断らないよう30回（点検③P7）。
    申し込み中の端末の数は、別に PENDING_MAX（30台）で止めている */
-const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, gb_pull: 20 };
+const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, gb_pull: 20, gb_near: 120, gb_tmp_link: 30 };
 function rateOk_(action) {
   const max = RATE_PER_MIN[action];
   if (!max) return true;
