@@ -261,7 +261,7 @@
     const r = roomInfo(h, u, t);
     if (r.off) return '';
     const v = r.last;
-    return `<div class="notice dsnote"><b>だれでも回れる区域 ${esc(t.no)}（${esc(t.name)}）です。</b><br>${v ? `前回：${esc(fmtDate(v.at))}（${esc(agoTxt(r.days))}）・${esc(RESULT_LABEL[v.result])}${noSlotVisit(v) ? '' : '・' + esc(slotName(slot15(new Date(v.at))))}` : 'まだ記録がありません。'}</div>`;
+    return `<div class="notice dsnote">${typeof spBanner === 'function' ? '' : `<b>だれでも回れる区域 ${esc(t.no)}（${esc(t.name)}）です。</b><br>`}${v ? `前回：${esc(fmtDate(v.at))}（${esc(agoTxt(r.days))}）・${esc(RESULT_LABEL[v.result])}${noSlotVisit(v) ? '' : '・' + esc(slotName(slot15(new Date(v.at))))}` : 'まだ記録がありません。'}</div>`;
   }
 
   /* ---------- だれでも回れる建物の画面 ---------- */
@@ -513,6 +513,7 @@
       ${legendHtml(prev)}
       <p class="hint">いちばん濃い段が「久しぶり」です。地図の数字は、その部屋の数です。止めることはしません（見せ方の区切りだけ）。</p>
       ${changed ? '<button class="btn primary block" id="dsCutSave">色の区切りを保存する</button>' : ''}
+      ${typeof spMarkRow === 'function' ? spMarkRow(t, 'dsMark') : ''}
       <p class="q">名前と番号</p>
       <div class="tkrow spx"><span>${esc(t.no)}・${esc(t.name)}</span><button type="button" class="btn small" id="dsName">変える</button></div>
       ${window.spRange ? `<p class="q">回る範囲</p>
@@ -558,6 +559,7 @@
     };
     $('#dsMapEdit').onclick = () => startEdit(tid);
     $('#dsName', S).onclick = () => openName(tid, back);
+    if ($('#dsMark', S)) $('#dsMark', S).onclick = () => spMarkEdit([tid], back);
     if ($('#dsRng', S)) $('#dsRng', S).onclick = () => window.spRange.open(window.spRange.of(spOf(t)), `だれでも回れる区域 ${t.no}`, r => window.spRange.apply([terrById(tid)], r, back), back);
     $('#dsLend').onclick = () => {
       const v = $('#dsLend').dataset.v;

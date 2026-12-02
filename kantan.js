@@ -316,7 +316,7 @@
     const paint = () => {
       const dnc = typeof dncAt === 'function' ? dncAt(k) : D().dnc[k], f = fol(k), mineF = !!f && f.by === me().id, other = !!f && !mineF;
       const blocked = (dnc && !isAdmin()) || (other && !isAdmin() && !st.override && recentMet(k));
-      let b = headHtml(t, title, sub);
+      let b = (typeof spBanner === 'function' ? spBanner(h, unit || '') : '') + headHtml(t, title, sub); // 特別区域の建物：いちばん上に区域の色の帯（app.js）
       if (fromBuilding) b += '<button class="btn small" id="backBld">← 部屋の入力にもどる</button>';
       if (!unit && h.type !== 'apt' && window.gaibuNotice) b += window.gaibuNotice(h); // 外の一覧の建物（区域係だけ・gaibu.js）
       // 大事なお知らせだけ（どれも1〜2行）

@@ -362,7 +362,7 @@
         const sub = isRef(u) ? '拒否の世帯' : doneNow(u) && last ? `済：${RESULT_LABEL[last.result]}　${isToday(last.at) ? hhmm(last.at) : fmtDate(last.at)}` : 'まだ';
         return `<button type="button" class="du${cls}${u === st.unit ? ' sel' : ''}" data-du="${esc(u)}"><b>${esc(sideName(u))}</b><small>${sub}</small></button>`;
       };
-      let b = headHtml(t, `二世帯住宅（${LAY_NAME[lay]}）`, lay === 'lr' ? '左・右は、道から玄関を見たときの向きです' : (t ? `区域${esc(t.no)}　${esc(t.name || '')}` : ''));
+      let b = (typeof spBanner === 'function' ? spBanner(h) : '') + headHtml(t, `二世帯住宅（${LAY_NAME[lay]}）`, lay === 'lr' ? '左・右は、道から玄関を見たときの向きです' : (t ? `区域${esc(t.no)}　${esc(t.name || '')}` : ''));
       b += banNotice(h);
       b += `<div class="dupx ${cols}">${h.units.map(cell).join('')}</div>`;
       if (!st.unit) {
