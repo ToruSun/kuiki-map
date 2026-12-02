@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.308"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.309"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -347,6 +347,19 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin.dim{opacity:.3}
 .pin.dim.sp{opacity:.55}
 .pin u.sp,.unit u.sp{background:#6A1B9A;font-size:11px}
+.pin.spr{box-shadow:0 0 0 3px var(--spc),0 1px 3px #0006}
+.pin.spr.dim.sp{opacity:.7}
+.pin u.spm{background:var(--spc);font-size:12px;width:22px;height:22px;left:-11px;top:-11px}
+.spban{display:flex;gap:10px;align-items:flex-start;background:var(--spc);color:#fff;font-weight:700;font-size:17px;line-height:1.5;padding:10px 12px;border-radius:12px;margin:0 0 10px}
+.spban .spbm{flex:none;width:30px;height:30px;border-radius:99px;background:#fff;color:var(--spc);display:grid;place-items:center;font-size:18px;margin-top:1px}
+.spmprev{display:flex;gap:28px;padding:14px 18px}
+.spmchars{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spmchars .btn{min-width:48px;font-size:20px}
+.spmchars .btn[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:1px}
+.spmcols{display:flex;flex-wrap:wrap;gap:8px}
+.spmc{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 12px;border-radius:10px;border:2px solid #CBD5E1;background:#fff;font-size:15px;font-weight:700}
+.spmc span{width:22px;height:22px;border-radius:99px;background:var(--spc)}
+.spmc[aria-pressed="true"]{border-color:var(--spc);box-shadow:0 0 0 2px var(--spc)}
 .pin.fade,.unit.fade{opacity:.45} /* 薄く：今の時間帯は試し済みの家・ほかの人が記録した家（緑のチェックはそのまま） */
 .pin.done,.unit.done,.uchip.donec,.pin.prev,.unit.prev{background-image:linear-gradient(rgba(255,255,255,.68),rgba(255,255,255,.68));color:#5E6E77;border-color:#E3E8E6;box-shadow:none}
 /* 訪ねた家は、印そのものを薄くして「終わった」ことがひと目でわかるように（チェックだけは濃いまま） */
@@ -1670,6 +1683,7 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin st-plain locked"></i>自分の区域以外（選べません）</span>
           <span><i class="pin st-plain biz" id="lgBiz"></i>住居でない建物（会社・店舗・事務所・工場・学校・役所・警察・消防）</span>
           <span><i class="pin apt" id="lgLock">集</i>オートロックの集合住宅</span>
+          <span><i class="pin apt spr" style="--spc:#E65100">集<u class="spm">★</u></i>特別区域の建物（文字と色は区域ごと。押すと、いちばん上に区域の帯が出ます）</span>
         </div>
         <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、点線＝仮の家）。拡大すると、くわしい印になります。</p>
         <p class="hint">色と文字は、この区域を受け取ってからの結果です。それより前の記録は、家をタップすると見られます。</p>

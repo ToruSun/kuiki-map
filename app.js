@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.308';
+var APP_JS_VER = '2026.13.309';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2728,6 +2728,69 @@ function coveredBySpecial(h, u) {
 }
 /* その家（部屋）を回る特別区域（家の画面の「特別区域で回る家です」に使う） */
 const coverOf = (h, u) => (spCoverIndex().get(h.id) || []).find(t => spMatch(h, u, t)) || null;
+/* ---------- 特別区域の目印（地図の印に重ねる1文字と色・建物の画面の帯） ----------
+   special.mk：1文字（はじめは ★）。special.mc：色（SPM_COLORS のどれか。はじめは区域（組）ごとに順に割りふる）
+   特別区域（カードに分けたもの・だれでも回れる区域）で回る建物に、だれの地図でも出す。年配の人にも分かるように */
+const SPM_COLORS = ['#E65100', '#6A1B9A', '#C62828', '#1565C0', '#00838F', '#AD1457'];
+const SPM_NAMES = ['オレンジ', '紫', '赤', '青', '青緑', 'ピンク'];
+const spmKey = t => String(spOf(t).grp || t.id);
+function spMarkOf(t) {
+  const sp = spOf(t), ch = typeof sp.mk === 'string' ? Array.from(sp.mk.trim())[0] : '';
+  let mc = SPM_COLORS.includes(sp.mc) ? sp.mc : '';
+  if (!mc) { // 決めていない区域：区域（組）の順に色を割りふる（同じ組のカードは同じ色）
+    const keys = [...new Set(D().territories.filter(isSpecial).map(spmKey))].sort();
+    mc = SPM_COLORS[Math.max(0, keys.indexOf(spmKey(t))) % SPM_COLORS.length];
+  }
+  return { mk: ch || '★', mc };
+}
+/* その建物（どれかの部屋）を回る特別区域 */
+const houseSpArea = h => { const a = spCoverIndex().get(h.id); return a && a.length ? a.find(t => targets(h).some(u => spMatch(h, u, t))) || null : null; };
+/* 建物の画面のいちばん上の帯。u を渡すとその部屋を回る区域で決める */
+function spBanner(h, u) {
+  if (!h) return '';
+  const t = u ? coverOf(h, u) : houseSpArea(h);
+  if (!t) return '';
+  const m = spMarkOf(t), w = h.type === 'apt' && !u ? '建物' : u ? '部屋' : '家';
+  const open = spOf(t).open === true;
+  const name = open ? t.name : (spOf(t).gn || t.name);
+  const msg = open ? `だれでも回れる区域 ${esc(t.no)}（${esc(name)}）の${w}です。<br>どなたでも回れます。前回からの日数を見て、間をあけて回ってください。`
+    : myTerr(t) ? `特別区域 ${esc(t.no)}（${esc(name)}）の${w}です。<br>あなたが受け取っているカードの${w}です。`
+    : `特別区域 ${esc(t.no)}（${esc(name)}）の${w}です。<br>ふつうの区域カードでは、訪ねなくてよい${w}です。`;
+  return `<div class="spban" style="--spc:${m.mc}"><b class="spbm">${esc(m.mk)}</b><span>${msg}</span></div>`;
+}
+/* 区域係：目印（文字と色）を変える。tids：同じ組のカード全部 */
+function spMarkEdit(tids, back) {
+  const ts = tids.map(terrById).filter(Boolean); if (!ts.length || !isAdmin()) return;
+  const cur = spMarkOf(ts[0]);
+  let mk = cur.mk, mc = cur.mc;
+  const paint = () => {
+    setSheet(headHtml(null, '地図の目印', `特別区域 ${esc(ts[0].no)}${ts.length > 1 ? `〜（${ts.length}枚）` : ''}`) + `
+      <p class="hint">この区域の建物の地図の印に、この文字を重ね、印の枠をこの色にします。建物の画面のいちばん上にも、同じ色の帯が出ます。区域ごとに変えると見分けやすくなります。</p>
+      <div class="spmprev"><i class="pin apt spr" style="--spc:${mc}">集<u class="spm">${esc(mk)}</u></i><i class="pin st-plain spr" style="--spc:${mc}"><u class="spm">${esc(mk)}</u></i></div>
+      <p class="q">文字（1文字）</p>
+      <div class="spmchars">${['★', '☆', '◆', '●', '▲', '♦'].map(c => `<button type="button" class="btn small" data-spmk="${c}" aria-pressed="${c === mk}">${c}</button>`).join('')}
+        <input id="spmIn" maxlength="2" value="${esc(mk)}" aria-label="ほかの文字" style="width:3.2em;min-height:44px;font-size:20px;text-align:center;border-radius:10px;border:2px solid var(--ink2)"></div>
+      <p class="q">色</p>
+      <div class="spmcols">${SPM_COLORS.map((c, i) => `<button type="button" class="spmc" data-spmc="${c}" aria-pressed="${c === mc}" style="--spc:${c}"><span></span>${SPM_NAMES[i]}</button>`).join('')}</div>
+      <button class="btn primary block" id="spmSave">保存する</button>
+      <button class="btn block" id="spmBack">もどる</button>`);
+    const S = $('#sheet');
+    $$('[data-spmk]', S).forEach(b => b.onclick = () => { mk = b.dataset.spmk; paint(); });
+    $$('[data-spmc]', S).forEach(b => b.onclick = () => { mc = b.dataset.spmc; paint(); });
+    $('#spmIn', S).onchange = () => { const c = Array.from($('#spmIn', S).value.trim())[0]; if (c) { mk = c; paint(); } };
+    $('#spmBack', S).onclick = back;
+    $('#spmSave', S).onclick = () => {
+      commit(`地図の目印を「${mk}」（${SPM_NAMES[SPM_COLORS.indexOf(mc)] || ''}）にしました`, () => ts.forEach(t => { const x = terrById(t.id); if (x) x.special = Object.assign({}, x.special, { mk, mc }); }));
+      back();
+    };
+  };
+  paint();
+}
+/* 区域係の設定の画面の1行（daredemo.js・tokubetsu.js） */
+function spMarkRow(t, id) {
+  const m = spMarkOf(t);
+  return `<p class="q">地図の目印</p><div class="tkrow spx"><span><i class="pin st-plain spr" style="--spc:${m.mc};width:28px;height:28px;margin:6px 10px 6px 4px;vertical-align:middle"><u class="spm">${esc(m.mk)}</u></i>「${esc(m.mk)}」・${SPM_NAMES[SPM_COLORS.indexOf(m.mc)] || ''}</span><button type="button" class="btn small" id="${id}">変える</button></div>`;
+}
 /* 区域の「回る家・部屋」：特別区域はその条件に合う部屋、ふつうの区域は特別区域で回る部屋をのぞく */
 const unitsIn = (h, t) => (isSpecial(t) ? specialTargets(h, t) : targets(h).filter(u => !coveredBySpecial(h, u)));
 const houseInTerr = (h, tid) => { const t = terrById(tid); return isSpecial(t) ? inSpecial(h, t) : h.terrId === tid; };
@@ -2857,6 +2920,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.309', items: [
+    ['特', '特別区域（だれでも回れる区域・カードに分けた特別区域）の建物は、地図の印の左上に区域の文字（はじめは★）が重なり、印の枠が区域の色になりました。ふつうの区域カードの地図の「特」も、この文字になりました'],
+    ['特', '特別区域の建物を開くと、いちばん上に区域の色の帯で「だれでも回れる区域です。どなたでも回れます。前回からの日数を見て、間をあけて回ってください」などと出ます（集合住宅の続けて入力の画面にも）'],
+    ['係', '特別区域ごとに、地図の目印の文字（1文字）と色を変えられます（だれでも回れる区域の設定・特別区域の画面の「地図の目印」）']
+  ] },
   { v: '2026.13.308', items: [
     ['係', '「一覧から今すぐ取り込む」のあとにいつも出していた「取り込みのようす」を、数が合わないときだけの短いお知らせにもどしました']
   ] },
@@ -4687,6 +4755,10 @@ function setHouseBan(hid, v, after) {
 }
 function houseIcon(h, ff, locked) {
   const since = periodStart(h), lk = locked ? ' locked' : '';
+  // 特別区域で回る建物：左上に区域の文字、枠を区域の色（spMarkOf）。今回訪ねた ✓ を出すときは、文字は出さない
+  const spa = locked ? null : houseSpArea(h), spm = spa ? spMarkOf(spa) : null;
+  const spCls = spm ? ' spr' : '', spSty = spm ? `--spc:${spm.mc}` : '';
+  const spU = (dm) => (spm && (!dm || dm.indexOf('class="sp"') >= 0) ? `<u class="spm">${esc(spm.mk)}</u>` : dm);
   const nb = !locked && roundNums && roundNums.has(h.id) ? `<s>${roundNums.get(h.id)}</s>` : '';
   if (h.type === 'apt') {
     const fo = ''; // 再訪問の印は出しません
@@ -4707,8 +4779,8 @@ function houseIcon(h, ff, locked) {
     const nameTag = ''; // 名前は、renderHouses で別の札として出す（小さな点のときも出せるように）
     // だれでも回れる区域の建物：色＝前回からの日数、数字＝久しぶりの部屋の数、左上＝前回だれかが来た日（daredemo.js）
     const dp = !locked && !ff && window.DS ? DS.pinOf(h) : null;
-    if (dp) return L.divIcon({ className: '', html: `<div class="pin apt ds${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}" style="${dp.style}">集${dp.badge}${dp.tag}${dp.ok}${nb}${rj}${sk}${cau}${kindBadge(ak) + lockBadge(h) + banBadge(h)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
-    return L.divIcon({ className: '', html: `<div class="pin apt${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${doneMark(st)}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+    if (dp) return L.divIcon({ className: '', html: `<div class="pin apt ds${spCls}${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}" style="${dp.style};${spSty}">集${spU('')}${dp.badge}${dp.tag}${dp.ok}${nb}${rj}${sk}${cau}${kindBadge(ak) + lockBadge(h) + banBadge(h)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+    return L.divIcon({ className: '', html: `<div class="pin apt${spCls}${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}" style="${spSty}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${spU(doneMark(st))}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
   }
   const k = K(h.id, ''), s = pinState(k, since), fo = '';
   // 選んでいないときも、今回訪ねた家（会えた・留守）は薄く＋緑のチェックにする
@@ -4718,8 +4790,8 @@ function houseIcon(h, ff, locked) {
   const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
   const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（拒否と同じ大きさ）
   const dp = !locked && !ff && s !== 'dnc' && window.DS ? DS.pinOf(h) : null; // だれでも回れる区域の家（daredemo.js）
-  if (dp) return L.divIcon({ className: '', html: `<div class="pin ds${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}" style="${dp.style}">${dp.glyph}${dp.tag}${dp.ok}${nb}${cau}${kindBadge(hk, k)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
-  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}">${skp ? 'ー' : PIN_CHAR[s]}${fo}${doneMark(st)}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
+  if (dp) return L.divIcon({ className: '', html: `<div class="pin ds${spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}" style="${dp.style};${spSty}">${dp.glyph}${spU('')}${dp.tag}${dp.ok}${nb}${cau}${kindBadge(hk, k)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${s === 'dnc' ? '' : spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}" style="${s === 'dnc' ? '' : spSty}">${skp ? 'ー' : PIN_CHAR[s]}${fo}${s === 'dnc' ? doneMark(st) : spU(doneMark(st))}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
 }
 /* ---------- 一緒に回る人（グループ） ----------
    区域の担当者が、今日の終わりまで仲間を加える。データは区域の helpers に入れる：
@@ -5714,7 +5786,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     const mine = !!f && f.by === me().id, other = !!f && !mine;
     // ほかの人の再訪問の家は、係が決めた日数のあいだだけ訪問を控える
     const blocked = (dnc && !isAdmin()) || (other && !isAdmin() && !st.override && recentMet(k));
-    let b = headHtml(t, title, sub);
+    let b = spBanner(h, unit || '') + headHtml(t, title, sub); // 特別区域の建物：いちばん上に区域の色の帯
     if (fromBuilding) b += `<button class="btn small" id="backBld">← 建物の編集にもどる</button>`;
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
@@ -7102,7 +7174,7 @@ function openBuilding(hid, startSel) {
   // かんたんな表示では編集しない。部屋があれば入力の画面へ
   if (isSimple()) {
     if (h0.units.length) { openAptSeq(hid); return; }
-    setSheet(headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + `${banNotice(h0)}${bldMemoHtml(h0)}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
+    setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + `${banNotice(h0)}${bldMemoHtml(h0)}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
       <p class="notice">部屋がまだ登録されていません。</p><button class="btn primary block" data-close>閉じる</button>`);
     return;
   }
@@ -7443,7 +7515,7 @@ function openAptSeq(hid, startUnit) {
     const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u)).length : 0;
     const ds = dsNow();
     seqLive = { hid, paint };
-    let b = headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
+    let b = spBanner(h) + headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
     const chip = u => (ds ? ds.chip(u, h.units.indexOf(u), h.units.indexOf(u) === idx && !st.finished, doneToday(u), chip0(u)) : chip0(u));
     const chip0 = u => {

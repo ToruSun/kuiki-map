@@ -574,6 +574,7 @@
         <p class="hint">「外す」にすると、この家は、ふつうの区域カードの地図に「特」の印で薄く出て、訪ねる家に数えません。貸出中止にしたカードの家は、ふつうの区域カードにもどります。</p>`}
       <p class="q">回る範囲</p>
       <div class="tkrow spx"><span>${esc(rangeText(rngOf(sp)))}</span><button type="button" class="btn small" id="tgRng">変える</button></div>
+      ${typeof spMarkRow === 'function' ? spMarkRow(t0, 'tgMark') : ''}
       <p class="q">名前と番号</p>
       <div class="tkrow spx"><span>${esc(grpName(t0))}・${g ? `${esc(prefixOf(cards))}-1〜` : esc(t0.no)}</span><button type="button" class="btn small" id="tgName">変える</button></div>
       <p class="q">カード</p>
@@ -595,6 +596,7 @@
     $$('[data-tgkarte]', S).forEach(b => b.onclick = () => window.KM.openKarte(b.dataset.tgkarte, back));
     $('#tgRng', S).onclick = () => openRange(rngOf(sp), `特別区域 ${g ? prefixOf(cards) : t0.no}`, r => applyRange(cards, r, back), back);
     $('#tgName', S).onclick = () => openGroupName(tid, back);
+    if ($('#tgMark', S)) $('#tgMark', S).onclick = () => spMarkEdit(cards.map(t => t.id), back);
     if ($('#tgOrphan')) $('#tgOrphan').onclick = () => addOrphans(cards, orphan, back);
     if ($('#tgCond')) $('#tgCond').onclick = () => _openSpecialSheet(tid);
     $('#tgSplit').onclick = () => {
@@ -867,6 +869,7 @@
     if (h.type === 'apt' && !unit) return '';
     const t = coverOf(h, u);
     if (!t || myTerr(t)) return '';
+    if (typeof spBanner === 'function') return ''; // 画面のいちばん上の帯（app.js の spBanner）で知らせる
     const w = unit ? '部屋' : '家';
     return `<div class="notice spnote"><b>特別区域 ${esc(t.no)}（${esc(grpName(t))}）で回る${w}です。</b>ふつうの区域カードでは、訪ねなくてよい${w}です。</div>`;
   };
