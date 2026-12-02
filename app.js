@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.309';
+var APP_JS_VER = '2026.13.310';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2750,13 +2750,10 @@ function spBanner(h, u) {
   if (!h) return '';
   const t = u ? coverOf(h, u) : houseSpArea(h);
   if (!t) return '';
-  const m = spMarkOf(t), w = h.type === 'apt' && !u ? '建物' : u ? '部屋' : '家';
-  const open = spOf(t).open === true;
-  const name = open ? t.name : (spOf(t).gn || t.name);
-  const msg = open ? `だれでも回れる区域 ${esc(t.no)}（${esc(name)}）の${w}です。<br>どなたでも回れます。前回からの日数を見て、間をあけて回ってください。`
-    : myTerr(t) ? `特別区域 ${esc(t.no)}（${esc(name)}）の${w}です。<br>あなたが受け取っているカードの${w}です。`
-    : `特別区域 ${esc(t.no)}（${esc(name)}）の${w}です。<br>ふつうの区域カードでは、訪ねなくてよい${w}です。`;
-  return `<div class="spban" style="--spc:${m.mc}"><b class="spbm">${esc(m.mk)}</b><span>${msg}</span></div>`;
+  const m = spMarkOf(t), w = h.type === 'apt' ? '建物' : '家';
+  // 短く1行で（区域係の希望：仰々しくしない）。色は地図の印と同じ。左は「お知らせ」の i
+  const msg = spOf(t).open === true ? `だれでも回れる${w}です` : myTerr(t) ? `受け取っている特別区域の${w}です` : `特別区域の${w}です（ふつうの区域カードでは回りません）`;
+  return `<div class="spban" style="--spc:${m.mc}" title="${esc(t.no)} ${esc(t.name)}"><b class="spbm" aria-hidden="true">i</b><span>${msg}</span></div>`;
 }
 /* 区域係：目印（文字と色）を変える。tids：同じ組のカード全部 */
 function spMarkEdit(tids, back) {
@@ -2920,6 +2917,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.310', items: [
+    ['特', '特別区域の建物の画面の上の帯を、短い1行にしました（「ⓘ だれでも回れる建物です」「ⓘ 特別区域の建物です（ふつうの区域カードでは回りません）」）']
+  ] },
   { v: '2026.13.309', items: [
     ['特', '特別区域（だれでも回れる区域・カードに分けた特別区域）の建物は、地図の印の左上に区域の文字（はじめは★）が重なり、印の枠が区域の色になりました。ふつうの区域カードの地図の「特」も、この文字になりました'],
     ['特', '特別区域の建物を開くと、いちばん上に区域の色の帯で「だれでも回れる区域です。どなたでも回れます。前回からの日数を見て、間をあけて回ってください」などと出ます（集合住宅の続けて入力の画面にも）'],
