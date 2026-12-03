@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.314';
+var APP_JS_VER = '2026.13.315';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2762,17 +2762,31 @@ function coveredBySpecial(h, u) {
 /* その家（部屋）を回る特別区域（家の画面の「特別区域で回る家です」に使う） */
 const coverOf = (h, u) => (spCoverIndex().get(h.id) || []).find(t => spMatch(h, u, t)) || null;
 /* ---------- 特別区域の目印（地図の印に重ねる1文字と色・建物の画面の帯） ----------
-   special.mk：1文字（はじめは ★）。special.mc：色（SPM_COLORS のどれか。はじめは区域（組）ごとに順に割りふる）
+   special.mk：1文字（はじめは ★。好きな1文字・絵文字も）。special.mc：色（#RRGGBB。並べた色のほか、好きな色も。
+   はじめは区域（組）ごとに、並べた色のはじめの6色から順に割りふる）
    特別区域（カードに分けたもの・だれでも回れる区域）で回る建物に、だれの地図でも出す。年配の人にも分かるように */
-const SPM_COLORS = ['#E65100', '#6A1B9A', '#C62828', '#1565C0', '#00838F', '#AD1457'];
-const SPM_NAMES = ['オレンジ', '紫', '赤', '青', '青緑', 'ピンク'];
+const SPM_COLORS = ['#E65100', '#6A1B9A', '#C62828', '#1565C0', '#00838F', '#AD1457', '#F9A825', '#6D4C41', '#4FC3F7', '#2E7D32', '#9CCC65', '#1A237E', '#757575', '#212121'];
+const SPM_NAMES = ['オレンジ', '紫', '赤', '青', '青緑', 'ピンク', '黄色', '茶色', '水色', '緑', '黄緑', '紺', '灰色', '黒'];
+const SPM_AUTO = 6;
+const SPM_PRESET = ['★', '☆', '◆', '●', '▲', '♦', '♥', '■']; // 文字のボタン // 決めていない区域に割りふる色の数（はじめの6色）
 const spmKey = t => String(spOf(t).grp || t.id);
+const spmHex = c => /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c).toUpperCase() : '';
+const spmName = c => SPM_NAMES[SPM_COLORS.indexOf(c)] || 'ほかの色';
+// 明るい色（黄色・水色など）の上は、白い字が読みにくいので黒い字にする
+const spmInk = c => { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 165 ? '#1A1A1A' : '#FFFFFF'; };
+const spmSty = m => `--spc:${m.mc};--spt:${spmInk(m.mc)}`;
+// 1文字（絵文字のつながりも1文字として）
+const spmChar = s => {
+  const v = String(s || '').trim(); if (!v) return '';
+  try { if (window.Intl && Intl.Segmenter) { const it = new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(v)[Symbol.iterator]().next(); return it.value ? it.value.segment : ''; } } catch (e) { /* 古い端末 */ }
+  return Array.from(v)[0];
+};
 function spMarkOf(t) {
-  const sp = spOf(t), ch = typeof sp.mk === 'string' ? Array.from(sp.mk.trim())[0] : '';
-  let mc = SPM_COLORS.includes(sp.mc) ? sp.mc : '';
+  const sp = spOf(t), ch = typeof sp.mk === 'string' ? spmChar(sp.mk) : '';
+  let mc = spmHex(sp.mc);
   if (!mc) { // 決めていない区域：区域（組）の順に色を割りふる（同じ組のカードは同じ色）
     const keys = [...new Set(D().territories.filter(isSpecial).map(spmKey))].sort();
-    mc = SPM_COLORS[Math.max(0, keys.indexOf(spmKey(t))) % SPM_COLORS.length];
+    mc = SPM_COLORS[Math.max(0, keys.indexOf(spmKey(t))) % SPM_AUTO];
   }
   return { mk: ch || '★', mc };
 }
@@ -2786,31 +2800,42 @@ function spBanner(h, u) {
   const m = spMarkOf(t), w = h.type === 'apt' ? '建物' : '家';
   // 短く1行で（区域係の希望：仰々しくしない）。色は地図の印と同じ。左は「お知らせ」の i
   const msg = spOf(t).open === true ? `だれでも回れる${w}です` : myTerr(t) ? `受け取っている特別区域の${w}です` : `特別区域の${w}です（ふつうの区域カードでは回りません）`;
-  return `<div class="spban" style="--spc:${m.mc}" title="${esc(t.no)} ${esc(t.name)}"><b class="spbm" aria-hidden="true">i</b><span>${msg}</span></div>`;
+  return `<div class="spban" style="${spmSty(m)}" title="${esc(t.no)} ${esc(t.name)}"><b class="spbm" aria-hidden="true">i</b><span>${msg}</span></div>`;
 }
 /* 区域係：目印（文字と色）を変える。tids：同じ組のカード全部 */
 function spMarkEdit(tids, back) {
   const ts = tids.map(terrById).filter(Boolean); if (!ts.length || !isAdmin()) return;
   const cur = spMarkOf(ts[0]);
   let mk = cur.mk, mc = cur.mc;
+  const prev = () => `<i class="pin apt spr" style="${spmSty({ mc })}">集<u class="spm">${esc(mk)}</u></i><i class="pin st-plain spr" style="${spmSty({ mc })}"><u class="spm">${esc(mk)}</u></i>
+    <span class="spban" style="${spmSty({ mc })};margin:0"><b class="spbm" aria-hidden="true">i</b><span>帯の色</span></span>`;
   const paint = () => {
     setSheet(headHtml(null, '地図の目印', `特別区域 ${esc(ts[0].no)}${ts.length > 1 ? `〜（${ts.length}枚）` : ''}`) + `
       <p class="hint">この区域の建物の地図の印に、この文字を重ね、印の枠をこの色にします。建物の画面のいちばん上にも、同じ色の帯が出ます。区域ごとに変えると見分けやすくなります。</p>
-      <div class="spmprev"><i class="pin apt spr" style="--spc:${mc}">集<u class="spm">${esc(mk)}</u></i><i class="pin st-plain spr" style="--spc:${mc}"><u class="spm">${esc(mk)}</u></i></div>
+      <div class="spmprev" id="spmPrev">${prev()}</div>
       <p class="q">文字（1文字）</p>
-      <div class="spmchars">${['★', '☆', '◆', '●', '▲', '♦'].map(c => `<button type="button" class="btn small" data-spmk="${c}" aria-pressed="${c === mk}">${c}</button>`).join('')}
-        <input id="spmIn" maxlength="2" value="${esc(mk)}" aria-label="ほかの文字" style="width:3.2em;min-height:44px;font-size:20px;text-align:center;border-radius:10px;border:2px solid var(--ink2)"></div>
+      <div class="spmchars">${SPM_PRESET.map(c => `<button type="button" class="btn small" data-spmk="${c}" aria-pressed="${c === mk}">${c}</button>`).join('')}</div>
+      <label class="spmfree">ほかの文字：<input id="spmIn" maxlength="16" value="${SPM_PRESET.includes(mk) ? '' : esc(mk)}" placeholder="例：長" aria-label="ほかの文字（1文字）" autocomplete="off"></label>
+      <p class="hint">好きな1文字を入れられます（漢字・かな・英数字・絵文字など）。2文字以上入れると、はじめの1文字を使います。</p>
       <p class="q">色</p>
-      <div class="spmcols">${SPM_COLORS.map((c, i) => `<button type="button" class="spmc" data-spmc="${c}" aria-pressed="${c === mc}" style="--spc:${c}"><span></span>${SPM_NAMES[i]}</button>`).join('')}</div>
+      <div class="spmcols">${SPM_COLORS.map((c, i) => `<button type="button" class="spmc" data-spmc="${c}" aria-pressed="${c === mc}" style="--spc:${c}"><span></span>${SPM_NAMES[i]}</button>`).join('')}
+        <label class="spmc spmany${SPM_COLORS.includes(mc) ? '' : ' on'}" style="--spc:${mc}"><input type="color" id="spmCol" value="${mc.toLowerCase()}" aria-label="ほかの色をえらぶ"><span></span>ほかの色</label></div>
       <button class="btn primary block" id="spmSave">保存する</button>
       <button class="btn block" id="spmBack">もどる</button>`);
     const S = $('#sheet');
     $$('[data-spmk]', S).forEach(b => b.onclick = () => { mk = b.dataset.spmk; paint(); });
     $$('[data-spmc]', S).forEach(b => b.onclick = () => { mc = b.dataset.spmc; paint(); });
-    $('#spmIn', S).onchange = () => { const c = Array.from($('#spmIn', S).value.trim())[0]; if (c) { mk = c; paint(); } };
+    // 入れているあいだは見本だけ直す（描き直すと入力が消えるため）
+    const inp = $('#spmIn', S);
+    inp.onfocus = () => { try { inp.select(); } catch (e) { /* 選べない端末 */ } }; // 入れると置きかわるように
+    inp.oninput = () => { const c = spmChar(inp.value); if (c) { mk = c; $('#spmPrev', S).innerHTML = prev(); $$('[data-spmk]', S).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.spmk === mk))); } };
+    const col = $('#spmCol', S);
+    col.oninput = () => { const c = spmHex(col.value); if (c) { mc = c; $('#spmPrev', S).innerHTML = prev(); } };
+    col.onchange = () => { const c = spmHex(col.value); if (c) { mc = c; paint(); } };
     $('#spmBack', S).onclick = back;
     $('#spmSave', S).onclick = () => {
-      commit(`地図の目印を「${mk}」（${SPM_NAMES[SPM_COLORS.indexOf(mc)] || ''}）にしました`, () => ts.forEach(t => { const x = terrById(t.id); if (x) x.special = Object.assign({}, x.special, { mk, mc }); }));
+      const c = spmChar(inp.value); if (c) mk = c;
+      commit(`地図の目印を「${mk}」（${spmName(mc)}）にしました`, () => ts.forEach(t => { const x = terrById(t.id); if (x) x.special = Object.assign({}, x.special, { mk, mc }); }));
       back();
     };
   };
@@ -2819,7 +2844,7 @@ function spMarkEdit(tids, back) {
 /* 区域係の設定の画面の1行（daredemo.js・tokubetsu.js） */
 function spMarkRow(t, id) {
   const m = spMarkOf(t);
-  return `<p class="q">地図の目印</p><div class="tkrow spx"><span><i class="pin st-plain spr" style="--spc:${m.mc};width:28px;height:28px;margin:6px 10px 6px 4px;vertical-align:middle"><u class="spm">${esc(m.mk)}</u></i>「${esc(m.mk)}」・${SPM_NAMES[SPM_COLORS.indexOf(m.mc)] || ''}</span><button type="button" class="btn small" id="${id}">変える</button></div>`;
+  return `<p class="q">地図の目印</p><div class="tkrow spx"><span><i class="pin st-plain spr" style="${spmSty(m)};width:28px;height:28px;margin:6px 10px 6px 4px;vertical-align:middle"><u class="spm">${esc(m.mk)}</u></i>「${esc(m.mk)}」・${spmName(m.mc)}</span><button type="button" class="btn small" id="${id}">変える</button></div>`;
 }
 /* 区域の「回る家・部屋」：特別区域はその条件に合う部屋、ふつうの区域は特別区域で回る部屋をのぞく */
 const unitsIn = (h, t) => (isSpecial(t) ? specialTargets(h, t) : targets(h).filter(u => !coveredBySpecial(h, u)));
@@ -2956,6 +2981,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.315', items: [
+    ['係', '特別区域の地図の目印の色をふやしました（黄色・茶色・水色・緑・黄緑・紺・灰色・黒）。「ほかの色」で好きな色もえらべます。明るい色のときは、文字が黒になります'],
+    ['係', '地図の目印の文字は、「ほかの文字」に好きな1文字（漢字・かな・英数字・絵文字など）を入れられます。入れるとすぐ見本に出ます']
+  ] },
   { v: '2026.13.314', items: [
     ['タ', '集合住宅の一覧で、まとめてタグを付けた・外したあとは、選んだ建物を外すようにしました（しぼり方を変えて続けたとき、前に選んだ建物がまざらないように）。選んだ建物のうち、今のしぼり方で下に出ていない数も出します']
   ] },
@@ -4808,7 +4837,7 @@ function houseIcon(h, ff, locked) {
   const since = periodStart(h), lk = locked ? ' locked' : '';
   // 特別区域で回る建物：左上に区域の文字、枠を区域の色（spMarkOf）。今回訪ねた ✓ を出すときは、文字は出さない
   const spa = locked ? null : houseSpArea(h), spm = spa ? spMarkOf(spa) : null;
-  const spCls = spm ? ' spr' : '', spSty = spm ? `--spc:${spm.mc}` : '';
+  const spCls = spm ? ' spr' : '', spSty = spm ? spmSty(spm) : '';
   const spU = (dm) => (spm && (!dm || dm.indexOf('class="sp"') >= 0) ? `<u class="spm">${esc(spm.mk)}</u>` : dm);
   const nb = !locked && roundNums && roundNums.has(h.id) ? `<s>${roundNums.get(h.id)}</s>` : '';
   if (h.type === 'apt') {

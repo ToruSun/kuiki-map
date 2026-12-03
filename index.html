@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.314"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.315"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -349,10 +349,17 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .pin u.sp,.unit u.sp{background:#6A1B9A;font-size:11px}
 .pin.spr{box-shadow:0 0 0 3px var(--spc),0 1px 3px #0006}
 .pin.spr.dim.sp{opacity:.7}
-.pin u.spm{background:var(--spc);font-size:12px;width:22px;height:22px;left:-11px;top:-11px}
-.spban{display:flex;gap:10px;align-items:center;background:var(--spc);color:#fff;font-weight:700;font-size:17px;line-height:1.4;padding:8px 12px;border-radius:12px;margin:0 0 10px}
+.pin u.spm{background:var(--spc);color:var(--spt,#fff);font-size:12px;width:22px;height:22px;left:-11px;top:-11px;overflow:hidden;line-height:1}
+.spban{display:flex;gap:10px;align-items:center;background:var(--spc);color:var(--spt,#fff);font-weight:700;font-size:17px;line-height:1.4;padding:8px 12px;border-radius:12px;margin:0 0 10px}
 .spban .spbm{flex:none;width:26px;height:26px;border-radius:99px;background:#fff;color:var(--spc);display:grid;place-items:center;font:700 18px/1 Georgia,"Times New Roman",serif}
-.spmprev{display:flex;gap:28px;padding:14px 18px}
+.spmprev{display:flex;gap:28px;padding:14px 18px;align-items:center;flex-wrap:wrap}
+.spmfree{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700}
+.spmfree input{width:4em;min-height:48px;font-size:22px;text-align:center;border-radius:10px;border:2px solid var(--ink2)}
+.spmany{position:relative;cursor:pointer}
+.spmany input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.spmany.on{border-color:var(--spc);box-shadow:0 0 0 2px var(--spc)}
+.spmany span{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)!important}
+.spmany.on span{background:var(--spc)!important}
 .spmchars{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .spmchars .btn{min-width:48px;font-size:20px}
 .spmchars .btn[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:1px}
