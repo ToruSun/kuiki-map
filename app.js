@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.318';
+var APP_JS_VER = '2026.13.319';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2781,15 +2781,17 @@ const spmChar = s => {
   try { if (window.Intl && Intl.Segmenter) { const it = new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(v)[Symbol.iterator]().next(); return it.value ? it.value.segment : ''; } } catch (e) { /* 古い端末 */ }
   return Array.from(v)[0];
 };
+/* 目印。mk：文字（'' は「なし」：文字を重ねず、枠と帯の色だけ。決めていない区域は ★） */
 function spMarkOf(t) {
-  const sp = spOf(t), ch = typeof sp.mk === 'string' ? spmChar(sp.mk) : '';
+  const sp = spOf(t), none = sp.mk === '', ch = typeof sp.mk === 'string' ? spmChar(sp.mk) : '';
   let mc = spmHex(sp.mc);
   if (!mc) { // 決めていない区域：区域（組）の順に色を割りふる（同じ組のカードは同じ色）
     const keys = [...new Set(D().territories.filter(isSpecial).map(spmKey))].sort();
     mc = SPM_COLORS[Math.max(0, keys.indexOf(spmKey(t))) % SPM_AUTO];
   }
-  return { mk: ch || '★', mc };
+  return { mk: none ? '' : ch || '★', mc };
 }
+const spmText = mk => (mk ? `「${mk}」` : '文字なし');
 /* その建物（どれかの部屋）を回る特別区域 */
 const houseSpArea = h => { const a = spCoverIndex().get(h.id); return a && a.length ? a.find(t => targets(h).some(u => spMatch(h, u, t))) || null : null; };
 /* 建物の画面のいちばん上の帯。u を渡すとその部屋を回る区域で決める */
@@ -2807,16 +2809,17 @@ function spMarkEdit(tids, back) {
   const ts = tids.map(terrById).filter(Boolean); if (!ts.length || !isAdmin()) return;
   const cur = spMarkOf(ts[0]);
   let mk = cur.mk, mc = cur.mc;
-  const prev = () => `<i class="pin apt spr" style="${spmSty({ mc })}">集<u class="spm">${esc(mk)}</u></i><i class="pin st-plain spr" style="${spmSty({ mc })}"><u class="spm">${esc(mk)}</u></i>
+  const mu = () => (mk ? `<u class="spm">${esc(mk)}</u>` : '');
+  const prev = () => `<i class="pin apt spr" style="${spmSty({ mc })}">集${mu()}</i><i class="pin st-plain spr" style="${spmSty({ mc })}">${mu()}</i>
     <span class="spban" style="${spmSty({ mc })};margin:0"><b class="spbm" aria-hidden="true">i</b><span>帯の色</span></span>`;
   const paint = () => {
     setSheet(headHtml(null, '地図の目印', `特別区域 ${esc(ts[0].no)}${ts.length > 1 ? `〜（${ts.length}枚）` : ''}`) + `
       <p class="hint">この区域の建物の地図の印に、この文字を重ね、印の枠をこの色にします。建物の画面のいちばん上にも、同じ色の帯が出ます。区域ごとに変えると見分けやすくなります。</p>
       <div class="spmprev" id="spmPrev">${prev()}</div>
       <p class="q">文字（1文字）</p>
-      <div class="spmchars">${SPM_PRESET.map(c => `<button type="button" class="btn small" data-spmk="${c}" aria-pressed="${c === mk}">${c}</button>`).join('')}</div>
-      <label class="spmfree">ほかの文字：<input id="spmIn" maxlength="16" value="${SPM_PRESET.includes(mk) ? '' : esc(mk)}" placeholder="例：長" aria-label="ほかの文字（1文字）" autocomplete="off"></label>
-      <p class="hint">好きな1文字を入れられます（漢字・かな・英数字・絵文字など）。2文字以上入れると、はじめの1文字を使います。</p>
+      <div class="spmchars">${SPM_PRESET.map(c => `<button type="button" class="btn small" data-spmk="${c}" aria-pressed="${c === mk}">${c}</button>`).join('')}<button type="button" class="btn small" data-spmk="" aria-pressed="${mk === ''}">なし</button></div>
+      <label class="spmfree">ほかの文字：<input id="spmIn" maxlength="16" value="${!mk || SPM_PRESET.includes(mk) ? '' : esc(mk)}" placeholder="例：長" aria-label="ほかの文字（1文字）" autocomplete="off"></label>
+      <p class="hint">好きな1文字を入れられます（漢字・かな・英数字・絵文字など）。2文字以上入れると、はじめの1文字を使います。「なし」にすると、文字は重ねず、枠と帯の色だけにします。</p>
       <p class="q">色</p>
       <div class="spmcols">${SPM_COLORS.map((c, i) => `<button type="button" class="spmc" data-spmc="${c}" aria-pressed="${c === mc}" style="--spc:${c}"><span></span>${SPM_NAMES[i]}</button>`).join('')}
         <label class="spmc spmany${SPM_COLORS.includes(mc) ? '' : ' on'}" style="--spc:${mc}"><input type="color" id="spmCol" value="${mc.toLowerCase()}" aria-label="ほかの色をえらぶ"><span></span>ほかの色</label></div>
@@ -2835,7 +2838,7 @@ function spMarkEdit(tids, back) {
     $('#spmBack', S).onclick = back;
     $('#spmSave', S).onclick = () => {
       const c = spmChar(inp.value); if (c) mk = c;
-      commit(`地図の目印を「${mk}」（${spmName(mc)}）にしました`, () => ts.forEach(t => { const x = terrById(t.id); if (x) x.special = Object.assign({}, x.special, { mk, mc }); }));
+      commit(`地図の目印を${spmText(mk)}（${spmName(mc)}）にしました`, () => ts.forEach(t => { const x = terrById(t.id); if (x) x.special = Object.assign({}, x.special, { mk, mc }); }));
       back();
     };
   };
@@ -2844,7 +2847,7 @@ function spMarkEdit(tids, back) {
 /* 区域係の設定の画面の1行（daredemo.js・tokubetsu.js） */
 function spMarkRow(t, id) {
   const m = spMarkOf(t);
-  return `<p class="q">地図の目印</p><div class="tkrow spx"><span><i class="pin st-plain spr" style="${spmSty(m)};width:28px;height:28px;margin:6px 10px 6px 4px;vertical-align:middle"><u class="spm">${esc(m.mk)}</u></i>「${esc(m.mk)}」・${spmName(m.mc)}</span><button type="button" class="btn small" id="${id}">変える</button></div>`;
+  return `<p class="q">地図の目印</p><div class="tkrow spx"><span><i class="pin st-plain spr" style="${spmSty(m)};width:28px;height:28px;margin:6px 10px 6px 4px;vertical-align:middle">${m.mk ? `<u class="spm">${esc(m.mk)}</u>` : ''}</i>${esc(spmText(m.mk))}・${spmName(m.mc)}</span><button type="button" class="btn small" id="${id}">変える</button></div>`;
 }
 /* 区域の「回る家・部屋」：特別区域はその条件に合う部屋、ふつうの区域は特別区域で回る部屋をのぞく */
 const unitsIn = (h, t) => (isSpecial(t) ? specialTargets(h, t) : targets(h).filter(u => !coveredBySpecial(h, u)));
@@ -2981,6 +2984,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.319', items: [
+    ['特', '特別区域の「地図の目印」の文字に「なし」をえらべるようにしました（文字は重ねず、枠と帯の色だけ）']
+  ] },
   { v: '2026.13.318', role: 'admin', items: [
     ['係', '設定タブの「区域カードの印刷」で、区域カードの「印刷・送る」に使う用紙（A4 1枚・A4 地図を大きく・A5 地図だけ）と地図（見やすい地図・地名の多い地図・OSM）をえらべるようにしました。だれが印刷しても同じになります']
   ] },
@@ -4847,7 +4853,8 @@ function houseIcon(h, ff, locked) {
   // 特別区域で回る建物：左上に区域の文字、枠を区域の色（spMarkOf）。今回訪ねた ✓ を出すときは、文字は出さない
   const spa = locked ? null : houseSpArea(h), spm = spa ? spMarkOf(spa) : null;
   const spCls = spm ? ' spr' : '', spSty = spm ? spmSty(spm) : '';
-  const spU = (dm) => (spm && (!dm || dm.indexOf('class="sp"') >= 0) ? `<u class="spm">${esc(spm.mk)}</u>` : dm);
+  // 文字「なし」の区域は重ねない（ふつうの区域カードの地図の「特」はそのまま）
+  const spU = (dm) => (spm && spm.mk && (!dm || dm.indexOf('class="sp"') >= 0) ? `<u class="spm">${esc(spm.mk)}</u>` : dm);
   const nb = !locked && roundNums && roundNums.has(h.id) ? `<s>${roundNums.get(h.id)}</s>` : '';
   if (h.type === 'apt') {
     const fo = ''; // 再訪問の印は出しません
@@ -16481,7 +16488,7 @@ const s12Dnc = () => D().dnc || {};
 const s12AptName = (c, h) => String(h.label || '').trim() || (c.gbn && c.gbn.get(h.id)) || '名前のない集合住宅';
 /* だれでも回れる区域の目印（地図の印・凡例・裏面で使う） */
 const s12DsMarks = c => { const seen = new Map(); c.ds.forEach(t => { const m = spMarkOf(t), k = m.mk + m.mc; if (!seen.has(k)) seen.set(k, m); }); return [...seen.values()]; };
-const s12DsIco = m => `<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.5" fill="${m.mc}"/><text x="5" y="5.4" font-size="6.4" font-weight="700" fill="${spmInk(m.mc)}" text-anchor="middle" dominant-baseline="central">${esc(m.mk)}</text></svg>`;
+const s12DsIco = m => `<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.5" fill="${m.mc}"/><text x="5" y="5.4" font-size="6.4" font-weight="700" fill="${spmInk(m.mc)}" text-anchor="middle" dominant-baseline="central">${esc(m.mk)}</text></svg>`; // 文字「なし」は色の丸だけ
 const s12Ref = (dnc, k) => !!dnc[k] && !isSkipV(dnc[k]); // 拒否（訪問しないはのぞく）
 /* 名前のある建物（「名前を出す範囲」が「地図に見えている全体」のとき、ほかの区域の建物の名前も出すため） */
 let s12LabeledMemo = null;
@@ -16549,7 +16556,7 @@ function s12MapSvg(c, tileUrl) {
       const dm = c.ds.has(h.id) ? spMarkOf(c.ds.get(h.id)) : null; // だれでも回れる区域の建物：目印の色と、左上に目印の文字
       L3.push(`<rect x="${f(x - w / 2)}" y="${f(y - hh / 2)}" width="${w}" height="${hh}" rx="${mm(0.6)}" fill="${dm ? dm.mc : '#263238'}" stroke="${dm ? '#222' : '#fff'}" stroke-width="${mm(0.3)}"/>` +
         `<text x="${x}" y="${f(y + mm(0.1))}" font-size="${mm(2.6)}" font-weight="700" fill="${dm ? spmInk(dm.mc) : '#fff'}" text-anchor="middle" dominant-baseline="central">${n}</text>` +
-        (dm ? `<circle cx="${f(x - w / 2)}" cy="${f(y - hh / 2)}" r="${mm(1)}" fill="#fff" stroke="${dm.mc}" stroke-width="${mm(0.25)}"/>` +
+        (dm && dm.mk ? `<circle cx="${f(x - w / 2)}" cy="${f(y - hh / 2)}" r="${mm(1)}" fill="#fff" stroke="${dm.mc}" stroke-width="${mm(0.25)}"/>` +
           `<text x="${f(x - w / 2)}" y="${f(y - hh / 2 + mm(0.05))}" font-size="${mm(1.4)}" font-weight="700" fill="#222" text-anchor="middle" dominant-baseline="central">${esc(dm.mk)}</text>` : '') +
         (anyRef ? `<circle cx="${f(x + w / 2)}" cy="${f(y - hh / 2)}" r="${mm(0.8)}" fill="#D32F2F" stroke="#fff" stroke-width="${mm(0.25)}"/>` : '') +
         (anySkip ? `<g class="s12skip-a"><circle cx="${f(x + w / 2)}" cy="${f(y + hh / 2)}" r="${mm(0.8)}" fill="#6B7280" stroke="#fff" stroke-width="${mm(0.25)}"/>` +
@@ -16639,7 +16646,7 @@ function s12BackHtml(c, S, fs) {
   const body = !c.apts.length ? '<p class="s12empty">この区域には、集合住宅の登録はありません。</p>' : c.apts.map((h, i) => {
     if (c.ds.has(h.id)) { // だれでも回れる区域の建物：名前だけ（紙では部屋の記録をしない）
       const m = spMarkOf(c.ds.get(h.id));
-      return `<div class="ab ds"><p class="an"><i style="background:${m.mc};color:${spmInk(m.mc)}">${i + 1}</i>${esc(s12AptName(c, h))}<small>${h.units.length}部屋</small></p><p class="nr">${esc(m.mk)} だれでも回れる区域の建物です。訪問の記録はアプリで入力してください</p></div>`;
+      return `<div class="ab ds"><p class="an"><i style="background:${m.mc};color:${spmInk(m.mc)}">${i + 1}</i>${esc(s12AptName(c, h))}<small>${h.units.length}部屋</small></p><p class="nr">${m.mk ? esc(m.mk) + ' ' : ''}だれでも回れる区域の建物です。訪問の記録はアプリで入力してください</p></div>`;
     }
     const groups = unitGroups(h);
     const rows = !h.units.length ? '<p class="nr">部屋の登録がありません</p>'
