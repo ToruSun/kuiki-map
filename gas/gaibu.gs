@@ -21,7 +21,8 @@
          laddr: 一覧のリンクに入っていた住所（位置が入っていないリンクのとき。画面が住所で位置を調べるのに使う）,
          fix: { lat, lng, from: 'chiban'（地番の地図）|'addr'（住所で番地まで合った）|'hand'（係が地図で置いた・数字で入れた） },
          ed: { name, addr }（係が直した名前・住所。取り込みでは変えない。gb_edit）,
-         same: ほかの行の id（地図にまだ無い建物どうしを「同じ建物」とまとめた。画面は same の行を、相手と一緒に結ぶ。gb_same） }
+         same: ほかの行の id（地図にまだ無い建物どうしを「同じ建物」とまとめた。画面は same の行を、相手と一緒に結ぶ。gb_same）,
+         tg: 建物のタグ（id の配列。gb_tag・gb_add。取り込みでは変えない。地図の家に結んだら家へ移す） }
        lat・lng は一覧から届いた位置（取り込みのたびに入れかわる）。fix は画面で直した位置で、取り込みでは変えない（gb_pos）
 
    送る形（action: 'gb_sync'。token の代わりに key）：
@@ -263,6 +264,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
       ups.push([id, {
         src: src, k: b.k, label: label, name: b.name, addr: b.addr, laddr: b.laddr, lat: b.lat, lng: b.lng, lock: b.lock,
         n: b.rooms.length, rooms: b.rooms.map(function (rm) { return rm.r; }), nv: nv, hid: d.hid || '', tmp: !!d.tmp, skip: !!d.skip, at: nowIso, fix: d.fix || null, ed: d.ed || null, same: d.same || '',
+        tg: Array.isArray(d.tg) && d.tg.length ? d.tg : undefined, // 建物のタグ（取り込みでは変えない）
         res: { st: o.st, add: o.add, upd: o.upd, del: o.del, dup: o.dup }
       }]);
     });
@@ -362,6 +364,11 @@ function gbApi_(user, req) {
     if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
     try { return a === 'gb_add' ? gbAdd_(user, req.item) : Array.isArray(req.ids) ? gbDelMany_(user, req.ids) : gbDel_(user, req.id); } finally { lock.releaseLock(); }
   }
+  if (a === 'gb_tag') { // 選んだ建物に、タグをまとめて付ける・外す（1回で）
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
+    try { return gbTag_(user, req.ids, req.tag, req.on === true); } finally { lock.releaseLock(); }
+  }
   if (a === 'gb_link') {
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
@@ -442,6 +449,7 @@ function gbLink_(user, items) {
       hid = 'hg' + gbH_(id + '|' + nowIso_(), 12);
       const h = { id: hid, terrId: tid, type: 'apt', lat: Number(b.lat), lng: Number(b.lng), label: str_(b.ed && b.ed.name ? b.ed.name : b.name, 40), units: [], createdAt: nowIso_(), createdBy: user.id };
       if (b.lock) h.lock = true;
+      const btg = cleanTg_(b.tg); if (btg.length) h.tg = btg; // 建物のタグは、新しく置いた家へ移す
       if (h.label) h.gbn = h.label; // 一覧から付けた名前
       if (!it.tmp) { const gref = gbSheetRef_(b.src, b.k); if (gref) h.gs = gref; } // もとのシートの印
       if (b.src === GB_TE) gbTeHouse_(h, b); // 手で登録した集合住宅：登録した部屋・エレベーター・メモ・立ち入りも
@@ -528,12 +536,55 @@ function gbLink_(user, items) {
     if (p && p.hid && p.hid !== b.hid) { const g = huGet(p.hid); if (g && g.h.gs === gref) { delete g.h.gs; huPut(g); } }
     if (b.hid && !b.tmp && !b.skip) { const g = huGet(b.hid); if (g && g.h.gs !== gref) { g.h.gs = gref; huPut(g); } }
   });
-  let applied = 0;
+  // 建物のタグ：結んだ家へ移す（家のタグに足す）。移したら一覧の建物からは外す（家でタグを外したあと、結び直しでもどらないように）
+  const tgMove = [];
+  items.forEach(function (it) {
+    if (!it) return;
+    const id = String(it.id), x = gm.get(id), b = x && x.data;
+    if (!b || !b.hid || b.skip) return;
+    const btg = cleanTg_(b.tg);
+    if (!btg.length) return;
+    if (madeIds[id]) { tgMove.push({ id: id, hid: b.hid }); return; } // 新しく置いた家には、作るときに入れた
+    const g = huGet(b.hid);
+    if (!g) return;
+    const htg = cleanTg_(g.h.tg), add = btg.filter(function (t) { return htg.indexOf(t) < 0; });
+    if (add.length) { g.h.tg = htg.concat(add); huPut(g); }
+    tgMove.push({ id: id, hid: b.hid });
+  });
+  let applied = 0, rejH = {};
   if (hu.length) {
     const res = applyChanges_(user, { houses: { up: hu } }, {});
-    applied = hu.length - (res.rejected || []).filter(function (x) { return x.c === 'houses'; }).length;
+    (res.rejected || []).forEach(function (x) { if (x.c === 'houses') rejH[String(x.id)] = true; });
+    applied = hu.length - Object.keys(rejH).length;
   }
+  const tgUps = [];
+  tgMove.forEach(function (m) {
+    if (rejH[m.hid]) return;
+    const x = gm.get(m.id);
+    if (x && x.data) tgUps.push([m.id, Object.assign({}, x.data, { tg: undefined })]);
+  });
+  gbWrite_(gm, tgUps, user.id);
   return { ok: true, n: ups.length, bad: bad, made: made, madeIds: madeIds, applied: applied };
+}
+
+/* 建物のタグをまとめて付ける・外す。ids は一覧の建物の id（1回に GB_DEL_MAX まで）。タグを消したときの片づけにも使う */
+function gbTag_(user, ids, tag, on) {
+  tag = String(tag || '');
+  if (!Array.isArray(ids) || !ids.length || ids.length > GB_DEL_MAX || !HTAG_ID_RE.test(tag)) return { ok: false, error: 'bad_request' };
+  const gm = gbRead_(), ups = [], seen = {};
+  let bad = 0;
+  ids.forEach(function (x) {
+    const id = String(x || ''), cur = gm.get(id);
+    if (seen[id]) return;
+    seen[id] = true;
+    if (!cur || !cur.data) { bad++; return; }
+    const tg = cleanTg_(cur.data.tg), has = tg.indexOf(tag) >= 0;
+    if (on === has) return;
+    const nt = on ? tg.concat([tag]) : tg.filter(function (y) { return y !== tag; });
+    ups.push([id, Object.assign({}, cur.data, { tg: nt.length ? nt : undefined })]);
+  });
+  gbWrite_(gm, ups, user.id);
+  return { ok: true, n: ups.length, bad: bad };
 }
 
 /* 一覧の建物の位置を直す。items: [{ id, lat, lng, from: 'chiban'|'addr'|'hand' }] または [{ id, clear: true }]（一覧の位置にもどす）
@@ -668,8 +719,9 @@ function gbAdd_(user, item) {
   let fix = d.fix || null;
   if (lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) fix = { lat: lat, lng: lng, from: 'hand', at: nowIso_() };
   else if (cur && (d.addr || '') !== c.addr && fix && fix.from !== 'hand') fix = null; // 住所を変えたら、住所から調べた位置は調べ直す
+  const tg = Array.isArray(item.tg) ? cleanTg_(item.tg) : cleanTg_(d.tg); // 建物のタグ（送られてこなければ今のまま）
   const row = Object.assign({ src: GB_TE, k: d.k, label: '手で登録', lat: null, lng: null, nv: 0, hid: d.hid || '', tmp: !!d.tmp, skip: !!d.skip,
-    same: d.same || '', by: d.by || user.id }, c, { fix: fix, ed: null, at: nowIso_() });
+    same: d.same || '', by: d.by || user.id }, c, { fix: fix, ed: null, at: nowIso_(), tg: tg.length ? tg : undefined });
   gbWrite_(gm, [[id, row]], user.id);
   return { ok: true, id: id, bld: Object.assign({ id: id }, row) };
 }

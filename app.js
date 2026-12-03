@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.310';
+var APP_JS_VER = '2026.13.311';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1534,6 +1534,7 @@ function expandHouse(a) {
     units: a[6] ? String(a[6]).split('|') : [],
     createdAt: new Date((a[8] || 0) * 1000).toISOString(), createdBy: a[7] || '',
     kind: a[9] || undefined, lock: a[10] ? true : undefined, prov: a[12] ? true : undefined, ban: a[14] === 'n' ? 'no' : a[14] === 'l' ? 'letter' : undefined, imp: a[15] ? true : undefined, cid: a[16] || undefined, mu: a[17] || undefined, bn: a[18] || undefined, ac: a[19] || undefined,
+    tg: a[20] ? String(a[20]).split('|') : undefined, // 建物のタグ
     uk: a[11] ? (() => { try { return JSON.parse(a[11]); } catch (e) { return undefined; } })() : undefined,
     ul: a[13] ? (() => { try { return JSON.parse(a[13]); } catch (e) { return undefined; } })() : undefined
   };
@@ -2663,7 +2664,27 @@ const polyTerrs = () => D().territories.filter(t => okPoly(t.polygon) && !isSpec
    ids：件数で分けたカード（tokubetsu.js）。この家だけを集める（線ではなく家で決める。となりのカードと重ならないように）
    grp：同じ条件から分けたカードの組の印。gn：組の名前 */
 const spOf = t => (t && t.special) || {};
-const isSpecial = t => { const sp = spOf(t); return !!(t && t.special && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n')); };
+const isSpecial = t => { const sp = spOf(t); return !!(t && t.special && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n' || (Array.isArray(sp.tags) && sp.tags.length))); };
+/* ---------- 建物のタグ ----------
+   区域係が決める名前（D().settings.htags：[{ id, name }]。作る・名前を変える・消すのは区域係だけ・tags.js）。
+   家に付ける（h.tg：id の配列）のは、区域係と「家と拒否の管理」の人。伝道者には見せない（サーバーも htags を渡さない）。
+   特別区域の条件（special.tags）は「かつ」：えらんだタグが全部付いている建物だけ */
+const tagList = () => { const a = D().settings && D().settings.htags; return Array.isArray(a) ? a.filter(x => x && x.id && x.name) : []; };
+const tagName = id => { const x = tagList().find(y => y.id === id); return x ? x.name : '（消したタグ）'; };
+const tagsOf = h => (h && Array.isArray(h.tg) ? h.tg : []);
+const canTag = () => isMgr() && tagList().length > 0;
+const tagSvg = () => SVG('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>'); // SVG は下で決まるので、使うときに作る
+/* タグをえらぶボタンの列。sel：付いている（えらんでいる）id。attr：ボタンの data 属性の名前 */
+const tagChips = (sel, attr, extra) => `<div class="tgpick">${tagList().map(x => `<button type="button" class="tgchip" ${attr}="${esc(x.id)}" aria-pressed="${(sel || []).includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}${extra || ''}</div>`;
+const tagBadges = ids => (ids || []).length ? `<span class="tgbadges">${ids.map(id => `<span class="tgbadge">${esc(tagName(id))}</span>`).join('')}</span>` : '';
+const tagToggle = (a, id) => (a.includes(id) ? a.filter(x => x !== id) : a.concat(id));
+/* 建物の画面：タグを付ける・外す（押したときに、その場で。種別と同じ） */
+function setHouseTag(hid, id, after) {
+  const h = houseById(hid); if (!h || !isMgr()) return;
+  const on = !tagsOf(h).includes(id);
+  commitIn([hid], `タグ「${tagName(id)}」を${on ? '付けました' : '外しました'}`, () => { h.tg = tagToggle(tagsOf(h), id); }); // 外して空になっても [] のまま送る（サーバーは tg が無い送信では今のタグを残す）
+  if (after) after();
+}
 const SPID = new WeakMap();
 function spIds(t) {
   const a = spOf(t).ids;
@@ -2688,10 +2709,13 @@ function spMatch(h, u, t) {
   const sp = spOf(t), ks = Array.isArray(sp.kinds) ? sp.kinds : [], ev = sp.ev === 'y' || sp.ev === 'n' ? sp.ev : '';
   // 種別（集合住宅・オートロック・コンビニなど）は「どれかに当たる」家を集める（以前は条件と種別の両方に合う家）
   const apt = !!sp.apt || (!!ev && !sp.lock && !ks.length); // エレベーターだけの古い形は、集合住宅とみなす
+  const tg = Array.isArray(sp.tags) ? sp.tags : [];
   if (ks.length || apt || sp.lock) {
     const isA = h.type === 'apt' && h.ban !== 'no', k = targetKind(h, u);
     if (!(ks.includes(k) || (apt && isA && k === 'home') || (sp.lock && isA && h.lock))) return false;
-  }
+  } else if (tg.length && h.type === 'apt' && !(h.ban !== 'no' && targetKind(h, u) === 'home')) return false; // タグだけ：集合住宅は住居の部屋だけ（立入禁止の建物は入れない）
+  // タグは「かつ」：えらんだタグが全部付いている建物だけ（サーバーの spCover_ と同じ）
+  if (tg.length) { const htg = tagsOf(h); if (!tg.every(x => htg.includes(x))) return false; }
   // エレベーターは集合住宅の建物だけにかける（店などの家には関係しない）
   if (ev && h.type === 'apt' && (ev === 'y' ? h.ac !== 'ev' : h.ac === 'ev')) return false;
   // 受け取った人が回っている間は、受け取った日の時点で決める（会えた家が、とちゅうで消えないように）
@@ -2801,6 +2825,7 @@ const specialKindsText = t => {
   if (sp.ev === 'y') a.push('エレベーターあり');
   if (sp.ev === 'n') a.push('エレベーターなし・未確認');
   if (sp.unmet) a.push('一度も会えていない家');
+  if (Array.isArray(sp.tags) && sp.tags.length) a.push('タグ「' + sp.tags.map(tagName).join('」「') + '」');
   return a.join('・');
 };
 /* 特別区域の「集める種別」をえらぶ部分（つくる画面・条件を変える画面で共通）。st：{ kinds, apt, lock, ev, unmet }
@@ -2817,6 +2842,9 @@ function spPickHtml(st) {
     ${ap ? `<p class="q">エレベーター</p>
     <div class="seg" role="group" aria-label="エレベーター">${[['', 'どちらでも'], ['y', 'あり'], ['n', 'なし・未確認']].map(([v, l]) => `<button type="button" data-spev="${v}" aria-pressed="${(st.ev || '') === v}">${l}</button>`).join('')}</div>
     <p class="hint">「あり」と「なし・未確認」で2つの特別区域をつくると、高齢の方は「エレベーターあり」のカードをえらべます。</p>` : ''}
+    ${tagList().length || (st.tags || []).length ? `<p class="q">タグ</p>
+    ${tagChips(st.tags, 'data-sptg', (st.tags || []).filter(id => !tagList().some(x => x.id === id)).map(id => `<button type="button" class="tgchip" data-sptg="${esc(id)}" aria-pressed="true">${tagSvg()}<span>（消したタグ）</span></button>`).join(''))}
+    <p class="hint">えらんだタグが全部付いている建物だけを集めます。上の種別もえらぶと、その両方に当たる建物です。</p>` : ''}
     <label class="check"><input type="checkbox" id="spUnmet"${st.unmet ? ' checked' : ''}>一度も会えていない家だけにする</label>`;
 }
 function spPickBind(S, st, redraw) {
@@ -2828,14 +2856,16 @@ function spPickBind(S, st, redraw) {
     redraw(k);
   });
   $$('[data-spev]', S).forEach(b => b.onclick = () => { st.ev = b.dataset.spev; redraw('ev'); });
+  $$('[data-sptg]', S).forEach(b => b.onclick = () => { st.tags = tagToggle(st.tags || [], b.dataset.sptg); redraw('tags'); });
   const u = $('#spUnmet', S); if (u) u.onchange = () => { st.unmet = u.checked; redraw('unmet'); };
 }
-const spPickOk = st => !!((st.kinds || []).length || st.apt || st.lock || st.unmet);
+const spPickOk = st => !!((st.kinds || []).length || st.apt || st.lock || st.unmet || (st.tags || []).length);
 /* えらんだ内容を、保存する形（special）にする */
 function spPickData(st) {
   const sp = { kinds: (st.kinds || []).slice(), lock: !!st.lock, unmet: !!st.unmet };
   if (st.apt) sp.apt = true;
   if (st.ev && (st.apt || st.lock)) sp.ev = st.ev;
+  if ((st.tags || []).length) sp.tags = st.tags.slice();
   return sp;
 }
 function center(poly) {
@@ -2917,6 +2947,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.311', items: [
+    ['タ', '建物の「タグ」ができました（区域係が作る名札。例：だれでも回れるアパート）。建物の画面で付ける・外す（区域係と「家と拒否の管理」の人）。集合住宅の一覧で、タグでしぼったり、選んだ建物にまとめて付けたり外したりできます。特別区域をつくるとき「このタグの付いた建物だけ」にしぼれます']
+  ] },
   { v: '2026.13.310', items: [
     ['特', '特別区域の建物の画面の上の帯を、短い1行にしました（「ⓘ だれでも回れる建物です」「ⓘ 特別区域の建物です（ふつうの区域カードでは回りません）」）']
   ] },
@@ -7239,6 +7272,7 @@ function openBuilding(hid, startSel) {
       <button class="btn small" id="fNoteSave">メモを保存</button>
       <p class="q">建物ぜんたいの種別</p>${kindChips(kindOf(h))}
       <p class="hint">部屋ごとの種別は、部屋をタップして「種別・記録」で変えられます。</p>
+      ${canTag() ? `<p class="q">タグ</p>${tagChips(tagsOf(h), 'data-htg')}<p class="hint">押すと付く・もう一度押すと外れます。</p>` : ''}
       ${h.units.length > 1 ? '<button class="btn block" id="fRename" style="flex-direction:column;gap:0;white-space:normal;min-height:62px">部屋の名前をまとめて変える<small style="font-weight:400;font-size:14px">101→A-1 など</small></button>' : ''}
       ${isAdmin() ? `<details class="more"><summary>区域係だけの操作</summary>
         <label class="field"><span>立ち入りについて</span><select id="fBan" aria-label="立ち入りについて">
@@ -7316,6 +7350,7 @@ function openBuilding(hid, startSel) {
     });
     on('bMore', () => { const u = st.sel; if (u) openTarget(hid, u, true); });
     $$('[data-kind]', S).forEach(x => x.onclick = () => setHouseKind(hid, x.dataset.kind, again));
+    $$('[data-htg]', S).forEach(x => x.onclick = () => setHouseTag(hid, x.dataset.htg, again));
     if ($('#fLock')) $('#fLock').onchange = e => setHouseLock(hid, e.target.checked);
     if ($('#fBan')) $('#fBan').onchange = e => setHouseBan(hid, e.target.value, again);
     on('fMoveB', () => startMoveHouse(hid));
@@ -7766,6 +7801,7 @@ function openAddForm(ll, tid, editId) {
   const f = { type: 'apt', label: '', kind: 'home', mk: {} }; // アパート・マンションの建物と部屋は、次の画面（apt-wizard.js）で入れる
   if (mode === 'draw' && drawTap === 'house') f.type = 'house';
   if (eh) { f.type = eh.type; f.label = eh.label || ''; f.kind = dispKind(eh); }
+  f.tg = eh ? tagsOf(eh).slice() : []; // 建物のタグ（保存を押したときに入れる。やめたら変えない）
   f.lang = null; // 外国語：この画面でえらんだ言語（えらぶまでは今のまま）
   const keep = () => {
     if (window.chuiMark) window.chuiMark.keep(f.mk); // この家の印（chui.js）
@@ -7785,7 +7821,7 @@ function openAddForm(ll, tid, editId) {
         <input type="text" id="fLabel" maxlength="30" value="${esc(f.label)}" placeholder="${f.kind !== 'home' && f.kind !== 'lang' ? esc(KIND_PH[f.kind] || '例：〇〇') : '例：青い門・2階建て'}">
         <small class="hint">住んでいる人の名前は書かないでください。</small></label>`}
       <p class="q">${apt ? '建物ぜんたいの種別' : '種別'}</p>${kindChips(apt && f.kind === 'lang' ? 'home' : f.kind, '', apt ? null : Object.assign(langOpt(eh ? K(eh.id, '') : ''), f.lang ? { l: f.lang } : {}))}
-      ${apt ? '<p class="hint">部屋ごとの種別は、あとから部屋の画面で変えられます。</p>' : ''}
+      ${apt ? '<p class="hint">部屋ごとの種別は、あとから部屋の画面で変えられます。</p>' : canTag() ? `<p class="q">タグ</p>${tagChips(f.tg, 'data-ftg')}<p class="hint">押すと付く・もう一度押すと外れます。</p>` : ''}
       ${eh && eh.type !== 'apt' && apt && recN ? `<div class="notice warn">この家の記録 ${recN}件は、建物ぜんたいの記録として残り、部屋ごとの記録には入りません。</div>` : ''}
       ${eh && window.chuiMark ? window.chuiMark.html(K(eh.id, ''), f.mk, { noDnc: apt }) : ''}
       <button class="btn primary block" id="fSave">${apt ? (eh && eh.type === 'apt' ? '保存して、部屋の画面へ' : '次へ（建物と部屋を入れる）') : eh ? '保存する' : 'この場所に追加する'}</button>
@@ -7796,6 +7832,7 @@ function openAddForm(ll, tid, editId) {
     const S = $('#sheet');
     $$('[data-type]', S).forEach(x => x.onclick = () => { keep(); f.type = x.dataset.type; paint(); });
     $$('[data-kind]', S).forEach(x => x.onclick = () => { keep(); f.kind = x.dataset.kind; paint(); });
+    $$('[data-ftg]', S).forEach(x => x.onclick = () => { keep(); f.tg = tagToggle(f.tg, x.dataset.ftg); paint(); });
     $$('[data-lang]', S).forEach(x => x.onclick = () => { keep(); f.lang = x.dataset.lang; paint(); });
     if (eh && window.chuiMark) window.chuiMark.bind(S, f.mk, () => { keep(); paint(); });
     if ($('#fMove')) $('#fMove').onclick = () => startMoveHouse(editId);
@@ -7817,7 +7854,7 @@ function openAddForm(ll, tid, editId) {
           setTimeout(() => openBuilding(editId), 200);
           return;
         }
-        window.openAptWizard(eh ? editId : null, { ll, tid, fromAdd: true, kind: f.kind, mk: eh ? f.mk : null, label: f.label.trim() });
+        window.openAptWizard(eh ? editId : null, { ll, tid, fromAdd: true, kind: f.kind, mk: eh ? f.mk : null, label: f.label.trim(), tg: f.tg.slice() });
         return;
       }
       const label = f.label.trim();
@@ -7836,6 +7873,7 @@ function openAddForm(ll, tid, editId) {
           if (window.chuiMark) window.chuiMark.apply(h, '', f.mk); // この家の印（なし・！注意・拒否）
           h.label = label;
           if (kindSave !== 'home') h.kind = kindSave; else delete h.kind;
+          if (canTag()) h.tg = f.tg.slice();
           langSave(h);
         });
         setTimeout(() => openTarget(editId, '', false), 200);
@@ -7845,6 +7883,7 @@ function openAddForm(ll, tid, editId) {
       commitIn([], '一戸建てを追加しました', () => { // 足した家だけを送る（改善案B2）
         const nh = { id: 'h' + uid(), terrId: tid, type: 'house', lat: ll.lat, lng: ll.lng, label, units: [], createdAt: new Date().toISOString(), createdBy: me().id };
         if (kindSave !== 'home') nh.kind = kindSave;
+        if (canTag() && f.tg.length) nh.tg = f.tg.slice();
         D().houses.push(nh);
         langSave(nh);
       });
@@ -9078,7 +9117,7 @@ document.addEventListener('change', e => {
 function openSpecialSheet(tid, keep) {
   const t = tid ? terrById(tid) : null;
   const sp = t && isSpecial(t) ? spOf(t) : {};
-  const st = keep || { kinds: (sp.kinds || []).slice(), apt: !!sp.apt, lock: !!sp.lock, ev: sp.ev || '', unmet: !!sp.unmet, excl: sp.excl !== false, no: '', name: '' };
+  const st = keep || { kinds: (sp.kinds || []).slice(), apt: !!sp.apt, lock: !!sp.lock, ev: sp.ev || '', unmet: !!sp.unmet, tags: (sp.tags || []).slice(), excl: sp.excl !== false, no: '', name: '' };
   if (!keep && (sp.ev === 'y' || sp.ev === 'n') && !sp.apt && !sp.lock && !st.kinds.length) st.apt = true; // 古い形
   const nextNo = (() => { for (let i = 1; i < 100; i++) { if (!D().territories.some(x => x.no === 'S' + i)) return 'S' + i; } return 'S'; })();
   setSheet(headHtml(t, t ? `特別区域 ${esc(t.no)} の条件` : '特別区域をつくる', '') + `
@@ -9095,7 +9134,7 @@ function openSpecialSheet(tid, keep) {
   spPickBind(S, st, () => { keepIn(); sheetKeep = true; openSpecialSheet(tid, st); });
   $('#spSave').onclick = () => {
     keepIn();
-    if (!spPickOk(st)) { toast('集める種別を1つ以上えらんでください'); return; }
+    if (!spPickOk(st)) { toast('集める種別かタグを1つ以上えらんでください'); return; }
     const special = Object.assign(spPickData(st), { excl: st.unmet ? false : st.excl });
     if (t && spOf(t).by) special.by = spOf(t).by;
     if (t && Array.isArray(spOf(t).rng) && spOf(t).rng.length) special.rng = spOf(t).rng.slice(); // 回る範囲はそのまま（tokubetsu.js）

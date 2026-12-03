@@ -50,6 +50,7 @@
 .trow1 .spmeta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px;color:var(--ink2);font-weight:400}
 .spnew{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;width:100%;margin:6px 0;padding:10px 12px;border:2px dashed #CDB6E3;border-radius:12px;background:#FBF8FE;color:#4A148C;font:inherit;text-align:left;min-height:56px}
 .spnew .stamp{background:#6A1B9A;border-color:#6A1B9A;color:#fff}
+.spnew .stamp svg{width:26px;height:26px}
 .spnew b{font-size:16px}.spnew small{font-size:14px;color:var(--ink2)}
 .spnote{background:#F4EEFA;border-left:5px solid #6A1B9A}
 .tokbar .tkchips{display:flex;gap:6px;overflow-x:auto;padding:4px 0;-webkit-overflow-scrolling:touch}
@@ -413,11 +414,11 @@
   /* ほかの特別区域にも入っている家（例：集合住宅をえらぶと、オートロックの特別区域の建物も入る）。同じ家を2つのカードで訪ねないように */
   const otherSp = () => D().territories.filter(t => isSpecial(t) && lendMode(t) !== 'stop'); // 止めている（貸出中止の）特別区域の家は、重なりに数えない
   const overlapOf = hs => { const os = otherSp(); return os.length ? hs.filter(h => os.some(t => inSpecial(h, t))) : []; };
-  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] };
+  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], tags: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] };
   const spFromF = () => { const sp = spPickData(F); sp.by = F.by || defBy(sp); if (F.rng && F.rng.length) sp.rng = F.rng.slice(); return sp; };
   function openCreate(reset) {
     if (!isAdmin()) return;
-    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] });
+    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], tags: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] });
     const OPEN = !!window.DS && F.open; // だれでも回れる区域（daredemo.js）：カードに分けない・受け取らない
     const sp = spFromF();
     const ok = spPickOk(F);
@@ -437,7 +438,7 @@
       <p class="q">回る範囲</p>
       <div class="tkrow spx"><span>${esc(rangeText(F.rng))}</span><button type="button" class="btn small" id="spRng">変える</button></div>
       ${dup.length ? `<div class="notice warn">ほかの特別区域にも入っている家が ${dup.length}件あります。<label class="check"><input type="checkbox" id="spNoDup"${F.noDup ? ' checked' : ''}>その家は入れない（同じ家を2つのカードで訪ねないように）</label></div>` : ''}
-      <div class="tk-count">${ok ? `<b>${nU !== hs.length ? `合う家：${hs.length}件（部屋をふくめ ${nU}）` : `合う家：${hs.length}件`}</b>` : '種別をえらぶと、合う家の数が出ます'}</div>
+      <div class="tk-count">${ok ? `<b>${nU !== hs.length ? `合う家：${hs.length}件（部屋をふくめ ${nU}）` : `合う家：${hs.length}件`}</b>` : '種別かタグをえらぶと、合う家の数が出ます'}</div>
       ${ok && hs.length && !OPEN ? `${hasApt ? bySeg(room, 'data-tkby') + `<p class="hint">${room ? '部屋の数で分けると、部屋の多い建物は1枚に1棟だけになることがあります。' : '建物の数で分けると、1回に訪ねる建物の数をおさえられます（オートロックなど、住民への配慮が必要なとき）。'}</p>` : ''}
         <div class="tk-size"><span>1枚あたり</span><div class="stepper"><button type="button" data-tksz="-1" aria-label="${unitWord(sp)}の数を減らす">−</button><output class="wide">${F.size}${unitWord(sp)}${room ? 'くらい' : 'まで'}</output><button type="button" data-tksz="1" aria-label="${unitWord(sp)}の数を増やす">＋</button></div>
         <b>→ ${room ? '約' : ''}${nC}枚</b></div>` : ''}
@@ -837,7 +838,9 @@
     // 一覧の特別区域の最後に「＋ 特別区域をつくる」の行（特別区域が無いときは一覧の最後）。さがす・絞り込みでの出し方は schedule.js の applyFind
     if (!document.getElementById('spNewRow')) {
       const sps = $$('.trow1', list).filter(r => { const x = r.dataset.tid ? terrById(r.dataset.tid) : null; return x && isSpecial(x); });
-      const html = '<button type="button" class="spnew" id="spNewRow"><span class="stamp sm">＋</span><b>特別区域をつくる</b><small>オートロック・集合住宅・コンビニなどを集める</small></button>';
+      const nTag = typeof tagList === 'function' ? tagList().length : 0;
+      const html = '<button type="button" class="spnew" id="spNewRow"><span class="stamp sm">＋</span><b>特別区域をつくる</b><small>オートロック・集合住宅・コンビニなどを集める</small></button>' +
+        (window.openTagAdmin ? `<button type="button" class="spnew" id="tagAdmRow"><span class="stamp sm">${typeof tagSvg === 'function' ? tagSvg() : ''}</span><b>建物のタグ</b><small>${nTag ? `${nTag}個。` : ''}作る・名前を変える・消す</small></button>` : '');
       if (sps.length) sps[sps.length - 1].insertAdjacentHTML('afterend', html);
       else { const tl = list.querySelector('.tlist') || list; tl.insertAdjacentHTML('beforeend', html); }
     }
@@ -845,6 +848,7 @@
       list.dataset.spbound = '1';
       list.addEventListener('click', e => {
         if (e.target.closest('#spNewRow')) { openCreate(true); return; }
+        if (e.target.closest('#tagAdmRow')) { if (window.openTagAdmin) window.openTagAdmin(); return; }
         const g = e.target.closest('[data-spg]'); if (g) { openGroup(g.dataset.spg); return; }
         const x = e.target.closest('[data-spx]'); if (!x) return;
         const t = terrById(x.dataset.spx); if (!t) return;

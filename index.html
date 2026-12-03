@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.310"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.311"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -988,6 +988,12 @@ body.focusmode .modebar{top:calc((10px + env(safe-area-inset-top,0px)) / var(--z
 .kindpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
 .kchip{min-height:72px;border-radius:12px;border:2px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:700;color:var(--ink);padding:4px 2px}
 .kchip svg{width:24px;height:24px}
+.tgpick{display:flex;flex-wrap:wrap;gap:8px}
+.tgchip{min-height:44px;border-radius:22px;border:2px solid var(--line);background:#fff;display:inline-flex;align-items:center;gap:6px;padding:0 14px;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
+.tgchip svg{width:16px;height:16px;flex:none}
+.tgchip[aria-pressed=true]{border-color:#00838F;background:#E0F4F5;font-weight:700}
+.tgbadges{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.tgbadge{display:inline-block;border-radius:10px;background:#E0F4F5;color:#00626B;font-size:12px;font-weight:700;padding:1px 8px}
 .kchip[aria-pressed="true"]{border-color:var(--ink);background:var(--terr-soft)}
 .locrow{min-height:52px;font-size:17px;font-weight:700}
 @media (max-width:374px){.kindpick{gap:4px}.kchip{min-height:64px;font-size:12px}.kchip svg{width:20px;height:20px}}
@@ -1923,6 +1929,7 @@ body.renshu #btnUpd{display:none!important}
 <script src="torikomi.js"></script><!-- 区域係の「区域の線・取り込み」：線を引く・直す・消す、えらんだものだけを取り込む -->
 <script src="gaibu.js"></script><!-- 区域係の「外の一覧とつなぐ」：ほかで使っている一覧の記録を、移行のあいだ何度でも取り込む（サーバーは gas/gaibu.gs） -->
 <script src="tokubetsu.js"></script><!-- 特別区域を決めた件数ずつのカードに分ける・ふつうの区域カードから外す切りかえ -->
+<script src="tags.js"></script><!-- 建物のタグ（区域係の画面：作る・名前を変える・消す） -->
 <script src="daredemo.js"></script><!-- だれでも回れる特別区域：受け取らずに回る・前回からの日数を色で見せる（tokubetsu.js のあと） -->
 <script src="nozoku.js"></script><!-- 受け取る前に、地図で場所を見る -->
 <script src="houkoku.js"></script><script src="iken.js"></script><!-- こまったこと・提案 --><!-- 奉仕報告を会衆の報告システム（S21）に送る：奉仕時間を使う人の月末の報告・係のつなぎ方 -->

@@ -80,6 +80,7 @@ const DEFAULT_SETTINGS = {
   ikenWho: 1,        // 送れる人：0＝全員、1＝グループ監督・司会者・区域係だけ（フェーズ1）
   s21On: 0,          // 奉仕報告を S21（会衆の報告システム）に送る（1＝使う。URL・連携キーは s21.gs・スクリプトのプロパティ）
   langSkip: 0,        // 外国語の家で、区域カードでは訪問しない言語（LANGS の順のビット。0＝どの言語も訪問する）
+  htags: [],         // 建物のタグ（区域係が決める名前。[{ id, name }]。家の tg・外の一覧の建物の tg に id を入れる。特別区域の条件 special.tags）
   groupPts: {},       // グループの中心（係が地図に置く「このグループの人はだいたいこのあたり」。{ グループ名: [[緯度, 経度], …] }、1グループ2点まで。人の住所や名前は入れない）
 };
 const GROUP_PTS_MAX = 2;      // 1グループに置ける中心の数
@@ -1161,6 +1162,11 @@ function saveSettings_(s, uid) {
         .sort().slice(0, 30);
       return;
     }
+    if (k === 'htags') { // 建物のタグ：送られてこなければ（古い版のアプリ）今のまま
+      if (!Array.isArray(s.htags)) return;
+      cur.htags = cleanHtags_(s.htags);
+      return;
+    }
     if (k === 'groupPts') { // グループの中心：送られてこなければ（古い版のアプリ）今のまま
       if (!s.groupPts || typeof s.groupPts !== 'object' || Array.isArray(s.groupPts)) return;
       cur.groupPts = cleanGroupPts_(s.groupPts);
@@ -1204,6 +1210,28 @@ function cleanGroupPts_(src) {
   return out;
 }
 
+/* 建物のタグの一覧：[{ id, name }]。id は英数字12字まで・名前は20字まで（同じ id・同じ名前は1つだけ） */
+const HTAG_MAX = 30;
+const HTAG_ID_RE = /^[A-Za-z0-9]{1,12}$/;
+function cleanHtags_(a) {
+  const ids = {}, names = {}, out = [];
+  a.forEach(function (x) {
+    if (!x || typeof x !== 'object' || out.length >= HTAG_MAX) return;
+    const id = String(x.id || ''), name = str_(x.name, 20).replace(/[<>"'&|]/g, '').trim();
+    if (!HTAG_ID_RE.test(id) || !name || ids[id] || names[name]) return;
+    ids[id] = true; names[name] = true;
+    out.push({ id: id, name: name });
+  });
+  return out;
+}
+/* 家・建物に付けるタグ（id の配列）。知らない形は捨てる */
+function cleanTg_(a) {
+  if (!Array.isArray(a)) return [];
+  const seen = {}, out = [];
+  a.slice(0, HTAG_MAX).forEach(function (x) { x = String(x || ''); if (HTAG_ID_RE.test(x) && !seen[x]) { seen[x] = true; out.push(x); } });
+  return out;
+}
+
 /* =========================================================
    係の画面の「点検」：設定の変更履歴／整理とバックアップの状態／月の点検リスト
    ・データのシートや journal には入れない（スマホに配られない）。区域係の問い合わせ ops でだけ返す
@@ -1225,7 +1253,7 @@ const SETTING_LABELS = {
   awayDays: '留守宅カードの日数', awayExp: '留守宅カードが終わるとき', awayAllTerr: '留守宅カードを全区域で使う',
   reqMaxPersonal: '個人の申し込みの上限', reqMaxGroup: 'グループの申し込みの上限', holdMaxPersonal: '個人が持てる区域の数', holdMaxGroup: 'グループが持てる区域の数',
   syncGroupSec: '一緒に回っているときの取りに行く間隔（秒）', syncNormalSec: 'ふだんの取りに行く間隔（秒）',
-  youngW: '若い世代の優先度', awayTries: '留守宅を終える回数', nightOn: '夜を提案に入れる', offDays: '訪問を控える日', groupPts: 'グループの中心', contDays: '途中返却を続きから回る期間（日）',
+  youngW: '若い世代の優先度', awayTries: '留守宅を終える回数', nightOn: '夜を提案に入れる', offDays: '訪問を控える日', groupPts: 'グループの中心', htags: '建物のタグ', contDays: '途中返却を続きから回る期間（日）',
   awayRecentDays: '留守宅：同じ家を次に訪ねるまでの最短間隔（日）', awayCap: '留守宅：訪ねる上限回数', awayNoRepeat: '留守宅：同じ時間帯を重ねない', awayScope: '留守宅：試した時間帯の数え方',
   extOn: '完了のあとの留守宅（おすすめ）', extRest: '完了のあと：寝かせる日数', extCap: '完了のあと：1軒あたりの回数', extDays: '完了のあと：おすすめに出す期間（日）',
   extStopBefore: '完了のあと：次の新規の前に止める日数', awayDayOnly: '留守宅：その日限りにする軒数',
@@ -1248,6 +1276,7 @@ function opsSheet_() {
 }
 function opsShow_(k, v) {
   if (k === 'offDays') return (Array.isArray(v) ? v.length : 0) + '日';
+  if (k === 'htags') return (Array.isArray(v) ? v : []).map(function (x) { return x && x.name; }).filter(Boolean).join('、');
   if (k === 'groupPts') { // どのグループに何点（緯度経度は残さない）
     if (!v || typeof v !== 'object') return '';
     return Object.keys(v).sort().map(function (g) { return g + '：' + (Array.isArray(v[g]) ? v[g].length : 0) + '点'; }).join('、');
@@ -1456,6 +1485,7 @@ function settingsFor_(user) {
   const s = getSettings_();
   if (user && user.role === 'admin') return s;
   const o = Object.assign({}, s); delete o.langSkip;
+  if (!isMgr_(user)) delete o.htags; // 建物のタグは、区域係と「家と拒否の管理」の人だけ
   return o;
 }
 /* 係以外が言語を外した・えらび直したときの控え（15分）。同じ人の「取り消す」（{ g:1, r:1 }）で、もとの言語にもどす（監査 H2） */
@@ -1834,7 +1864,8 @@ function houseRow_(d) {
   return [d.id, d.terrId || '', d.type === 'apt' ? 'a' : 'h', d.lat, d.lng, d.label || '',
     (d.units || []).join('|'), d.createdBy || '', Math.floor(Date.parse(d.createdAt) / 1000) || 0,
     d.kind || '', d.lock ? 1 : '', d.uk ? JSON.stringify(d.uk) : '', d.prov ? 1 : '', d.ul ? JSON.stringify(d.ul) : '',
-    d.ban === 'no' ? 'n' : d.ban === 'letter' ? 'l' : '', d.imp ? 1 : '', d.cid || '', d.mu || '', d.bn || '', d.ac || ''];
+    d.ban === 'no' ? 'n' : d.ban === 'letter' ? 'l' : '', d.imp ? 1 : '', d.cid || '', d.mu || '', d.bn || '', d.ac || '',
+    Array.isArray(d.tg) && d.tg.length ? d.tg.join('|') : '']; // 21番目：建物のタグ（古い画面は読まない）
 }
 
 function fullFor_(user) {
@@ -2547,9 +2578,10 @@ function spCover_(ctx) {
     if (!sp || typeof sp !== 'object' || sp.excl === false || sp.unmet || lendMode_(t) === 'stop') return;
     const kinds = Array.isArray(sp.kinds) ? sp.kinds.map(String) : [];
     const ev = sp.ev === 'y' || sp.ev === 'n' ? sp.ev : '';
-    if (!kinds.length && !sp.lock && !sp.apt && !ev) return;
+    const tags = cleanTg_(sp.tags);
+    if (!kinds.length && !sp.lock && !sp.apt && !ev && !tags.length) return;
     const apt = !!sp.apt || (!!ev && !sp.lock && !kinds.length); // エレベーターだけの古い形は、集合住宅とみなす
-    const o = { kinds: kinds, lock: !!sp.lock, apt: apt, ev: ev, ids: null, poly: null };
+    const o = { kinds: kinds, lock: !!sp.lock, apt: apt, ev: ev, tags: tags, ids: null, poly: null };
     if (Array.isArray(sp.ids) && sp.ids.length) { o.ids = {}; sp.ids.forEach(function (id) { o.ids[String(id)] = true; }); }
     else if (Array.isArray(t.polygon) && t.polygon.length >= 3) {
       const poly = t.polygon.map(function (v) { return [Number(v[0]), Number(v[1])]; }).filter(function (v) { return isFinite(v[0]) && isFinite(v[1]); });
@@ -2572,7 +2604,11 @@ function spCover_(ctx) {
       if (o.ids ? !o.ids[String(h.id)] : (o.poly && !reassignFind_(o.poly, Number(h.lat), Number(h.lng)))) continue;
       // 種別（コンビニなど・集合住宅・オートロック）は「どれかに当たる」家（画面の spMatch と同じ）
       const k = kindOfU(h, String(u || '')), isA = h.type === 'apt' && h.ban !== 'no';
-      if (!(o.kinds.indexOf(k) >= 0 || (o.apt && isA && k === 'home') || (o.lock && isA && h.lock))) continue;
+      if (o.kinds.length || o.apt || o.lock) {
+        if (!(o.kinds.indexOf(k) >= 0 || (o.apt && isA && k === 'home') || (o.lock && isA && h.lock))) continue;
+      } else if (h.type === 'apt' && !(isA && k === 'home')) continue; // タグだけの区域：集合住宅は住居の部屋だけ（立入禁止の建物は入れない）
+      // タグは「かつ」：えらんだタグが全部付いている建物だけ
+      if (o.tags.length) { const htg = Array.isArray(h.tg) ? h.tg : []; if (!o.tags.every(function (x) { return htg.indexOf(x) >= 0; })) continue; }
       // エレベーターは集合住宅の建物だけにかける
       if (o.ev && h.type === 'apt' && (o.ev === 'y' ? h.ac !== 'ev' : h.ac === 'ev')) continue;
       return true;
@@ -2742,7 +2778,7 @@ function poolRevisitPct_(ctx, t, since, first) {
 /* 特別区域か（画面の isSpecial と同じ：種別・オートロック・会えていない家・集合住宅・エレベーターのどれかがある） */
 function isSpecialTerr_(t) {
   const sp = t && t.special;
-  return !!(sp && typeof sp === 'object' && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n'));
+  return !!(sp && typeof sp === 'object' && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n' || (Array.isArray(sp.tags) && sp.tags.length)));
 }
 
 /* 途中で返された区域（schedule.js の isPartial と同じ）が、いま「続きから」受け取れるか */
@@ -3068,6 +3104,7 @@ function houseExtra_(h, units, o) {
   if (h.cid) { const cid = str_(h.cid, 40).replace(/[^\w.\-]/g, ''); if (cid) o.cid = cid; } // 選んだ候補の番号（使った候補は、次から候補に出ない）
   if (h.imp) o.imp = true; // アパートの取り込みで新しく置いた家（やり直しのとき、家ごと消すための目印。係だけがつけられる）
   if (h.prov) o.prov = true;
+  const tg = cleanTg_(h.tg); if (tg.length) o.tg = tg; // 建物のタグ（付けられる人は ruleHouse_ で確かめる）
   // 建物のメモ（備考）と、階段・エレベーター。くわしい表示の人ならだれでも書きかえられる
   if (h.type === 'apt') {
     const bn = bldNote_(h.bn); if (bn) o.bn = bn;
@@ -3149,6 +3186,7 @@ function ruleHouse_(ctx, old, h) {
     });
     if (!ctx.admin) { // 立入禁止の印・取り込みの目印・仮の家の印（H8・D4）は、区域係だけがつけられる（候補を選んだときは、候補のとおり）
       delete created.ban; delete created.imp; delete created.prov; candFix_(ctx, created);
+      if (!ctx.mgr) delete created.tg; // タグは区域係と「家と拒否の管理」の人だけ
       if (h.prov) provUndoCreate_(ctx, created); // 本人が消した仮の家の「取り消す」だけは、仮の家にもどす（点検M-2）
     }
     return created;
@@ -3178,8 +3216,10 @@ function ruleHouse_(ctx, old, h) {
   const mu = mergeUnits_(ctx, old, h, units); // ほかの人が同時に足した・消した部屋を、消さない・戻さない（監査②V4・V5）
   base.label = str_(h.label, 40);
   base.units = mu;
-  delete base.kind; delete base.lock; delete base.uk; delete base.prov; delete base.ul; delete base.ban; delete base.imp; delete base.cid; delete base.mu; delete base.bn; delete base.ac; delete base.ub;
+  delete base.kind; delete base.lock; delete base.uk; delete base.prov; delete base.ul; delete base.ban; delete base.imp; delete base.cid; delete base.mu; delete base.bn; delete base.ac; delete base.ub; delete base.tg;
   const res = houseExtra_(h, mu, base);
+  // 建物のタグ：付けられるのは区域係と「家と拒否の管理」の人。tg を送らない画面（古い版）・ほかの人の送信では、今のタグを残す
+  if (!ctx.mgr || !Array.isArray(h.tg)) { if (Array.isArray(old.tg) && old.tg.length) res.tg = old.tg.slice(); else delete res.tg; }
   // この送信の一覧にない部屋（ほかの人が足した・記録があるので残した部屋）の種別と表示名は、今の内容を引き継ぐ
   mu.forEach(function (u) {
     if (units.indexOf(u) >= 0) return;
