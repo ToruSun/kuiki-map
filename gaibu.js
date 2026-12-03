@@ -48,6 +48,9 @@
 .gb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .gb-tabs button{min-height:44px;border:2px solid var(--line);border-radius:22px;background:#fff;padding:0 14px;font:inherit;font-size:15px;cursor:pointer}
 .gb-tabs button.on{border-color:var(--brand-ink);background:#E3ECF6;font-weight:700}
+.gb-tagf{border:2px solid var(--line);border-radius:12px;padding:6px 10px 8px;margin:0 0 8px}
+.gb-tagf > b{display:block;font-size:15px;margin:0 0 4px}
+.gb-tagf .tgchip{min-height:40px}
 .gb-key{width:100%;font:15px/1.4 ui-monospace,monospace;padding:10px;border:2px solid var(--brand-ink);border-radius:10px;background:#F5F8FC;word-break:break-all}
 .gb-src{font-size:14px;color:var(--ink2);margin:2px 0}
 .gb-row .tx small.gb-gap{color:var(--ink2)}
@@ -641,6 +644,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const ORDER_LS = 'kuiki_gb_order';
   const MOVING = { wait: 1, tmp: 1, lost: 1 }; // 移行中の建物（まだ・仮・家がない）
   const TAB_LS = 'kuiki_gb_tab', COND_LS = 'kuiki_gb_cond'; // 一覧のタブ・条件（次に開いたときも同じに）
+  /* 建物のタグでしぼる：いくつでも選べて、選んだタグが全部付いている建物（かつ）。'-' は「どれにも入っていない」。
+     上のタブ・条件と一緒にしぼる。次に開いたときも同じに（無くなったタグは外す） */
+  const TAGF_LS = 'kuiki_gb_tagf';
+  const rowTags = r => (r.k === 'm' ? tagsOf(r.h) : (Array.isArray(r.b.tg) ? r.b.tg : []));
+  const tagF = () => { if (!Array.isArray(st.tagF)) st.tagF = String(lsGet(TAGF_LS) || '').split(',').filter(Boolean); return st.tagF; };
+  function rowTagOk(r) {
+    const f = tagF();
+    if (!f.length) return true;
+    const tg = rowTags(r);
+    if (f.includes('-')) return !tg.length;
+    return f.every(x => tg.includes(x));
+  }
   const orderOf = () => { const v = lsGet(ORDER_LS); return v === 'near' || v === 'terr' ? v : 'name'; };
   function rowPos(r) {
     if (r.k === 'm') return r.h && r.h.lat != null && isFinite(r.h.lat) ? r.h : null;
@@ -836,6 +851,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (!tabOk[st.utab]) st.utab = 'all';
     if (st.cond && !condOpts().some(([v]) => v === st.cond)) st.cond = '';
     lsSet(TAB_LS, st.utab); lsSet(COND_LS, st.cond || '');
+    st.tagF = tagF().filter(x => x === '-' || tagList().some(y => y.id === x));
+    lsSet(TAGF_LS, st.tagF.join(','));
+    const tf = st.tagF;
     const tab = (k, t) => `<button type="button" data-gbt="${k}" class="${st.utab === k ? 'on' : ''}">${t}</button>`;
     gbSheet(headHtml(null, '集合住宅の一覧', `${cnt.map}棟が地図に・${cnt.reg}棟がまだ`) + `
       <p class="notice" id="gbProg"${st.prog ? '' : ' hidden'}>${esc(st.prog || '')}</p>
@@ -854,17 +872,23 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         ${(d.srcs || []).length ? d.srcs.sort((a, b) => String(a.label).localeCompare(String(b.label), 'ja')).map(x => `<div class="row" style="align-items:center;justify-content:space-between;margin:4px 0"><span class="gb-src">${esc(x.label || x.src)}：${x.n}棟・${esc(day(x.at))}</span><button type="button" class="btn small" data-srcdel="${esc(x.src)}">やめる</button></div>`).join('') + '<p class="hint">取り込み用のスプレッドシートから外した一覧は、もう届かないので、ここで「やめる」を押すと、その一覧の建物と取り込んだ記録が消えます。</p>' : '<p class="hint">まだ一覧が届いていません。取り込み用のスプレッドシートで「今すぐ取り込む」をためしてください。</p>'}
       </details>
       <div class="gb-tabs">${tab('all', `全部 ${cnt.all}`)}${tab('map', `地図にある ${cnt.map}`)}${tab('reg', `地図にまだ無い ${cnt.reg}`)}${cnt.tmp ? tab('tmp', `仮 ${cnt.tmp}`) : ''}${tab('ext', `外の一覧から ${cnt.ext}`)}${cnt.te ? tab('te', `手で登録 ${cnt.te}`) : ''}${cnt.skip ? tab('skip', `取り込まない ${cnt.skip}`) : ''}${cnt.gone ? tab('gone', `一覧にない ${cnt.gone}`) : ''}</div>
+      ${tagList().length ? `<div class="gb-tagf"><b>タグ</b><div class="tgpick"><button type="button" class="tgchip" data-gbtf="" aria-pressed="${!tf.length}"><span>すべて</span></button>${tagList().map(x => `<button type="button" class="tgchip" data-gbtf="${esc(x.id)}" aria-pressed="${tf.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}<button type="button" class="tgchip" data-gbtf="-" aria-pressed="${tf.includes('-')}"><span>どれにも入っていない</span></button></div></div>` : ''}
       ${nKara ? `<label class="check" style="margin:2px 0 6px"><input type="checkbox" id="gbKara"${showKara() ? ' checked' : ''}>空の集も出す（${nKara}件。名前も部屋も無く、外の一覧とも結んでいない集）</label>` : ''}
       <input type="search" id="gbQ" value="${esc(st.q)}" placeholder="名前・住所・区域番号でさがす" aria-label="集合住宅をさがす" style="width:100%;min-height:50px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:17px;margin:4px 0 8px">
       <div class="row" style="align-items:center;margin:0 0 8px;gap:8px"><select id="gbOrder" aria-label="並び" style="flex:1;min-height:48px;border-radius:12px;border:2px solid var(--line);padding:0 10px;font-size:16px;background:#fff">${[['name', '並び：名前の順'], ['near', '並び：位置の近い順（となりの行が近い）'], ['terr', '並び：区域番号の順（区域の中は近い順）']].map(([v, t]) => `<option value="${v}"${orderOf() === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${orderOf() !== 'name' ? `<button type="button" class="btn small" id="gbReorder">${orderOf() === 'near' ? '地図の真ん中から<br>並べ直す' : '並べ直す'}</button>` : ''}</div>
       ${orderOf() === 'near' ? '<p class="hint" style="margin:0 0 8px">地図の真ん中に近い建物から始めて、近い建物を順につないでいます。結んでも順は変わりません。ほかの所から始めるときは、地図を動かしてから「並べ直す」を押してください。位置の分からない建物は最後です。</p>' : orderOf() === 'terr' ? '<p class="hint" style="margin:0 0 8px">区域番号の順です。区域の中は、はしの建物から近い順につないでいます。まだ地図に無い建物は、位置（リンクのピン・住所から調べた位置・手で直した位置）がどの区域の線の中かで決めています。結んでも順は変わりません。区域の線を直したあとは「並べ直す」を押してください。</p>' : ''}
       <select id="gbCond" aria-label="条件でしぼる" style="width:100%;min-height:48px;border-radius:12px;border:2px solid var(--line);padding:0 10px;font-size:16px;margin:0 0 8px;background:#fff">${condOpts().map(([v, t]) => `<option value="${esc(v)}"${(st.cond || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <button type="button" class="btn block" id="gbSelOn">${st.sel ? '選ぶのをやめる' : '選んで、まとめて空にする・消す'}</button>
+      <button type="button" class="btn block" id="gbSelOn">${st.sel ? '選ぶのをやめる' : tagList().length ? '選んで、まとめて直す（タグ・空にする・消す）' : '選んで、まとめて空にする・消す'}</button>
       <div id="gbSelBar">${selBar()}</div>
       <div id="gbRows">${listRows()}</div>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     const S = $('#sheet');
     $$('[data-gbt]', S).forEach(x => x.onclick = () => { st.utab = x.dataset.gbt; sheetKeep = true; render(); });
+    $$('[data-gbtf]', S).forEach(x => x.onclick = () => {
+      const v = x.dataset.gbtf;
+      st.tagF = !v ? [] : v === '-' ? (tf.includes('-') ? [] : ['-']) : tagToggle(tf.filter(y => y !== '-'), v);
+      lsSet(TAGF_LS, st.tagF.join(',')); st.restore = S.scrollTop; sheetKeep = true; render();
+    });
     bindRows();
     $$('[data-srcdel]', S).forEach(x => x.onclick = () => {
       const sc = x.dataset.srcdel, it = ((st.data && st.data.srcs) || []).find(y => y.src === sc);
@@ -894,7 +918,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 
   /* 一覧の行（タブ・条件・検索で しぼる。名前の順か、位置の近い順。多すぎるときは先頭だけ）。選ぶときは、行にチェックを出す */
   const rkey = r => (r.k === 'm' ? 'm:' + r.h.id : 'r:' + r.b.id);
-  const shownRows = () => sortRows(uniRows().filter(r => rowIn(r, st.utab || 'all') && rowCond(r, st.cond || '') && rowHit(r, norm(st.q))));
+  const shownRows = () => sortRows(uniRows().filter(r => rowIn(r, st.utab || 'all') && rowCond(r, st.cond || '') && rowTagOk(r) && rowHit(r, norm(st.q))));
   function listRows() {
     const shown = shownRows(), mode = orderOf(), near = mode !== 'name', byT = mode === 'terr';
     let prev = null, prevNo = null;
@@ -915,7 +939,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         const links = r.links.map(b => `${esc(b.name)}（${esc(b.label || b.src)}${stOf(b) === 'tmp' ? '・仮' : ''}）`).join('、');
         tx = `<b>${esc(rowName(r))}${h.lock ? '　🔒' : ''}</b>
           <small>${t ? `区域${esc(t.no)}・` : ''}${h.type === 'apt' ? (isKara(h) ? '空の集' : `${(h.units || []).length}部屋`) : h.prov ? '仮の家' : '家'}</small>
-          ${links ? `<small>外の一覧：${links}</small>` : ''}${gapT}`;
+          ${links ? `<small>外の一覧：${links}</small>` : ''}${gapT}${tagBadges(tagsOf(h))}`;
         open = `data-um="${esc(h.id)}"`;
         // 仮で結んだ建物がある集は、「地図」のかわりに その建物の「確認」（地図で一覧の位置と結んだ家を並べて見て、これでよい・位置を直す）
         const tb = r.links.find(x => stOf(x) === 'tmp'), bz = busyIds();
@@ -925,7 +949,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         const b = r.b;
         tx = `<b>${esc(rowName(r))}${b.lock ? '　🔒' : ''}</b>
         <small>${esc(subOf(b))}</small>
-        <small>${esc(b.addr || '')}${r.alias.length ? `　＋同じ建物：${r.alias.map(x => esc(x.label || x.src)).join('、')}` : ''}</small>${guessT}${near && !p ? '<small class="gb-gap">位置が分かりません</small>' : gapT}`;
+        <small>${esc(b.addr || '')}${r.alias.length ? `　＋同じ建物：${r.alias.map(x => esc(x.label || x.src)).join('、')}` : ''}</small>${guessT}${near && !p ? '<small class="gb-gap">位置が分かりません</small>' : gapT}${tagBadges(rowTags(r))}`;
         open = `data-gb="${esc(b.id)}"`;
         // まだ・仮・家がない（移行中の建物）だけ、行から すぐ「位置を地図で直す」を開ける。結び終わった建物・地図の集は、建物の画面から
         tail = busyIds().has(String(b.id)) ? '<span class="gb-st wait">処理中</span>' : MOVING[rowSt(r)] ? `<button type="button" class="btn small" data-gbfx="${esc(b.id)}" aria-label="位置を地図で直す">位置</button>` : '';
@@ -987,6 +1011,13 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     return `<div class="gb-more" style="padding:10px 12px">
       <div class="row"><button type="button" class="btn small" id="gbSelAll">表示中の ${n}件を全部選ぶ</button>${p.rows.length ? '<button type="button" class="btn small" id="gbSelNone">選んだのを外す</button>' : ''}</div>
       <div style="font-size:15px;margin:8px 0">選んだもの：<b>${p.rows.length}件</b>${p.rows.length ? `（地図の集 ${p.ms.length}・外の一覧 ${p.rows.length - p.ms.length}）` : '。行を押して選んでください'}</div>
+      ${p.rows.length && tagList().length ? (() => {
+        const sel = tagList().some(x => x.id === st.selTag) ? st.selTag : tagList()[0].id;
+        st.selTag = sel;
+        const nOn = p.rows.filter(r => !rowTags(r).includes(sel)).length, nOff = p.rows.filter(r => rowTags(r).includes(sel)).length;
+        return `<div class="gb-tagf"><b>タグ</b>${tagChips([sel], 'data-gbst')}
+        <div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn primary small" id="gbTagOn" style="flex:1"${nOn ? '' : ' disabled'}>${nOn}件に付ける</button><button type="button" class="btn small" id="gbTagOff" style="flex:1"${nOff ? '' : ' disabled'}>${nOff}件から外す</button></div></div>`;
+      })() : ''}
       ${p.kara.length ? `<button type="button" class="btn primary block gb-wrap" id="gbDoKara">地図の集 ${p.kara.length}件を<br>空の集にもどす</button>` : ''}
       ${p.house.length ? `<button type="button" class="btn block gb-wrap" id="gbDoHouse">地図の集 ${p.house.length}件を<br>ふつうの家の印にもどす</button>` : ''}
       ${p.ms.length ? `<button type="button" class="btn block gb-wrap" id="gbDoDelH">地図の集 ${p.ms.length}件を<br>地図から消す</button>` : ''}
@@ -999,12 +1030,54 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const on = (id, f) => { const el = $('#' + id); if (el) el.onclick = f; };
     on('gbSelAll', () => { shownRows().forEach(r => st.sel.add(rkey(r))); re(); });
     on('gbSelNone', () => { st.sel.clear(); re(); });
+    $$('#gbSelBar [data-gbst]').forEach(x => x.onclick = () => { st.selTag = x.dataset.gbst; re(); });
+    on('gbTagOn', () => selTag(st.selTag, true));
+    on('gbTagOff', () => selTag(st.selTag, false));
     on('gbDoKara', () => selHouses(selPick().kara, true));
     on('gbDoDelH', () => selHouses(selPick().ms, false));
     on('gbDoHouse', () => selToHouse(selPick().house));
     on('gbDoDelB', () => selDelB(selPick().del));
     on('gbDoSkip', () => selSkip(selPick().skip));
   }
+  /* 選んだ建物に、タグをまとめて付ける・外す。確かめてから。地図の集は1回の保存、外の一覧の建物は1回の送信（gb_tag） */
+  async function selTag(id, on) {
+    const p = selPick(); if (!p || !id) return;
+    const rows = p.rows.filter(r => rowTags(r).includes(id) !== on);
+    if (!rows.length) return;
+    const ms = rows.filter(r => r.k === 'm'), bs = rows.filter(r => r.k === 'r');
+    const nm = tagName(id);
+    if (!await ask(`${rows.length}件${on ? 'に' : 'から'}タグ「${nm}」を${on ? '付けます' : '外します'}。よろしいですか？`, { title: on ? 'タグを付けますか？' : 'タグを外しますか？', body: `${rows.length}件${on ? 'に' : 'から'}タグ「${nm}」を${on ? '付けます' : '外します'}。`, ok: on ? '付ける' : '外す', danger: false })) return;
+    if (bs.length) {
+      let r = null;
+      try { r = await api('gb_tag', { ids: bs.map(x => x.b.id), tag: id, on }, { timeout: 60000 }); } catch (e) { r = e; }
+      if (!r || !r.ok) {
+        toast(r && (r.code === 'unknown_action' || r.error === 'unknown_action') ? 'サーバーがまだ新しくなっていません。少し待って、開き直してください' : r && (r.code === 'busy' || r.error === 'busy') ? 'サーバーが前の操作を続けています。少し待って、もう一度' : 'できませんでした。もう一度ためしてください');
+        return; // 地図の集も変えない（半分だけ変わらないように）
+      }
+      bs.forEach(x => { const a = Array.isArray(x.b.tg) ? x.b.tg : []; x.b.tg = on ? a.concat(id) : a.filter(y => y !== id); });
+    }
+    if (ms.length) commitIn(ms.map(x => x.h.id), `${ms.length}件${on ? 'に' : 'から'}タグ「${nm}」を${on ? '付けました' : '外しました'}`, () => {
+      ms.forEach(x => { const h = houseById(x.h.id); if (h) h.tg = on ? tagToggle(tagsOf(h).filter(y => y !== id), id) : tagsOf(h).filter(y => y !== id); });
+    });
+    else toast(`${bs.length}件${on ? 'に' : 'から'}タグ「${nm}」を${on ? '付けました' : '外しました'}`);
+    st.restore = $('#sheet') ? $('#sheet').scrollTop : 0; sheetKeep = true; render();
+  }
+  /* タグを消すときの片づけ（tags.js）：外の一覧の建物からタグを外す。読んでいなければ読む。数か null（できなかった） */
+  async function tagDropB(id) {
+    if (!st.data) { try { await load(true); } catch (e) { return null; } }
+    const bs = ((st.data && st.data.blds) || []).filter(b => Array.isArray(b.tg) && b.tg.includes(id));
+    if (!bs.length) return 0;
+    let r = null;
+    try { r = await api('gb_tag', { ids: bs.map(b => b.id), tag: id, on: false }, { timeout: 60000 }); } catch (e) { r = null; }
+    if (!r || !r.ok) return null;
+    bs.forEach(b => { b.tg = b.tg.filter(y => y !== id); });
+    return bs.length;
+  }
+  /* 外の一覧の建物で、そのタグが付いている数（読んでいなければ null） */
+  const tagCountB = id => (st.data ? (st.data.blds || []).filter(b => !b.hid && !b.gone && Array.isArray(b.tg) && b.tg.includes(id)).length : null);
+  /* 一覧を、そのタグでしぼって開く（tags.js の「一覧で見る」） */
+  function openWithTag(id) { st.tagF = [id]; lsSet(TAGF_LS, id); st.utab = 'all'; lsSet(TAB_LS, 'all'); open(); }
+
   /* 届いた一覧をやめる：取り込み用のスプレッドシートから外した一覧の、建物と取り込んだ記録を消す（地図の家は残す） */
   async function srcDel(src, label) {
     let n;
@@ -1758,7 +1831,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   function regForm(b) {
     if (!window.openAptWizard) { toast('この画面では登録できません。アプリを読み込み直してください'); return; }
     const back = () => b ? openBld(b.id) : (st.restore = st.back, sheetKeep = true, render());
-    const v = b ? { name: b.oname || b.name, addr: b.oaddr || b.addr, rooms: b.rooms || [], lock: !!b.lock, ac: b.ac || '', bn: b.bn || '', ban: b.ban || '' } : null;
+    const v = b ? { name: b.oname || b.name, addr: b.oaddr || b.addr, rooms: b.rooms || [], lock: !!b.lock, ac: b.ac || '', bn: b.bn || '', ban: b.ban || '', tg: Array.isArray(b.tg) ? b.tg.slice() : [] } : null;
     window.openAptWizard(null, { reg: {
       v,
       onClose: back,
@@ -2277,7 +2350,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (!await load(true)) return;
     await dropOld(was, bid, nid, plan);
   }
-  window.gaibu = { open, pickNew, dropOldAfter };
+  window.gaibu = { open, pickNew, dropOldAfter, openWithTag, tagCountB, tagDropB, load: () => (st.data ? Promise.resolve() : load(true)) };
   // 入口：係の画面の「区域」タブのボタン
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adGaibu')) open(); });
 })();

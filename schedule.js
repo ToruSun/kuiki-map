@@ -2611,6 +2611,8 @@ body.duemode .terr-label:not(.duelab){display:none}
     });
     const nr = document.getElementById('spNewRow'); // 「＋ 特別区域をつくる」の行（tokubetsu.js）：さがしていないとき、すべて・特別区域で出す
     if (nr) nr.hidden = !!q || (findChip !== 'all' && findChip !== 'sp');
+    const tr = document.getElementById('tagAdmRow'); // 「建物のタグ」の行（tokubetsu.js・tags.js）：同じように出す
+    if (tr) tr.hidden = !!q || (findChip !== 'all' && findChip !== 'sp');
     const out = document.getElementById('adTerrQn');
     if (out) out.textContent = q || findChip !== 'all' ? (hits.length ? `${hits.length}区域` : '見つかりません') : '';
     return hits;

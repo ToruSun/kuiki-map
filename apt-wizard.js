@@ -229,6 +229,8 @@
       add: opt.fromAdd ? { kind: opt.kind || 'home', mk: opt.mk || null } : null // 「この家を編集」・家の追加から来た
     };
     s.ac0 = s.ac; s.bn0 = s.bn;
+    // 建物のタグ（登録の画面だけ。登録・保存を押したときに入れる。やめたら何も変えない）
+    s.tg = opt.reg ? ((opt.reg.v && Array.isArray(opt.reg.v.tg)) ? opt.reg.v.tg.slice() : []) : Array.isArray(opt.tg) ? opt.tg.slice() : h && typeof tagsOf === 'function' ? tagsOf(h).slice() : [];
     if (edit) s.g1 = !h.units.length || h.units.some(u => u === '1階' || /^\D*?1\d{2}$/.test(u) || /^\D*?1-\d+$/.test(u) || /^1[A-Za-z]$/.test(u));
     if (edit && h.units.every(u => FRAME.test(u))) s.mode = 'room';
     if (opt.fromAdd) { s.step = 'form'; s.mode = 'room'; if (opt.label) s.name = opt.label; }
@@ -326,6 +328,7 @@
       <label class="check locrow"><input type="checkbox" id="awG1"${s.g1 ? ' checked' : ''}>1階に部屋がある</label>
       <label class="check locrow"><input type="checkbox" id="awLock"${s.lock ? ' checked' : ''}>オートロックの建物</label>
       ${edit ? '' : buildingMore(s)}
+      ${(!edit || s.reg) && typeof canTag === 'function' && canTag() ? `<p class="q">タグ</p>${tagChips(s.tg, 'data-awtg')}<p class="hint">押すと付く・もう一度押すと外れます。</p>` : ''}
       ${isAdmin() ? `<label class="field"><span>立ち入りについて</span><select id="awBan"><option value=""${!s.ban ? ' selected' : ''}>ふつう</option><option value="no"${s.ban === 'no' ? ' selected' : ''}>立入禁止</option><option value="letter"${s.ban === 'letter' ? ' selected' : ''}>手紙のみ</option></select></label>` : ''}
 
       <p class="q">部屋の入れ方</p>
@@ -383,6 +386,7 @@
     $$('[data-br]', S).forEach(b => b.onclick = () => { const x = s.bldgs[+b.dataset.br]; if (x) { x.n = Math.max(1, Math.min(100, x.n + (+b.dataset.d))); again(); } });
     $$('[data-bname]', S).forEach(x => x.onchange = () => { const b = s.bldgs[+x.dataset.bname]; if (b) { b.name = cleanUnit(normNum(x.value)).slice(0, 4); again(); } });
     const g1 = $('#awG1'); if (g1) g1.onchange = () => { s.g1 = g1.checked; again(); };
+    $$('[data-awtg]', S).forEach(b => b.onclick = () => { s.tg = tagToggle(s.tg, b.dataset.awtg); again(); });
     const lk = $('#awLock'); if (lk) lk.onchange = () => { s.lock = lk.checked; };
     const ac = $('#awAc'); if (ac) ac.onchange = () => { s.ac = ac.value; };
     const nt = $('#awNote'); if (nt) nt.oninput = () => { s.bn = nt.value; };
@@ -441,7 +445,9 @@
     if (s.reg) { // 一覧に登録するだけ（地図の家は作らない）
       const addr = String(s.addr || '').trim();
       if (!addr) { toast('住所を入れてください'); const a = $('#awAddr'); if (a) a.focus(); return; }
-      s.reg.onSave({ name: label, addr: addr.slice(0, 80), rooms: us, lock: !!s.lock, ac: s.ac || '', bn, ban: s.ban || '' });
+      const item = { name: label, addr: addr.slice(0, 80), rooms: us, lock: !!s.lock, ac: s.ac || '', bn, ban: s.ban || '' };
+      if (typeof canTag === 'function' && canTag()) item.tg = s.tg.slice(); // 建物のタグ（送らないときは、サーバーは今のまま）
+      s.reg.onSave(item);
       return;
     }
     const hid = s.hid || ('h' + uid());
@@ -462,6 +468,7 @@
         if (bn) h.bn = bn; else delete h.bn;
       }
       if (!s.edit) { delete h.prov; delete h.uk; } // 確かめた建物なので「仮の家」ではなくなる
+      if (!s.edit && typeof canTag === 'function' && canTag()) h.tg = s.tg.slice(); // 建物のタグ（登録の画面でえらんだもの）
       if (s.add) { // 「この家を編集」・家の追加でえらんだ種別と、この家の印
         if (s.add.kind && s.add.kind !== 'home' && s.add.kind !== 'lang') h.kind = s.add.kind; else delete h.kind;
         if (s.add.mk && s.h && window.chuiMark) window.chuiMark.apply(h, '', s.add.mk);
