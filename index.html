@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.322"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.323"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -851,6 +851,7 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .locbtn{position:absolute;right:10px;bottom:24px;z-index:520;width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#5F6368;box-shadow:0 2px 8px #0005;display:grid;place-items:center;padding:0}
 .locbtn svg{width:30px;height:30px}
 .locbtn.on{color:#1A73E8}
+.myacc{pointer-events:none}.myacc i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);box-sizing:border-box;border-radius:50%;background:rgba(26,115,232,.12);border:1px solid rgba(26,115,232,.35)}.myacc.old i{background:rgba(154,160,166,.12);border-color:rgba(154,160,166,.35)}
 .mypos{pointer-events:none}.mypos i{display:block;box-sizing:border-box;width:24px;height:24px;border-radius:50%;background:#1A73E8;border:3px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}.mypos.old i{background:#9AA0A6}
 .headbeam{pointer-events:none}.headbeam svg{width:96px;height:96px;display:block}
 .locbtn .ic2,.locbtn.compass .ic1{display:none}.locbtn.compass .ic2{display:block}

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.322';
+var APP_JS_VER = '2026.13.323';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2984,6 +2984,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.323', items: [
+    ['地', '現在地のまわりの薄い青い円（だいたいの範囲）も、ダブルタップで拡大・縮小したときに縁がずれないようにしました']
+  ] },
   { v: '2026.13.322', items: [
     ['地', 'ダブルタップで地図を拡大・縮小したときに、現在地の青い点が扇から少しずれて見えることがあったのを直しました（点と扇を同じしくみで描くようにしました）']
   ] },
@@ -11467,8 +11470,17 @@ function goTo(hid, unit, route, rk) {
    ほかのタブ・ほかのアプリに切りかえたときも止める（ボタンが青いままなら、地図にもどるとまた追いかける）。
    追いかけていないときの点と扇は灰色（古い位置） */
 var POS_IDLE_MS = 120000;
-const POS_BLUE = '#1A73E8', POS_GRAY = '#9AA0A6';
-var posW = null, posWant = false, posIdle = 0, posAnim = 0, posDot = null, posRing = null;
+var posW = null, posWant = false, posIdle = 0, posAnim = 0, posDot = null, posRing = null, posAcc = 30, posGray = false;
+/* だいたいの範囲の薄い円も、点・扇と同じ「印」で描く（線・円（SVG）で描くと、拡大・縮小のときに縁がずれて見えた）。
+   大きさ（メートル）は、その時のズームの画面の大きさに直す。ダブルタップの拡大・縮小では、地図と同じ速さで大きさを変える */
+function posRingSize(z, anim) {
+  const ie = posRing && posRing.getElement() && posRing.getElement().firstChild;
+  if (!ie || !myPos) return;
+  const mpp = 40075016.686 * Math.cos(myPos[0] * Math.PI / 180) / Math.pow(2, z + 8); // 1px が何メートルか
+  const d = Math.min(4000, Math.max(0, 2 * posAcc / mpp));
+  ie.style.transition = anim ? 'width .25s cubic-bezier(0,0,.25,1),height .25s cubic-bezier(0,0,.25,1)' : 'none';
+  ie.style.width = ie.style.height = d + 'px';
+}
 const posOld = () => !!myPos && posW == null;
 function showMyPos(p) {
   const to = [p.coords.latitude, p.coords.longitude], from = myPos;
@@ -11476,14 +11488,18 @@ function showMyPos(p) {
   if (!map) return;
   const acc = Math.min(p.coords.accuracy || 30, 300);
   if (!posDot) {
-    posRing = L.circle(to, { radius: acc, color: POS_BLUE, weight: 1, opacity: 0.35, fillColor: POS_BLUE, fillOpacity: 0.12, interactive: false });
+    posRing = L.marker(to, { interactive: false, keyboard: false, zIndexOffset: -1100,
+      icon: L.divIcon({ className: 'myacc', iconSize: [0, 0], iconAnchor: [0, 0], html: '<i></i>' }) });
+    map.on('zoomanim', e => posRingSize(e.zoom, true));
+    map.on('zoom zoomend viewreset', () => posRingSize(map.getZoom(), false));
     // 青い点は、扇と同じ「印」（HTML）で描く。線や円（SVG）と印は拡大・縮小の動き方が別なので、
     // スマホによってはダブルタップで拡大・縮小したときに、点だけ扇からずれて見えた
     posDot = L.marker(to, { interactive: false, keyboard: false, zIndexOffset: -900,
       icon: L.divIcon({ className: 'mypos', iconSize: [24, 24], iconAnchor: [12, 12], html: '<i></i>' }) });
     posMarker = L.layerGroup([posRing, posDot]).addTo(map);
   }
-  posRing.setRadius(acc);
+  posAcc = acc;
+  posRingSize(map.getZoom(), false);
   posColor();
   // 前の点から、すーっと動かす（遠くにとんだとき・動きを減らす設定のときは、すぐ）
   cancelAnimationFrame(posAnim);
@@ -11502,11 +11518,10 @@ function showMyPos(p) {
 /* 点の色：新しい位置なら青、古い位置なら灰色 */
 function posColor() {
   if (!posDot) return;
-  const old = posOld(), c = old ? POS_GRAY : POS_BLUE;
-  if (posRing.options.color !== c) {
-    const de = posDot.getElement();
-    if (de) de.classList.toggle('old', old);
-    posRing.setStyle({ color: c, fillColor: c });
+  const old = posOld();
+  if (posGray !== old) {
+    posGray = old;
+    [posDot, posRing].forEach(m => { const el = m.getElement(); if (el) el.classList.toggle('old', old); });
     if (old && !posWant && $('#btnLocate')) $('#btnLocate').classList.remove('on'); // 古い位置に地図を合わせたままにしない（タブを切りかえただけなら青のまま）
   }
   const be = beamMarker && beamMarker.getElement();
