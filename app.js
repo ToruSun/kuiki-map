@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.317';
+var APP_JS_VER = '2026.13.318';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2981,6 +2981,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.318', role: 'admin', items: [
+    ['係', '設定タブの「区域カードの印刷」で、区域カードの「印刷・送る」に使う用紙（A4 1枚・A4 地図を大きく・A5 地図だけ）と地図（見やすい地図・地名の多い地図・OSM）をえらべるようにしました。だれが印刷しても同じになります']
+  ] },
   { v: '2026.13.317', role: 'admin', items: [
     ['係', '区域カード（S-12）の印刷：だれでも回れる区域の建物も、地図に目印の色と文字で出し、裏面に名前を出すようにしました（部屋の記録はアプリで、と書きます）。名前の無い集合住宅は、結んだ外の一覧の建物の名前を出します']
   ] },

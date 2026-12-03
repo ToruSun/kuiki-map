@@ -37,6 +37,8 @@ const ROLE_ADMIN = '区域係', ROLE_ADMIN_ES = 'Encargado';
 const ROLE_PUB = '伝道者', ROLE_PUB_ES = 'Publicador';
 const DEFAULT_SETTINGS = {
   mapStd: 0,          // 伝道者の地図のはじめの種類（0＝見やすい地図、1＝地名の多い標準地図）
+  msPaper: 0,         // 区域カードの「印刷・送る」の用紙（0＝A4 1枚・上に地図下に集合住宅、1＝A4 地図を大きく、2＝A5 地図だけ。集合住宅は2枚目）
+  msMap: 0,           // 同じく地図の種類（0＝見やすい地図、1＝地名の多い地図、2＝OSM）
   kgGoal: 1, remindDays: 21, escalateDays: 42, selfTakeMax: 2,
   awayDays: 7, awayMax: 2, donePct: 90,
   lowOn: 1,           // 記録の少ない正式返却を、待ってから自動で確かめる（1＝使う）
@@ -1136,6 +1138,7 @@ function getSettings_() {
    capDncQ：訪問しない印（dnc の q） */
 const SERVER_CAPS = { capDncQ: 1, capLang: 1 }; // capLang：外国語の家の言語（langs）
 const SETTING_LIMITS = {
+  msPaper: [0, 2], msMap: [0, 2],
   keepMonths: [6, 36], cacheDays: [5, 60], skipDays: [0, 180], groupMax: [1, 10],
   awayRecentDays: [0, 30], awayCardMax: [0, 50], syncGroupSec: [5, 30], syncNormalSec: [10, 120],
   reqMaxPersonal: [1, 5], reqMaxGroup: [1, 5], holdMaxPersonal: [1, 10], holdMaxGroup: [1, 40], // グループ奉仕の区域：フェーズ1の過渡期は枝番ごとに数えるので40まで
@@ -1242,6 +1245,7 @@ const OPS_KEEP = 200;
 const OPS_MANUAL = ['devices', 'people']; // 係が自分でチェックを付ける項目の名前
 const SETTING_LABELS = {
   mapStd: '伝道者の地図のはじめの種類',
+  msPaper: '区域カードの印刷の用紙（0＝A4 1枚・1＝A4 地図を大きく・2＝A5 地図だけ）', msMap: '区域カードの印刷の地図（0＝見やすい・1＝地名の多い・2＝OSM）',
   s21On: '奉仕報告を会衆の報告システム（S21）に送る',
   langSkip: '区域カードで訪問しない言語（外国語の家）',
   ikenOn: 'こまったこと・提案を送れるようにする', ikenWho: 'こまったこと・提案を送れる人（0＝全員・1＝監督・司会者・係）',
