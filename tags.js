@@ -7,7 +7,7 @@
    ・タグを消すと、建物（地図の家・外の一覧の建物）からも外れる。特別区域で使っていれば、入る建物の数が
      どう変わるかを先に見せて、確かめてから消す（特別区域の条件には残り、その区域には建物が入らなくなる）
 
-   入り口：係の画面の区域の一覧の「＋ 特別区域をつくる」の下（tokubetsu.js が行を出す）・window.openTagAdmin
+   入り口：係の画面の「区域」タブの上のボタン「建物のタグ」（集合住宅の一覧のとなり）・window.openTagAdmin
    index.html：tokubetsu.js のあとに <script src="tags.js"></script>
    ========================================================= */
 (function () {
@@ -120,4 +120,5 @@
   }
 
   window.openTagAdmin = open;
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adTags')) open(); });
 })();
