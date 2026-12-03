@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.312';
+var APP_JS_VER = '2026.13.313';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2956,6 +2956,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.313', items: [
+    ['タ', '「建物のタグ」の入り口を、係の画面の「区域」タブの上のボタン（集合住宅の一覧のとなり）にしました。特別区域の一覧の下の行はなくしました']
+  ] },
   { v: '2026.13.312', items: [
     ['特', '特別区域（カードに分けたもの・だれでも回れる区域）の一覧に入っているのに、種別やタグが変わって条件に合わなくなった建物があると、区域係の画面で知らせます。「全部外す」で一覧からまとめて外せます']
   ] },

@@ -50,7 +50,6 @@
 .trow1 .spmeta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px;color:var(--ink2);font-weight:400}
 .spnew{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;width:100%;margin:6px 0;padding:10px 12px;border:2px dashed #CDB6E3;border-radius:12px;background:#FBF8FE;color:#4A148C;font:inherit;text-align:left;min-height:56px}
 .spnew .stamp{background:#6A1B9A;border-color:#6A1B9A;color:#fff}
-.spnew .stamp svg{width:26px;height:26px}
 .spnew b{font-size:16px}.spnew small{font-size:14px;color:var(--ink2)}
 .spnote{background:#F4EEFA;border-left:5px solid #6A1B9A}
 .tokbar .tkchips{display:flex;gap:6px;overflow-x:auto;padding:4px 0;-webkit-overflow-scrolling:touch}
@@ -852,9 +851,7 @@
     // 一覧の特別区域の最後に「＋ 特別区域をつくる」の行（特別区域が無いときは一覧の最後）。さがす・絞り込みでの出し方は schedule.js の applyFind
     if (!document.getElementById('spNewRow')) {
       const sps = $$('.trow1', list).filter(r => { const x = r.dataset.tid ? terrById(r.dataset.tid) : null; return x && isSpecial(x); });
-      const nTag = typeof tagList === 'function' ? tagList().length : 0;
-      const html = '<button type="button" class="spnew" id="spNewRow"><span class="stamp sm">＋</span><b>特別区域をつくる</b><small>オートロック・集合住宅・コンビニなどを集める</small></button>' +
-        (window.openTagAdmin ? `<button type="button" class="spnew" id="tagAdmRow"><span class="stamp sm">${typeof tagSvg === 'function' ? tagSvg() : ''}</span><b>建物のタグ</b><small>${nTag ? `${nTag}個。` : ''}作る・名前を変える・消す</small></button>` : '');
+      const html = '<button type="button" class="spnew" id="spNewRow"><span class="stamp sm">＋</span><b>特別区域をつくる</b><small>オートロック・集合住宅・コンビニなどを集める</small></button>';
       if (sps.length) sps[sps.length - 1].insertAdjacentHTML('afterend', html);
       else { const tl = list.querySelector('.tlist') || list; tl.insertAdjacentHTML('beforeend', html); }
     }
@@ -862,7 +859,6 @@
       list.dataset.spbound = '1';
       list.addEventListener('click', e => {
         if (e.target.closest('#spNewRow')) { openCreate(true); return; }
-        if (e.target.closest('#tagAdmRow')) { if (window.openTagAdmin) window.openTagAdmin(); return; }
         const g = e.target.closest('[data-spg]'); if (g) { openGroup(g.dataset.spg); return; }
         const x = e.target.closest('[data-spx]'); if (!x) return;
         const t = terrById(x.dataset.spx); if (!t) return;
