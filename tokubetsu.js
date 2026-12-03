@@ -566,6 +566,7 @@
     const own = new Set(cards.map(t => t.id)), others = otherSp().filter(t => !own.has(t.id));
     const notOther = h => !others.some(t => inSpecial(h, t)); // ほかの特別区域の家は、この組に入れない
     const orphan = g ? matchHouses(sp).filter(h => !inCards.has(h.id) && notOther(h)) : [];
+    const stale = cards.map(t => ({ t, ids: spStaleIds(t) })).filter(x => x.ids.length), nStale = stale.reduce((a, x) => a + x.ids.length, 0);
     const excl = spExcludes(t0) || (sp.excl !== false && !sp.unmet);
     const allStop = cards.every(t => lendMode(t) === 'stop');
     setSheet(headHtml(null, `特別区域 ${esc(g ? prefixOf(cards) : t0.no)}：${esc(grpName(t0))}`, `${cards.length}枚・種別：${esc(specialKindsText(t0))}`) + `
@@ -583,6 +584,7 @@
         <p><b>${n}件</b>${u !== n ? `（部屋 ${u}）` : ''}${typeof evTag === 'function' ? evTag(t) : ''}</p><p class="muted">${t.holder ? `貸出中：${esc(uname(t.holder))}さん` : lendMode(t) === 'stop' ? '貸出中止' : '空いています'}</p></div>
         <div class="btns"><button type="button" class="btn small" data-tgmap="${esc(t.id)}">地図</button>${window.KM && window.KM.openKarte ? `<button type="button" class="btn small primary" data-tgkarte="${esc(t.id)}">カルテ</button>` : ''}</div></div>`; }).join('')}
       ${orphan.length ? `<div class="notice warn">どのカードにも入っていない家が ${orphan.length}件あります（あとから登録した店など）。<div class="actions"><button type="button" class="btn small primary" id="tgOrphan">近いカードに入れる</button></div></div>` : ''}
+      ${nStale ? `<div class="notice warn">カードの一覧に入っているのに、条件に合わなくなった家が ${nStale}件あります（種別やタグが変わった家など。カードには出ていません）。<div class="actions"><button type="button" class="btn small primary" id="tgStaleDel">全部外す</button></div></div>` : ''}
       ${g ? `<button class="btn block primary" id="tgSplit">地図で分け直す（件数を変える・家を移す）</button>` : `<button class="btn block primary" id="tgSplit">件数で分ける（地図で分け方を見る）</button>`}
       ${g ? '' : '<button class="btn block" id="tgCond">条件を変える</button>'}
       <details class="tk-more"><summary>止める・消す</summary>
@@ -599,6 +601,18 @@
     $('#tgName', S).onclick = () => openGroupName(tid, back);
     if ($('#tgMark', S)) $('#tgMark', S).onclick = () => spMarkEdit(cards.map(t => t.id), back);
     if ($('#tgOrphan')) $('#tgOrphan').onclick = () => addOrphans(cards, orphan, back);
+    if ($('#tgStaleDel')) $('#tgStaleDel').onclick = () => {
+      // 外すと家が1件もなくなるカードは、そのままにする（家の無いカードは、条件だけで全域の家を集めてしまうため）
+      const ok = stale.filter(x => (spOf(x.t).ids || []).length > x.ids.length), keep = stale.length - ok.length;
+      if (!ok.length) { toast('外すとカードの家が1件もなくなります。分け直すか、止める・消すから'); return; }
+      const n = ok.reduce((a, x) => a + x.ids.length, 0);
+      commit(`条件に合わなくなった家を ${n}件、カードの一覧から外しました${keep ? `（家が無くなる ${keep}枚はそのまま）` : ''}`, () => ok.forEach(x0 => {
+        const x = terrById(x0.t.id); if (!x) return;
+        const del = new Set(x0.ids), ids = (x.special.ids || []).map(String).filter(id => !del.has(id));
+        x.special = Object.assign({}, x.special, { ids }); x.polygon = hullOf(ids);
+      }));
+      back();
+    };
     if ($('#tgCond')) $('#tgCond').onclick = () => _openSpecialSheet(tid);
     $('#tgSplit').onclick = () => {
       const lentIds = new Set(cards.filter(t => t.holder).flatMap(t => housesOf(t.id).map(h => h.id)));
@@ -825,8 +839,8 @@
         // 件数・種別と「入っていない建物」の知らせは、行の名前の下に出す。行を押すと設定の画面
         if (row.dataset.spdone) return;
         row.dataset.spdone = '1';
-        const orph = window.DS.orphansOf(t).length, b = row.querySelector('.tl-n b');
-        if (b) b.insertAdjacentHTML('afterend', `<span class="spmeta">${n}件・${esc(specialKindsText(t))}${lendMode(t) === 'stop' ? '・止めている' : ''}${orph ? `<span class="tag-warn">条件に合うのに入っていない建物が ${orph}件あります</span>` : ''}</span>`);
+        const orph = window.DS.orphansOf(t).length, stale = spStaleIds(t).length, b = row.querySelector('.tl-n b');
+        if (b) b.insertAdjacentHTML('afterend', `<span class="spmeta">${n}件・${esc(specialKindsText(t))}${lendMode(t) === 'stop' ? '・止めている' : ''}${orph ? `<span class="tag-warn">条件に合うのに入っていない建物が ${orph}件あります</span>` : ''}${stale ? `<span class="tag-warn">条件に合わなくなった建物が ${stale}件あります</span>` : ''}</span>`);
         return;
       }
       row.insertAdjacentHTML('beforebegin', `<div class="spgrp"><span class="stamp sm">特</span><b>特別区域：${esc(grpName(t))}</b>

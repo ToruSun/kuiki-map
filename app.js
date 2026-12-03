@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.311';
+var APP_JS_VER = '2026.13.312';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2730,6 +2730,15 @@ function inSpecial(h, t) {
   return targets(h).some(u => spMatch(h, u, t));
 }
 const specialTargets = (h, t) => targets(h).filter(u => spMatch(h, u, t));
+/* 一覧（special.ids）に入っているのに、条件（種別・タグなど）に合わなくなった建物の id。区域には出ていない（inSpecial が条件で外す）。
+   区域係の画面で知らせて「全部外す」で一覧からも外す（「条件に合うのに入っていない建物」の反対）。
+   「一度も会えていない家」は会えると対象が変わるので、その条件では数えない */
+function spStaleIds(t) {
+  const sp = spOf(t), a = Array.isArray(sp.ids) ? sp.ids : [];
+  if (!a.length) return [];
+  const t2 = Object.assign({}, t, { special: Object.assign({}, sp, { unmet: false }) });
+  return a.map(String).filter(id => { const h = houseById(id); return h && !targets(h).some(u => spMatch(h, u, t2)); });
+}
 /* ふつうの区域カードから外す特別区域か：excl が false でない・貸出中止でない・「一度も会えていない家」の条件がない
    （会えていない家は、会えると対象が変わるので、ふつうの区域からは外さない。サーバーの spCover_ と同じ決まり） */
 const spExcludes = t => isSpecial(t) && spOf(t).excl !== false && !spOf(t).unmet && lendMode(t) !== 'stop';
@@ -2947,6 +2956,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.312', items: [
+    ['特', '特別区域（カードに分けたもの・だれでも回れる区域）の一覧に入っているのに、種別やタグが変わって条件に合わなくなった建物があると、区域係の画面で知らせます。「全部外す」で一覧からまとめて外せます']
+  ] },
   { v: '2026.13.311', items: [
     ['タ', '建物の「タグ」ができました（区域係が作る名札。例：だれでも回れるアパート）。建物の画面で付ける・外す（区域係と「家と拒否の管理」の人）。集合住宅の一覧で、タグでしぼったり、選んだ建物にまとめて付けたり外したりできます。特別区域をつくるとき「このタグの付いた建物だけ」にしぼれます']
   ] },

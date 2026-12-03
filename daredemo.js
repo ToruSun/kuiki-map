@@ -395,6 +395,7 @@
 .ds-mpt{width:24px;height:24px;border-radius:50%;border:3px solid #9CA3AF;background:#fff;box-shadow:0 1px 3px #0006;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700}
 .ds-mpt.in{background:#0F6E56;border-color:#fff}
 .ds-mpt.oth{border-style:dashed;background:#F3F4F6}
+.ds-mpt.in.stale{background:#6B7280}
 `;
   document.head.appendChild(CSS);
 
@@ -501,7 +502,7 @@
     const cuts = cutsDraft.cuts, changed = cuts.join(',') !== cutsOf(t).join(',');
     const prev = { special: Object.assign({}, spOf(t), { cuts }) };
     const hs = housesOf(tid).filter(h => !banNo(h)), nU = hs.reduce((a, h) => a + unitsOf(h, t).length, 0);
-    const orph = orphansOf(t), stop = lendMode(t) === 'stop';
+    const orph = orphansOf(t), stale = spStaleIds(t), stop = lendMode(t) === 'stop';
     const mon = hs.map(h => bldInfo(h, t)).filter(b => b && b.n).sort(SORTS.long);
     const monRow = b => { const nt = b.h.terrId ? terrById(b.h.terrId) : null; return `<tr><td><b>${esc(b.h.label || (b.h.type === 'apt' ? '集合住宅' : '家'))}</b>${nt ? `<br><span class="muted">区域${esc(nt.no)}</span>` : ''}</td><td>${esc(b.lastAt ? agoTxt(daysAgo(b.lastAt)) : '記録なし')}</td><td>${b.top} / ${b.n}</td><td>${bitN(b.mask)} / 15</td></tr>`; };
     setSheet(headHtml(t, `だれでも回れる区域：${esc(t.name)}`, `${hs.length}件・部屋 ${nU}・${esc(specialKindsText(t))}`) + `
@@ -520,6 +521,7 @@
       <div class="tkrow spx"><span>${esc(window.spRangeText(spOf(t)))}</span><button type="button" class="btn small" id="dsRng">変える</button></div>` : ''}
       <p class="q">建物</p>
       ${orph.length ? `<div class="notice warn">条件に合うのに、入っていない建物が ${orph.length}件あります（あとから登録した建物など）。<span class="actions"><button class="btn small primary" id="dsOrphAdd">全部入れる</button></span></div>` : ''}
+      ${stale.length ? `<div class="notice warn">一覧に入っているのに、条件に合わなくなった建物が ${stale.length}件あります（種別やタグが変わった建物など。区域には出ていません）。<span class="actions"><button class="btn small primary" id="dsStaleDel">全部外す</button></span></div>` : ''}
       <button class="btn block primary" id="dsMapEdit">地図で建物を入れる・外す</button>
       <p class="q">建物ごとの様子（前回から長い順）</p>
       ${mon.length ? `<table class="dsmon"><thead><tr><th>建物</th><th>前回</th><th>久しぶり</th><th>時間帯</th></tr></thead><tbody>${mon.slice(0, 60).map(monRow).join('')}</tbody></table>${mon.length > 60 ? `<p class="muted">ほか ${mon.length - 60}件</p>` : ''}
@@ -553,6 +555,16 @@
       commit(`建物を ${orph.length}件入れました`, () => {
         const x = terrById(tid); if (!x) return;
         const ids = (x.special.ids || []).concat(orph.map(h => h.id));
+        x.special = Object.assign({}, x.special, { ids }); x.polygon = hull(ids);
+      });
+      back();
+    };
+    if ($('#dsStaleDel', S)) $('#dsStaleDel', S).onclick = () => {
+      const x0 = terrById(tid), del = new Set(stale);
+      const ids = ((x0 && x0.special.ids) || []).map(String).filter(id => !del.has(id));
+      if (!ids.length) { toast('外すと建物が1件もなくなります。消すときは「止める・消す」から'); return; }
+      commit(`条件に合わなくなった建物を ${del.size}件、一覧から外しました`, () => {
+        const x = terrById(tid); if (!x) return;
         x.special = Object.assign({}, x.special, { ids }); x.polygon = hull(ids);
       });
       back();
@@ -594,6 +606,8 @@
     const ids = new Set((spOf(t).ids || []).map(String));
     const cand = matchHouses(Object.assign({}, spOf(t), { ids: undefined })).map(h => ({ h, oth: !ids.has(h.id) && inOther(h, t) }));
     ids.forEach(id => { if (!cand.some(c => c.h.id === id)) { const h = houseById(id); if (h) cand.push({ h, oth: false }); } });
+    const stale = new Set(spStaleIds(t)); // 一覧にあるのに条件に合わない建物（区域には出ていない）
+    cand.forEach(c => { c.stale = stale.has(c.h.id); });
     E = { tid, ids, cand, n0: ids.size };
     closeSheet(); ensureBar();
     try { firstMapShow = false; zoomHintShown = true; } catch (e) { /* 何もしない */ }
@@ -610,12 +624,12 @@
     const t = terrById(E.tid);
     $('#dsBarTitle').textContent = `だれでも回れる区域：${t ? t.name : ''}`;
     $('#dsBarBody').innerHTML = `<div class="tkrow"><span class="tkstat">入れる建物 ${E.ids.size}件</span></div>
-      <p class="senhint">印を押すと、入れる（緑）・外す（白）が切りかわります。点線は、ほかの特別区域に入っている建物です。</p>
+      <p class="senhint">印を押すと、入れる（緑）・外す（白）が切りかわります。点線は、ほかの特別区域に入っている建物です。${E.cand.some(c => c.stale && E.ids.has(c.h.id)) ? '灰色の「！」は、条件に合わなくなった建物です（区域には出ていません）。' : ''}</p>
       <div class="tkrow"><button type="button" class="btn small primary" data-dse="ok">保存する</button><button type="button" class="btn small" data-dse="all">条件に合う建物を全部入れる</button></div>`;
     lay.clearLayers();
     E.cand.forEach(c => {
       const on = E.ids.has(c.h.id);
-      const m = L.marker([c.h.lat, c.h.lng], { icon: L.divIcon({ className: '', html: `<div class="ds-mpt${on ? ' in' : ''}${c.oth ? ' oth' : ''}">${on ? '✓' : ''}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }), keyboard: false, zIndexOffset: on ? 2000 : 1000, title: c.h.label || '' });
+      const m = L.marker([c.h.lat, c.h.lng], { icon: L.divIcon({ className: '', html: `<div class="ds-mpt${on ? ' in' : ''}${on && c.stale ? ' stale' : ''}${c.oth ? ' oth' : ''}">${on ? (c.stale ? '！' : '✓') : ''}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }), keyboard: false, zIndexOffset: on ? 2000 : 1000, title: c.h.label || '' });
       m.on('click', () => {
         if (c.oth && !on) { toast('ほかの特別区域に入っている建物です。先にそちらから外してください'); return; }
         if (on) E.ids.delete(c.h.id); else E.ids.add(c.h.id);
