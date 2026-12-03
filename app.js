@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.320';
+var APP_JS_VER = '2026.13.321';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2762,7 +2762,7 @@ function coveredBySpecial(h, u) {
 /* その家（部屋）を回る特別区域（家の画面の「特別区域で回る家です」に使う） */
 const coverOf = (h, u) => (spCoverIndex().get(h.id) || []).find(t => spMatch(h, u, t)) || null;
 /* ---------- 特別区域の目印（地図の印に重ねる1文字と色・建物の画面の帯） ----------
-   special.mk：1文字（はじめは ★。好きな1文字・絵文字も）。special.mc：色（#RRGGBB。並べた色のほか、好きな色も。
+   special.mk：1文字（はじめは「特」。目印を作る前のふつうの区域カードの地図と同じ字。好きな1文字・絵文字も）。special.mc：色（#RRGGBB。並べた色のほか、好きな色も。
    はじめは区域（組）ごとに、並べた色のはじめの6色から順に割りふる）
    特別区域（カードに分けたもの・だれでも回れる区域）で回る建物に、だれの地図でも出す。年配の人にも分かるように */
 const SPM_COLORS = ['#E65100', '#6A1B9A', '#C62828', '#1565C0', '#00838F', '#AD1457', '#F9A825', '#6D4C41', '#4FC3F7', '#2E7D32', '#9CCC65', '#1A237E', '#757575', '#212121'];
@@ -2781,7 +2781,7 @@ const spmChar = s => {
   try { if (window.Intl && Intl.Segmenter) { const it = new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(v)[Symbol.iterator]().next(); return it.value ? it.value.segment : ''; } } catch (e) { /* 古い端末 */ }
   return Array.from(v)[0];
 };
-/* 目印。mk：文字（'' は「なし」：文字を重ねず、枠と帯の色だけ。決めていない区域は ★） */
+/* 目印。mk：文字（'' は「なし」：文字を重ねず、枠と帯の色だけ。決めていない区域は「特」） */
 function spMarkOf(t) {
   const sp = spOf(t), none = sp.mk === '', ch = typeof sp.mk === 'string' ? spmChar(sp.mk) : '';
   let mc = spmHex(sp.mc);
@@ -2789,7 +2789,7 @@ function spMarkOf(t) {
     const keys = [...new Set(D().territories.filter(isSpecial).map(spmKey))].sort();
     mc = SPM_COLORS[Math.max(0, keys.indexOf(spmKey(t))) % SPM_AUTO];
   }
-  return { mk: none ? '' : ch || '★', mc };
+  return { mk: none ? '' : ch || '特', mc };
 }
 const spmText = mk => (mk ? `「${mk}」` : '文字なし');
 /* その建物（どれかの部屋）を回る特別区域 */
@@ -2984,6 +2984,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.321', items: [
+    ['特', '地図の目印を決めていない特別区域の文字を、★から「特」にしました（目印を作る前の、ふつうの区域カードの地図と同じ字）']
+  ] },
   { v: '2026.13.320', items: [
     ['特', '地図の目印の文字を「なし」にした区域の建物は、ふつうの区域カードの地図でも「特」の字を出さないようにしました（枠の色だけ）']
   ] },
