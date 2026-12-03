@@ -1007,10 +1007,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   function selBar() {
     const p = selPick();
     if (!p) return '';
-    const n = shownRows().length;
+    const shown = shownRows(), n = shown.length, sk = new Set(shown.map(rkey));
+    const hid = p.rows.filter(r => !sk.has(rkey(r))).length; // 選んだまま、今のしぼり方では見えていない行
     return `<div class="gb-more" style="padding:10px 12px">
       <div class="row"><button type="button" class="btn small" id="gbSelAll">表示中の ${n}件を全部選ぶ</button>${p.rows.length ? '<button type="button" class="btn small" id="gbSelNone">選んだのを外す</button>' : ''}</div>
-      <div style="font-size:15px;margin:8px 0">選んだもの：<b>${p.rows.length}件</b>${p.rows.length ? `（地図の集 ${p.ms.length}・外の一覧 ${p.rows.length - p.ms.length}）` : '。行を押して選んでください'}</div>
+      <div style="font-size:15px;margin:8px 0">選んだもの：<b>${p.rows.length}件</b>${p.rows.length ? `（地図の集 ${p.ms.length}・外の一覧 ${p.rows.length - p.ms.length}）` : '。行を押して選んでください'}${hid ? `<br><b>このうち ${hid}件は、今のしぼり方では下に出ていません。</b>` : ''}</div>
       ${p.rows.length && tagList().length ? (() => {
         const sel = tagList().some(x => x.id === st.selTag) ? st.selTag : tagList()[0].id;
         st.selTag = sel;
@@ -1060,6 +1061,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       ms.forEach(x => { const h = houseById(x.h.id); if (h) h.tg = on ? tagToggle(tagsOf(h).filter(y => y !== id), id) : tagsOf(h).filter(y => y !== id); });
     });
     else toast(`${bs.length}件${on ? 'に' : 'から'}タグ「${nm}」を${on ? '付けました' : '外しました'}`);
+    st.sel = new Set(); // 終わったら選んだのを外す（ほかの「まとめて」と同じ。しぼり方を変えて続けても、前に選んだ建物がまざらないように）
     st.restore = $('#sheet') ? $('#sheet').scrollTop : 0; sheetKeep = true; render();
   }
   /* タグを消すときの片づけ（tags.js）：外の一覧の建物からタグを外す。読んでいなければ読む。数か null（できなかった） */
