@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.317"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.318"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -663,6 +663,7 @@ body.strong .pin.st-plain{border-width:4px}
 .s12sheet .cm{position:absolute;background:#000}
 .s12sheet .cm.v{width:.2mm;height:5mm;left:148.5mm}.s12sheet .cm.v.t{top:0}.s12sheet .cm.v.b{bottom:0}
 .s12sheet.a5 .cm.v{display:none}
+.s12sheet.a5.a5one{width:210mm;height:148mm;grid-template-rows:148mm}/* 区域カードの「印刷・送る」：A5の紙1枚に1面（chizu-okuru.js） */
 .s12sheet.a4{width:210mm;height:296.5mm;grid-template-columns:210mm;grid-template-rows:296.5mm}.s12sheet.a4 .cm{display:none}
 .s12rot{position:absolute;left:0;top:0;width:296.5mm;height:210mm;display:grid;transform-origin:0 0}
 .s12rot.f{transform:translate(210mm,0) rotate(90deg)}.s12rot.b{transform:translate(0,296.5mm) rotate(-90deg)}

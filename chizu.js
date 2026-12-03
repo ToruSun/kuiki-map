@@ -283,6 +283,8 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
       return _printS12.apply(this, arguments);
     };
   }
+  /* 区域カードの「印刷・送る」（chizu-okuru.js）が、区域係の設定の地図の種類を使うため */
+  window.s12MapKind = kind => { S12X.cur = { kind: ['pale', 'std', 'osm'].indexOf(kind) >= 0 ? kind : 'pale', lm: S12X.lm }; };
   window.s12Tiles = function (v) {
     const tpl = S12X.cur.kind === 'std' ? TILE_STD : S12X.cur.kind === 'osm' ? TILE_OSM : S12_TILE;
     const out = [];
@@ -436,6 +438,33 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
         <div class="seg" role="group" aria-label="伝道者の地図のはじめの種類">
           <button type="button" data-mapstd="0" aria-pressed="${!on}">見やすい地図</button>
           <button type="button" data-mapstd="1" aria-pressed="${on}">地名の多い地図</button></div></div>`;
+  }
+
+  /* ---- 係の設定：区域カードの「印刷・送る」の用紙と地図（chizu-okuru.js。全員に効く） ---- */
+  const MS_PAPERS = [['A4 1枚', '上に地図・下に集合住宅'], ['A4 地図を大きく', '集合住宅は2枚目'], ['A5 地図だけ', '集合住宅は2枚目']];
+  const MS_MAPS = ['見やすい地図', '地名の多い地図', 'OSM'];
+  function paintMsPrintBox() {
+    const pane = document.querySelector('[data-apane="set"]'); if (!pane || lockedNow()) return;
+    let box = document.getElementById('adMsPrint');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'adMsPrint';
+      const ref = document.getElementById('adLmBox') || document.getElementById('adMapKind');
+      if (ref && ref.parentNode) ref.parentNode.insertBefore(box, ref.nextSibling);
+      else pane.appendChild(box);
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-msset]'); if (!b) return;
+        D().settings[b.dataset.msset] = Number(b.dataset.v);
+        Store.save(); paintMsPrintBox(); toast('設定を変えました');
+      });
+    }
+    const cur = k => { const v = Number(D().settings[k]); return Number.isInteger(v) && v >= 0 && v <= 2 ? v : 0; };
+    const p = cur('msPaper'), m = cur('msMap');
+    box.innerHTML = `<h2 class="sec">区域カードの印刷</h2>
+      <p class="hint">区域カードの「印刷・送る」で作る紙（印刷・PDF・画像）に使います。だれが印刷しても同じになります。係の画面の「区域カード（S-12）を印刷する」は、その画面でえらびます。</p>
+      <div class="setrow"><span>用紙</span>
+        <div class="seg" role="group" aria-label="区域カードの印刷の用紙">${MS_PAPERS.map((x, i) => `<button type="button" data-msset="msPaper" data-v="${i}" aria-pressed="${p === i}">${x[0]}<br><small>${x[1]}</small></button>`).join('')}</div></div>
+      <div class="setrow"><span>地図<br><small class="hint">OSM は電波のあるときだけ使えます（ないときは見やすい地図）</small></span>
+        <div class="seg" role="group" aria-label="区域カードの印刷の地図">${MS_MAPS.map((x, i) => `<button type="button" data-msset="msMap" data-v="${i}" aria-pressed="${m === i}">${x}</button>`).join('')}</div></div>`;
   }
 
   /* =========================================================
@@ -820,7 +849,7 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
   const _renderAdmin = window.renderAdmin;
   window.renderAdmin = function () {
     const r = _renderAdmin.apply(this, arguments);
-    try { if (isAdmin() && adPane === 'set') { paintMapKindBox(); paintLmAdmin(); } } catch (e) { console.error(e); }
+    try { if (isAdmin() && adPane === 'set') { paintMapKindBox(); paintLmAdmin(); paintMsPrintBox(); } } catch (e) { console.error(e); }
     return r;
   };
   const _perf = window.runPerfCheck;
