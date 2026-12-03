@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.321';
+var APP_JS_VER = '2026.13.322';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2984,6 +2984,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.322', items: [
+    ['地', 'ダブルタップで地図を拡大・縮小したときに、現在地の青い点が扇から少しずれて見えることがあったのを直しました（点と扇を同じしくみで描くようにしました）']
+  ] },
   { v: '2026.13.321', items: [
     ['特', '地図の目印を決めていない特別区域の文字を、★から「特」にしました（目印を作る前の、ふつうの区域カードの地図と同じ字）']
   ] },
@@ -11474,7 +11477,10 @@ function showMyPos(p) {
   const acc = Math.min(p.coords.accuracy || 30, 300);
   if (!posDot) {
     posRing = L.circle(to, { radius: acc, color: POS_BLUE, weight: 1, opacity: 0.35, fillColor: POS_BLUE, fillOpacity: 0.12, interactive: false });
-    posDot = L.circleMarker(to, { radius: 9, color: '#fff', weight: 3, fillColor: POS_BLUE, fillOpacity: 1, interactive: false });
+    // 青い点は、扇と同じ「印」（HTML）で描く。線や円（SVG）と印は拡大・縮小の動き方が別なので、
+    // スマホによってはダブルタップで拡大・縮小したときに、点だけ扇からずれて見えた
+    posDot = L.marker(to, { interactive: false, keyboard: false, zIndexOffset: -900,
+      icon: L.divIcon({ className: 'mypos', iconSize: [24, 24], iconAnchor: [12, 12], html: '<i></i>' }) });
     posMarker = L.layerGroup([posRing, posDot]).addTo(map);
   }
   posRing.setRadius(acc);
@@ -11497,8 +11503,9 @@ function showMyPos(p) {
 function posColor() {
   if (!posDot) return;
   const old = posOld(), c = old ? POS_GRAY : POS_BLUE;
-  if (posDot.options.fillColor !== c) {
-    posDot.setStyle({ fillColor: c });
+  if (posRing.options.color !== c) {
+    const de = posDot.getElement();
+    if (de) de.classList.toggle('old', old);
     posRing.setStyle({ color: c, fillColor: c });
     if (old && !posWant && $('#btnLocate')) $('#btnLocate').classList.remove('on'); // 古い位置に地図を合わせたままにしない（タブを切りかえただけなら青のまま）
   }
