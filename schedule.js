@@ -1651,7 +1651,7 @@ button.ktag{cursor:pointer}
     const s90 = terrStats(t, Date.now() - 90 * DAY), firstAt = t.holder ? t.firstDoneAt : paperLent(t) ? '' : t.lastFirstAt;
     let aza = '';
     try { if (AGE_ON) aza = azaText(t); } catch (e) { aza = ''; }
-    const users = free ? D().users.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ja')) : [];
+    const users = free ? D().users.filter(u => !u.inactive).slice().sort(byKana) : []; // 休んでいる人は出さない（担当を変えると同じ）
     return headHtml(t, `区域${esc(t.no)}のカルテ`, esc(t.name || '')) + `
       <div class="cover ${cls}" role="status"><i aria-hidden="true">${mark}</i><div><b>${word}</b>${sub ? `<small>${sub}</small>` : ''}</div></div>
       ${karteMainHtml(t)}
