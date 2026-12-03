@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.319';
+var APP_JS_VER = '2026.13.320';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2984,6 +2984,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.320', items: [
+    ['特', '地図の目印の文字を「なし」にした区域の建物は、ふつうの区域カードの地図でも「特」の字を出さないようにしました（枠の色だけ）']
+  ] },
   { v: '2026.13.319', items: [
     ['特', '特別区域の「地図の目印」の文字に「なし」をえらべるようにしました（文字は重ねず、枠と帯の色だけ）']
   ] },
@@ -4853,8 +4856,8 @@ function houseIcon(h, ff, locked) {
   // 特別区域で回る建物：左上に区域の文字、枠を区域の色（spMarkOf）。今回訪ねた ✓ を出すときは、文字は出さない
   const spa = locked ? null : houseSpArea(h), spm = spa ? spMarkOf(spa) : null;
   const spCls = spm ? ' spr' : '', spSty = spm ? spmSty(spm) : '';
-  // 文字「なし」の区域は重ねない（ふつうの区域カードの地図の「特」はそのまま）
-  const spU = (dm) => (spm && spm.mk && (!dm || dm.indexOf('class="sp"') >= 0) ? `<u class="spm">${esc(spm.mk)}</u>` : dm);
+  // 文字「なし」の区域は何も重ねない（ふつうの区域カードの地図の「特」も出さない）
+  const spU = (dm) => (spm && (!dm || dm.indexOf('class="sp"') >= 0) ? (spm.mk ? `<u class="spm">${esc(spm.mk)}</u>` : '') : dm);
   const nb = !locked && roundNums && roundNums.has(h.id) ? `<s>${roundNums.get(h.id)}</s>` : '';
   if (h.type === 'apt') {
     const fo = ''; // 再訪問の印は出しません
