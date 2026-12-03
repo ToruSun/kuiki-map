@@ -2352,7 +2352,22 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (!await load(true)) return;
     await dropOld(was, bid, nid, plan);
   }
-  window.gaibu = { open, pickNew, dropOldAfter, openWithTag, tagCountB, tagDropB, load: () => (st.data ? Promise.resolve() : load(true)) };
+  /* 名前の無い集合住宅（仮で結んだ・空の集から結んだ）に、結んだ外の一覧の建物の名前を返す（区域カードの印刷で使う）。
+     一覧をまだ読んでいなければ、ここで静かに読む（読めなくても知らせない。印刷は「名前のない集合住宅」で続ける） */
+  async function namesOf(hids) {
+    const out = new Map();
+    if (!hids || !hids.length || !isAdmin()) return out;
+    if (!st.data) {
+      try { const d = await api('gb_list', {}, { timeout: 20000 }); st.raw = JSON.stringify(d); st.data = d; prep(); } catch (e) { return out; }
+    }
+    const want = new Set(hids.map(String));
+    ((st.data && st.data.blds) || []).forEach(b => {
+      if (!b.hid || b.skip || b.gone || !want.has(String(b.hid)) || out.has(String(b.hid))) return;
+      const n = String(b.name || '').trim(); if (n) out.set(String(b.hid), n);
+    });
+    return out;
+  }
+  window.gaibu = { open, pickNew, dropOldAfter, openWithTag, tagCountB, tagDropB, namesOf, load: () => (st.data ? Promise.resolve() : load(true)) };
   // 入口：係の画面の「区域」タブのボタン
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adGaibu')) open(); });
 })();

@@ -58,6 +58,7 @@
     const byT = new Map([[t.id, housesOf(t.id)]]); // 家の索引を使う（3万件を全部は見ない）
     const S = S12_SIZE.a5;
     const c = s12Prep(t, S, byT);
+    if (typeof s12Names === 'function') await s12Names([c]);
     const { tileUrl, bad } = await s12Load([c]);
     const now = new Date(), stamp = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
     // A4 1枚では、部屋の一覧は同じ面の下にある（S-12 の「裏面」「表の地図」を言いかえる）

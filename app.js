@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.316';
+var APP_JS_VER = '2026.13.317';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2981,6 +2981,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.317', role: 'admin', items: [
+    ['係', '区域カード（S-12）の印刷：だれでも回れる区域の建物も、地図に目印の色と文字で出し、裏面に名前を出すようにしました（部屋の記録はアプリで、と書きます）。名前の無い集合住宅は、結んだ外の一覧の建物の名前を出します']
+  ] },
   { v: '2026.13.316', items: [
     ['係', '区域のカルテの「貸し出す」で人をえらぶとき、休んでいる人（名簿で外した人）は出さないようにしました。並びは「担当を変える」と同じあいうえお順です']
   ] },
@@ -16393,15 +16396,23 @@ function s12Tile(url) {
 function s12Prep(t, S0, byT) {
   let S = S0, o = '';
   // 特別区域は、その条件に合う家。ふつうの区域は、特別区域で回る家（全部の部屋が特別区域）を地図に出さない（2回訪ねないように）
+  // ただし、だれでも回れる区域の建物は、地図に目印を付けて出し、裏面にも名前を出す（部屋の記録はアプリで。ds：家の id → その区域）
   let hs = isSpecial(t) ? housesOf(t.id) : (byT.get(t.id) || []), spOut = 0;
-  if (!isSpecial(t)) hs = hs.filter(h => { const all = targets(h).length && targets(h).every(u => coveredBySpecial(h, u)); if (all) spOut++; return !all; });
+  const ds = new Map();
+  if (!isSpecial(t)) hs = hs.filter(h => {
+    const all = targets(h).length && targets(h).every(u => coveredBySpecial(h, u));
+    if (!all) return true;
+    const a = window.DS ? DS.areaOfHouse(h) : null;
+    if (a) { ds.set(h.id, a); return true; }
+    spOut++; return false;
+  });
   const poly = okPoly(t.polygon) ? t.polygon : null;
   const pts = poly || hs.map(h => [h.lat, h.lng]);
   if (S0.auto) { o = s12A4Orient(pts); S = Object.assign({}, S0, S12_A4[o]); }
   const v = pts.length ? s12View(pts, S.mapW, S.mapH, S.kMin) : null;
   const apts = hs.filter(h => h.type === 'apt').sort((a, b) => b.lat - a.lat || a.lng - b.lng); // 北から順に番号
   const latC = pts.length ? pts.reduce((s, p) => s + p[0], 0) / pts.length : 26;
-  return { t, hs, poly, v, apts, latC, spOut, S, o, tiles: v ? s12Tiles(v) : [], nav: s12NavUrl(t, poly, hs), qrMm: S.mapW > 150 ? 17 : 14 };
+  return { t, hs, poly, v, apts, latC, spOut, ds, gbn: new Map(), S, o, tiles: v ? s12Tiles(v) : [], nav: s12NavUrl(t, poly, hs), qrMm: S.mapW > 150 ? 17 : 14 };
 }
 /* QRで開く道順：区域の線があれば、区域の中で線からいちばん遠い点（区域の札と同じ点。L字の区域でも外に出ない）。
    線のないふつうの区域は、家の平均にいちばん近い家。家が散らばる特別区域（線なし）は、1つの行き先に決められないので出さない */
@@ -16463,6 +16474,11 @@ function s12QrSvg(c, P, mm, f) {
     `<text x="${f(x0 + bw / 2)}" y="${f(y0 + mm(side + 0.6) + mm(cap) / 2)}" font-size="${mm(cap * 0.78)}" font-weight="700" fill="#000" text-anchor="middle" dominant-baseline="central" textLength="${f(bw - mm(1.2))}" lengthAdjust="spacingAndGlyphs">Googleマップで道順</text></g>`;
 }
 const s12Dnc = () => D().dnc || {};
+/* 裏面の集合住宅の名前。名前の無い建物（外の一覧と仮で結んだものなど）は、結んだ一覧の建物の名前（c.gbn）を使う */
+const s12AptName = (c, h) => String(h.label || '').trim() || (c.gbn && c.gbn.get(h.id)) || '名前のない集合住宅';
+/* だれでも回れる区域の目印（地図の印・凡例・裏面で使う） */
+const s12DsMarks = c => { const seen = new Map(); c.ds.forEach(t => { const m = spMarkOf(t), k = m.mk + m.mc; if (!seen.has(k)) seen.set(k, m); }); return [...seen.values()]; };
+const s12DsIco = m => `<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.5" fill="${m.mc}"/><text x="5" y="5.4" font-size="6.4" font-weight="700" fill="${spmInk(m.mc)}" text-anchor="middle" dominant-baseline="central">${esc(m.mk)}</text></svg>`;
 const s12Ref = (dnc, k) => !!dnc[k] && !isSkipV(dnc[k]); // 拒否（訪問しないはのぞく）
 /* 名前のある建物（「名前を出す範囲」が「地図に見えている全体」のとき、ほかの区域の建物の名前も出すため） */
 let s12LabeledMemo = null;
@@ -16527,8 +16543,11 @@ function s12MapSvg(c, tileUrl) {
       const n = aptNo.get(h.id), w = mm(String(n).length > 1 ? 4.6 : 3.6), hh = mm(3.6);
       const anyRef = h.units.some(u => s12Ref(dnc, K(h.id, u))) || s12Ref(dnc, K(h.id, ''));
       const anySkip = h.units.some(u => isSkipV(dnc[K(h.id, u)]));
-      L3.push(`<rect x="${f(x - w / 2)}" y="${f(y - hh / 2)}" width="${w}" height="${hh}" rx="${mm(0.6)}" fill="#263238" stroke="#fff" stroke-width="${mm(0.3)}"/>` +
-        `<text x="${x}" y="${f(y + mm(0.1))}" font-size="${mm(2.6)}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${n}</text>` +
+      const dm = c.ds.has(h.id) ? spMarkOf(c.ds.get(h.id)) : null; // だれでも回れる区域の建物：目印の色と、左上に目印の文字
+      L3.push(`<rect x="${f(x - w / 2)}" y="${f(y - hh / 2)}" width="${w}" height="${hh}" rx="${mm(0.6)}" fill="${dm ? dm.mc : '#263238'}" stroke="${dm ? '#222' : '#fff'}" stroke-width="${mm(0.3)}"/>` +
+        `<text x="${x}" y="${f(y + mm(0.1))}" font-size="${mm(2.6)}" font-weight="700" fill="${dm ? spmInk(dm.mc) : '#fff'}" text-anchor="middle" dominant-baseline="central">${n}</text>` +
+        (dm ? `<circle cx="${f(x - w / 2)}" cy="${f(y - hh / 2)}" r="${mm(1)}" fill="#fff" stroke="${dm.mc}" stroke-width="${mm(0.25)}"/>` +
+          `<text x="${f(x - w / 2)}" y="${f(y - hh / 2 + mm(0.05))}" font-size="${mm(1.4)}" font-weight="700" fill="#222" text-anchor="middle" dominant-baseline="central">${esc(dm.mk)}</text>` : '') +
         (anyRef ? `<circle cx="${f(x + w / 2)}" cy="${f(y - hh / 2)}" r="${mm(0.8)}" fill="#D32F2F" stroke="#fff" stroke-width="${mm(0.25)}"/>` : '') +
         (anySkip ? `<g class="s12skip-a"><circle cx="${f(x + w / 2)}" cy="${f(y + hh / 2)}" r="${mm(0.8)}" fill="#6B7280" stroke="#fff" stroke-width="${mm(0.25)}"/>` +
           `<path d="M${f(x + w / 2 - mm(0.4))},${f(y + hh / 2)} H${f(x + w / 2 + mm(0.4))}" stroke="#fff" stroke-width="${mm(0.3)}"/></g>` : ''));
@@ -16540,6 +16559,10 @@ function s12MapSvg(c, tileUrl) {
       const r = mm(1.25), a = mm(0.55);
       L4.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="#D32F2F" stroke="#fff" stroke-width="${mm(0.3)}"/>` +
         `<path d="M${f(x - a)},${f(y - a)} L${f(x + a)},${f(y + a)} M${f(x + a)},${f(y - a)} L${f(x - a)},${f(y + a)}" stroke="#fff" stroke-width="${mm(0.35)}"/>`);
+    } else if (c.ds.has(h.id)) { // だれでも回れる区域の家：目印の色の丸に目印の文字
+      const m = spMarkOf(c.ds.get(h.id)), r = mm(1.2);
+      L2.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="${m.mc}" stroke="#222" stroke-width="${mm(0.22)}"/>` +
+        `<text x="${x}" y="${f(y + mm(0.05))}" font-size="${mm(1.6)}" font-weight="700" fill="${spmInk(m.mc)}" text-anchor="middle" dominant-baseline="central">${esc(m.mk)}</text>`);
     } else if (dispKind(h) !== 'home') {
       const w = mm(2.1);
       L2.push(`<rect x="${f(x - w / 2)}" y="${f(y - w / 2)}" width="${w}" height="${w}" fill="#fff" stroke="#222" stroke-width="${mm(0.22)}"/>` +
@@ -16599,8 +16622,8 @@ function s12FrontHtml(c, tileUrl, stamp, note) {
     <p class="s12ttl">区域地図のカード</p>
     <div class="s12row"><span>場所</span><span class="ln">${esc(t.name || '')}</span><span>区域番号</span><span class="ln no">${esc(t.no)}</span></div>
     <div class="s12map">${s12MapSvg(c, tileUrl)}</div>
-    <div class="s12ft"><span class="lg">${S12_ICO.line}区域の線 ${S12_ICO.house}家 ${S12_ICO.kind}住居以外 ${S12_ICO.apt}集合住宅（番号は裏面） ${s12HasSkip(c) ? `${S12_ICO.ref}拒否 ${S12_ICO.skip}訪問しない家` : `${S12_ICO.ref}拒否（訪問しない）`}</span>
-      <span class="dt">家${nH}・集合住宅${c.apts.length}・拒否${s12RefCount(c)}${c.spOut ? `・特別区域で回る${c.spOut}（地図に出さない）` : ''}／${stamp}時点</span></div>
+    <div class="s12ft"><span class="lg">${S12_ICO.line}区域の線 ${S12_ICO.house}家 ${S12_ICO.kind}住居以外 ${S12_ICO.apt}集合住宅（番号は裏面） ${s12HasSkip(c) ? `${S12_ICO.ref}拒否 ${S12_ICO.skip}訪問しない家` : `${S12_ICO.ref}拒否（訪問しない）`}${c.ds.size ? ` ${s12DsMarks(c).map(s12DsIco).join('')}だれでも回れる（記録はアプリで）` : ''}</span>
+      <span class="dt">家${nH}・集合住宅${c.apts.length}・拒否${s12RefCount(c)}${c.ds.size ? `・うちだれでも回れる${c.ds.size}` : ''}${c.spOut ? `・特別区域で回る${c.spOut}（地図に出さない）` : ''}／${stamp}時点</span></div>
     <p class="s12note">${note || '封筒に入れて持ち歩き、汚さないようにしてください。回り終えたら区域係に知らせてください。'}</p>
   </div>`;
 }
@@ -16611,16 +16634,20 @@ function s12BackHtml(c, S, fs) {
     return `<span class="rm${isSkipV(dnc[K(h.id, u)]) ? ' k' : dnc[K(h.id, u)] ? ' x' : ''}">${isSkipV(dnc[K(h.id, u)]) ? 'ー' : ''}${esc(uName(h, u))}${uk !== 'home' ? `<small>${S12_KCH[uk] || ''}</small>` : ''}</span>`;
   };
   const body = !c.apts.length ? '<p class="s12empty">この区域には、集合住宅の登録はありません。</p>' : c.apts.map((h, i) => {
+    if (c.ds.has(h.id)) { // だれでも回れる区域の建物：名前だけ（紙では部屋の記録をしない）
+      const m = spMarkOf(c.ds.get(h.id));
+      return `<div class="ab ds"><p class="an"><i style="background:${m.mc};color:${spmInk(m.mc)}">${i + 1}</i>${esc(s12AptName(c, h))}<small>${h.units.length}部屋</small></p><p class="nr">${esc(m.mk)} だれでも回れる区域の建物です。訪問の記録はアプリで入力してください</p></div>`;
+    }
     const groups = unitGroups(h);
     const rows = !h.units.length ? '<p class="nr">部屋の登録がありません</p>'
       : groups.length > 1 ? groups.map(([g, us]) => `<div class="fl"><span class="fn">${esc(g || 'そのほか')}</span><span class="rs">${us.map(u => room(h, u)).join('')}</span></div>`).join('')
       : `<div class="fl one"><span class="rs">${h.units.map(u => room(h, u)).join('')}</span></div>`;
     const info = [kindOf(h) !== 'home' ? kindName(kindOf(h)) : '', h.lock ? 'オートロック' : '', h.ac === 'ev' ? 'エレベーターあり' : h.ac === 'no' || h.ac === 'st' ? 'エレベーターなし' : '', `${h.units.length}部屋`].filter(Boolean).join('・');
-    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(h.label || '集合住宅')}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと拒否</b>' : ''}</p>${rows}</div>`;
+    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと拒否</b>' : ''}</p>${rows}</div>`;
   }).join('');
   return `<div class="s12card back">
     <p class="s12bh"><b>区域番号 ${esc(t.no)}</b>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}<span class="r">集合住宅（番号は表の地図）</span></p>
-    <div class="s12apts" data-s12fit="${esc(t.id)}" style="column-count:${S.backCols};font-size:${fs}pt">${body}</div>
+    <div class="s12apts" data-s12fit="${esc(t.id)}" style="column-count:${S.backCols};font-size:${fs}pt">${c.ds.size ? '<p class="s12dsn">色の付いた番号は、だれでも回れる区域の建物です。紙では記録しません。訪問の記録はアプリで入力してください。</p>' : ''}${body}</div>
     ${c.apts.length ? `<p class="s12ft"><span class="lg">例：<span class="rm x">101</span> ${s12HasSkip(c) ? '拒否の部屋　<span class="rm k">ー102</span> 訪問しない部屋' : '拒否の部屋（訪問しない）'}${c.apts.some(h => h.units.some(u => unitKind(h, u) !== 'home')) ? '　社・店など：住居以外の部屋' : ''}</span></p>` : ''}
   </div>`;
 }
@@ -16682,6 +16709,15 @@ async function s12Load(cards) {
   } finally { hideBlocking(); }
   return { tileUrl: u => got.get(u), bad };
 }
+/* 名前の無い集合住宅は、結んだ外の一覧の建物の名前を裏面に出す（gaibu.js。区域係だけ。読めなければ「名前のない集合住宅」） */
+async function s12Names(cards) {
+  const noName = cards.flatMap(c => c.apts.filter(h => !String(h.label || '').trim()).map(h => h.id));
+  if (!noName.length || !isAdmin() || !window.gaibu || typeof gaibu.namesOf !== 'function') return;
+  showBlocking('区域カードを準備しています…', '集合住宅の名前を確かめています', true);
+  let gbn = new Map();
+  try { gbn = await gaibu.namesOf(noName); } catch (e) { /* 名前なしで続ける */ } finally { hideBlocking(); }
+  cards.forEach(c => { c.gbn = gbn; });
+}
 let s12Busy = false;
 async function printS12(ids, sz, back) {
   if (s12Busy) return;
@@ -16694,6 +16730,7 @@ async function printS12Run(ids, sz, back) {
   D().houses.forEach(h => { if (!h.terrId) return; let a = byT.get(h.terrId); if (!a) byT.set(h.terrId, a = []); a.push(h); });
   const cards = ids.map(terrById).filter(Boolean).sort(byNo).map(t => s12Prep(t, S, byT));
   if (!cards.length) return;
+  await s12Names(cards);
   const { tileUrl, bad } = await s12Load(cards);
   const now = new Date(), stamp = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
   const fronts = cards.map(c => s12FrontHtml(c, tileUrl, stamp));
