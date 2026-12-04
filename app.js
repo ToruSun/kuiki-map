@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.332';
+var APP_JS_VER = '2026.13.333';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3018,6 +3018,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.333', items: [
+    ['タ', '地図をタグでしぼっているときは、地図を縮めていても、合う建物を近いものどうし「○棟」の札にまとめて出すようにしました（押すと拡大します）']
+  ] },
   { v: '2026.13.332', items: [
     ['タ', '地図をタグでしぼっているときは、合わない建物の印を出さないようにしました（淡い印がたくさん並んで見づらかったため）']
   ] },
@@ -5468,6 +5471,41 @@ function openMapTag() {
   };
   paint();
 }
+/* 地図を縮めているとき（家の印を出さない大きさ）にタグでしぼっていれば、合う建物を近いものどうし「○棟」の札にまとめて出す
+   （だれでも回れる区域の札と同じ考え。押すと拡大する）。1つだけのものは家の印。返すのは家の印で出した建物（名前を出す） */
+const MAP_TAG_CL_PX = 56;
+function mapTagCluster(sel, b, vis, ff) {
+  const pad = b.pad(0.3), items = [];
+  D().houses.forEach(h => {
+    if ((sel && !houseInTerr(h, sel)) || !mapTagOk(h) || !pad.contains([h.lat, h.lng]) || (vis && !vis(h.lat, h.lng))) return;
+    items.push({ h, p: map.latLngToContainerPoint([h.lat, h.lng]) });
+  });
+  const groups = [];
+  items.forEach(it => { const g = groups.find(q => q.p.distanceTo(it.p) <= MAP_TAG_CL_PX); if (g) g.list.push(it); else groups.push({ p: it.p, list: [it] }); });
+  const okT = lockOn() && mode === 'normal' ? openTerrIds() : null, mine = myPlaces(), singles = [];
+  groups.forEach(g => {
+    if (g.list.length === 1) {
+      const h = g.list[0].h, allowed = !okT || canTapHouse(h, okT, mine);
+      const m = L.marker([h.lat, h.lng], { icon: houseIcon(h, ff, !allowed), title: h.label || '', interactive: allowed, keyboard: allowed });
+      if (allowed) m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
+      m.addTo(houseLayer); singles.push(h);
+      return;
+    }
+    const n = g.list.length, la = g.list.reduce((a, x) => a + x.h.lat, 0) / n, ln = g.list.reduce((a, x) => a + x.h.lng, 0) / n;
+    const m = L.marker([la, ln], {
+      icon: L.divIcon({ className: '', html: `<div class="tgcl"><b>${n}</b><small>棟</small></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }),
+      title: `タグに合う建物 ${n}棟`, keyboard: true, zIndexOffset: 800
+    });
+    m.on('click', () => {
+      const bb = L.latLngBounds(g.list.map(x => [x.h.lat, x.h.lng]));
+      const z = map.getZoom(), fz = map.getBoundsZoom(bb, false, L.point(60, 60));
+      if (fz > z) map.fitBounds(bb, { padding: [60, 60], maxZoom: Math.max(z + 1, Math.min(fz, map.getMaxZoom())) });
+      else map.setView(bb.getCenter(), Math.min(map.getMaxZoom(), z + 2)); // 同じ所に重なっている建物
+    });
+    m.addTo(houseLayer);
+  });
+  return singles;
+}
 function renderHouses() {
   if (!map) return;
   mapTagPaint();
@@ -5501,6 +5539,11 @@ function renderHouses() {
     : fade > 0.05
       ? D().houses.filter(h => (!sel || houseInTerr(h, sel)) && b.contains([h.lat, h.lng]) && (!vis || vis(h.lat, h.lng)) && (!tagOn || mapTagOk(h))) // タグでしぼっているときは、合う建物だけ
       : null;
+  if (tagOn && !fkeys && !list) { // 縮めていても、タグに合う建物は札にまとめて出す
+    setZoomHint(false);
+    houseNameLabels(mapTagCluster(sel, b, vis, ff), false);
+    return;
+  }
   const show = !!list && list.length <= 4000; // 小さな点なら多くても軽い。それ以上は拡大してから出す
   setZoomHint(!show);
   if (!show) { houseNameLabels(null, false); return; }
