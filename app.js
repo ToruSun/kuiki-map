@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.326';
+var APP_JS_VER = '2026.13.327';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3011,6 +3011,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.327', items: [
+    ['集', '集合住宅の「続けて入力」を開いたとき、部屋が多くても画面が下へ動かないようにしました。部屋番号（だれでも回れる区域の目印も）を上から見られます。部屋を押したり記録したりしたあとは、今までどおり「会えた・留守」が見えるところまで動きます']
+  ] },
   { v: '2026.13.326', role: 'admin', items: [
     ['係', '設定の切りかえ・表示のしかた・申し込みの確認など、家や記録にかかわらない保存を速くしました（家・訪問の記録を全部比べ直さないようにしました）。＋−で設定を変えたあと、おすすめの家などが前の設定のまま出ることがあったのも直しました']
   ] },
@@ -7692,6 +7695,8 @@ function openAptSeq(hid, startUnit) {
   let idx = startUnit ? Math.max(0, h0.units.indexOf(startUnit)) : dsFirst >= 0 ? dsFirst : h0.units.findIndex(u => isMine(u) && !doneToday(u) && !isRef(u));
   if (idx < 0) idx = h0.units.length; // すべて入力済み
   const st = { step: 'result', age: null, interest: null, override: false, finished: idx >= h0.units.length };
+  // 開いた時は動かさず、部屋番号の一覧（だれでも回れる区域の目印も）を上から見せる。部屋を指定してもどったときは動かす
+  let opening = !startUnit;
   const go = i => {
     const n = (houseById(hid) || h0).units.length;
     idx = Math.max(0, i);
@@ -7759,7 +7764,8 @@ function openAptSeq(hid, startUnit) {
 
     const S = $('#sheet'), k = st.finished ? null : K(hid, h.units[idx]);
     if (ds) ds.bind(S, () => paint());
-    seqShowRoom(S); // 部屋の一覧が長いときも、今の部屋の「会えた・留守」が見えるところまで動かす（点検④U2）
+    if (!opening) seqShowRoom(S); // 部屋の一覧が長いときも、今の部屋の「会えた・留守」が見えるところまで動かす（点検④U2）
+    opening = false;
     if (!st.finished && window.bindFixLine) window.bindFixLine(S, () => openAptSeq(hid, h.units[idx])); // 不具合C：直したあとも同じ部屋にもどる
     $$('[data-jump]', S).forEach(x => x.onclick = () => go(Number(x.dataset.jump)));
     $$('[data-res]', S).forEach(x => x.onclick = () => {
