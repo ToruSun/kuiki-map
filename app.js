@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.328';
+var APP_JS_VER = '2026.13.329';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2702,8 +2702,8 @@ const tagName = id => { const x = tagList().find(y => y.id === id); return x ? x
 const pubTags = () => tagList().filter(x => x.pub === true);
 const pubTagsOf = h => { const a = tagsOf(h); return a.length ? pubTags().filter(x => a.includes(x.id)) : []; };
 const tagLabel = x => `<span class="tglabel">${tagSvg()}${esc(x.name)}</span>`;
-/* 建物の画面：名前のすぐ下に、出すタグのラベルだけ（見るだけ。無ければ何も出さない） */
-const tagLine = h => { const a = pubTagsOf(h); return a.length ? `<div class="tgline">${a.map(tagLabel).join('')}</div>` : ''; };
+/* 建物の画面：名前のすぐ下に、出すタグのラベルだけ（見るだけ。無ければ何も出さない）。かんたん表示では出さない */
+const tagLine = h => { if (typeof isSimple === 'function' && isSimple()) return ''; const a = pubTagsOf(h); return a.length ? `<div class="tgline">${a.map(tagLabel).join('')}</div>` : ''; };
 const tagsOf = h => (h && Array.isArray(h.tg) ? h.tg : []);
 const canTag = () => isMgr() && tagList().length > 0;
 const tagSvg = () => SVG('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>'); // SVG は下で決まるので、使うときに作る
@@ -3018,6 +3018,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.329', items: [
+    ['タ', 'かんたん表示では、建物の画面にタグのラベルを出さないようにしました']
+  ] },
   { v: '2026.13.328', items: [
     ['タ', '建物のタグに「建物の画面に出す」ができました（区域係の画面の「建物のタグ」で選ぶ）。出すタグは、だれの建物の画面にも、名前の下にラベルで出ます。だれでも回れる建物をさがす画面で、タグでしぼれます（いくつでも・全部付いている建物）']
   ] },
