@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.324';
+var APP_JS_VER = '2026.13.325';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -667,20 +667,38 @@ const Store = {
       for (const id of [...f.keys()]) if (!(id in obj)) { del.push(id); f.delete(id); }
       if (up.length || del.length) out[c] = { up, del };
     });
-    const sj = JSON.stringify(d.settings);
-    if (sj !== fp.settings) {
-      // 変えた項目だけを送る。2人の係がほぼ同時に別の設定を変えても、前の人の変更を元にもどさない（点検②V7。サーバーは送られた項目だけを変える）
-      let prev = null;
-      try { prev = JSON.parse(fp.settings || 'null'); } catch (e) { prev = null; }
-      const cur = JSON.parse(sj);
-      if (prev && typeof prev === 'object') {
-        const diff = {};
-        Object.keys(cur).forEach(k => { if (JSON.stringify(cur[k]) !== JSON.stringify(prev[k])) diff[k] = cur[k]; });
-        out.settings = Object.keys(diff).length ? diff : cur;
-      } else out.settings = cur;
-      fp.settings = sj;
-    }
+    const sc = this.settingsChange();
+    if (sc) out.settings = sc;
     return out;
+  },
+  /* 設定の変わった分（なければ null）。控え（fp.settings）も今の設定にする */
+  settingsChange() {
+    const fp = this.fp, sj = JSON.stringify(this.data.settings);
+    if (sj === fp.settings) return null;
+    // 変えた項目だけを送る。2人の係がほぼ同時に別の設定を変えても、前の人の変更を元にもどさない（点検②V7。サーバーは送られた項目だけを変える）
+    let prev = null;
+    try { prev = JSON.parse(fp.settings || 'null'); } catch (e) { prev = null; }
+    const cur = JSON.parse(sj);
+    let out = cur;
+    if (prev && typeof prev === 'object') {
+      const diff = {};
+      Object.keys(cur).forEach(k => { if (JSON.stringify(cur[k]) !== JSON.stringify(prev[k])) diff[k] = cur[k]; });
+      if (Object.keys(diff).length) out = diff;
+    }
+    fp.settings = sj;
+    return out;
+  },
+  /* 設定だけを、すぐ送信待ちに入れる（係の画面の＋−。家・記録を全部比べ直さないので速い） */
+  pushSettings() {
+    if (!LIVE) { this.save(); return; }
+    badgeRev++;
+    const sc = this.settingsChange();
+    if (!sc) return;
+    this.markCol('settings');
+    this.queue.push({ settings: sc });
+    this.persistQueue();
+    this.saveCacheSoon();
+    flush();
   },
   save(skipVisits, only) {
     badgeRev++; // 下のタブの数字（updateAdminBadge）を数え直す合図
@@ -1721,6 +1739,7 @@ function updateSyncAge() {
    （記録の画面を開いているだけなら、すぐ反映して、ほかの人のチェックが早く見えるようにする） */
 const isBusy = () => {
   if (mode !== 'normal') return true;
+  if (stepTimer || stepHoldT) return true; // 係が＋−を押している間は、届いた変更で画面を描き直さない（押し終わってから）
   const a = document.activeElement;
   return !$('#sheet').hidden && !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('#sheet').contains(a);
 };
@@ -2985,6 +3004,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.325', role: 'admin', items: [
+    ['係', '係の画面の＋−で、送信中に続けて押しても、もたつかないようにしました（設定だけを送り、届いた変更は押し終わってから画面に出します）']
+  ] },
   { v: '2026.13.324', role: 'admin', items: [
     ['係', '係の画面の＋−を続けて押しても、もたつかないようにしました（数字はすぐ変わり、保存は押し終わってから1回だけ）。押したままにすると続けて数が変わります。「監督・司会者が持てる集まりで使う区域」の−5・＋5 はなくし、画面からはみ出さないようにしました']
   ] },
@@ -4014,18 +4036,22 @@ function stepLater(btn, v, msg) {
   stepMsg = msg;
   clearTimeout(stepTimer);
   stepTimer = setTimeout(stepFlush, 900);
+  if (Store.cacheTimer) Store.saveCacheSoon(); // 端末への書きこみも、押している間はあとに回す
 }
+/* 送信中に押し始めても、もたつかないように：設定だけを送り（家・記録は比べ直さない）、
+   描き直しも家・記録の索引は作り直さない。送信は裏で進み、届いた返事は押し終わってから画面に出す */
 function stepFlush() {
   if (!stepTimer) return;
   clearTimeout(stepTimer); stepTimer = 0; stepPend = {};
-  Store.save(); renderAll(); toast(stepMsg);
+  Store.pushSettings(); renderAll(true); toast(stepMsg);
+  applyInbox(); // 押している間に届いて待たせていた変更
 }
 /* アプリを閉じる・ほかのアプリに切りかえるときは、待たずに保存する */
 document.addEventListener('visibilitychange', () => { if (document.hidden) stepFlush(); });
 window.addEventListener('pagehide', stepFlush);
 /* ＋−を押したままにすると、続けて数が変わる（数字が変わるだけで、保存は離してから1回） */
-let stepHoldT = 0, stepHoldFired = false;
-const stepHoldStop = () => { clearTimeout(stepHoldT); clearInterval(stepHoldT); stepHoldT = 0; };
+var stepHoldT = 0, stepHoldFired = false;
+const stepHoldStop = () => { if (!stepHoldT) return; clearTimeout(stepHoldT); clearInterval(stepHoldT); stepHoldT = 0; if (!stepTimer) applyInbox(); };
 document.addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('#view-admin .stepper button:is([data-kset],[data-aset],[data-donepct],[data-takemax])');
   if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
