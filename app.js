@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.329';
+var APP_JS_VER = '2026.13.330';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3018,6 +3018,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.330', items: [
+    ['タ', '地図の左上のタグのアイコンで、タグでしぼれるようになりました。選んだタグが全部付いている建物だけがふつうに出て、ほかの印は淡くなります（押せば今まで通り開きます）']
+  ] },
   { v: '2026.13.329', items: [
     ['タ', 'かんたん表示では、建物の画面にタグのラベルを出さないようにしました']
   ] },
@@ -5408,8 +5411,61 @@ function iconFade() {
   if (n >= none) return 0;
   return (none - n) / (none - full);
 }
+/* ---------- 地図をタグでしぼる ----------
+   地図の左上（区域をえらぶ欄のとなり）のタグのアイコン。えらんだタグが全部付いている建物だけをふつうに出し、
+   ほかの家・建物の印はかなり淡くする（押せば今まで通り開く）。場所だけの拒否・注意の印はそのまま。
+   伝道者は「建物の画面に出す」タグだけ、区域係と「家と拒否の管理」の人は全部のタグ。かんたん表示では出さない。
+   えらんだのはこの端末のこのあいだだけ（アプリを開き直すとやめる） */
+let mapTagSel = [];
+const MAP_TAG_FADE = 0.12;
+const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : isMgr() ? tagList() : pubTags());
+const mapTagOn = () => { if (!mapTagSel.length) return false; const ok = mapTagList(); mapTagSel = mapTagSel.filter(id => ok.some(x => x.id === id)); return mapTagSel.length > 0; };
+const mapTagOk = (h, sel) => { const a = tagsOf(h); return (sel || mapTagSel).every(id => a.includes(id)); };
+function mapTagCount(sel) {
+  const tid = mode === 'normal' ? selTerrId() : null;
+  return D().houses.filter(h => (!tid || houseInTerr(h, tid)) && mapTagOk(h, sel)).length;
+}
+function mapTagPaint() {
+  const tools = $('#mapTools'); if (!tools) return;
+  let btn = $('#btnMapTag'), bar = $('#mapTagBar');
+  if (!btn) {
+    btn = document.createElement('button'); btn.type = 'button'; btn.id = 'btnMapTag'; btn.className = 'maptag'; btn.setAttribute('aria-label', 'タグでしぼる');
+    const j = $('#terrJump'); if (j && j.nextSibling) tools.insertBefore(btn, j.nextSibling); else tools.appendChild(btn);
+    btn.onclick = openMapTag;
+    bar = document.createElement('div'); bar.id = 'mapTagBar'; bar.className = 'maptagbar'; bar.hidden = true;
+    tools.appendChild(bar);
+  }
+  const has = mapTagList().length > 0, on = has && mapTagOn();
+  btn.hidden = !has;
+  btn.classList.toggle('on', on);
+  btn.innerHTML = tagSvg() + (on ? `<b>${mapTagSel.length}</b>` : '');
+  bar.hidden = !on;
+  if (on) {
+    bar.innerHTML = `<span>タグでしぼっています：<b>${mapTagSel.map(id => esc(tagName(id))).join('・')}</b>（${mapTagCount()}件）</span><button type="button" class="btn small" id="mapTagOff">やめる</button>`;
+    $('#mapTagOff', bar).onclick = () => { mapTagSel = []; renderHouses(); };
+  }
+}
+function openMapTag() {
+  const all = mapTagList(); if (!all.length) return;
+  let sel = mapTagSel.slice();
+  const paint = () => {
+    setSheet(headHtml(null, 'タグでしぼる', '') + `
+      <p class="hint">選んだタグが全部付いている建物だけを、地図に出します。いくつでも選べます。もう一度押すと外れます。</p>
+      <div class="tgpick">${all.map(x => `<button type="button" class="tgchip" data-mtg="${esc(x.id)}" aria-pressed="${sel.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}</div>
+      ${selTerrId() ? '<p class="hint">選んでいる区域の中でしぼります。</p>' : ''}
+      <button type="button" class="btn primary block" id="mtgGo"${sel.length ? '' : ' disabled'}>この地図に出す${sel.length ? `（${mapTagCount(sel)}件）` : ''}</button>
+      ${mapTagSel.length ? '<button type="button" class="btn block" id="mtgOff">しぼるのをやめる</button>' : ''}
+      <button type="button" class="btn block" data-close>閉じる</button>`);
+    const S = $('#sheet');
+    $$('[data-mtg]', S).forEach(b => b.onclick = () => { sel = tagToggle(sel, b.dataset.mtg); sheetKeep = true; paint(); });
+    $('#mtgGo', S).onclick = () => { mapTagSel = sel.slice(); closeSheet(); renderHouses(); };
+    if ($('#mtgOff', S)) $('#mtgOff', S).onclick = () => { mapTagSel = []; closeSheet(); renderHouses(); };
+  };
+  paint();
+}
 function renderHouses() {
   if (!map) return;
+  mapTagPaint();
   houseLayer.clearLayers();
   if (window.renderDncPins) window.renderDncPins(); // 場所だけの拒否の印（kyohi.js）
   if (window.renderChuiPins) window.renderChuiPins(); // 場所だけの注意の印（chui.js）
@@ -5423,7 +5479,8 @@ function renderHouses() {
   const sel = mode === 'normal' ? selTerrId() : null; // 区域をえらんでいるときは、その区域の家だけ
   // だれでも回れる区域をえらんでいるとき：近くの建物を1つの札にまとめる（拡大すると分かれる。daredemo.js）
   const selT = sel && !fkeys && window.DS ? terrById(sel) : null;
-  if (selT && DS.isOpen(selT)) {
+  const tagOn = mapTagOn();
+  if (selT && DS.isOpen(selT) && !tagOn) { // タグでしぼっているときは、まとめずに1つずつ（合わない印を淡くするため）
     setZoomHint(false);
     const singles = DS.renderCluster(houseLayer, selT, b, vis, h => {
       const m = L.marker([h.lat, h.lng], { icon: houseIcon(h, ff, false), title: h.label || '', keyboard: true });
@@ -5449,7 +5506,7 @@ function renderHouses() {
   const dense = !fkeys && map.getZoom() < (UI.mode !== 'detail' ? 18 : 19) && (list.length > 800 || list.length * pinPx * pinPx > sz.x * sz.y * 0.45);
   for (const h of list) {
     const allowed = !okT || canTapHouse(h, okT, mine);
-    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1); // だれでも回れる区域の家は薄くしない
+    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1) * (tagOn && !mapTagOk(h) ? MAP_TAG_FADE : 1); // だれでも回れる区域の家は薄くしない。タグに合わない家はかなり淡く
     // 混んでいても大きく出す家：おすすめの番号・「地図で見る」でえらんだ家・留守宅カードの家
     const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) ||
       (!!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl'));
