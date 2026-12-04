@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.333';
+var APP_JS_VER = '2026.13.334';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3018,6 +3018,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.334', items: [
+    ['タ', '地図のタグで選べるのを、区域係と「家と拒否の管理」の人も「建物の画面に出す」タグだけにしました']
+  ] },
   { v: '2026.13.333', items: [
     ['タ', '地図をタグでしぼっているときは、地図を縮めていても、合う建物を近いものどうし「○棟」の札にまとめて出すようにしました（押すと拡大します）']
   ] },
@@ -5423,10 +5426,10 @@ function iconFade() {
 /* ---------- 地図をタグでしぼる ----------
    地図の左上（区域をえらぶ欄のとなり）のタグのアイコン。えらんだタグが全部付いている建物だけを出し、
    ほかの家・建物の印と名前は出さない（淡くすると、たくさん並んで気になると区域係から）。場所だけの拒否・注意の印はそのまま。
-   伝道者は「建物の画面に出す」タグだけ、区域係と「家と拒否の管理」の人は全部のタグ。かんたん表示では出さない。
+   だれでも「建物の画面に出す」タグだけ（区域係・「家と拒否の管理」の人も。出さないタグは編集・管理の画面だけ）。かんたん表示では出さない。
    えらんだのはこの端末のこのあいだだけ（アプリを開き直すとやめる） */
 let mapTagSel = [];
-const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : isMgr() ? tagList() : pubTags());
+const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : pubTags()); // 区域係・「家と拒否の管理」の人も、出すタグだけ（出さないタグは編集・管理の画面だけ）
 const mapTagOn = () => { if (!mapTagSel.length) return false; const ok = mapTagList(); mapTagSel = mapTagSel.filter(id => ok.some(x => x.id === id)); return mapTagSel.length > 0; };
 const mapTagOk = (h, sel) => { const a = tagsOf(h); return (sel || mapTagSel).every(id => a.includes(id)); };
 function mapTagCount(sel) {
