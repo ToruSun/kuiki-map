@@ -461,7 +461,7 @@ function gbLink_(user, items) {
     ups.push([id, Object.assign({}, cur.data, { hid: it.skip ? '' : hid, skip: !!it.skip, tmp: !!(it.tmp && hid && !it.skip) })]);
   });
   if (mk.length) {
-    const res = applyChanges_(user, { houses: { up: mk } }, {});
+    const res = applyChanges_(user, { houses: { up: mk } }, { srv: true }); // srv：もとのシートの印（gs）を付けてよい
     const no = {};
     (res.rejected || []).forEach(function (x) { if (x.c === 'houses') no[String(x.id)] = true; });
     if (Object.keys(no).length) {
@@ -553,7 +553,7 @@ function gbLink_(user, items) {
   });
   let applied = 0, rejH = {};
   if (hu.length) {
-    const res = applyChanges_(user, { houses: { up: hu } }, {});
+    const res = applyChanges_(user, { houses: { up: hu } }, { srv: true }); // srv：もとのシートの印（gs）を付け外ししてよい
     (res.rejected || []).forEach(function (x) { if (x.c === 'houses') rejH[String(x.id)] = true; });
     applied = hu.length - Object.keys(rejH).length;
   }

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.334';
+var APP_JS_VER = '2026.13.335';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1557,6 +1557,7 @@ function expandHouse(a) {
     createdAt: new Date((a[8] || 0) * 1000).toISOString(), createdBy: a[7] || '',
     kind: a[9] || undefined, lock: a[10] ? true : undefined, prov: a[12] ? true : undefined, ban: a[14] === 'n' ? 'no' : a[14] === 'l' ? 'letter' : undefined, imp: a[15] ? true : undefined, cid: a[16] || undefined, mu: a[17] || undefined, bn: a[18] || undefined, ac: a[19] || undefined,
     tg: a[20] ? String(a[20]).split('|') : undefined, // 建物のタグ
+    gs: a[21] || undefined, gbn: a[22] || undefined, // 外の一覧のもとのシートの印（🔗・同期の印）・一覧から付けた名前
     uk: a[11] ? (() => { try { return JSON.parse(a[11]); } catch (e) { return undefined; } })() : undefined,
     ul: a[13] ? (() => { try { return JSON.parse(a[13]); } catch (e) { return undefined; } })() : undefined
   };
@@ -3018,6 +3019,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.335', items: [
+    ['集', '外の一覧と結んだ集合住宅の画面の 🔗（一覧のシートを開く）と同期（今すぐ取り込む）の印が、はじめの読み込みや読み直しのあとに出なくなっていたのを直しました'],
+    ['係', '区域係がその端末で建物を直す（タグを付けるなど）と、サーバーの一覧のシートの印まで消えていたのを直しました。消えた印は、次の取り込み（毎晩・取り込み用スプレッドシートの「今すぐ取り込む」）でもどります']
+  ] },
   { v: '2026.13.334', items: [
     ['タ', '地図のタグで選べるのを、区域係と「家と拒否の管理」の人も「建物の画面に出す」タグだけにしました']
   ] },
