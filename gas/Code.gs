@@ -1872,7 +1872,8 @@ function houseRow_(d) {
     (d.units || []).join('|'), d.createdBy || '', Math.floor(Date.parse(d.createdAt) / 1000) || 0,
     d.kind || '', d.lock ? 1 : '', d.uk ? JSON.stringify(d.uk) : '', d.prov ? 1 : '', d.ul ? JSON.stringify(d.ul) : '',
     d.ban === 'no' ? 'n' : d.ban === 'letter' ? 'l' : '', d.imp ? 1 : '', d.cid || '', d.mu || '', d.bn || '', d.ac || '',
-    Array.isArray(d.tg) && d.tg.length ? d.tg.join('|') : '']; // 21番目：建物のタグ（古い画面は読まない）
+    Array.isArray(d.tg) && d.tg.length ? d.tg.join('|') : '', // 21番目：建物のタグ（古い画面は読まない）
+    d.gs || '', d.gbn || '']; // 22・23番目：外の一覧のもとのシートの印・一覧から付けた名前（前は送っていなかったので、はじめの読み込みのあと 🔗・同期の印が消えていた）
 }
 
 function fullFor_(user) {
@@ -2006,7 +2007,7 @@ function applyChanges_(user, ch, opt) {
     });
   }
 
-  const ctx = { user: user, admin: admin, mgr: mgr, mgrOnly: mgr && !admin, me: me, settings: settings, cols: {}, re: !!(opt && opt.re), gb: !!(opt && opt.gb) }; // gb：外の一覧の取り込み（gaibu.gs）から
+  const ctx = { user: user, admin: admin, mgr: mgr, mgrOnly: mgr && !admin, me: me, settings: settings, cols: {}, re: !!(opt && opt.re), gb: !!(opt && opt.gb), srv: !!(opt && (opt.srv || opt.gb)) }; // srv：サーバーの中（外の一覧の取り込み・結ぶ）からの書きこみ // gb：外の一覧の取り込み（gaibu.gs）から
   // 端末の時計のずれ（点検②V19）：送信に付いた端末の今の時刻（ct）と、サーバーの時刻が10分以上ちがえば、
   // 新しい訪問記録の日時をそのずれの分だけ直す（ct を送らない古い画面は、今までどおり）
   const ct = Number(opt && opt.ct);
@@ -3191,6 +3192,10 @@ function ruleHouse_(ctx, old, h) {
       lat: Number(h.lat), lng: Number(h.lng), label: str_(h.label, 40), units: units,
       createdAt: str_(h.createdAt, 40) || nowIso_(), createdBy: ctx.me,
     });
+    if (ctx.srv) { // 外の一覧から置いた家：もとのシートの印・一覧から付けた名前（サーバーの中からだけ）
+      if (/^[A-Za-z0-9_-]{25,80}:\d+$/.test(String(h.gs || ''))) created.gs = String(h.gs);
+      if (h.gbn) created.gbn = str_(h.gbn, 40);
+    }
     if (!ctx.admin) { // 立入禁止の印・取り込みの目印・仮の家の印（H8・D4）は、区域係だけがつけられる（候補を選んだときは、候補のとおり）
       delete created.ban; delete created.imp; delete created.prov; candFix_(ctx, created);
       if (!ctx.mgr) delete created.tg; // タグは区域係と「家と拒否の管理」の人だけ
@@ -3225,6 +3230,12 @@ function ruleHouse_(ctx, old, h) {
   base.units = mu;
   delete base.kind; delete base.lock; delete base.uk; delete base.prov; delete base.ul; delete base.ban; delete base.imp; delete base.cid; delete base.mu; delete base.bn; delete base.ac; delete base.ub; delete base.tg;
   const res = houseExtra_(h, mu, base);
+  // 外の一覧のもとのシートの印（gs）と、一覧から付けた名前の印（gbn）は、サーバー（gaibu.gs）だけが付け外しする。
+  // 画面からの送信では今のまま残す（区域係の送信は送られた家をそのまま使うので、印を持たない端末が直すと消えていた）
+  if (!ctx.srv) {
+    if (old.gs) res.gs = old.gs; else delete res.gs;
+    if (old.gbn) res.gbn = old.gbn; else delete res.gbn;
+  }
   // 建物のタグ：付けられるのは区域係と「家と拒否の管理」の人。tg を送らない画面（古い版）・ほかの人の送信では、今のタグを残す
   if (!ctx.mgr || !Array.isArray(h.tg)) { if (Array.isArray(old.tg) && old.tg.length) res.tg = old.tg.slice(); else delete res.tg; }
   // この送信の一覧にない部屋（ほかの人が足した・記録があるので残した部屋）の種別と表示名は、今の内容を引き継ぐ
