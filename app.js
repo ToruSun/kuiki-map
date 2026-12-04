@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.323';
+var APP_JS_VER = '2026.13.324';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -860,6 +860,7 @@ const Store = {
       if (oldMe && newMe && (oldMe.group || '') !== (newMe.group || '')) this.needMeta = true; // グループが変わった
       if (metaSigOf(j) !== this.metaSig) this.dirty.meta = true;
       d.users = j.users; d.settings = j.settings; d.currentUser = j.currentUser;
+      stepPendApply(d.settings); // 係が＋−で変えて、まだ送っていない値は残す
       this.metaSig = metaSigOf(j);
       if (USER_PENDING && USER_PENDING.size) applyUserPending(); // 保存中の人の変更は消さない
     }
@@ -2984,6 +2985,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.324', role: 'admin', items: [
+    ['係', '係の画面の＋−を続けて押しても、もたつかないようにしました（数字はすぐ変わり、保存は押し終わってから1回だけ）。押したままにすると続けて数が変わります。「監督・司会者が持てる集まりで使う区域」の−5・＋5 はなくし、画面からはみ出さないようにしました']
+  ] },
   { v: '2026.13.323', items: [
     ['地', '現在地のまわりの薄い青い円（だいたいの範囲）も、ダブルタップで拡大・縮小したときに縁がずれないようにしました']
   ] },
@@ -3992,6 +3996,54 @@ function ask(msg, o) {
     const h = box.querySelector('#askTitle'); h.tabIndex = -1; h.focus({ preventScroll: true });
   });
 }
+
+/* 係の画面の＋−：押すたびには数字だけを変え、保存（サーバーへの送信）・描き直し・お知らせは、
+   押し終わって少したってから1回だけにする（続けて5回押しても、送るのは1回） */
+var stepTimer = 0, stepMsg = '';
+var stepPend = {}; // まだ保存していない＋−の値（その間にサーバーから設定が届いても、こちらを残す）
+function stepPendApply(st) { if (stepTimer && st) Object.assign(st, stepPend); }
+function stepLater(btn, v, msg) {
+  const ds = btn.dataset, key = ds.kset || ds.aset || (ds.donepct != null ? 'donePct' : ds.takemax != null ? 'selfTakeMax' : '');
+  if (key) stepPend[key] = v;
+  const o = btn.closest('.stepper') && btn.closest('.stepper').querySelector('output');
+  if (o) {
+    const t = o.textContent, m = t.match(/\d+/);
+    if (m) { o.dataset.unit = t.slice(m.index + m[0].length); o.textContent = t.slice(0, m.index) + v + t.slice(m.index + m[0].length); }
+    else o.textContent = v + (o.dataset.unit || ''); // 「使わない」などから戻るとき。正しい書き方は、押し終わったあとの描き直しで出る
+  }
+  stepMsg = msg;
+  clearTimeout(stepTimer);
+  stepTimer = setTimeout(stepFlush, 900);
+}
+function stepFlush() {
+  if (!stepTimer) return;
+  clearTimeout(stepTimer); stepTimer = 0; stepPend = {};
+  Store.save(); renderAll(); toast(stepMsg);
+}
+/* アプリを閉じる・ほかのアプリに切りかえるときは、待たずに保存する */
+document.addEventListener('visibilitychange', () => { if (document.hidden) stepFlush(); });
+window.addEventListener('pagehide', stepFlush);
+/* ＋−を押したままにすると、続けて数が変わる（数字が変わるだけで、保存は離してから1回） */
+let stepHoldT = 0, stepHoldFired = false;
+const stepHoldStop = () => { clearTimeout(stepHoldT); clearInterval(stepHoldT); stepHoldT = 0; };
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('#view-admin .stepper button:is([data-kset],[data-aset],[data-donepct],[data-takemax])');
+  if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  stepHoldStop(); stepHoldFired = false;
+  stepHoldT = setTimeout(() => {
+    stepHoldT = setInterval(() => {
+      if (!b.isConnected) { stepHoldStop(); return; }
+      stepHoldFired = true; b.click();
+    }, 120);
+  }, 450);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(n => document.addEventListener(n, stepHoldStop, true));
+/* 押したままで数を変えたあと、指を離したときのふつうの「押した」は数えない */
+document.addEventListener('click', e => {
+  if (stepHoldFired && e.isTrusted && e.target.closest && e.target.closest('#view-admin .stepper button:is([data-kset],[data-aset],[data-donepct],[data-takemax])')) {
+    stepHoldFired = false; e.stopPropagation(); e.preventDefault();
+  }
+}, true);
 
 /* ---------- 下から出る画面 ---------- */
 /* ＋−や選択ボタンで同じ画面を描き直すときは、見ていた位置と押したボタンをそのままにする */
@@ -9809,9 +9861,9 @@ function renderInbox() {
         <button type="button" data-kset="holdMaxPersonal" data-d="1" aria-label="枚数を増やす">＋</button></div></div>`,
     holdMaxGroup: `<div class="setrow">
       <span>監督・司会者が持てる集まりで使う区域<br><small class="hint">グループ奉仕と全体の集まりを合わせて数えます（個人の区域とは別）。申し込み中もふくみます。枝番は1つずつ数えます</small></span>
-      <div class="stepper"><button type="button" data-kset="holdMaxGroup" data-d="-5" aria-label="枚数を5減らす">−5</button><button type="button" data-kset="holdMaxGroup" data-d="-1" aria-label="枚数を減らす">−</button>
+      <div class="stepper"><button type="button" data-kset="holdMaxGroup" data-d="-1" aria-label="枚数を減らす">−</button>
         <output class="wide">${Math.min(40, Number(st.holdMaxGroup) || 2)}枚まで</output>
-        <button type="button" data-kset="holdMaxGroup" data-d="1" aria-label="枚数を増やす">＋</button><button type="button" data-kset="holdMaxGroup" data-d="5" aria-label="枚数を5増やす">＋5</button></div></div>`, // スライダーは幅が狭く、間の数をえらびにくかった（総点検 L2・2026.13.105）
+        <button type="button" data-kset="holdMaxGroup" data-d="1" aria-label="枚数を増やす">＋</button></div></div>`, // 大きく変えるときは、＋−を押したままにする（stepHold）
     reqMaxPersonal: `<div class="setrow">
       <span>1人が同時に「係に頼める」申し込み（個人の区域）<br><small class="hint">係の返事を待っている申し込みの数です</small></span>
       <div class="stepper"><button type="button" data-kset="reqMaxPersonal" data-d="-1" aria-label="件数を減らす">−</button>
@@ -17294,12 +17346,12 @@ function bindStatic() {
         : key === 'freeAfterDays' ? [0, 365] : [5, 60]);
       const cv = st[key] == null || st[key] === '' ? NaN : Number(st[key]);
       st[key] = Math.min(lim[1], Math.max(lim[0], (isFinite(cv) ? cv : 2) + Number(x.dataset.d)));
-      Store.save(); renderAll(); toast('設定を変えました');
+      stepLater(x, st[key], '設定を変えました');
     }
     else if ((x = q('[data-donepct]'))) {
       const st = D().settings;
       st.donePct = Math.min(100, Math.max(50, st.donePct + Number(x.dataset.donepct)));
-      Store.save(); renderAll(); toast('完了の目安を変えました');
+      stepLater(x, st.donePct, '完了の目安を変えました');
     }
     else if ((x = q('[data-aset]'))) {
       const st = D().settings, key = x.dataset.aset;
@@ -17307,7 +17359,7 @@ function bindStatic() {
       const lim = EXT_LIM[key] || (key === 'awayDays' ? [3, 14] : key === 'awayRecentDays' ? [0, 30] : key === 'awayCardMax' ? [0, 50] : key === 'awayCap' ? [1, 15] : [1, 5]);
       const cur = st[key] == null || !isFinite(Number(st[key])) ? (EXT_LIM[key] ? EXT_LIM[key][2] : key === 'awayCap' || key === 'awayRecentDays' ? 3 : 1) : Number(st[key]);
       st[key] = Math.min(lim[1], Math.max(lim[0], cur + Number(x.dataset.d)));
-      Store.save(); renderAll(); toast('設定を変えました');
+      stepLater(x, st[key], '設定を変えました');
     }
     else if ((x = q('[data-extstop]'))) toggleExtStop(x.dataset.extstop);
     else if ((x = q('[data-delok]'))) approveDel(x.dataset.delok);
@@ -17315,7 +17367,7 @@ function bindStatic() {
     else if ((x = q('[data-takemax]'))) {
       const st = D().settings;
       st.selfTakeMax = Math.min(5, Math.max(1, st.selfTakeMax + Number(x.dataset.takemax)));
-      Store.save(); renderAll(); toast('枚数を変えました');
+      stepLater(x, st.selfTakeMax, '枚数を変えました');
     }
   };
   $('#view-admin').addEventListener('click', adminClick);
