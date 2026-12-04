@@ -1223,7 +1223,9 @@ function cleanHtags_(a) {
     const id = String(x.id || ''), name = str_(x.name, 20).replace(/[<>"'&|]/g, '').trim();
     if (!HTAG_ID_RE.test(id) || !name || ids[id] || names[name]) return;
     ids[id] = true; names[name] = true;
-    out.push({ id: id, name: name });
+    const o = { id: id, name: name };
+    if (x.pub === true) o.pub = true; // 建物の画面に出す（だれでも見られる）
+    out.push(o);
   });
   return out;
 }
@@ -1489,7 +1491,8 @@ function settingsFor_(user) {
   const s = getSettings_();
   if (user && user.role === 'admin') return s;
   const o = Object.assign({}, s); delete o.langSkip;
-  if (!isMgr_(user)) delete o.htags; // 建物のタグは、区域係と「家と拒否の管理」の人だけ
+  // 建物のタグ：区域係と「家と拒否の管理」の人は全部。ほかの人は「建物の画面に出す」（pub）のタグだけ（建物の画面・だれでも回れる建物のさがす画面で見る）
+  if (!isMgr_(user)) o.htags = (Array.isArray(s.htags) ? s.htags : []).filter(function (x) { return x && x.pub === true; }).map(function (x) { return { id: x.id, name: x.name, pub: true }; });
   return o;
 }
 /* 係以外が言語を外した・えらび直したときの控え（15分）。同じ人の「取り消す」（{ g:1, r:1 }）で、もとの言語にもどす（監査 H2） */

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.327"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.328"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1005,6 +1005,9 @@ body.focusmode .modebar{top:calc((10px + env(safe-area-inset-top,0px)) / var(--z
 .tgchip svg{width:16px;height:16px;flex:none}
 .tgchip[aria-pressed=true]{border-color:#00838F;background:#E0F4F5;font-weight:700}
 .tgbadges{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.tgline{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.tglabel{display:inline-flex;align-items:center;gap:4px;border-radius:10px;background:#E0F4F5;color:#00626B;font-size:13px;font-weight:700;padding:2px 9px;line-height:1.5}
+.tglabel svg{width:13px;height:13px;flex:none}
 .tgbadge{display:inline-block;border-radius:10px;background:#E0F4F5;color:#00626B;font-size:12px;font-weight:700;padding:1px 8px}
 .kchip[aria-pressed="true"]{border-color:var(--ink);background:var(--terr-soft)}
 .locrow{min-height:52px;font-size:17px;font-weight:700}

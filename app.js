@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.327';
+var APP_JS_VER = '2026.13.328';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2698,6 +2698,12 @@ const isSpecial = t => { const sp = spOf(t); return !!(t && t.special && ((Array
    特別区域の条件（special.tags）は「かつ」：えらんだタグが全部付いている建物だけ */
 const tagList = () => { const a = D().settings && D().settings.htags; return Array.isArray(a) ? a.filter(x => x && x.id && x.name) : []; };
 const tagName = id => { const x = tagList().find(y => y.id === id); return x ? x.name : '（消したタグ）'; };
+/* 「建物の画面に出す」タグ（pub）。だれでも見られる：建物の画面のラベル・だれでも回れる建物のさがす画面。伝道者にはサーバーがこれだけ渡す */
+const pubTags = () => tagList().filter(x => x.pub === true);
+const pubTagsOf = h => { const a = tagsOf(h); return a.length ? pubTags().filter(x => a.includes(x.id)) : []; };
+const tagLabel = x => `<span class="tglabel">${tagSvg()}${esc(x.name)}</span>`;
+/* 建物の画面：名前のすぐ下に、出すタグのラベルだけ（見るだけ。無ければ何も出さない） */
+const tagLine = h => { const a = pubTagsOf(h); return a.length ? `<div class="tgline">${a.map(tagLabel).join('')}</div>` : ''; };
 const tagsOf = h => (h && Array.isArray(h.tg) ? h.tg : []);
 const canTag = () => isMgr() && tagList().length > 0;
 const tagSvg = () => SVG('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>'); // SVG は下で決まるので、使うときに作る
@@ -2889,7 +2895,8 @@ const specialKindsText = t => {
   if (sp.ev === 'y') a.push('エレベーターあり');
   if (sp.ev === 'n') a.push('エレベーターなし・未確認');
   if (sp.unmet) a.push('一度も会えていない家');
-  if (Array.isArray(sp.tags) && sp.tags.length) a.push('タグ「' + sp.tags.map(tagName).join('」「') + '」');
+  const tgs = Array.isArray(sp.tags) ? sp.tags.filter(id => isMgr() || tagList().some(x => x.id === id)) : []; // 伝道者には、出すタグの名前だけ
+  if (tgs.length) a.push('タグ「' + tgs.map(tagName).join('」「') + '」');
   return a.join('・');
 };
 /* 特別区域の「集める種別」をえらぶ部分（つくる画面・条件を変える画面で共通）。st：{ kinds, apt, lock, ev, unmet }
@@ -3011,6 +3018,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.328', items: [
+    ['タ', '建物のタグに「建物の画面に出す」ができました（区域係の画面の「建物のタグ」で選ぶ）。出すタグは、だれの建物の画面にも、名前の下にラベルで出ます。だれでも回れる建物をさがす画面で、タグでしぼれます（いくつでも・全部付いている建物）']
+  ] },
   { v: '2026.13.327', items: [
     ['集', '集合住宅の「続けて入力」を開いたとき、部屋が多くても画面が下へ動かないようにしました。部屋番号（だれでも回れる区域の目印も）を上から見られます。部屋を押したり記録したりしたあとは、今までどおり「会えた・留守」が見えるところまで動きます']
   ] },
@@ -5985,7 +5995,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     const mine = !!f && f.by === me().id, other = !!f && !mine;
     // ほかの人の再訪問の家は、係が決めた日数のあいだだけ訪問を控える
     const blocked = (dnc && !isAdmin()) || (other && !isAdmin() && !st.override && recentMet(k));
-    let b = spBanner(h, unit || '') + headHtml(t, title, sub); // 特別区域の建物：いちばん上に区域の色の帯
+    let b = spBanner(h, unit || '') + headHtml(t, title, sub) + tagLine(h); // 特別区域の建物：いちばん上に区域の色の帯。名前の下に出すタグ
     if (fromBuilding) b += `<button class="btn small" id="backBld">← 建物の編集にもどる</button>`;
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
@@ -7373,7 +7383,7 @@ function openBuilding(hid, startSel) {
   // かんたんな表示では編集しない。部屋があれば入力の画面へ
   if (isSimple()) {
     if (h0.units.length) { openAptSeq(hid); return; }
-    setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + `${banNotice(h0)}${bldMemoHtml(h0)}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
+    setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + tagLine(h0) + `${banNotice(h0)}${bldMemoHtml(h0)}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
       <p class="notice">部屋がまだ登録されていません。</p><button class="btn primary block" data-close>閉じる</button>`);
     return;
   }
@@ -7718,7 +7728,7 @@ function openAptSeq(hid, startUnit) {
     const mc = mine ? h.units.filter(u => isMine(u) && doneToday(u)).length : 0, mn = mine ? h.units.filter(u => isMine(u) && !isRef(u)).length : 0;
     const ds = dsNow();
     seqLive = { hid, paint };
-    let b = spBanner(h) + headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`);
+    let b = spBanner(h) + headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`) + tagLine(h);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
     const chip = u => (ds ? ds.chip(u, h.units.indexOf(u), h.units.indexOf(u) === idx && !st.finished, doneToday(u), chip0(u)) : chip0(u));
     const chip0 = u => {

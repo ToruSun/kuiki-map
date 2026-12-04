@@ -52,12 +52,14 @@
       const cnt = nm || nb ? `地図に ${nm}棟${nb ? `・地図にまだ無い ${nb}棟` : ''}` : 'まだどの建物にも付けていません';
       return `<div class="tgadm"><span class="tgname">${tagSvg()}${esc(x.name)}</span>
         <span class="muted">${cnt}　／　${us.length ? '使っている特別区域：' + us.map(spLabel).map(esc).join('、') : '特別区域では使っていません'}</span>
+        <label class="check" style="margin:0 0 8px"><input type="checkbox" data-tgpub="${esc(x.id)}"${x.pub === true ? ' checked' : ''}>建物の画面に出す</label>
         <div class="row"><button type="button" class="btn small" data-tgren="${esc(x.id)}">名前を変える</button><button type="button" class="btn small" data-tglist="${esc(x.id)}">一覧で見る</button><button type="button" class="btn small danger" data-tgdel="${esc(x.id)}">消す</button></div></div>`;
     }).join('');
     setSheet(headHtml(null, '建物のタグ', '区域係の画面') + `
       <p class="hint">建物に付ける名札です。建物の画面や、集合住宅の一覧で付けます。特別区域をつくるとき「このタグの付いた建物だけ」にしぼれます。</p>
       <p class="q">今あるタグ</p>
       ${rows || '<div class="empty">まだありません</div>'}
+      ${tags.length ? '<p class="hint">「建物の画面に出す」にしたタグは、だれの建物の画面にも出ます。だれでも回れる建物をさがす画面でも、しぼるのに使えます。</p>' : ''}
       <p class="q">新しく作る</p>
       <label class="field"><input type="text" id="tgNew" maxlength="20" placeholder="例：だれでも回れるアパート" aria-label="タグの名前"></label>
       <button type="button" class="btn primary block" id="tgAdd">作る</button>
@@ -73,6 +75,13 @@
       sheetKeep = true; open();
     };
     $$('[data-tgren]', S).forEach(b => b.onclick = () => rename(b.dataset.tgren));
+    $$('[data-tgpub]', S).forEach(b => b.onchange = () => {
+      const id = b.dataset.tgpub, on = b.checked, x = tagList().find(y => y.id === id); if (!x) return;
+      commit(`タグ「${x.name}」を建物の画面に${on ? '出す' : '出さない'}ようにしました`, () => {
+        D().settings.htags = tagList().map(y => { if (y.id !== id) return y; const o = { id: y.id, name: y.name }; if (on) o.pub = true; return o; });
+      });
+      sheetKeep = true; const top = S.scrollTop; open(); const S2 = $('#sheet'); if (S2) S2.scrollTop = top;
+    });
     $$('[data-tglist]', S).forEach(b => b.onclick = () => { if (gb.openWithTag) gb.openWithTag(b.dataset.tglist); });
     $$('[data-tgdel]', S).forEach(b => b.onclick = () => del(b.dataset.tgdel));
     // 外の一覧の数は、読んでいなければ読んでから出し直す
@@ -93,7 +102,7 @@
       if (!name) { toast('タグの名前を入れてください'); return; }
       if (name === x.name) { open(); return; }
       if (tagList().some(y => y.id !== id && y.name === name)) { toast('同じ名前のタグがあります'); return; }
-      commit(`タグの名前を「${name}」にしました`, () => { D().settings.htags = tagList().map(y => (y.id === id ? { id, name } : y)); });
+      commit(`タグの名前を「${name}」にしました`, () => { D().settings.htags = tagList().map(y => (y.id === id ? Object.assign({}, y, { name }) : y)); });
       open();
     };
   }
