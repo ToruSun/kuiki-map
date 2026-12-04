@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.325';
+var APP_JS_VER = '2026.13.326';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -688,6 +688,9 @@ const Store = {
     fp.settings = sj;
     return out;
   },
+  /* 家・訪問の記録を変えていないときの保存：家・記録は比べない（区域・申し込み・使う人などだけを比べる）。
+     書きもらしは、手が空いたときの見直し（sweep）が拾う */
+  saveLight() { this.save(true, new Set()); },
   /* 設定だけを、すぐ送信待ちに入れる（係の画面の＋−。家・記録を全部比べ直さないので速い） */
   pushSettings() {
     if (!LIVE) { this.save(); return; }
@@ -2340,8 +2343,12 @@ function slotOfVisit(v) {
 }
 /* 記録の索引をつくったときの記録の一覧（同じ一覧・同じ件数なら、記録の索引は作り直さなくてよい） */
 let IDX_SRC = null, IDX_LEN = -1;
+/* 計算をためておいた物（年齢・会える見込み・おすすめなど）を捨てる。設定で結果が変わるので、設定を変えたときも */
+function dropCaches() { AGE_CACHE = null; RATE_CACHE = null; SHARE_CACHE = null; CHANCE_CACHE = null; RECO_CACHE = null; }
+/* 設定だけを変えたあとの描き直し：家・記録の索引は作り直さない（設定は索引に関係しない） */
+function renderSettings() { dropCaches(); renderAll(true); }
 function buildIndex(only) {
-  AGE_CACHE = null; RATE_CACHE = null; SHARE_CACHE = null; CHANCE_CACHE = null; RECO_CACHE = null;
+  dropCaches();
   HBT = new Map(); HID = new Map(); TID = new Map(); SPEC_MEMO = new Map(); SPC = null;
   for (const t of D().territories) TID.set(t.id, t);
   for (const h of D().houses) {
@@ -3004,6 +3011,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.326', role: 'admin', items: [
+    ['係', '設定の切りかえ・表示のしかた・申し込みの確認など、家や記録にかかわらない保存を速くしました（家・訪問の記録を全部比べ直さないようにしました）。＋−で設定を変えたあと、おすすめの家などが前の設定のまま出ることがあったのも直しました']
+  ] },
   { v: '2026.13.325', role: 'admin', items: [
     ['係', '係の画面の＋−で、送信中に続けて押しても、もたつかないようにしました（設定だけを送り、届いた変更は押し終わってから画面に出します）']
   ] },
@@ -4043,7 +4053,7 @@ function stepLater(btn, v, msg) {
 function stepFlush() {
   if (!stepTimer) return;
   clearTimeout(stepTimer); stepTimer = 0; stepPend = {};
-  Store.pushSettings(); renderAll(true); toast(stepMsg);
+  Store.pushSettings(); renderSettings(); toast(stepMsg);
   applyInbox(); // 押している間に届いて待たせていた変更
 }
 /* アプリを閉じる・ほかのアプリに切りかえるときは、待たずに保存する */
@@ -5217,7 +5227,7 @@ function renderLegend() {
     ${(own || lead) && ps2.length ? `<p class="muted">今日わたした範囲：${ps2.map(p => esc(partName(p))).join(' ／ ')}</p>` : ''}
     ${body}
     <div class="row">${(own || lead) && r.t.group ? '<button class="btn small" id="lgParts">回る範囲を分ける</button>' : ''}${first ? '<button class="btn small primary" id="lgList">おすすめの一覧</button>' : ''}${own ? '<button class="btn small" id="lgReturn">返す</button>' : ''}${LIVE && (helpers || isHelper(r.t)) ? `<button class="btn small" id="barSync">最新にする</button><span class="muted" id="barAge"></span>` : ''}</div>`;
-  $$('[data-rmode]', box).forEach(x => x.onclick = () => { me().roundMode = x.dataset.rmode; Store.save(); renderHouses(); renderLegend(); });
+  $$('[data-rmode]', box).forEach(x => x.onclick = () => { me().roundMode = x.dataset.rmode; Store.saveLight(); renderHouses(); renderLegend(); });
   if ($('#lgParts')) $('#lgParts').onclick = () => { toggleLegend(false); startPartSplit(r.t.id); }; // 一覧を出さずに、すぐ地図で分ける
   if ($('#lgList')) $('#lgList').onclick = () => { toggleLegend(false); openPlanSheet(); };
   if ($('#lgReturn')) $('#lgReturn').onclick = () => { toggleLegend(false); openReturnSheet(r.t.id); };
@@ -9264,7 +9274,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const r = e.target.closest && e.target.closest('[data-range]'); if (!r || !isAdmin()) return;
-  D().settings[r.dataset.range] = Number(r.value); Store.save(); renderAll(); toast('設定を変えました');
+  D().settings[r.dataset.range] = Number(r.value); Store.pushSettings(); renderSettings(); toast('設定を変えました');
 });
 /* ---------- 特別区域（えらんだ種別の家だけを集めた区域） ---------- */
 function openSpecialSheet(tid, keep) {
@@ -11311,7 +11321,7 @@ function openSlotSheet() {
     });
     $('#slotSave').onclick = () => {
       me().slots = [...sel].sort(bySlot);
-      Store.save(); closeSheet(); renderAll();
+      Store.saveLight(); closeSheet(); renderAll(true);
       toast(sel.size ? '行ける時間を保存しました' : '行ける時間を空にしました（今の時間帯で探します）');
     };
   };
@@ -12097,7 +12107,7 @@ function openUiSheet() {
     $$('[data-dsn]', $('#sheet')).forEach(x => x.onclick = () => { DS.setSugN(DS.sugN() + Number(x.dataset.dsn)); paint(true); }); // だれでも回れる建物のおすすめの部屋の数（daredemo.js）
     $$('[data-ui]', $('#sheet')).forEach(x => x.onclick = async () => {
       const k = x.dataset.ui, v = x.dataset.v;
-      if (k === 'round') { me().roundMode = v; Store.save(); renderHouses(); paint(true); return; }
+      if (k === 'round') { me().roundMode = v; Store.saveLight(); renderHouses(); paint(true); return; }
       if (k === 'dsSug') { DS.setSugOn(v === 'on'); paint(true); return; } // だれでも回れる建物のおすすめの部屋（daredemo.js）
       if (k === 'fFollow' && v === 'off' && featFollow()) {
         const n = Object.values(D().follows).filter(f => f.by === me().id).length;
@@ -13196,8 +13206,8 @@ function bindAgeAdmin() {
     const x = e.target.closest('[data-azaedit], [data-agerestore], [data-agesh], [data-agemode]');
     if (!x) return;
     const st = D().settings;
-    if (x.dataset.agesh) { st.ageShow = (Number(st.ageShow) || 0) ^ Number(x.dataset.agesh); Store.save(); renderAll(); return; }
-    if (x.dataset.agemode) { st.ageShowMode = Number(x.dataset.agemode); Store.save(); renderAll(); return; }
+    if (x.dataset.agesh) { st.ageShow = (Number(st.ageShow) || 0) ^ Number(x.dataset.agesh); Store.pushSettings(); renderSettings(); return; }
+    if (x.dataset.agemode) { st.ageShowMode = Number(x.dataset.agemode); Store.pushSettings(); renderSettings(); return; }
     if (x.dataset.azaedit) openAzaEdit(x.dataset.azaedit); else restoreAge();
   });
 }
@@ -13554,7 +13564,7 @@ function changeSetting(key, d) {
   } else {
     s.escalateDays = Math.min(140, Math.max(s.remindDays + 7, s.escalateDays + d));
   }
-  Store.save(); renderAll(); toast('日数を変えました');
+  Store.pushSettings(); renderSettings(); toast('日数を変えました');
 }
 async function bulkMove() {
   const from = $('#bkFrom').value, to = $('#bkTo').value;
@@ -17073,7 +17083,7 @@ function endTakenExtCards() {
   try {
     const nos = [];
     mine.forEach(c => { c.endedAt = extTakenAt(c); if (focusCard === c.id) focusCard = null; const t = terrById(c.terrId); if (t && !nos.includes(t.no)) nos.push(t.no); });
-    Store.save(); renderAll();
+    Store.saveLight(); renderAll(true);
     toast(`区域${nos.join('・')}が新しく受け取られたので、返却後の留守宅カードは終わりました`);
   } finally { extEndBusy = false; }
 }
@@ -17179,7 +17189,7 @@ function bindStatic() {
     }
     else if ((x = q('[data-reqseen]'))) {
       const r = D().requests.find(r => r.id === x.dataset.reqseen);
-      if (r) { r.seen = true; Store.save(); renderAll(); }
+      if (r) { r.seen = true; Store.saveLight(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) openReturnSheet(x.dataset.return);
     else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers);
@@ -17343,7 +17353,7 @@ function bindStatic() {
   const adminClick = e => {
     const q = sel => e.target.closest(sel);
     let x;
-    if ((x = q('[data-recok]'))) { const st = D().settings; st.recoKinds = (Number(st.recoKinds) || 0) ^ Number(x.dataset.recok); Store.save(); renderAll(); }
+    if ((x = q('[data-recok]'))) { const st = D().settings; st.recoKinds = (Number(st.recoKinds) || 0) ^ Number(x.dataset.recok); Store.pushSettings(); renderSettings(); }
     else if ((x = q('[data-open]'))) openTerr(x.dataset.open);
     else if ((x = q('[data-redraw]'))) { if (window.kyoukai) window.kyoukai.open(x.dataset.redraw); else startDraw(x.dataset.redraw); }
     else if ((x = q('[data-rename]'))) { const t = terrById(x.dataset.rename); if (t) openTerrForm({ terr: t }); else toast('この区域は、もうありません'); }
@@ -17356,7 +17366,7 @@ function bindStatic() {
     else if (q('#bkGo')) bulkMove();
     else if ((x = q('[data-sset]'))) {
       const key = x.dataset.sset, v = Number(x.dataset.v);
-      const go = () => { D().settings[key] = v; Store.save(); renderAll(); toast('設定を変えました'); };
+      const go = () => { D().settings[key] = v; Store.pushSettings(); renderSettings(); toast('設定を変えました'); };
       if (key === 'memoSync' && v === 0 && D().settings.memoSync !== 0) {
         ask('再訪問のメモを、ほかの端末で使えないようにします。\nサーバーに保管している全員のメモを消します（各自のスマホの中のメモは残ります）。よろしいですか？')
           .then(ok => { if (ok) go(); });
