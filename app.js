@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.331';
+var APP_JS_VER = '2026.13.332';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3018,6 +3018,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.332', items: [
+    ['タ', '地図をタグでしぼっているときは、合わない建物の印を出さないようにしました（淡い印がたくさん並んで見づらかったため）']
+  ] },
   { v: '2026.13.331', items: [
     ['タ', '地図をタグでしぼっているときは、合う建物の名前だけを出すようにしました。だれでも回れる区域では、合う建物を今まで通り1つの札にまとめます']
   ] },
@@ -5415,12 +5418,11 @@ function iconFade() {
   return (none - n) / (none - full);
 }
 /* ---------- 地図をタグでしぼる ----------
-   地図の左上（区域をえらぶ欄のとなり）のタグのアイコン。えらんだタグが全部付いている建物だけをふつうに出し、
-   ほかの家・建物の印はかなり淡くする（押せば今まで通り開く）。場所だけの拒否・注意の印はそのまま。
+   地図の左上（区域をえらぶ欄のとなり）のタグのアイコン。えらんだタグが全部付いている建物だけを出し、
+   ほかの家・建物の印と名前は出さない（淡くすると、たくさん並んで気になると区域係から）。場所だけの拒否・注意の印はそのまま。
    伝道者は「建物の画面に出す」タグだけ、区域係と「家と拒否の管理」の人は全部のタグ。かんたん表示では出さない。
    えらんだのはこの端末のこのあいだだけ（アプリを開き直すとやめる） */
 let mapTagSel = [];
-const MAP_TAG_FADE = 0.12;
 const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : isMgr() ? tagList() : pubTags());
 const mapTagOn = () => { if (!mapTagSel.length) return false; const ok = mapTagList(); mapTagSel = mapTagSel.filter(id => ok.some(x => x.id === id)); return mapTagSel.length > 0; };
 const mapTagOk = (h, sel) => { const a = tagsOf(h); return (sel || mapTagSel).every(id => a.includes(id)); };
@@ -5485,24 +5487,19 @@ function renderHouses() {
   const tagOn = mapTagOn();
   if (selT && DS.isOpen(selT)) {
     setZoomHint(false);
-    // タグでしぼっているときは、合う建物だけをまとめ、合わない建物は1つずつかなり淡く（名前は出さない）
+    // タグでしぼっているときは、合う建物だけをまとめる（合わない建物は出さない）
     const singles = DS.renderCluster(houseLayer, selT, b, vis, h => {
       const m = L.marker([h.lat, h.lng], { icon: houseIcon(h, ff, false), title: h.label || '', keyboard: true });
       m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
       return m;
     }, tagOn ? (h => mapTagOk(h)) : null);
-    (tagOn && singles.faded || []).forEach(h => {
-      const m = L.marker([h.lat, h.lng], { icon: houseIcon(h, ff, false), title: h.label || '', keyboard: true, opacity: MAP_TAG_FADE, zIndexOffset: -500 });
-      m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
-      m.addTo(houseLayer);
-    });
     houseNameLabels(singles, false);
     return;
   }
   const list = fkeys
     ? D().houses.filter(h => targets(h).some(u => fkeys.has(K(h.id, u)))) // 再訪問を地図で見る：自分の再訪問だけ
     : fade > 0.05
-      ? D().houses.filter(h => (!sel || houseInTerr(h, sel)) && b.contains([h.lat, h.lng]) && (!vis || vis(h.lat, h.lng)))
+      ? D().houses.filter(h => (!sel || houseInTerr(h, sel)) && b.contains([h.lat, h.lng]) && (!vis || vis(h.lat, h.lng)) && (!tagOn || mapTagOk(h))) // タグでしぼっているときは、合う建物だけ
       : null;
   const show = !!list && list.length <= 4000; // 小さな点なら多くても軽い。それ以上は拡大してから出す
   setZoomHint(!show);
@@ -5515,7 +5512,7 @@ function renderHouses() {
   const dense = !fkeys && map.getZoom() < (UI.mode !== 'detail' ? 18 : 19) && (list.length > 800 || list.length * pinPx * pinPx > sz.x * sz.y * 0.45);
   for (const h of list) {
     const allowed = !okT || canTapHouse(h, okT, mine);
-    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1) * (tagOn && !mapTagOk(h) ? MAP_TAG_FADE : 1); // だれでも回れる区域の家は薄くしない。タグに合わない家はかなり淡く
+    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1); // だれでも回れる区域の家は薄くしない
     // 混んでいても大きく出す家：おすすめの番号・「地図で見る」でえらんだ家・留守宅カードの家
     const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) ||
       (!!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl'));
