@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.330';
+var APP_JS_VER = '2026.13.331';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3018,6 +3018,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.331', items: [
+    ['タ', '地図をタグでしぼっているときは、合う建物の名前だけを出すようにしました。だれでも回れる区域では、合う建物を今まで通り1つの札にまとめます']
+  ] },
   { v: '2026.13.330', items: [
     ['タ', '地図の左上のタグのアイコンで、タグでしぼれるようになりました。選んだタグが全部付いている建物だけがふつうに出て、ほかの印は淡くなります（押せば今まで通り開きます）']
   ] },
@@ -5480,12 +5483,18 @@ function renderHouses() {
   // だれでも回れる区域をえらんでいるとき：近くの建物を1つの札にまとめる（拡大すると分かれる。daredemo.js）
   const selT = sel && !fkeys && window.DS ? terrById(sel) : null;
   const tagOn = mapTagOn();
-  if (selT && DS.isOpen(selT) && !tagOn) { // タグでしぼっているときは、まとめずに1つずつ（合わない印を淡くするため）
+  if (selT && DS.isOpen(selT)) {
     setZoomHint(false);
+    // タグでしぼっているときは、合う建物だけをまとめ、合わない建物は1つずつかなり淡く（名前は出さない）
     const singles = DS.renderCluster(houseLayer, selT, b, vis, h => {
       const m = L.marker([h.lat, h.lng], { icon: houseIcon(h, ff, false), title: h.label || '', keyboard: true });
       m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
       return m;
+    }, tagOn ? (h => mapTagOk(h)) : null);
+    (tagOn && singles.faded || []).forEach(h => {
+      const m = L.marker([h.lat, h.lng], { icon: houseIcon(h, ff, false), title: h.label || '', keyboard: true, opacity: MAP_TAG_FADE, zIndexOffset: -500 });
+      m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
+      m.addTo(houseLayer);
     });
     houseNameLabels(singles, false);
     return;
@@ -5570,6 +5579,7 @@ function houseNameLabels(list, dense) {
     dense = dense && list.some(h => onMap.has(h.id));
   }
   if (!list) return;
+  if (mapTagOn()) list = list.filter(h => mapTagOk(h)); // タグでしぼっているときは、合う建物の名前だけ
   let n = 0;
   for (const h of list) {
     if (!h.label || n > 300) continue;

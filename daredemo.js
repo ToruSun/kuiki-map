@@ -169,10 +169,12 @@
      ・札を押すと、その建物が入る大きさまで拡大する。拡大すると札が分かれ、1つだけの建物はふだんの印（色・数字・前回の日）になる
      ・家の印が薄くなる・消える広さでも出す（区域が広いため）。app.js の renderHouses から呼ぶ。1つだけの建物の一覧を返す */
   const CL_PX = 56;
-  function renderCluster(layer, t, bounds, vis, single) {
-    const pad = bounds.pad(0.3), items = [];
+  /* keep：まとめる建物をしぼる（地図をタグでしぼっているとき・app.js）。合わない建物は返す faded に入れる（呼ぶ側が淡く出す） */
+  function renderCluster(layer, t, bounds, vis, single, keep) {
+    const pad = bounds.pad(0.3), items = [], faded = [];
     housesOf(t.id).forEach(h => {
       if (banNo(h) || !pad.contains([h.lat, h.lng]) || (vis && !vis(h.lat, h.lng))) return;
+      if (keep && !keep(h)) { faded.push(h); return; }
       const b = bldInfo(h, t);
       if (b && b.n) items.push({ b, p: map.latLngToContainerPoint([h.lat, h.lng]) });
     });
@@ -201,6 +203,7 @@
       });
       m.addTo(layer);
     });
+    singles.faded = faded;
     return singles;
   }
 
