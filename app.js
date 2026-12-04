@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.337';
+var APP_JS_VER = '2026.13.338';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -84,16 +84,16 @@ const backFromInterest = () => (recAgeOn() ? 'age' : 'result');
 const backFromFollow = () => (recIntOn() ? 'interest' : backFromInterest());
 const ageName = v => (YOUNG.has(v) ? '若い世代' : v === 'わからない' ? 'わからない' : v ? 'それ以外' : '');
 const intName = v => (INTERESTED.has(v) ? 'また訪ねたい' : v ? '今回だけ' : '');
-const RESULT_LABEL = { met: '会えた', away: '留守', refused: '拒否' };
-const ST_LABEL = { new: '未訪問', met: '会えた', away: '留守', refused: '拒否', dnc: '拒否' };
-const ST_CHAR = { new: '未', met: '会', away: '留', refused: '拒', dnc: '拒' };
+const RESULT_LABEL = { met: '会えた', away: '留守', refused: '尊重' };
+const ST_LABEL = { new: '未訪問', met: '会えた', away: '留守', refused: '尊重', dnc: '尊重' };
+const ST_CHAR = { new: '未', met: '会', away: '留', refused: '尊', dnc: '尊' };
 
-/* 結果の選択：会えた／留守（「また訪ねたいか」を記録しない設定のときは、拒否もここに置く） */
+/* 結果の選択：会えた／留守（「また訪ねたいか」を記録しない設定のときは、尊重もここに置く） */
 /* 訪問しないの家・部屋・世帯のお知らせ（記録の画面。理由は出さない）。what：家・部屋・世帯 */
 const skipNoteHtml = (what, admin) => `<div class="notice skipnote"><b>この${what}は訪問しない${what}です（区域係が設定）。</b>${what === '家' ? '' : 'ほかは訪ねられます。'}${admin ? '<span class="actions"><button class="btn small" id="unDnc">訪問しない印を外す</button></span>' : ''}</div>`;
 /* 外国語の家で、係の設定により区域カードでは訪問しない言語のとき。言語の名前は区域係にだけ出す */
 const langNoteHtml = (what, k) => { const v = langV(k), nm = isAdmin() && v && v.l ? langName(v.l) : ''; return `<div class="notice skipnote"><b>外国語の${what}です${nm ? `（${esc(nm)}）` : ''}。</b>区域係の設定で、この言語の${what}は区域カードでは訪問しません。</div>`; };
-const refuseBtnHtml = () => `<button class="choice refbtn" data-int="拒否"><i class="pin st-dnc">拒</i>拒否<small>もう来ないでほしいと言われた</small></button>`;
+const refuseBtnHtml = () => `<button class="choice refbtn" data-int="尊重"><i class="pin st-dnc">尊</i>尊重<small>もう来ないでほしいと言われた</small></button>`;
 function resultChoicesHtml(awaySub) {
   return `<div class="choices two">
       <button class="choice c-met" data-res="met"><i class="pin st-met">会</i>会えた</button>
@@ -107,18 +107,18 @@ function ageChoicesHtml() {
     <p class="hint">だいたいで大丈夫です。子どもだけが出たときは、記録せずに「留守」にしてください。</p>
     <button class="btn block" data-back="result">← 結果の選択にもどる</button>`;
 }
-/* また訪ねたいか：拒否は離して置き、色も分ける */
+/* また訪ねたいか：尊重は離して置き、色も分ける */
 function interestChoicesHtml() {
   return `<p class="q">また訪ねたい方でしたか？</p>
     <div class="choices two">${INTERESTS.map(a => `<button class="choice" data-int="${a}">${INT_LABEL[a]}</button>`).join('')}</div>
     ${refuseBtnHtml()}
     <button class="btn block" data-back="${backFromInterest()}">← ${recAgeOn() ? '年代' : '結果'}の選択にもどる</button>`;
 }
-/* 拒否の確認：まちがえて押しても戻れるようにする */
+/* 尊重の確認：まちがえて押しても戻れるようにする */
 function refuseStepHtml(isUnit) {
-  return `<div class="refhead"><i class="pin st-dnc">拒</i><b>拒否として記録します</b></div>
-    <p>地図のこの${isUnit ? '部屋' : '家'}に赤い「拒」のマークが付き、次からおすすめやカードに出なくなります。</p>
-    <button class="btn block refok" data-refok>拒否として記録する</button>
+  return `<div class="refhead"><i class="pin st-dnc">尊</i><b>尊重として記録します</b></div>
+    <p>地図のこの${isUnit ? '部屋' : '家'}に赤い「尊」のマークが付き、次からおすすめやカードに出なくなります。</p>
+    <button class="btn block refok" data-refok>尊重として記録する</button>
     <button class="btn block" data-back="${recIntOn() ? 'interest' : 'result'}">← まちがえた（前の選択にもどる）</button>`;
 }
 const BANDS = ['朝', '昼', '午後', '夕方', '夜'];
@@ -300,7 +300,7 @@ function makeDemo() {
       released[k] = { at: iso(now - 9 * DAY), reason: 'handoff' };
     }
   }));
-  // 最後の結果が拒否の家には拒否マーク
+  // 最後の結果が尊重の家には尊重マーク
   const dnc = {};
   houses.forEach(h => targets(h).forEach(unit => {
     const last = visits.filter(v => v.houseId === h.id && v.unit === unit).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
@@ -422,7 +422,7 @@ function checkPermGain() {
   const ps = permSig();
   const nt = ps.t.filter(x => !Store.permSeen.has('t:' + x));
   let nf = ps.f.filter(x => !Store.permSeen.has('f:' + x));
-  // 再訪問の家：ほかの人の記録が「留守」だけ（または記録がない）なら、受け取るものがない（年代・また訪ねたいかは「会えた」「拒否」の記録にしかない）ので、
+  // 再訪問の家：ほかの人の記録が「留守」だけ（または記録がない）なら、受け取るものがない（年代・また訪ねたいかは「会えた」「尊重」の記録にしかない）ので、
   // サーバーに頼まない（サーバーは1件のためにも記録を全部読むため・改善案C5①・点検③P9）
   if (nf.length) {
     const want = new Set(nf), need = new Set(), mine = Store.data.currentUser;
@@ -1276,7 +1276,7 @@ function keepOrphan() {
     lsDel(FAILED_KEY);
   } catch (e) { /* 取っておけなくても、リンクを開くのは続ける */ }
 }
-/* 取っておいた分のうち、あとから送ってよいもの：記録・拒否・注意・受け持ち・引き継ぎだけ。
+/* 取っておいた分のうち、あとから送ってよいもの：記録・尊重・注意・受け持ち・引き継ぎだけ。
    区域・返却の記録・留守宅カード・申し込みなどは、取っておいた間に状態が変わっていることがあるので送らない（古い状態での上書きを防ぐ・新1） */
 const ORPHAN_SEND = ['visits', 'dnc', 'caution', 'follows', 'released'];
 const chCount = x => (x && typeof x === 'object' ? ((x.up || []).length + (x.del || []).length) || 1 : 1);
@@ -1308,7 +1308,7 @@ function restoreOrphan() {
   if (!cu || !by[cu]) return; // ちがう人の分は送らない。7日のあいだ取っておく（その人のリンクを開き直したら送る）
   const o = by[cu];
   delete by[cu]; orphanSave(by);
-  // その人の「送れない変更」にもどす。もどすのは送ってよい種類（記録・拒否・注意・受け持ち・引き継ぎ）だけ（取っておいた間に区域などの状態が変わっているため・監査6 L4）
+  // その人の「送れない変更」にもどす。もどすのは送ってよい種類（記録・尊重・注意・受け持ち・引き継ぎ）だけ（取っておいた間に区域などの状態が変わっているため・監査6 L4）
   const fl = (o.failed || []).map(x => { const sp2 = x && x.ch ? orphanSplit([x.ch]) : null; return sp2 && sp2.keep.length ? Object.assign({}, x, { ch: mergeChanges(sp2.keep) }) : null; }).filter(Boolean);
   if (fl.length) lsSet(FAILED_KEY, JSON.stringify(failedList().concat(fl).slice(-30)));
   if (!(o.queue || []).length) return;
@@ -1853,7 +1853,7 @@ function splitChange(ch) {
   let cur = {}, size = 2;
   const push = () => { if (Object.keys(cur).length) out.push(cur); cur = {}; size = 2; };
   const slot = c => cur[c] || (cur[c] = { up: [], del: [] });
-  cols.forEach(c => { // サーバーが受け付ける順（区域 → 家 → 記録 → 拒否…）に分ける
+  cols.forEach(c => { // サーバーが受け付ける順（区域 → 家 → 記録 → 尊重…）に分ける
     ch[c].del.forEach(id => { const n = String(id).length + 4; if (size + n > SEND_MAX_BYTES) push(); slot(c).del.push(id); size += n + 30; });
     ch[c].up.forEach(x => { const n = JSON.stringify(x).length + 2; if (size + n > SEND_MAX_BYTES) push(); slot(c).up.push(x); size += n + 30; });
   });
@@ -1993,7 +1993,7 @@ async function flush(force) {
   }
   if (rejected) {
     const NAME = { requests: '区域カードの申し込み', territories: '区域', houses: '家', visits: '訪問の記録', follows: '再訪問の受け持ち', awayCards: '留守宅カード', settings: '設定',
-      returns: '返却の記録', dnc: '拒否の印', caution: '注意の印', released: '再訪問の引き継ぎ', schedules: '集まりの予定', s13: '区域割り当ての記録（S-13）', agedata: '年齢のデータ', users: '使う人', holds: 'おすすめの押さえ' }; // 名前のない種類も英語のまま出さない（点検②V2）
+      returns: '返却の記録', dnc: '尊重の印', caution: '注意の印', released: '再訪問の引き継ぎ', schedules: '集まりの予定', s13: '区域割り当ての記録（S-13）', agedata: '年齢のデータ', users: '使う人', holds: 'おすすめの押さえ' }; // 名前のない種類も英語のまま出さない（点検②V2）
     const kinds = [...new Set(rejectedList.map(r => NAME[r.c] || 'ほかの変更'))];
     toast(fixed ? `${kinds.join('・')}は受け付けられませんでした。元の状態にもどしました`
       : `${kinds.join('・')}は受け付けられませんでした。最新の情報に更新します`);
@@ -2178,10 +2178,10 @@ function userOptions(sel, noneLabel) {
 }
 const me = () => userById(D().currentUser) || D().users[0];
 const isAdmin = () => me().role === 'admin';
-/* 家の削除・拒否の取り消し・家の編集ができる人：区域係、または区域係が「家と拒否の管理」を任せた人（mgr）。
+/* 家の削除・尊重の取り消し・家の編集ができる人：区域係、または区域係が「家と尊重の管理」を任せた人（mgr）。
    この3つの入口だけに使う。係の画面のタブ・貸し出し・設定・点検・S-13・目印などは isAdmin() のまま（サーバーも同じ決まりで止める） */
 const isMgr = () => isAdmin() || me().mgr === true;
-/* その家を（申請なしで）消せるか。家と拒否の管理の人でも、訪問しない印のある家は区域係だけ（印を外す回り道にしないため。サーバーも止める） */
+/* その家を（申請なしで）消せるか。家と尊重の管理の人でも、訪問しない印のある家は区域係だけ（印を外す回り道にしないため。サーバーも止める） */
 const mgrCanDel = h => isAdmin() || (isMgr() && !!h && !hasSkip(h));
 const targets = h => h.type === 'apt' ? h.units : [''];
 const banNo = h => !!h && h.type === 'apt' && h.ban === 'no'; // 立入禁止の建物（手紙のみ letter は今までどおり回る家に数える）
@@ -2431,14 +2431,14 @@ const fol = k => D().follows[k] || null;
 const followIdle = f => daysSince(f.touchedAt);
 function followStage(f) { const d = followIdle(f), s = D().settings; return d >= s.escalateDays ? 2 : d >= s.remindDays ? 1 : 0; }
 function parseKey(k) { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1)]; }
-/* ---------- 拒否の印（D().dnc） ----------
-   キー：「家id|部屋」＝家につながった拒否／「pin:…」＝家とつながっていない、場所だけの拒否（区域係が取り込み・追加したもの）
-   値：true（訪問で記録した拒否）か { a: 住所, s: 登録元（xl・kml・adm）, at, lat, lng, p: 1（場所だけ）, appx: 1（場所はだいたい）, auto: 1（自動でつないだ）, t: 区域id, no: 区域番号 }
+/* ---------- 尊重の印（D().dnc） ----------
+   キー：「家id|部屋」＝家につながった尊重／「pin:…」＝家とつながっていない、場所だけの尊重（区域係が取り込み・追加したもの）
+   値：true（訪問で記録した尊重）か { a: 住所, s: 登録元（xl・kml・adm）, at, lat, lng, p: 1（場所だけ）, appx: 1（場所はだいたい）, auto: 1（自動でつないだ）, t: 区域id, no: 区域番号 }
    くわしくは kyohi.js */
 const isPinKey = k => String(k).indexOf('|') < 0;
-/* 訪問しない（HS）：区域係が付ける、理由を記録しない印。拒否（dnc）の値に q:1（家につながったキーだけ）。
-   拒否と同じように訪問・数の対象から外す（D().dnc[k] があれば外れる）。見せ方と「拒否の数・一覧」だけ分ける。
-   capSkip：新しいサーバー（設定に capDncQ:1）のときだけ付けられる（古いサーバーは q を捨てて、ふつうの拒否にしてしまうため） */
+/* 訪問しない（HS）：区域係が付ける、理由を記録しない印。尊重（dnc）の値に q:1（家につながったキーだけ）。
+   尊重と同じように訪問・数の対象から外す（D().dnc[k] があれば外れる）。見せ方と「尊重の数・一覧」だけ分ける。
+   capSkip：新しいサーバー（設定に capDncQ:1）のときだけ付けられる（古いサーバーは q を捨てて、ふつうの尊重にしてしまうため） */
 const isSkipV = v => !!(v && typeof v === 'object' && v.q && !v.p);
 const dncSkip = k => isSkipV(D().dnc[k]);
 const capSkip = () => !!(D().settings && Number(D().settings.capDncQ) === 1);
@@ -2474,7 +2474,7 @@ function langNo(k) { // 係の設定で、区域カードでは訪問しない�
   return v.l ? langSkipBit(v.l) : !!v.x;
 }
 const LANG_SKIP_V = Object.freeze({ q: 1, lg: 1 });
-/* 訪問・数の対象から外すかを見るときの拒否の値：拒否・訪問しないの印（D().dnc）か、訪問しない言語の家（LANG_SKIP_V） */
+/* 訪問・数の対象から外すかを見るときの尊重の値：尊重・訪問しないの印（D().dnc）か、訪問しない言語の家（LANG_SKIP_V） */
 const dncAt = k => D().dnc[k] || (langNo(k) ? LANG_SKIP_V : undefined);
 const skipAt = k => isSkipV(dncAt(k)); // 地図などの見せ方：訪問しない（印・言語）
 const isLangKey = k => !!langV(k);
@@ -2493,25 +2493,25 @@ function langToHouse(h) {
 }
 /* 言語の札（地図・一覧）：区域係には言語の頭文字、係以外は「外」 */
 const langMark = k => { const v = langV(k); return v && v.l && LANG_IDX[v.l] >= 0 ? LANGS[LANG_IDX[v.l]][2] : '外'; };
-const dncRefN = () => { let n = 0; for (const k in D().dnc) if (!isSkipV(D().dnc[k])) n++; return n; }; // 拒否の数（訪問しないは入れない）
-const dncTerrOf = d => (d && d.t && terrById(d.t) ? d.t : d && isFinite(d.lat) && d.lat != null ? terrOf(d.lat, d.lng) : null); // 場所だけの拒否の区域
-function dncPins() { // 場所だけの拒否（地図に出せるもの）
+const dncRefN = () => { let n = 0; for (const k in D().dnc) if (!isSkipV(D().dnc[k])) n++; return n; }; // 尊重の数（訪問しないは入れない）
+const dncTerrOf = d => (d && d.t && terrById(d.t) ? d.t : d && isFinite(d.lat) && d.lat != null ? terrOf(d.lat, d.lng) : null); // 場所だけの尊重の区域
+function dncPins() { // 場所だけの尊重（地図に出せるもの）
   const out = [], m = D().dnc || {};
   for (const k in m) { const v = m[k]; if (isPinKey(k) && v && typeof v === 'object' && isFinite(v.lat) && isFinite(v.lng) && v.lat != null) out.push([k, v]); }
   return out;
 }
-/* 家や部屋を消すとき：住所のある拒否（取り込み・係が追加したもの）は、場所だけの拒否にして残す。訪問で記録した拒否は消す */
+/* 家や部屋を消すとき：住所のある尊重（取り込み・係が追加したもの）は、場所だけの尊重にして残す。訪問で記録した尊重は消す */
 function dncDrop(k, h, keepPlain) {
   const m = D().dnc, v = m[k];
   if (v === undefined) return;
   delete m[k];
-  if (isSkipV(v)) return; // 訪問しないの印は、家と一緒に消す（場所だけの拒否にしない）
+  if (isSkipV(v)) return; // 訪問しないの印は、家と一緒に消す（場所だけの尊重にしない）
   h = h || houseById(parseKey(k)[0]);
-  // 住所のない拒否（伝道者が付けた true など）も、区域係が家を消すとき（keepPlain）は、家の位置に場所だけの印として残す（H8・D5）。
-  // 場所だけの印は区域係しか作れない（サーバーも止める）ので、係以外の画面では今までどおり（住所のある拒否だけ）。
-  // 家と拒否の管理を任された人の画面には、拒否の住所が届かない（伏せてある）ので、印は作らない。家を消すときは、サーバーがシートの拒否から印を作る。
+  // 住所のない尊重（伝道者が付けた true など）も、区域係が家を消すとき（keepPlain）は、家の位置に場所だけの印として残す（H8・D5）。
+  // 場所だけの印は区域係しか作れない（サーバーも止める）ので、係以外の画面では今までどおり（住所のある尊重だけ）。
+  // 家と尊重の管理を任された人の画面には、尊重の住所が届かない（伏せてある）ので、印は作らない。家を消すときは、サーバーがシートの尊重から印を作る。
   // 部屋を消す・印を注意に変えるなど、家を消さないときは今までどおり
-  if (!isAdmin()) return; // 係以外（家と拒否の管理の人も）は、場所だけの印を作らない（サーバーが受け付けないので、画面にだけ残らないように）
+  if (!isAdmin()) return; // 係以外（家と尊重の管理の人も）は、場所だけの印を作らない（サーバーが受け付けないので、画面にだけ残らないように）
   const plain = !v || typeof v !== 'object' || !(v.a || v.s);
   if (plain && !(keepPlain && isAdmin() && h && h.lat != null && h.lng != null && Number.isFinite(+h.lat) && Number.isFinite(+h.lng))) return; // 位置のない家は作らない（サーバーが削除を止める）
   const o = Object.assign({}, v && typeof v === 'object' ? v : {}, { p: 1, dk: k });
@@ -2520,7 +2520,7 @@ function dncDrop(k, h, keepPlain) {
   if (!o.at) o.at = new Date().toISOString();
   const unit = parseKey(k)[1];
   if (unit && !o.room) o.room = unit;
-  // 位置は家の位置。家の位置がないときは、拒否にある位置のまま（位置のない印は、サーバーが受け付けない）
+  // 位置は家の位置。家の位置がないときは、尊重にある位置のまま（位置のない印は、サーバーが受け付けない）
   if (h && h.lat != null && h.lng != null && Number.isFinite(+h.lat) && Number.isFinite(+h.lng)) { o.lat = h.lat; o.lng = h.lng; }
   if (h && h.terrId) o.t = h.terrId;
   m['pin:' + uid()] = o;
@@ -2695,7 +2695,7 @@ const spOf = t => (t && t.special) || {};
 const isSpecial = t => { const sp = spOf(t); return !!(t && t.special && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n' || (Array.isArray(sp.tags) && sp.tags.length))); };
 /* ---------- 建物のタグ ----------
    区域係が決める名前（D().settings.htags：[{ id, name }]。作る・名前を変える・消すのは区域係だけ・tags.js）。
-   家に付ける（h.tg：id の配列）のは、区域係と「家と拒否の管理」の人。伝道者には見せない（サーバーも htags を渡さない）。
+   家に付ける（h.tg：id の配列）のは、区域係と「家と尊重の管理」の人。伝道者には見せない（サーバーも htags を渡さない）。
    特別区域の条件（special.tags）は「かつ」：えらんだタグが全部付いている建物だけ */
 const tagList = () => { const a = D().settings && D().settings.htags; return Array.isArray(a) ? a.filter(x => x && x.id && x.name) : []; };
 const tagName = id => { const x = tagList().find(y => y.id === id); return x ? x.name : '（消したタグ）'; };
@@ -2728,7 +2728,7 @@ function spIds(t) {
   return m;
 }
 const targetKind = (h, u) => (h.type === 'apt' ? unitKind(h, u) : kindOf(h));
-/* 一度も会えていない家：留守の記録はあるが、会えた・拒否の記録がない（at より前の記録だけで決める） */
+/* 一度も会えていない家：留守の記録はあるが、会えた・尊重の記録がない（at より前の記録だけで決める） */
 function unmetAsOf(k, at) {
   if (dncAt(k)) return false;
   let away = false;
@@ -3003,7 +3003,7 @@ function terrStats(t, sinceMs) {
   const now = Date.now(); let n = 0, visited = 0, met = 0, last = null;
   for (const h of housesOf(t.id)) {
     for (const u of unitsIn(h, t)) { // 特別区域で回る家は、ふつうの区域の数に入れない
-      if (dncAt(K(h.id, u))) continue; // 拒否の家（訪問しない言語の家も）は数えない（区域カードの「あと○軒」と同じ・M10・2026.13.105）
+      if (dncAt(K(h.id, u))) continue; // 尊重の家（訪問しない言語の家も）は数えない（区域カードの「あと○軒」と同じ・M10・2026.13.105）
       n++;
       const s = sum(K(h.id, u));
       if (s.last) {
@@ -3019,6 +3019,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.338', items: [
+    ['尊', '「拒否」という言葉を「尊重」に変えました。地図の印も「拒」から「尊」になります（訪問しないことは変わりません）']
+  ] },
   { v: '2026.13.337', items: [
     ['地', '地図の左上の、区域をえらぶ欄・タグのアイコン・「＋ 家」の高さの真ん中が、まだずれていたのを直しました']
   ] },
@@ -3030,7 +3033,7 @@ const CHANGELOG = [
     ['係', '区域係がその端末で建物を直す（タグを付けるなど）と、サーバーの一覧のシートの印まで消えていたのを直しました。消えた印は、次の取り込み（毎晩・取り込み用スプレッドシートの「今すぐ取り込む」）でもどります']
   ] },
   { v: '2026.13.334', items: [
-    ['タ', '地図のタグで選べるのを、区域係と「家と拒否の管理」の人も「建物の画面に出す」タグだけにしました']
+    ['タ', '地図のタグで選べるのを、区域係と「家と尊重の管理」の人も「建物の画面に出す」タグだけにしました']
   ] },
   { v: '2026.13.333', items: [
     ['タ', '地図をタグでしぼっているときは、地図を縮めていても、合う建物を近いものどうし「○棟」の札にまとめて出すようにしました（押すと拡大します）']
@@ -3100,7 +3103,7 @@ const CHANGELOG = [
     ['特', '特別区域（カードに分けたもの・だれでも回れる区域）の一覧に入っているのに、種別やタグが変わって条件に合わなくなった建物があると、区域係の画面で知らせます。「全部外す」で一覧からまとめて外せます']
   ] },
   { v: '2026.13.311', items: [
-    ['タ', '建物の「タグ」ができました（区域係が作る名札。例：だれでも回れるアパート）。建物の画面で付ける・外す（区域係と「家と拒否の管理」の人）。集合住宅の一覧で、タグでしぼったり、選んだ建物にまとめて付けたり外したりできます。特別区域をつくるとき「このタグの付いた建物だけ」にしぼれます']
+    ['タ', '建物の「タグ」ができました（区域係が作る名札。例：だれでも回れるアパート）。建物の画面で付ける・外す（区域係と「家と尊重の管理」の人）。集合住宅の一覧で、タグでしぼったり、選んだ建物にまとめて付けたり外したりできます。特別区域をつくるとき「このタグの付いた建物だけ」にしぼれます']
   ] },
   { v: '2026.13.310', items: [
     ['特', '特別区域の建物の画面の上の帯を、短い1行にしました（「ⓘ だれでも回れる建物です」「ⓘ 特別区域の建物です（ふつうの区域カードでは回りません）」）']
@@ -3428,7 +3431,7 @@ const CHANGELOG = [
   { v: '2026.13.201', items: [
     ['係', '「集合住宅の一覧」では、空の集（名前も部屋も無く、外の一覧とも結んでいない集）を、まだ登録していないものとして、ふだんは出さないようにしました。「空の集も出す」で出せます。'],
     ['係', '「集合住宅の一覧」に、条件でしぼる欄（外の一覧から置いて何も結んでいない集・ほかの集と重なっている・部屋が無い・名前が無い・外の一覧ごと）を足しました。'],
-    ['係', '「選んで、まとめて空にする・消す」で、選んだ集を空の集（場所だけの「集」）にもどす・地図から消す、外の一覧の建物を消す・取り込まないにする、がまとめてできます。拒否は場所だけの拒否として残ります。先にスプレッドシートをバックアップします。']
+    ['係', '「選んで、まとめて空にする・消す」で、選んだ集を空の集（場所だけの「集」）にもどす・地図から消す、外の一覧の建物を消す・取り込まないにする、がまとめてできます。尊重は場所だけの尊重として残ります。先にスプレッドシートをバックアップします。']
   ], role: 'admin' },
   { v: '2026.13.200', items: [
     ['係', '「集合住宅の一覧」で地図の集合住宅を押すと、地図で「集」を押したときと同じ画面が開くようになりました（区域の確認は出ません）。うしろの地図はその建物へ動き、画面の「← 集合住宅の一覧にもどる」で一覧の同じ所へもどれます。']
@@ -3624,14 +3627,14 @@ const CHANGELOG = [
     ['状', '状況は、上のタブに出ます。「区域」タブの中にあった「状況」は、上の「状況」タブになりました。'],
     ['決', '区域の決まりは、「設定」タブのいちばん上にあります。状況の見出しの右の「⚙ 決まり」からも開けます。'],
     ['集', '集まりの予定は、ホームのカレンダーの下から入れます。「予定」タブはなくなりました。'],
-    ['印', '「拒否・！」は、「区域」タブの「家の印」にあります。'],
+    ['印', '「尊重・！」は、「区域」タブの「家の印」にあります。'],
     ['今', '「今日」には、対応することだけが出ます。ふだんの数字は「状況」で見られます。']
   ] },
   { v: '2026.13.138', items: [
-    ['係', '家と拒否の管理を、区域係のほかの人にも任せられるようになりました。']
+    ['係', '家と尊重の管理を、区域係のほかの人にも任せられるようになりました。']
   ] },
   { v: '2026.13.134', items: [
-    ['！', '家の編集の「この家の印」の見出しに「？」を付け、押すと、注意・拒否をどんなときに、どう使うかが出るようにしました。印のボタンの下にも「夜勤・犬など」のような一言を出します。']
+    ['！', '家の編集の「この家の印」の見出しに「？」を付け、押すと、注意・尊重をどんなときに、どう使うかが出るようにしました。印のボタンの下にも「夜勤・犬など」のような一言を出します。']
   ] },
   { v: '2026.13.133', items: [
     ['集', '家の編集で一戸建てをアパート・マンションに変えるときにも、エレベーター（あり・なし）と建物のメモを入れられるようにしました。']
@@ -3716,7 +3719,7 @@ const CHANGELOG = [
     ['返', '全体の集まりで使う区域と、紙の区域カードで渡した区域は、「返却の目安を過ぎた」に数えないようにしました（返却の目安は「なし」と出ます）'],
     ['報', '奉仕報告を送ったあとで時間を足したときは、月末にもう一度「直しますか」と知らせるようにしました。S21 に送る画面に、S21 のだれとして送るかを出します'],
     ['留', '留守宅カードの区域は、1回目に留守だった家を訪ね直せば完了にできるようにしました。途中で返された区域は、続きから受け取る人が回るので、留守宅カードには出しません'],
-    ['数', '区域の軒数は、どの画面も拒否の家を除いた数にそろえました'],
+    ['数', '区域の軒数は、どの画面も尊重の家を除いた数にそろえました'],
     ['簡', 'かんたんモードの小さな文字を大きくし、設定の歯車を押しやすくしました'],
     ['追', 'ホーム画面に追加するとき、まだ送っていない記録を先に送り、奉仕時間や予定もホーム画面のアプリに持っていくようにしました'],
     ['係', '区域係の画面：留守宅カードで2週間進んでいない区域を「今日の対応」に出すようにしました。持てる枚数は −・＋ で変えます。スペイン語の訳を足しました']
@@ -3744,7 +3747,7 @@ const CHANGELOG = [
     ['係', '区域係の画面：記録の少ない返却の自動の確かめは、前の人の続きから回った区域では前の人が回りはじめた日から数え、サーバーから最新の記録を受け取ってから動くようにしました']
   ] },
   { v: '2026.13.99', items: [
-    ['消', '記録・拒否・注意・再訪問のある家は、「ここは家ではない（消す）」で消せなくなりました。家ではないときは、区域係に削除を申請してください'],
+    ['消', '記録・尊重・注意・再訪問のある家は、「ここは家ではない（消す）」で消せなくなりました。家ではないときは、区域係に削除を申請してください'],
     ['係', '区域係の画面：目安に届かない区域を完了にするときは、「紙や口頭で確かめた」か「アプリの記録で確かめる」を、かならずえらぶようにしました。紙の区域カードの区域では、「留守宅カードにして返す」「1回目を終えたことにする」は出ません']
   ] },
   { v: '2026.13.91', items: [
@@ -3801,7 +3804,7 @@ const CHANGELOG = [
   ] },
   { v: '2026.13.64', items: [
     ['会', 'かんたんな表示で、記録のあとの「取り消す」を大きく、長め（12秒）に出すようにしました'],
-    ['集', '集合住宅で部屋を押したり記録したりしたとき、「会えた・留守」のボタンがいつも見えるようにしました。部屋は階ごとに分け、前回の結果を「会・留・拒」の字でも出します'],
+    ['集', '集合住宅で部屋を押したり記録したりしたとき、「会えた・留守」のボタンがいつも見えるようにしました。部屋は階ごとに分け、前回の結果を「会・留・尊」の字でも出します'],
     ['区', 'かんたんな表示の区域カードに「地図をひらく」ボタンを付けました'],
     ['家', 'iPhone（iOS 26）の「ホーム画面に追加」の手順を、新しい画面に合わせました'],
     ['守', '安全と記録の正確さのための見直しをしました（電波が弱い所で返却したときに出ていた「受け付けられませんでした」のお知らせなど）']
@@ -3855,11 +3858,11 @@ const CHANGELOG = [
     ['地', '「区域をもらう」と「おすすめ」で、受け取る前に「地図」を押すと、その区域の場所を地図で確かめられるようになりました'],
     ['特', 'コンビニなどの特別区域で回る家は、ふつうの区域カードの地図に「特」の印で薄く出て、訪ねる家に数えないようにしました（2回訪ねないように）'],
     ['係', '区域係：特別区域を、となり合う家を決めた件数ずつのカードに分けられるようになりました。「状況」の数字を押すと、内訳の区域が出ます'],
-    ['係', '区域係：区域の一覧の上をすっきりさせ、取り込みを「区域の線だけ」「拒否・注意だけ」などに分けました。区域を分けるときは、家・部屋の数を見ながら線を動かせます']
+    ['係', '区域係：区域の一覧の上をすっきりさせ、取り込みを「区域の線だけ」「尊重・注意だけ」などに分けました。区域を分けるときは、家・部屋の数を見ながら線を動かせます']
   ] },
   { v: '2026.13.16', items: [
     ['直', 'アプリを開くたびに、同じアップデートのお知らせが出てしまうことがあったのを直しました'],
-    ['拒', '区域係が拒否をエクセル・CSVから取り込むとき、必要な行だけをえらべるようになりました。同じ住所がすでにあるときに、上書きするかどうかもえらべます']
+    ['尊', '区域係が尊重をエクセル・CSVから取り込むとき、必要な行だけをえらべるようになりました。同じ住所がすでにあるときに、上書きするかどうかもえらべます']
   ] },
   { v: '2026.13.9', items: [
     ['建', '建物の編集が、建物の形のまま部屋を足したり消したりできる画面になりました（＋で次の番号を足す・部屋をタップで直す）'],
@@ -4664,7 +4667,7 @@ function initMap() {
   map.on('click', e => {
     if (moveHid) { moveHouseTo(e.latlng); return; } // 「この家の場所を直す」を押したあと（区域の線の中は、線の側で受け取る）
     if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; } // 集まりの場所を地図でえらぶ
-    if (window.dncPickClick && window.dncPickClick(e.latlng)) return; // 区域係が拒否の家を地図でえらんでいるとき（kyohi.js）
+    if (window.dncPickClick && window.dncPickClick(e.latlng)) return; // 区域係が尊重の家を地図でえらんでいるとき（kyohi.js）
     if (mode === 'draw') { if (window.michi && window.michi.busy()) return; if (drawTap === 'line') drawClick(e.latlng); else addAt(e.latlng, true); } // 「道で囲む」でなぞっている間は、点を足さない（michi.js）
     else if (mode === 'add') addAt(e.latlng, false);
     else if (mode === 'part') partTap(e.latlng);
@@ -4721,7 +4724,7 @@ function bindLongPress() {
   el.addEventListener('contextmenu', e => e.preventDefault()); // スマホの長押しメニューを出さない
 }
 /* 地図の印：この区域の「今回」（受け取ってから）の結果だけを色で見せる。まだの家は白い丸で統一 */
-const PIN_CHAR = { plain: '', met: '会', away: '留', refused: '拒', dnc: '拒' };
+const PIN_CHAR = { plain: '', met: '会', away: '留', refused: '尊', dnc: '尊' };
 /* 家・部屋の種別（住居がふつう）。地図では住居以外にアイコンを出す */
 const SVG = (d, extra) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra || ''}</svg>`;
 const KINDS = {
@@ -4767,7 +4770,7 @@ const BAN_TEXT = { no: ['禁', '立入禁止'], letter: ['手', '手紙のみ'] 
 const banBadge = h => (h.type === 'apt' && BAN_TEXT[h.ban] ? `<b class="ban${h.ban === 'letter' ? ' letter' : ''}" title="${BAN_TEXT[h.ban][1]}">${BAN_TEXT[h.ban][0]}</b>` : '');
 const banNotice = h => (h && h.type === 'apt' && h.ban === 'no' ? '<div class="notice warn"><b>立入禁止の建物です。</b>中には入らないでください。</div>'
   : h && h.type === 'apt' && h.ban === 'letter' ? '<div class="notice warn"><b>手紙のみの建物です。</b>訪問はせず、手紙を入れてください。</div>' : '')
-  + (window.dncRoomNote ? window.dncRoomNote(h) : ''); // 備考から取り込んだ、部屋ごとの拒否（kyohi.js）
+  + (window.dncRoomNote ? window.dncRoomNote(h) : ''); // 備考から取り込んだ、部屋ごとの尊重（kyohi.js）
 /* 建物のメモ（備考）と、エレベーター・縦階段（2026.13.25）。部屋を入力する画面の上に出す */
 const AC_NAME = { ev: 'エレベーターあり', no: 'エレベーターなし（階段だけ）', st: 'エレベーターなし（縦階段：階段ごとに上り下り）' };
 /* カードのエレベーター（集合住宅の特別区域だけ）。高齢の方がカードをえらびやすいように、文字で出す
@@ -5005,12 +5008,12 @@ function houseIcon(h, ff, locked) {
       const arr = targets(h).map(u => ff(K(h.id, u))).sort((a, b) => FOCUS_RANK.indexOf(a) - FOCUS_RANK.indexOf(b));
       st = arr.length ? arr[0] : 'dim';
     } else if (!locked && h.units.length) {
-      // すべての部屋を今回訪ねた（拒否の部屋はのぞく）ら、建物の印も薄く＋緑のチェック
+      // すべての部屋を今回訪ねた（尊重の部屋はのぞく）ら、建物の印も薄く＋緑のチェック
       const ks = targets(h).map(u => K(h.id, u)).filter(k => !dncAt(k));
       if (ks.length && ks.every(k => pinState(k, since) !== 'plain')) st = 'done';
     }
     const left = aptTodo(h, since);
-    const rj = targets(h).some(u => { const k = K(h.id, u); return D().dnc[k] && !dncSkip(k); }) ? '<b class="rj">拒</b>' : '';
+    const rj = targets(h).some(u => { const k = K(h.id, u); return D().dnc[k] && !dncSkip(k); }) ? '<b class="rj">尊</b>' : '';
     const sk = targets(h).some(u => skipAt(K(h.id, u))) ? '<b class="sk" title="訪問しない">ー</b>' : ''; // 訪問しない部屋（灰色の「ー」）
     const cau = !locked && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
     const ak = aptKind(h);
@@ -5025,8 +5028,8 @@ function houseIcon(h, ff, locked) {
   const st = locked ? null : ff ? ff(k) : (s === 'met' || s === 'away') ? (otherDone(h, k, since) ? 'prev' : 'done') : (s === 'plain' && recentMet(k) ? 'prev' : null);
   const hk = dispKind(h);
   const cau = !locked && s !== 'dnc' && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
-  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : 34; // 拒否の家は、大きくしすぎない（2026.13.26）
-  const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（拒否と同じ大きさ）
+  const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : 34; // 尊重の家は、大きくしすぎない（2026.13.26）
+  const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（尊重と同じ大きさ）
   const dp = !locked && !ff && s !== 'dnc' && window.DS ? DS.pinOf(h) : null; // だれでも回れる区域の家（daredemo.js）
   if (dp) return L.divIcon({ className: '', html: `<div class="pin ds${spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}" style="${dp.style};${spSty}">${dp.glyph}${spU('')}${dp.tag}${dp.ok}${nb}${cau}${kindBadge(hk, k)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
   return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${s === 'dnc' ? '' : spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}" style="${s === 'dnc' ? '' : spSty}">${skp ? 'ー' : PIN_CHAR[s]}${fo}${s === 'dnc' ? doneMark(st) : spU(doneMark(st))}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
@@ -5402,7 +5405,7 @@ function terrScreenArea(t) {
 /* 画面に何区域分入っているかで、印の濃さを決める（2〜3区域まで近づくと、だんだん現れる） */
 const FADE_FULL = 3, FADE_NONE = 12;          // 区域をえらんでいないとき
 const FADE_FULL_SEL = 6, FADE_NONE_SEL = 24; // えらんだ区域があるとき（少し早めに出す）
-/* 画面に区域が何個ぶん入っているかの目安（拒否の印を出すかどうかにも使う。2026.13.29） */
+/* 画面に区域が何個ぶん入っているかの目安（尊重の印を出すかどうかにも使う。2026.13.29） */
 function terrsOnScreen() {
   const size = map.getSize(), b = map.getBounds();
   const sel = selTerrId(), st = sel && terrById(sel);
@@ -5436,11 +5439,11 @@ function iconFade() {
 }
 /* ---------- 地図をタグでしぼる ----------
    地図の左上（区域をえらぶ欄のとなり）のタグのアイコン。えらんだタグが全部付いている建物だけを出し、
-   ほかの家・建物の印と名前は出さない（淡くすると、たくさん並んで気になると区域係から）。場所だけの拒否・注意の印はそのまま。
-   だれでも「建物の画面に出す」タグだけ（区域係・「家と拒否の管理」の人も。出さないタグは編集・管理の画面だけ）。かんたん表示では出さない。
+   ほかの家・建物の印と名前は出さない（淡くすると、たくさん並んで気になると区域係から）。場所だけの尊重・注意の印はそのまま。
+   だれでも「建物の画面に出す」タグだけ（区域係・「家と尊重の管理」の人も。出さないタグは編集・管理の画面だけ）。かんたん表示では出さない。
    えらんだのはこの端末のこのあいだだけ（アプリを開き直すとやめる） */
 let mapTagSel = [];
-const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : pubTags()); // 区域係・「家と拒否の管理」の人も、出すタグだけ（出さないタグは編集・管理の画面だけ）
+const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : pubTags()); // 区域係・「家と尊重の管理」の人も、出すタグだけ（出さないタグは編集・管理の画面だけ）
 const mapTagOn = () => { if (!mapTagSel.length) return false; const ok = mapTagList(); mapTagSel = mapTagSel.filter(id => ok.some(x => x.id === id)); return mapTagSel.length > 0; };
 const mapTagOk = (h, sel) => { const a = tagsOf(h); return (sel || mapTagSel).every(id => a.includes(id)); };
 function mapTagCount(sel) {
@@ -5524,7 +5527,7 @@ function renderHouses() {
   if (!map) return;
   mapTagPaint();
   houseLayer.clearLayers();
-  if (window.renderDncPins) window.renderDncPins(); // 場所だけの拒否の印（kyohi.js）
+  if (window.renderDncPins) window.renderDncPins(); // 場所だけの尊重の印（kyohi.js）
   if (window.renderChuiPins) window.renderChuiPins(); // 場所だけの注意の印（chui.js）
   if (window.renderTochiKugiri) window.renderTochiKugiri(); // 土地の区切り（tochi-kugiri.js）
   const fkeys = followMap ? new Set(myFollowKeys()) : null;
@@ -5649,7 +5652,7 @@ function houseNameLabels(list, dense) {
     }).addTo(houseLayer);
   }
 }
-/* 小さな点の色：白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、灰＝選べない家 */
+/* 小さな点の色：白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝尊重、灰＝選べない家 */
 const DOT = {
   plain: { fillColor: '#fff', color: '#17324D', weight: 2 },
   done: { fillColor: '#2E9E7E', color: '#fff', weight: 1.5 },
@@ -5779,7 +5782,7 @@ function guardTerr(tid, keys, proceed) {
 async function onHouseTap(id) {
   const h = houseById(id); if (!h) return;
   if (window.spRange && spRange.busy()) return; // 特別区域の回る範囲をえらんでいるあいだは、家の画面を開かない（tokubetsu.js）
-  if (window.dncPickHouse && window.dncPickHouse(id)) return; // 区域係が拒否の家を地図でえらんでいるとき（kyohi.js）
+  if (window.dncPickHouse && window.dncPickHouse(id)) return; // 区域係が尊重の家を地図でえらんでいるとき（kyohi.js）
   if (mode === 'part') { // 回る範囲を分けている最中：記録の画面は出さない
     if (partDraw && window.heyaWake && window.heyaWake.can(h)) { window.heyaWake.open(h.id); return; } // 集合住宅：部屋ごとに分ける（heya-wake.js）
     if (partDraw && partDraw.tool !== 'pen') partTap(L.latLng(h.lat, h.lng));
@@ -5792,10 +5795,10 @@ async function onHouseTap(id) {
   if (mode === 'add') {
     if (addMode !== 'del') { toast('そこにはもう家があります。まちがえたときは、お知らせの「取り消す」を押してください'); return; }
     const rec = houseRecText(h);
-    // 仮の家（記録・拒否・注意・再訪問のどれもない）は、確認なしですぐ消す。まちがえたら、下の「取り消す」でもどせる（H8）
+    // 仮の家（記録・尊重・注意・再訪問のどれもない）は、確認なしですぐ消す。まちがえたら、下の「取り消す」でもどせる（H8）
     if (h.prov && !rec && (isMgr() || myTerr(terrById(h.terrId)))) { delCount++; updateAddBar(); dropProvHouse(h.id, true); return; }
     if (isMgr() && !mgrCanDel(h)) { toast('訪問しない印のある家は、区域係だけが消せます。削除の申請をしてください'); openDelRequest(h); return; }
-    if (!isMgr()) { if (h.prov && rec) toast('記録や拒否・注意・再訪問のある家は、区域係だけが消せます。削除の申請をしてください'); openDelRequest(h); return; } // 伝道者は申請になる（家と拒否の管理を任された人は、区域係と同じ）
+    if (!isMgr()) { if (h.prov && rec) toast('記録や尊重・注意・再訪問のある家は、区域係だけが消せます。削除の申請をしてください'); openDelRequest(h); return; } // 伝道者は申請になる（家と尊重の管理を任された人は、区域係と同じ）
     const name = h.type === 'apt' ? `${h.label || '集合住宅'}（${h.units.length}部屋）` : (h.label || 'この家');
     if (rec && !await ask(`「${name}」を消します。${rec}よろしいですか？`)) return; // 記録・印のある家だけ確かめる（H8）
     delCount++; updateAddBar();
@@ -6123,7 +6126,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     if (fromBuilding) b += `<button class="btn small" id="backBld">← 建物の編集にもどる</button>`;
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
-    else if (dnc) b += `<div class="notice refnote"><b>拒否の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">拒否マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
+    else if (dnc) b += `<div class="notice refnote"><b>尊重の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
     if (h.ban) b += banNotice(h);
     if (unit) b += bldMemoHtml(h);
     if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
@@ -6149,8 +6152,8 @@ function openTarget(hid, unit, fromBuilding, review) {
     }
 
     if (h.prov) b += houseHasRec(h)
-      // 記録・拒否・注意・再訪問のある仮の家は、ここでは消せない（H8。係以外はサーバーも止める）
-      ? `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>この家には、訪問の記録・拒否・注意・再訪問のどれかがあるため、ここでは消せません。家ではないときは、区域係に削除を申請してください。
+      // 記録・尊重・注意・再訪問のある仮の家は、ここでは消せない（H8。係以外はサーバーも止める）
+      ? `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>この家には、訪問の記録・尊重・注意・再訪問のどれかがあるため、ここでは消せません。家ではないときは、区域係に削除を申請してください。
         <span class="actions"><button class="btn small" id="provAsk">${mgrCanDel(h) ? 'この家を削除する' : 'この家の削除を申請する'}</button></span></div>`
       : `<div class="notice warn"><b>この家は、地図のデータから自動で入れた「仮の家」です。</b>ほんとうに家があるか確かめてください。記録をつけると、ふつうの家になります。
       <span class="actions"><button class="btn small danger" id="provDrop">ここは家ではない（消す）</button></span></div>`;
@@ -6203,7 +6206,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     });
     $$('[data-int]', S).forEach(x => x.onclick = () => {
       const it = x.dataset.int;
-      if (it === '拒否') { st.step = 'dnc'; paint(); }
+      if (it === '尊重') { st.step = 'dnc'; paint(); }
       else if (INTERESTED.has(it) && !fol(k)) { st.interest = it; st.step = 'follow'; paint(); }
       else saveVisit(hid, unit, 'met', { age: st.age, interest: it });
     });
@@ -6215,7 +6218,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     $$('[data-back]', S).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });
     const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
     on('backBld', () => openBuilding(hid, unit));
-    on('unDnc', () => { commitIn([hid], dncSkip(k) ? '訪問しない印を外しました' : '拒否マークを外しました', () => { delete D().dnc[k]; }); paint(); });
+    on('unDnc', () => { commitIn([hid], dncSkip(k) ? '訪問しない印を外しました' : '尊重マークを外しました', () => { delete D().dnc[k]; }); paint(); });
     on('shRelease', async () => { await followAction('release', k); paint(); });
     on('shStop', () => openReleaseSheet(k, false));
     on('shMemo', () => openMemo(k, paint));
@@ -6245,7 +6248,7 @@ function openTarget(hid, unit, fromBuilding, review) {
       st.editOpen = true; paint();
     });
     on('fRename', () => openUnitNames(hid, () => openTarget(hid, unit, fromBuilding))); // まちがえたら、下の「取り消す」でもどせる
-    if (unit && window.chuiMark) { // この部屋の印（なし・！注意・拒否。chui.js）
+    if (unit && window.chuiMark) { // この部屋の印（なし・！注意・尊重。chui.js）
       window.chuiMark.bind(S, st.mk || (st.mk = {}), () => paint());
       on('mkSave', () => {
         window.chuiMark.keep(st.mk);
@@ -6419,7 +6422,7 @@ function confirmProv(hid) {
   delete h.prov;
   Store.pushHouse(h, false);
 }
-/* その家の、訪問の記録・拒否・注意・再訪問の受け持ち・引き継ぎの印の数（どの部屋でも。集合住宅は建物ぜんたい '' も。H8）
+/* その家の、訪問の記録・尊重・注意・再訪問の受け持ち・引き継ぎの印の数（どの部屋でも。集合住宅は建物ぜんたい '' も。H8）
    引き継ぎの印は、サーバーと同じく「印があれば」数える（relOf は使わない） */
 function houseRecCounts(h) {
   const c = { v: 0, dnc: 0, cau: 0, fol: 0, rel: 0 };
@@ -6442,13 +6445,13 @@ function houseRecText(h) {
   const c = houseRecCounts(h);
   if (!c.v && !c.dnc && !c.cau && !c.fol && !c.rel) return '';
   // 文の形はいつも同じにする（スペイン語の辞書で1つの形で訳せるように）
-  return `一緒に消えるもの：訪問の記録 ${c.v}件、拒否 ${c.dnc}件、注意 ${c.cau}件、再訪問の受け持ち ${c.fol + c.rel}件。${c.dnc ? '拒否は、場所だけの印として残します。' : ''}`;
+  return `一緒に消えるもの：訪問の記録 ${c.v}件、尊重 ${c.dnc}件、注意 ${c.cau}件、再訪問の受け持ち ${c.fol + c.rel}件。${c.dnc ? '尊重は、場所だけの印として残します。' : ''}`;
 }
 /* 仮の家を、その場で消す（地図に出ているだけで、実際には家がないとき） */
 function dropProvHouse(hid, inMode) {
   const h = houseById(hid);
   if (!h || !h.prov) return;
-  if (houseHasRec(h)) { toast('記録や拒否・注意・再訪問のある家は、ここでは消せません。家ではないときは、区域係に削除を申請してください'); return; } // H8
+  if (houseHasRec(h)) { toast('記録や尊重・注意・再訪問のある家は、ここでは消せません。家ではないときは、区域係に削除を申請してください'); return; } // H8
   const copy = clone(h);
   deleteHouseData(hid);
   Store.pushHouse(copy, true);
@@ -6501,8 +6504,8 @@ function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
     const f = D().follows[k];
     if (f && f.by === me().id) f.touchedAt = now; // 受け持ち本人の記録で期限を延ばす
     if (follow) startFollow(k, me().id);
-    if (extra.dnc) { D().dnc[k] = D().dnc[k] && !isSkipV(D().dnc[k]) ? D().dnc[k] : true; delete D().follows[k]; delete D().released[k]; } // 係が入れた住所は残す。訪問しないの家で「拒否」と記録したら拒否にする
-    const hp = houseById(hid); if (hp && hp.prov) delete hp.prov; // 拒否・再訪問つきの記録でも、仮の家は「ある家」になる（H8。会えた・留守と同じ）
+    if (extra.dnc) { D().dnc[k] = D().dnc[k] && !isSkipV(D().dnc[k]) ? D().dnc[k] : true; delete D().follows[k]; delete D().released[k]; } // 係が入れた住所は残す。訪問しないの家で「尊重」と記録したら尊重にする
+    const hp = houseById(hid); if (hp && hp.prov) delete hp.prov; // 尊重・再訪問つきの記録でも、仮の家は「ある家」になる（H8。会えた・留守と同じ）
   }, onUndo);
 }
 /* かんたんモードでは、家の追加・削除をさせない（ボタンを隠すだけでなく、処理でも止める） */
@@ -6514,7 +6517,7 @@ function simpleBlock(what) {
 }
 function deleteHouse(hid) {
   if (simpleBlock('家を削除')) return;
-  { const h = houseById(hid); if (!mgrCanDel(h)) { if (h) { if (isMgr()) toast('訪問しない印のある家は、区域係だけが消せます。削除の申請をしてください'); openDelRequest(h); } return; } } // 伝道者は申請だけ（区域係が確認して消す。家と拒否の管理を任された人は、そのまま消せる）
+  { const h = houseById(hid); if (!mgrCanDel(h)) { if (h) { if (isMgr()) toast('訪問しない印のある家は、区域係だけが消せます。削除の申請をしてください'); openDelRequest(h); } return; } } // 伝道者は申請だけ（区域係が確認して消す。家と尊重の管理を任された人は、そのまま消せる）
   commit('削除しました', () => deleteHouseData(hid));
 }
 function deleteHouseData(hid) { deleteHousesData([hid]); }
@@ -6533,7 +6536,7 @@ function spSwapIds(oid, nid, dropOid) {
   return n;
 }
 /* 集合住宅を、ふつうの家の印にもどす（区域係。自動で集になった・空の集など）。場所と区域・家の記録（部屋なし）は残す。
-   部屋の記録は消す（家の印からは見えなくなるので）。部屋の拒否は、家を消すときと同じく場所だけの印にする。訪問しないの部屋があれば家を訪問しないに。
+   部屋の記録は消す（家の印からは見えなくなるので）。部屋の尊重は、家を消すときと同じく場所だけの印にする。訪問しないの部屋があれば家を訪問しないに。
    名前・部屋・オートロック・立ち入り・建物のメモなど、集合住宅の分は外す。外の一覧との結びつきは、呼ぶ側（gaibu.js）が外す */
 function aptToHouseData(hids) {
   const set = new Set(hids.map(String));
@@ -6555,7 +6558,7 @@ function aptToHouseText(hids) {
   const set = new Set(hids.map(String));
   const vis = D().visits.filter(v => set.has(String(v.houseId)) && v.unit).length;
   const dnc = Object.keys(D().dnc || {}).filter(k => { const p = parseKey(k); return set.has(String(p[0])) && p[1]; }).length;
-  return `地図の印は同じ場所に残り、「集」から家の印に変わります。名前・部屋・オートロック・建物のメモが消えます。${vis ? `部屋の訪問の記録 ${vis}件も消えます。` : ''}${dnc ? `部屋の拒否など ${dnc}件は、場所だけの印として残ります。` : ''}`;
+  return `地図の印は同じ場所に残り、「集」から家の印に変わります。名前・部屋・オートロック・建物のメモが消えます。${vis ? `部屋の訪問の記録 ${vis}件も消えます。` : ''}${dnc ? `部屋の尊重など ${dnc}件は、場所だけの印として残ります。` : ''}`;
 }
 /* 何軒かをまとめて消す（家と記録の一覧を1回ずつだけ見直す。1軒ずつだと、何百軒で遅くなる） */
 function deleteHousesData(hids) {
@@ -6563,7 +6566,7 @@ function deleteHousesData(hids) {
   set.forEach(hid => {
     const h = houseById(hid);
     if (!h) return;
-    targets(h).concat(h.type === 'apt' ? [''] : []).forEach(u => dncDrop(K(hid, u), h, true)); // 拒否は、場所だけの拒否として残す（住所のない拒否も・係だけ。H8・D5）
+    targets(h).concat(h.type === 'apt' ? [''] : []).forEach(u => dncDrop(K(hid, u), h, true)); // 尊重は、場所だけの尊重として残す（住所のない尊重も・係だけ。H8・D5）
     targets(h).forEach(u => { const k = K(hid, u); delete D().follows[k]; delete D().released[k]; });
   });
   D().houses = D().houses.filter(x => !set.has(x.id));
@@ -6914,8 +6917,8 @@ function openMemo(k, back) {
     ${m ? `<p class="muted">最後に保存：${fmtDate(m.at)}</p>` : ''}
     <button class="btn primary block" id="memoSave">メモを保存する</button>
     <a class="btn block" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=walking" target="_blank" rel="noopener">Googleマップで道順を見る</a>
-    <details class="more"><summary>ほかの記録（拒否など）・外に残す・メモを消す</summary>
-      <button class="btn block" id="memoRec">くわしく記録する（年代・拒否など）</button>
+    <details class="more"><summary>ほかの記録（尊重など）・外に残す・メモを消す</summary>
+      <button class="btn block" id="memoRec">くわしく記録する（年代・尊重など）</button>
       ${m ? shareButtonsHtml(true) : ''}
       ${m ? '<button class="btn danger block" id="memoDel">メモを消す</button>' : ''}
     </details>
@@ -7639,10 +7642,10 @@ function openBuilding(hid, startSel) {
       const h2 = houseById(hid), u = st.sel; if (!h2 || !u) return;
       const rec = unitHasRec(hid, u);
       if (rec && !isMgr()) { toast('記録のある部屋は、区域係だけが消せます'); return; }
-      if (isMgr() && !isAdmin() && dncSkip(K(hid, u))) { toast('訪問しない印のある部屋は、区域係だけが消せます'); return; } // 家と拒否の管理の人だけ（サーバーも止める・監査 M-2）
+      if (isMgr() && !isAdmin() && dncSkip(K(hid, u))) { toast('訪問しない印のある部屋は、区域係だけが消せます'); return; } // 家と尊重の管理の人だけ（サーバーも止める・監査 M-2）
       if (rec) {
         const n = visitsOf(K(hid, u)).length, dn = D().dnc[K(hid, u)] && !dncSkip(K(hid, u));
-        if (!await ask(`${unitTitle(h2, u)}を消します。${n ? `この部屋の記録${n}件も見えなくなります。` : ''}${dn ? '拒否は、場所だけの印として残します。' : ''}よろしいですか？`)) return;
+        if (!await ask(`${unitTitle(h2, u)}を消します。${n ? `この部屋の記録${n}件も見えなくなります。` : ''}${dn ? '尊重は、場所だけの印として残します。' : ''}よろしいですか？`)) return;
       }
       const name = uName(h2, u);
       st.sel = null;
@@ -7745,7 +7748,7 @@ function seqStepsHtml(st, k) {
   if (st.step === 'dnc') return refuseStepHtml(true);
   return '';
 }
-const UST_GLYPH = { met: '会', away: '留', refused: '拒', dnc: '拒', skip: 'ー' }, UST_NAME = { met: '会えた', away: '留守', refused: '拒否', dnc: '拒否', skip: '訪問しない部屋' };
+const UST_GLYPH = { met: '会', away: '留', refused: '尊', dnc: '尊', skip: 'ー' }, UST_NAME = { met: '会えた', away: '留守', refused: '尊重', dnc: '尊重', skip: '訪問しない部屋' };
 /* 続けて入力：今の部屋の見出しから「とばして次へ」までが画面に入るように、下から出る画面を動かす。
    部屋の一覧が長い建物で、部屋を押したり記録したりするたびに、ボタンが画面の外に出ないように（点検④U2） */
 function seqShowRoom(S) {
@@ -7837,7 +7840,7 @@ function openAptSeq(hid, startUnit) {
     Object.assign(st, { step: 'result', age: null, interest: null, override: false, finished: idx >= n });
     paint();
   };
-  // 次に入力する部屋：まだ緑のチェックがなく、拒否でもない部屋
+  // 次に入力する部屋：まだ緑のチェックがなく、尊重でもない部屋
   const nextIdx = from => {
     const us = (houseById(hid) || h0).units, d = dsNow();
     if (d) return d.nextIdx(us, from, u => isMine(u) && !doneToday(u) && !isRef(u)); // おすすめの部屋を先に（daredemo.js）
@@ -7853,7 +7856,7 @@ function openAptSeq(hid, startUnit) {
     const ds = dsNow();
     seqLive = { hid, paint };
     let b = spBanner(h) + headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`) + tagLine(h);
-    // 部屋のボタン：前回の結果は色だけでなく「会・留・拒」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
+    // 部屋のボタン：前回の結果は色だけでなく「会・留・尊」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
     const chip = u => (ds ? ds.chip(u, h.units.indexOf(u), h.units.indexOf(u) === idx && !st.finished, doneToday(u), chip0(u)) : chip0(u));
     const chip0 = u => {
       // 色と字は、見出しと同じ「今の巡回（受け取ってから）」の結果で出す。前の巡回の結果は出さない（総点検 L5・2026.13.105）
@@ -7885,7 +7888,7 @@ function openAptSeq(hid, startUnit) {
       b += recentOtherHtml(k);
       if (dncSkip(k)) b += skipNoteHtml('部屋', false).replace('ほかは訪ねられます。', '次の部屋へ進んでください。');
       else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('部屋', k).replace('</div>', '次の部屋へ進んでください。</div>');
-      else if (D().dnc[k]) b += `<div class="notice refnote"><b>拒否の部屋です。</b>訪問しないで、次の部屋へ進んでください。</div>`;
+      else if (D().dnc[k]) b += `<div class="notice refnote"><b>尊重の部屋です。</b>訪問しないで、次の部屋へ進んでください。</div>`;
       else if (other && !isAdmin() && !st.override && recentMet(k)) b += `<div class="notice warn"><b>再訪問を受け持っている人がいます。</b>訪問は控えてください。<span class="actions"><button class="btn small" id="seqOverride">それでも記録する</button></span></div>`;
       else b += seqStepsHtml(st, k);
       b += `<div class="seqnav">
@@ -7911,7 +7914,7 @@ function openAptSeq(hid, startUnit) {
     $$('[data-age]', S).forEach(x => x.onclick = () => { st.age = x.dataset.age; if (metNext(st, k, save)) paint(); });
     $$('[data-int]', S).forEach(x => x.onclick = () => {
       const it = x.dataset.int;
-      if (it === '拒否') { st.step = 'dnc'; paint(); }
+      if (it === '尊重') { st.step = 'dnc'; paint(); }
       else if (INTERESTED.has(it) && !fol(k)) { st.interest = it; st.step = 'follow'; paint(); }
       else save('met', { age: st.age, interest: it });
     });
@@ -8173,7 +8176,7 @@ function openAddForm(ll, tid, editId) {
       if (eh) {
         commitIn([editId], '保存しました', () => {
           const h = houseById(editId); if (!h) return;
-          if (window.chuiMark) window.chuiMark.apply(h, '', f.mk); // この家の印（なし・！注意・拒否）
+          if (window.chuiMark) window.chuiMark.apply(h, '', f.mk); // この家の印（なし・！注意・尊重）
           h.label = label;
           if (kindSave !== 'home') h.kind = kindSave; else delete h.kind;
           if (canTag()) h.tg = f.tg.slice();
@@ -8922,7 +8925,7 @@ function openImportSheet(parsed, fileName) {
     const nCon = rows.filter(r => conflictOf(r)).length;
     setSheet(headHtml(null, 'マイマップから区域を取り込む', esc(fileName)) + `
       <div class="notice info"><b>区域の線が ${rows.length}件見つかりました。</b>${parsed.pins
-        ? `<br>ピン（家の印など）${parsed.pins}件は取り込みません。拒否の家など、個人情報が入っていることがあるためです。必要な家は、係が確認してから地図で追加してください。` : ''}</div>
+        ? `<br>ピン（家の印など）${parsed.pins}件は取り込みません。尊重の家など、個人情報が入っていることがあるためです。必要な家は、係が確認してから地図で追加してください。` : ''}</div>
       <p class="hint">区域番号と名前を確認してください。名前に住んでいる人の名前が入っていないかも確認してください。<br>「取り込む」を押すまで、どこにも送りません。</p>
       ${nCon ? `<div class="notice warn">すでにある区域と番号が同じものが ${nCon}件あります。はじめは「取り込まない」にしています。
         <span class="actions"><button class="btn small" id="imAllRep">同じ番号の区域は、すべて線を置き換える</button></span></div>` : ''}
@@ -9008,7 +9011,7 @@ function doImport(rows, snap) {
    ・読むのは「住所・建物・部屋・状態」の列だけ。名前・国・メモの列は読まない（どこにも送らず、保存もしない）
    ・住所は、国土地理院の住所検索で地図の位置にする（送るのは住所の文字だけ）
    ・区域の線は、その区域の家をぜんぶ囲む形で自動で作る（家から XL_PAD_M m 外側）
-   ・引っ越した・亡くなった家（Se mudó・Se mudaron・falleció）は入れない。「No Visitar」は拒否の家として入れる
+   ・引っ越した・亡くなった家（Se mudó・Se mudaron・falleció）は入れない。「No Visitar」は尊重の家として入れる
    ・住所が丁目までしか分からなかった家は「場所を確かめる家」として最後に一覧で出す（係が「この家の場所を直す」で直せる） */
 LIB.xlsx = 'vendor/xlsx-0.18.5/xlsx.full.min.js';
 const XL_PAD_M = 250;   // 区域の線を、家からどれだけ外側に引くか（m）
@@ -9236,7 +9239,7 @@ function openXlSheet(sheets, fileName) {
       <p class="hint">「住所から場所を調べる」を押すと、住所の文字だけを国土地理院の住所検索に送って、地図の位置にします。まだ区域や家は作りません。</p>
       <div id="xlRows">${sheets.map((s, i) => `<label class="check xlrow"><input type="checkbox" data-xl="${i}"${s.use ? ' checked' : ''}${s.entries.length && NO_RE.test(s.no) ? '' : ' disabled'}>
         <span><b>区域 ${esc(s.no || '?')}</b>　<span data-notr>${esc(s.title)}${s.muni ? `（${esc(s.muni)}）` : ''}</span><br>
-        <small class="muted"><span>家 ${s.entries.length}件</span>${s.entries.some(e => e.dnc) ? `<span>（うち拒否 ${s.entries.filter(e => e.dnc).length}件）</span>` : ''}${s.moved ? `<span>・引っ越しなどで入れない ${s.moved}件</span>` : ''}${s.unreadable.length ? `<span>・住所が読めない ${s.unreadable.length}件</span>` : ''}${exists(s) ? '<span>・</span><b>同じ番号の区域があります（線を広げて家を足します）</b>' : ''}</small></span></label>`).join('')}</div>
+        <small class="muted"><span>家 ${s.entries.length}件</span>${s.entries.some(e => e.dnc) ? `<span>（うち尊重 ${s.entries.filter(e => e.dnc).length}件）</span>` : ''}${s.moved ? `<span>・引っ越しなどで入れない ${s.moved}件</span>` : ''}${s.unreadable.length ? `<span>・住所が読めない ${s.unreadable.length}件</span>` : ''}${exists(s) ? '<span>・</span><b>同じ番号の区域があります（線を広げて家を足します）</b>' : ''}</small></span></label>`).join('')}</div>
       <button class="btn primary block" id="xlGo"${n ? '' : ' disabled'}>住所から場所を調べる（${n}件）</button>
       <button class="btn block" data-close>やめる</button>`);
     $$('[data-xl]', $('#sheet')).forEach(x => x.onchange = () => { sheets[Number(x.dataset.xl)].use = x.checked; paint(); });
@@ -9376,7 +9379,7 @@ function xlCheckSheet(check, nT, nH, nSkip) {
 const MOVE_MAX_M = 500;
 const canMoveHouse = () => isAdmin() || !isSimple();
 let moveHid = null, moveTimer = null;
-/* 場所を直しているときのタップ：区域の線・家の印・拒否や注意の印・期限の地図の塗りなど、タップを先に受け取るものからも呼ぶ。
+/* 場所を直しているときのタップ：区域の線・家の印・尊重や注意の印・期限の地図の塗りなど、タップを先に受け取るものからも呼ぶ。
    場所を直しているときは、どこをタップしても、その場所に家を動かす（true を返す） */
 function moveTap(e) {
   if (!moveHid || !e || !e.latlng) return false;
@@ -9992,7 +9995,7 @@ function renderInbox() {
       <span>留守宅を回り終えたとみなす割合<br><small class="hint">1回目に会えなかった家のうち、この割合を訪ね直すと、伝道者が返却できます</small></span>
       <div class="rng"><input type="range" min="0" max="100" step="5" value="${awayRetPct()}" data-range="awayRetPct" data-unit="%" aria-label="割合"><output>${awayRetPct()}%</output></div></div>`,
     awayAgainSlot: `<div class="setrow" data-hk="awayAgainSlot">
-      <span>留守宅を「訪ね直した」と数える条件<br><small class="hint">上の割合を数えるときに、どう訪ねたら「訪ね直した」とするかです。会えた・拒否は、時間帯にかかわらず数えます</small></span>
+      <span>留守宅を「訪ね直した」と数える条件<br><small class="hint">上の割合を数えるときに、どう訪ねたら「訪ね直した」とするかです。会えた・尊重は、時間帯にかかわらず数えます</small></span>
       <div class="seg" role="group" aria-label="訪ね直したと数える条件"><button type="button" data-sset="awayAgainSlot" data-v="0" aria-pressed="${!againSlot()}">別の日</button>
       <button type="button" data-sset="awayAgainSlot" data-v="1" aria-pressed="${againSlot()}">別の日で、別の時間帯</button></div></div>`,
     lowOn: `<div class="setrow" data-hk="lowOn">
@@ -10741,7 +10744,7 @@ function roundBounds(tid) {
   return { start: after, prev: startOf(n - 2),
     ext: { from, prev: startOf(n - 3), after, start: compFrom || from || lends.filter(x => x < after).pop() || '' } };
 }
-/* 留守宅として訪ねてよい家か（上限回数・最短間隔・時間帯）。拒否の家は、そもそも unmetIndex に入らない。
+/* 留守宅として訪ねてよい家か（上限回数・最短間隔・時間帯）。尊重の家は、そもそも unmetIndex に入らない。
    時間帯は「未試行の時間帯が0（10通りすべて試し済み）」になったら、いちばん前に試した時間帯から順に候補に戻す */
 function awayOk(x, slot, rl, now) {
   if (x.awayN >= rl.cap) return false;
@@ -10806,7 +10809,7 @@ function unmetIndex(onlyTid, rlOv) {
   return m;
 }
 /* 回り残し：完了した区域で、終わった巡回の中で一度も訪ねていない家（完了の目安に届いたので回らなかった家など）。
-   おすすめで、留守宅より先に出す。拒否・再訪問・引き継ぎ待ち・特別区域で回る家と、区域を受け取る前に最近会えていた家（係の「最近会えた家」の日数）は入れない。
+   おすすめで、留守宅より先に出す。尊重・再訪問・引き継ぎ待ち・特別区域で回る家と、区域を受け取る前に最近会えていた家（係の「最近会えた家」の日数）は入れない。
    一度訪ねて留守なら、次からは留守宅（umItem）として、間隔・時間帯の決まりで出る */
 function leftOf(t) {
   if (t.recLess) return []; // 紙や口頭で回り終えた巡回：訪ねた家がアプリにないので、回り残しは出さない（H2）
@@ -11068,7 +11071,7 @@ function awayAgain(k, since) {
 }
 /* 訪ね直したと数える条件（係の設定 awayAgainSlot。はじめは「別の日で、別の時間帯」）
    ・0＝別の日：1回目に訪ねた日と別の日に訪ねれば、会えても留守でも「訪ね直した」（今までの決まり）
-   ・1＝別の日で、別の時間帯：さらに、1回目に訪ねた時間帯と別の時間帯で訪ねる。会えた・拒否は、時間帯にかかわらず数える */
+   ・1＝別の日で、別の時間帯：さらに、1回目に訪ねた時間帯と別の時間帯で訪ねる。会えた・尊重は、時間帯にかかわらず数える */
 const againSlot = () => !Store.data || Number(D().settings.awayAgainSlot) !== 0;
 function againOk(v, days0, s0) {
   if (days0.has(ymd(new Date(v.at)))) return false;
@@ -11166,7 +11169,7 @@ function roundHint(t) {
 }
 /* ---------- 留守宅カードの地図の表示 ----------
    ・端末の今の時刻から、今の時間帯（10通り）を決める。その時間帯をまだ試していない家だけが「いま訪ねる家」
-   ・上限回数・最短間隔に当たった家と、拒否の家は、切りかえに関係なく、いつも地図から外す（住民への配慮）。受け取ったときのルール（c.rl）で決める
+   ・上限回数・最短間隔に当たった家と、尊重の家は、切りかえに関係なく、いつも地図から外す（住民への配慮）。受け取ったときのルール（c.rl）で決める
    ・「まだの時間帯だけ」（はじめ）：今の時間帯を試し済みの家は、かくす ／ 「すべて」：試し済みの家も、薄く出す
    ・10通りすべて試し済みの家は、いちばん前に試した時間帯のときに、候補に戻る（awayOk と同じ）
    ・簡単モードは「まだの時間帯だけ」に固定（切りかえは出さない）
@@ -12198,7 +12201,7 @@ function openUiSheet() {
             <p class="wpacc"><i id="wpAcc"></i>区域の線・番号</p>
             <p class="hint">円で色あいを、右のバーで明るさをえらびます。バーのいちばん上は白、いちばん下は黒です。帯やボタンの文字は、読みやすいように自動で白か黒になります。</p></div>
         </div>` : ''}
-        <p class="hint">地図の緑のチェック（訪ねた家）と、会えた・留守・拒否の色は変わりません。</p>`;
+        <p class="hint">地図の緑のチェック（訪ねた家）と、会えた・留守・尊重の色は変わりません。</p>`;
       const S_SCREEN = `<h3 class="sub">画面</h3>
         <p class="q">起動のあいさつ（「さぁ、奉仕に行こう！」）</p>${seg('splash', [['on', '出す'], ['off', '出さない']])}
         ${UI.splash !== 'off' ? `<div class="zoomrow"><input type="range" id="uiSplash" min="1" max="5" step="0.5" value="${UI.splashSec || 1.8}" aria-label="あいさつを出す時間（秒）"><output id="uiSplashOut">${UI.splashSec || 1.8}秒</output></div>
@@ -12376,7 +12379,7 @@ function createDummy(testers) {
       { l: '検証11 最近会えた（青）', v: [['met', iso(now - 25 * DAY), once]] },
       { l: '検証12 今回会えた（緑）', v: [['met', iso(now - 5 * DAY), once]] },
       { l: '検証13 今回留守（緑）', v: [['away', iso(now - 3 * DAY - 3600000)]] },
-      { l: '検証14 拒否', v: [['refused', dateAtSlot(o1, 90), { age: 'それ以外' }]], dnc: true },
+      { l: '検証14 尊重', v: [['refused', dateAtSlot(o1, 90), { age: 'それ以外' }]], dnc: true },
       { l: '検証15 どの時間帯も留守', v: SLOTS.map((x, k) => ['away', dateAtSlot(x, 30 + k * 7)]) },
       { l: '検証16 10分前にほかの人', v: [['away', iso(now - 10 * 60000), { by: other }]] },
       { l: '検証アパート', apt: {
@@ -12443,7 +12446,7 @@ function openDummyGuide(tid) {
     <p>・引き継ぎを待っている家：各区域の08（だれにでも表示）<br>・★ また訪ねたい家：自分の区域の06・アパート203<br>・若い世代：自分の区域の07<br>
       <span class="muted">★や年代は、区域の担当者にしか見えません。ほかの人の区域の06・07は、ほかの人には出ません。</span></p>
     <h3 class="sub">地図（自分の区域をひらく）</h3>
-    <p>・白い丸：01・02ほか　・緑のチェック：12・13・16（今回訪ねた家）<br>・青いチェック：11　・赤い「拒」：14　・「再」の札：09・10<br>・16をタップすると「10分前に、ほかの人が記録しています」と出ます${LIVE && isAdmin() ? '（区域係が作った記録なので、区域係本人には出ません）' : ''}。</p>
+    <p>・白い丸：01・02ほか　・緑のチェック：12・13・16（今回訪ねた家）<br>・青いチェック：11　・赤い「尊」：14　・「再」の札：09・10<br>・16をタップすると「10分前に、ほかの人が記録しています」と出ます${LIVE && isAdmin() ? '（区域係が作った記録なので、区域係本人には出ません）' : ''}。</p>
     <h3 class="sub">区域カード画面</h3>
     <p>・あなたの再訪問：09（しばらく訪問なし）・10（確認が必要）。「地図で見る」で、目印の動きと、記録とメモの確認画面を確かめられます。</p>
     ${isAdmin() ? `<h3 class="sub">係の画面</h3><p>・なかなか会えない家：各区域の15<br>・取り残し：06・08・アパート203<br>・確認が必要な受け持ち：各区域の10<br>・留守宅の状況：区域ごとの「使用中のカード」</p>
@@ -13425,7 +13428,7 @@ function renderAdmin() {
   if (adPane === 'people') renderPeople();
   if (adPane === 'set') { renderDataSet(); renderAwayRules(); } // 区域の決まりは設定タブだけに出す（kimari.js）
   if (adPane === 'status') { renderAwayAdmin(); renderMeetAdmin(); }
-  if (adPane === 'dnc') { if (window.renderDncAdmin) window.renderDncAdmin(); return; } // 拒否の一覧（kyohi.js）
+  if (adPane === 'dnc') { if (window.renderDncAdmin) window.renderDncAdmin(); return; } // 尊重の一覧（kyohi.js）
   if (adPane !== 'status' && adPane !== 'terr') return;
   const now = Date.now();
   const ts = D().territories.slice().sort(byNo);
@@ -13439,14 +13442,14 @@ function renderAdmin() {
   const outside = D().houses.filter(h => !h.terrId).length;
   const lent = ts.filter(isLent).length;
   const over = ts.filter(overDue).length;
-  const dncN = dncRefN(); // 訪問しないは拒否の数に入れない
+  const dncN = dncRefN(); // 訪問しないは尊重の数に入れない
   const provN = D().houses.filter(h => h.prov).length;
   const tile = (k, cls, num, label) => `<button type="button" class="tile${cls}" data-tl="${k}"><b>${num}</b>${label}<span class="tmore">内訳 ›</span></button>`;
   $('#adTiles').innerHTML = tile('terr', '', ts.length, `区域（貸出中 ${lent}）`) +
     tile('over', over ? ' alert' : '', over, `返却の目安（${lendDays()}日）を過ぎた貸出`) +
     tile('units', '', targetsN, `家・部屋${outside ? `（区域外 ${outside}）` : ''}`) +
     tile('met', '', `${targetsN ? Math.round(met90 / targetsN * 100) : 0}%`, 'この90日で会えた家・部屋') +
-    tile('dnc', '', dncN, '拒否の家・部屋') +
+    tile('dnc', '', dncN, '尊重の家・部屋') +
     (provN ? tile('prov', ' alert', provN, 'まだ確かめていない仮の家') : '');
   if (!$('#adTiles').dataset.bound) { $('#adTiles').dataset.bound = '1'; $('#adTiles').addEventListener('click', e => { const b = e.target.closest('[data-tl]'); if (b) openStatList(b.dataset.tl); }); }
 
@@ -13550,15 +13553,15 @@ function openStatList(key) {
     const per = new Map(); let pin = 0;
     for (const k in D().dnc) {
       const v = D().dnc[k];
-      if (isSkipV(v)) continue; // 訪問しないは拒否に入れない
+      if (isSkipV(v)) continue; // 訪問しないは尊重に入れない
       let tid = null;
       if (isPinKey(k)) { tid = dncTerrOf(v); pin++; }
       else { const h = houseById(k.split('|')[0]); tid = h ? h.terrId : null; }
       per.set(tid || '', (per.get(tid || '') || 0) + 1);
     }
-    title = `拒否の家・部屋 ${dncRefN()}`;
+    title = `尊重の家・部屋 ${dncRefN()}`;
     hint = '区域ごとの数です。くわしい一覧（住所・地図で確かめる）は「家の印」タブにあります。';
-    const rows = ts.filter(t => per.get(t.id)).map(t => statRow(t, `拒否 ${per.get(t.id)}`));
+    const rows = ts.filter(t => per.get(t.id)).map(t => statRow(t, `尊重 ${per.get(t.id)}`));
     body = `<button type="button" class="btn block" data-tldnc>「家の印」の一覧を開く</button>${rows.join('')}${per.get('') ? `<p class="muted">区域の外：${per.get('')}</p>` : ''}`;
   } else if (key === 'prov') {
     const per = new Map();
@@ -13618,7 +13621,7 @@ function deleteTerrData(tid, withHouses) {
   {
     if (withHouses) {
       const set = new Set(ids);
-      Object.keys(D().dnc).forEach(k => { if (!isPinKey(k) && set.has(k.split('|')[0])) dncDrop(k, null, true); }); // 拒否は残す（家を消す前に。住所のない拒否も・H8・D5）
+      Object.keys(D().dnc).forEach(k => { if (!isPinKey(k) && set.has(k.split('|')[0])) dncDrop(k, null, true); }); // 尊重は残す（家を消す前に。住所のない尊重も・H8・D5）
       D().houses = D().houses.filter(h => !set.has(h.id));
       D().visits = D().visits.filter(v => !set.has(v.houseId));
       [D().dnc, D().follows, D().released].forEach(m => Object.keys(m).forEach(k => { if (set.has(k.split('|')[0])) delete m[k]; }));
@@ -15357,7 +15360,7 @@ function openSchedForm(s, date, back, draft) {
 var USER_PENDING = new Map(); // var：同期の受け取り（上のほうで定義）から、読み込みの順に関係なく見られるように
 const userPatchOf = (group, overseer, leader, role, active, yomi, mgr) => {
   const p = { group: group || undefined, overseer: !!overseer || undefined, leader: !!leader || undefined };
-  if (typeof mgr === 'boolean') p.mgr = mgr || undefined; // 家と拒否の管理（送らないときは、今のまま）
+  if (typeof mgr === 'boolean') p.mgr = mgr || undefined; // 家と尊重の管理（送らないときは、今のまま）
   if (role) p.role = role;
   if (yomi !== undefined) p.yomi = yomi || undefined; // よみは、直したときだけ（ほかの保存では今のまま）
   if (active === false) p.inactive = true;
@@ -15407,10 +15410,10 @@ async function saveUserNow(id, name, body, patch, before) {
     toast(j && j.yomi_col ? `${name}さんのよみは保存できませんでした（ほかの設定は保存しました）。スプレッドシートの users の11列目が、ほかに使われています`
       : `${name}さんのよみは保存できませんでした（ほかの設定は保存しました）。サーバーの更新を待って、もう一度入れてください`);
   } else if ('mgr' in body && !(j && j.mgr)) {
-    // 家と拒否の管理を送ったのに受け取りの印がない：サーバーが古い版か、12列目がほかに使われている。mgr だけ元にもどして知らせる
+    // 家と尊重の管理を送ったのに受け取りの印がない：サーバーが古い版か、12列目がほかに使われている。mgr だけ元にもどして知らせる
     delete patch.mgr;
     const u = userById(id); if (u) { if (before.mgr) u.mgr = before.mgr; else delete u.mgr; }
-    toast(`${name}さんの家と拒否の管理は保存できませんでした（ほかの設定は保存しました）。サーバーの更新を待って、もう一度入れてください`);
+    toast(`${name}さんの家と尊重の管理は保存できませんでした（ほかの設定は保存しました）。サーバーの更新を待って、もう一度入れてください`);
   } else toast(`${name}さんの設定を保存しました`);
   if (USER_PENDING.get(id) === patch) { // このあとに、もう変更がないとき
     try { await refresh(true); } catch (e) { /* 次の同期で取り直す */ }
@@ -15707,8 +15710,8 @@ function openEditUser(id) {
       <label class="check"><input type="checkbox" id="euOver"${f.overseer ? ' checked' : ''}>グループ監督</label>
       <label class="check"><input type="checkbox" id="euLead"${f.leader ? ' checked' : ''}>司会者</label>
       <p class="hint">監督と司会者は、グループ奉仕の区域を受け取り、その日回る人をえらべます。グループの集まりの予定を入れられるのは監督だけです。全体の集まりの予定は、監督と司会者が入れられます。</p>
-      ${f.role === 'admin' ? '' : `<label class="check"><input type="checkbox" id="euMgr"${f.mgr ? ' checked' : ''}>家と拒否の管理ができる</label>
-      <p class="hint">家の削除・拒否の削除・家の編集ができます。記録のある家や拒否も消せます。信頼できる人にだけ任せてください。</p>`}
+      ${f.role === 'admin' ? '' : `<label class="check"><input type="checkbox" id="euMgr"${f.mgr ? ' checked' : ''}>家と尊重の管理ができる</label>
+      <p class="hint">家の削除・尊重の削除・家の編集ができます。記録のある家や尊重も消せます。信頼できる人にだけ任せてください。</p>`}
       <button class="btn primary block" id="euSave">保存する</button>
       <button class="btn block" id="euLink">リンク・QR</button>
       ${u.id === me().id ? '' : '<div class="kops"><details><summary>この人が使うのをやめる</summary><p class="hint">この人のスマホでは、次に開いたときに区域の情報が消えます。</p><button class="btn block danger" id="euOff">使うのをやめる</button></details></div>'}
@@ -15726,8 +15729,8 @@ function openEditUser(id) {
       if (!roleCh && !yomiCh && !mgrCh && (u.group || '') === g && !!u.overseer === f.overseer && !!u.leader === f.leader) { closeSheet(); toast('変わったところはありません'); return; }
       if (roleCh && !await ask(`${u.name}さんを「${f.role === 'admin' ? '区域係' : '伝道者'}」にします。よろしいですか？`)) return;
       if (mgrCh && !await ask('', mgrNow
-        ? { title: `${u.name}さんに家と拒否の管理を任せますか？`, body: 'この人は、家の削除・拒否の削除・家の編集ができるようになります。', ok: '任せる', cancel: 'やめる', danger: false }
-        : { title: `${u.name}さんの家と拒否の管理をやめますか？`, body: 'この人は、家と拒否の管理ができなくなります。', ok: 'やめる', cancel: 'このまま', danger: true })) return;
+        ? { title: `${u.name}さんに家と尊重の管理を任せますか？`, body: 'この人は、家の削除・尊重の削除・家の編集ができるようになります。', ok: '任せる', cancel: 'やめる', danger: false }
+        : { title: `${u.name}さんの家と尊重の管理をやめますか？`, body: 'この人は、家と尊重の管理ができなくなります。', ok: 'やめる', cancel: 'このまま', danger: true })) return;
       closeSheet();
       setUserGroup(u, g, f.overseer, f.leader, roleCh ? f.role : undefined, undefined, yomiCh ? y : undefined, mgrCh ? mgrNow : undefined);
     };
@@ -15762,7 +15765,7 @@ function handoffHtml() {
 /* ---- 残った再訪問の印の掃除（区域係だけ） ----
    再訪問の印（released：引き継ぎ待ち・外した）は、受け持ちを外したときに付く。リセットや記録の取り消しで、
    記録と受け持ちが消えても印だけが残ることがあった。残った印は、仮の家を消せなくする（houseRecCounts）ので、ここで消す。
-   対象：受け持ちがなく、「会えた」記録もない家の印／家がもうない印。家・記録・拒否・注意には手をふれない。取り消せる */
+   対象：受け持ちがなく、「会えた」記録もない家の印／家がもうない印。家・記録・尊重・注意には手をふれない。取り消せる */
 function relOrphans() {
   const out = [], rel = D().released || {};
   Object.keys(rel).forEach(k => {
@@ -15784,7 +15787,7 @@ const relCleanReady = () => !LIVE || (!!Store.fp && Store.pulled && !Store.needF
 function renderRelClean() {
   const el = $('#adRelClean'); if (!el) return;
   const n = isAdmin() && relCleanReady() ? relOrphans().length : 0;
-  el.innerHTML = n ? `<div class="setrow"><span>残っている再訪問の印<br><small class="hint">会えた記録も受け持ちもないのに、再訪問の印だけが残っている家です。消しても、家・訪問の記録・拒否・注意は変わりません。</small></span>
+  el.innerHTML = n ? `<div class="setrow"><span>残っている再訪問の印<br><small class="hint">会えた記録も受け持ちもないのに、再訪問の印だけが残っている家です。消しても、家・訪問の記録・尊重・注意は変わりません。</small></span>
     <div class="actions"><button type="button" class="btn small" data-relclean>確かめて消す（${n}件）</button></div></div>` : '';
 }
 function openRelClean() {
@@ -15803,7 +15806,7 @@ function openRelClean() {
     <p>次の${list.length}件の印を消します。会えた記録も受け持ちもない家（または、もうない家）の印です。</p>
     <ul class="history">${list.slice(0, MAX).map(line).join('')}</ul>
     ${list.length > MAX ? `<p class="muted">ほか ${list.length - MAX}件</p>` : ''}
-    <p class="hint">家・訪問の記録・拒否・注意は消えません。消したあとに出る「取り消す」で、もとにもどせます。</p>
+    <p class="hint">家・訪問の記録・尊重・注意は消えません。消したあとに出る「取り消す」で、もとにもどせます。</p>
     <button class="btn block danger" id="rcGo">消す（${list.length}件）</button>
     <button class="btn block" data-close>やめる</button>`);
   const shown = list.map(x => x.k);
@@ -16575,8 +16578,8 @@ function openS13Edit(tid, editId) {
 /* =========================================================
    区域地図のカード（S-12）の印刷 … 紙で運用するときの予備
    ・大きさは S-12 と同じ A6（A4に4枚）か、地図を大きくした A5（A4に2枚）
-   ・表：区域の線・家・拒否の家と、まわりの建物（国土地理院の淡色地図）。留守などの記録は出さない
-   ・裏：集合住宅の部屋（拒否の部屋は黒）。両面印刷で表と裏が重なる並びにする
+   ・表：区域の線・家・尊重の家と、まわりの建物（国土地理院の淡色地図）。留守などの記録は出さない
+   ・裏：集合住宅の部屋（尊重の部屋は黒）。両面印刷で表と裏が重なる並びにする
    ・地図の画像は、すべて受け取ってから印刷する（印刷で地図が欠けないように）
    ・地図の隅に、区域までの道順を開くGoogleマップのQRを入れる（家・区域の線にかからない隅を自動で選ぶ。
      中身は区域の中の1点の緯度・経度だけで、家や人の情報は入れない。QRは端末の中で作るので、通信はいらない）
@@ -16745,7 +16748,7 @@ const s12AptName = (c, h) => String(h.label || '').trim() || (c.gbn && c.gbn.get
 /* だれでも回れる区域の目印（地図の印・凡例・裏面で使う） */
 const s12DsMarks = c => { const seen = new Map(); c.ds.forEach(t => { const m = spMarkOf(t), k = m.mk + m.mc; if (!seen.has(k)) seen.set(k, m); }); return [...seen.values()]; };
 const s12DsIco = m => `<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.5" fill="${m.mc}"/><text x="5" y="5.4" font-size="6.4" font-weight="700" fill="${spmInk(m.mc)}" text-anchor="middle" dominant-baseline="central">${esc(m.mk)}</text></svg>`; // 文字「なし」は色の丸だけ
-const s12Ref = (dnc, k) => !!dnc[k] && !isSkipV(dnc[k]); // 拒否（訪問しないはのぞく）
+const s12Ref = (dnc, k) => !!dnc[k] && !isSkipV(dnc[k]); // 尊重（訪問しないはのぞく）
 /* 名前のある建物（「名前を出す範囲」が「地図に見えている全体」のとき、ほかの区域の建物の名前も出すため） */
 let s12LabeledMemo = null;
 function s12Labeled() {
@@ -16798,7 +16801,7 @@ function s12MapSvg(c, tileUrl) {
     s += `<polygon points="${pts(poly)}" fill="none" stroke="#fff" stroke-width="${mm(1.5)}" stroke-linejoin="round"/>`;
     s += `<polygon points="${pts(poly)}" fill="none" stroke="#C62828" stroke-width="${mm(0.7)}" stroke-linejoin="round"/>`;
   }
-  // 家：ふつうの家 → 住居以外 → 集合住宅 → 拒否 の順に重ねる（拒否がいちばん上）
+  // 家：ふつうの家 → 住居以外 → 集合住宅 → 尊重 の順に重ねる（尊重がいちばん上）
   const dnc = s12Dnc(), inView = (x, y) => x > -mm(3) && y > -mm(3) && x < v.w + mm(3) && y < v.h + mm(3);
   const aptNo = new Map(c.apts.map((h, i) => [h.id, i + 1]));
   const L1 = [], L2 = [], L3 = [], L4 = [];
@@ -16854,7 +16857,7 @@ function s12MapSvg(c, tileUrl) {
       s += `<text x="${x}" y="${f(y + mm(h.type === 'apt' ? 2.2 : 1.5))}" font-size="${mm(1.9)}" font-weight="700" fill="${isFc ? '#4A148C' : '#263238'}" text-anchor="middle" dominant-baseline="hanging" ${halo}>${esc(name)}</text>`;
     }
   }
-  // 場所だけの拒否（家の印とまだつながっていない拒否）も、同じ赤い印で出す
+  // 場所だけの尊重（家の印とまだつながっていない尊重）も、同じ赤い印で出す
   dncPins().forEach(([, d]) => {
     if (dncTerrOf(d) !== t.id) return;
     const [x, y] = P(d.lat, d.lng).map(f);
@@ -16888,8 +16891,8 @@ function s12FrontHtml(c, tileUrl, stamp, note) {
     <p class="s12ttl">区域地図のカード</p>
     <div class="s12row"><span>場所</span><span class="ln">${esc(t.name || '')}</span><span>区域番号</span><span class="ln no">${esc(t.no)}</span></div>
     <div class="s12map">${s12MapSvg(c, tileUrl)}</div>
-    <div class="s12ft"><span class="lg">${S12_ICO.line}区域の線 ${S12_ICO.house}家 ${S12_ICO.kind}住居以外 ${S12_ICO.apt}集合住宅（番号は裏面） ${s12HasSkip(c) ? `${S12_ICO.ref}拒否 ${S12_ICO.skip}訪問しない家` : `${S12_ICO.ref}拒否（訪問しない）`}${c.ds.size ? ` ${s12DsMarks(c).map(s12DsIco).join('')}だれでも回れる（記録はアプリで）` : ''}</span>
-      <span class="dt">家${nH}・集合住宅${c.apts.length}・拒否${s12RefCount(c)}${c.ds.size ? `・うちだれでも回れる${c.ds.size}` : ''}${c.spOut ? `・特別区域で回る${c.spOut}（地図に出さない）` : ''}／${stamp}時点</span></div>
+    <div class="s12ft"><span class="lg">${S12_ICO.line}区域の線 ${S12_ICO.house}家 ${S12_ICO.kind}住居以外 ${S12_ICO.apt}集合住宅（番号は裏面） ${s12HasSkip(c) ? `${S12_ICO.ref}尊重 ${S12_ICO.skip}訪問しない家` : `${S12_ICO.ref}尊重（訪問しない）`}${c.ds.size ? ` ${s12DsMarks(c).map(s12DsIco).join('')}だれでも回れる（記録はアプリで）` : ''}</span>
+      <span class="dt">家${nH}・集合住宅${c.apts.length}・尊重${s12RefCount(c)}${c.ds.size ? `・うちだれでも回れる${c.ds.size}` : ''}${c.spOut ? `・特別区域で回る${c.spOut}（地図に出さない）` : ''}／${stamp}時点</span></div>
     <p class="s12note">${note || '封筒に入れて持ち歩き、汚さないようにしてください。回り終えたら区域係に知らせてください。'}</p>
   </div>`;
 }
@@ -16909,12 +16912,12 @@ function s12BackHtml(c, S, fs) {
       : groups.length > 1 ? groups.map(([g, us]) => `<div class="fl"><span class="fn">${esc(g || 'そのほか')}</span><span class="rs">${us.map(u => room(h, u)).join('')}</span></div>`).join('')
       : `<div class="fl one"><span class="rs">${h.units.map(u => room(h, u)).join('')}</span></div>`;
     const info = [kindOf(h) !== 'home' ? kindName(kindOf(h)) : '', h.lock ? 'オートロック' : '', h.ac === 'ev' ? 'エレベーターあり' : h.ac === 'no' || h.ac === 'st' ? 'エレベーターなし' : '', `${h.units.length}部屋`].filter(Boolean).join('・');
-    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと拒否</b>' : ''}</p>${rows}</div>`;
+    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}</p>${rows}</div>`;
   }).join('');
   return `<div class="s12card back">
     <p class="s12bh"><b>区域番号 ${esc(t.no)}</b>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}<span class="r">集合住宅（番号は表の地図）</span></p>
     <div class="s12apts" data-s12fit="${esc(t.id)}" style="column-count:${S.backCols};font-size:${fs}pt">${c.ds.size ? '<p class="s12dsn">色の付いた番号は、だれでも回れる区域の建物です。紙では記録しません。訪問の記録はアプリで入力してください。</p>' : ''}${body}</div>
-    ${c.apts.length ? `<p class="s12ft"><span class="lg">例：<span class="rm x">101</span> ${s12HasSkip(c) ? '拒否の部屋　<span class="rm k">ー102</span> 訪問しない部屋' : '拒否の部屋（訪問しない）'}${c.apts.some(h => h.units.some(u => unitKind(h, u) !== 'home')) ? '　社・店など：住居以外の部屋' : ''}</span></p>` : ''}
+    ${c.apts.length ? `<p class="s12ft"><span class="lg">例：<span class="rm x">101</span> ${s12HasSkip(c) ? '尊重の部屋　<span class="rm k">ー102</span> 訪問しない部屋' : '尊重の部屋（訪問しない）'}${c.apts.some(h => h.units.some(u => unitKind(h, u) !== 'home')) ? '　社・店など：住居以外の部屋' : ''}</span></p>` : ''}
   </div>`;
 }
 /* 裏面の文字の大きさ：部屋が多い区域は、入りきるまで小さくする */
@@ -17062,12 +17065,12 @@ function openS12() {
   const paint = () => {
     const S = S12_SIZE[s12Opt.size];
     setSheet(headHtml(null, '区域カード（S-12）を印刷する', '紙で運用するときの予備') + `
-      <p class="hint">区域の線・家・拒否の家と、まわりの建物（国土地理院の淡色地図）を印刷します。留守などの記録は出しません。</p>
+      <p class="hint">区域の線・家・尊重の家と、まわりの建物（国土地理院の淡色地図）を印刷します。留守などの記録は出しません。</p>
       <p class="q">カードの大きさ</p>
       <div class="seg" role="group" aria-label="カードの大きさ">${Object.entries(S12_SIZE).map(([key, o]) =>
         `<button type="button" data-s12size="${key}" aria-pressed="${s12Opt.size === key}">${o.label}</button>`).join('')}</div>
       <label class="check"><input type="checkbox" id="s12Back"${s12Opt.back ? ' checked' : ''}>裏面に集合住宅の部屋を印刷する（両面印刷）</label>
-      ${s12Opt.back ? `<p class="hint">プリンターの両面印刷は「${S.bind}」を選ぶと、表と裏の区域がそろいます。拒否の部屋は黒で出ます。</p>` : ''}
+      ${s12Opt.back ? `<p class="hint">プリンターの両面印刷は「${S.bind}」を選ぶと、表と裏の区域がそろいます。尊重の部屋は黒で出ます。</p>` : ''}
       <p class="q">印刷する区域（<span id="s12Cnt"></span>）</p>
       <div class="row"><button type="button" class="btn small" id="s12All">すべて選ぶ</button><button type="button" class="btn small" id="s12None">すべて外す</button></div>
       <div class="s12pick">${terrs.map(t => {
@@ -17166,7 +17169,7 @@ function showView(name) {
 /* 同じタブをもう一度押したとき：そのタブのはじめの状態にもどる（JW Library と同じ作法・2026.13.87）。
    ・一覧の画面（ホーム・区域カード・再訪問・おすすめ・係の画面）：いちばん上へ。係の画面の中のタブはそのまま
    ・地図：えらんでいる区域の全体が入るように（えらんでいなければ全部の区域）
-   ・地図で作業している間（線を引く・場所をえらぶ・拒否の家をえらぶ など）は何もしない。入れかけのものは消さない
+   ・地図で作業している間（線を引く・場所をえらぶ・尊重の家をえらぶ など）は何もしない。入れかけのものは消さない
    この画面は .view の中だけが動くので、iPhone の「画面のいちばん上をタップすると上へ」が効かない。その代わりの帰り道 */
 function retapView(name) {
   if (name === 'map') {

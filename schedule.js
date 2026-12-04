@@ -147,7 +147,7 @@
   }
   const youngPct = t => tmemo('y', t, () => { const y = youngShare(t); return y && y.pct != null ? y.pct : null; });
   /* 区域の家・部屋の数（特別区域で回る家は数えない。terrStats(t, 0).n と同じ数を、記録を見ずに数える） */
-  const unitN = t => tmemo('n', t, () => housesOf(t.id).reduce((a, h) => a + unitsIn(h, t).filter(u => !dncAt(K(h.id, u))).length, 0)); // 拒否の家は数えない（M10）
+  const unitN = t => tmemo('n', t, () => housesOf(t.id).reduce((a, h) => a + unitsIn(h, t).filter(u => !dncAt(K(h.id, u))).length, 0)); // 尊重の家は数えない（M10）
   /* 会いやすい時間帯の目安（年齢データと記録から。既存の meetChance を使う） */
   function meetLabel(t) {
     return tmemo('m', t, () => {
@@ -1155,7 +1155,7 @@ button.ktag{cursor:pointer}
 
   /* =========================================================
      第3弾（1）時間帯の表：曜日（平日・土曜・日曜）× 時間帯（朝・昼・午後・夕方・夜）
-     ・「会えた＋拒否」を会えた側、「留守」を会えなかった側として数える
+     ・「会えた＋尊重」を会えた側、「留守」を会えなかった側として数える
      ・祝日は日曜に数える（祝日の判定は index.html の holidayOf。この表の中だけで使い、
        留守宅カード・おすすめ・会える見込みの時間帯の判定 slotOf は変えない）
      ・全区域／字ごと／区域ごと、直近4か月／1年（月単位）
@@ -1288,8 +1288,8 @@ button.ktag{cursor:pointer}
       : s.sc === 'terr'
         ? `<select id="slSel" aria-label="区域をえらぶ">${s.all.map(t => `<option value="${esc(t.id)}"${s.t && t.id === s.t.id ? ' selected' : ''}>区域${esc(t.no)}　${esc(t.name || '')}</option>`).join('')}</select>` : '';
     const tiny = s.sc === 'aza' && s.g.homes < SL_AZA_MIN;
-    return `<h2 class="sec">曜日と時間帯ごとの「会えた」割合（拒否を含む）</h2>
-      <p class="hint">「会えた」と「拒否」を会えた側、「留守」を会えなかった側として数えています。</p>
+    return `<h2 class="sec">曜日と時間帯ごとの「会えた」割合（尊重を含む）</h2>
+      <p class="hint">「会えた」と「尊重」を会えた側、「留守」を会えなかった側として数えています。</p>
       <div class="seg" role="group" aria-label="見る範囲">
         <button type="button" data-ssc="all" aria-pressed="${s.sc === 'all'}">全区域</button>
         ${s.hasAza ? `<button type="button" data-ssc="aza" aria-pressed="${s.sc === 'aza'}">字ごと</button>` : ''}
@@ -1580,7 +1580,7 @@ button.ktag{cursor:pointer}
 
   const karteState = { period: 4 };
   const karteHomes = t => housesOf(t.id).reduce((a, h) => a + targets(h).length, 0);
-  const karteDnc = t => { let n = 0; housesOf(t.id).forEach(h => targets(h).forEach(u => { const k = K(h.id, u); if (D().dnc[k] && !isSkipV(D().dnc[k])) n++; })); return n; }; // 訪問しないは拒否の数に入れない
+  const karteDnc = t => { let n = 0; housesOf(t.id).forEach(h => targets(h).forEach(u => { const k = K(h.id, u); if (D().dnc[k] && !isSkipV(D().dnc[k])) n++; })); return n; }; // 訪問しないは尊重の数に入れない
   /* S-13のこの区域の履歴（新しい順に5件）。誰が受け取ったかの記録であって、人ごとの集計ではない */
   function karteHist(t) {
     const list = [];
@@ -1642,7 +1642,7 @@ button.ktag{cursor:pointer}
       const q = slotQuery([t], per), n = q.n.reduce((a, b) => a + b, 0), m = q.m.reduce((a, b) => a + b, 0), p = n ? Math.round(m / n * 100) : 0;
       table = `<div class="seg" role="group" aria-label="期間"><button type="button" data-kper="4" aria-pressed="${per === 4}">直近4か月</button><button type="button" data-kper="12" aria-pressed="${per === 12}">1年</button></div>` +
         slotTableHtml({ sc: 'terr', terrs: [t] }, per);
-      nums = `<p>${periodLabel(per)}の記録 <b>${n}件</b>${n ? `：会えた <b>${p}%</b>（拒否を含む）・留守 <b>${100 - p}%</b>` : ''}</p><p>訪問を控える家・部屋（拒否）<b>${karteDnc(t)}</b>軒</p>${candCountFor(t) ? `<p>何度訪ねても会えない家・部屋 <b>${candCountFor(t)}</b>軒（「状況」タブの下で確かめられます）</p>` : ''}`;
+      nums = `<p>${periodLabel(per)}の記録 <b>${n}件</b>${n ? `：会えた <b>${p}%</b>（尊重を含む）・留守 <b>${100 - p}%</b>` : ''}</p><p>訪問を控える家・部屋（尊重）<b>${karteDnc(t)}</b>軒</p>${candCountFor(t) ? `<p>何度訪ねても会えない家・部屋 <b>${candCountFor(t)}</b>軒（「状況」タブの下で確かめられます）</p>` : ''}`;
     }
     const hist = karteHist(t);
     // 紙の記録（S-13）で貸出中の区域も、アプリの担当にできる（以前の一覧の「担当」と同じ）
@@ -1976,7 +1976,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       const b = tgt.getBoundingClientRect();
       if (!b.width && !b.height) return;
       if (b.right < box.left || b.bottom < box.top || b.left > box.right || b.top > box.bottom) return;
-      out.push([b.left - box.left - 8, b.top - box.top - 10, b.right - box.left + 8, b.bottom - box.top + 6]); // 角の件数・拒の丸のはみ出し分も
+      out.push([b.left - box.left - 8, b.top - box.top - 10, b.right - box.left + 8, b.bottom - box.top + 6]); // 角の件数・尊の丸のはみ出し分も
     });
     return out;
   }
@@ -2511,7 +2511,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       ['上の欄に、番号（例：53）・名前・字・持っている人の名前を入れると、すぐ見つかります。その下のボタンで、貸出中・空いている・返却の目安を過ぎた・年1回の期限が近い・特別区域などに絞れます。',
         '区域の行を押すと、その区域の「カルテ」が開きます。貸し出し・担当を変える・返却・貸出中止・この区域だけの調整は、カルテにまとめています。',
         '一覧の上に、「区域の線・取り込み」（線を引く・直す）、「区域割り当ての記録（S-13）」、「区域カード（S-12）」の3つのボタンがあります。',
-        '上の「一覧」と「家の印」で切りかえます。「家の印」は、拒否や注意の家の印です。'],
+        '上の「一覧」と「家の印」で切りかえます。「家の印」は、尊重や注意の家の印です。'],
       ['毎月：「状況」の期限の見張りで、期限の近い区域を確かめる']],
     status: ['「状況」でやること',
       ['期限の見張り：全区域を1年で回るために、今月出したい区域が分かります。「地図で見る」を押すと、期限ごとに色分けした地図が開きます。',
@@ -2521,12 +2521,12 @@ body.duemode .terr-label:not(.duelab){display:none}
         'いちばん下の「毎月の点検」で、要確認がないか確かめます。'],
       ['毎月：期限の見張りと、何度訪ねても会えない家を確かめる', '毎月の初め：「毎月の点検」を上から確かめる']],
     dnc: ['「家の印」でやること',
-      ['奉仕者が「拒否」と記録した家と、区域係が取り込んだ・追加した拒否が、区域ごとに並びます。区域の行を押すと開きます。',
-        '「エクセル・マイマップから取り込む」で、住所の一覧（エクセル）やマイマップの拒否のピンを、まとめて入れられます。',
+      ['奉仕者が「尊重」と記録した家と、区域係が取り込んだ・追加した尊重が、区域ごとに並びます。区域の行を押すと開きます。',
+        '「エクセル・マイマップから取り込む」で、住所の一覧（エクセル）やマイマップの尊重のピンを、まとめて入れられます。',
         '取り込んだものは、近くに家の印が1軒だけなら自動でつなぎます。迷うものは「要確認」に入り、地図には赤い点線の印で出ます。',
         '「地図で順に確かめる」を押すと、要確認を1件ずつ地図で片づけられます（合っている／正しい家をタップ／とばす）。',
-        '1件を押すと、地図で見る・住所を直す・拒否を外すができます。'],
-      ['取り込んだあと：「要確認」が0件になるまで、地図で確かめる', '拒否の申し出を受けたとき：「＋ 地図でえらぶ」か「＋ 住所で追加」で入れる']],
+        '1件を押すと、地図で見る・住所を直す・尊重を外すができます。'],
+      ['取り込んだあと：「要確認」が0件になるまで、地図で確かめる', '尊重の申し出を受けたとき：「＋ 地図でえらぶ」か「＋ 住所で追加」で入れる']],
     people: ['「人」でやること',
       ['人の追加・グループ・役割（監督・司会者・区域係）を変えます。人の行を押すと、グループ・監督・司会者・役割を直せます（直して「保存する」を押したときだけ変わります）。',
         '上のさがす欄に、名前やよみ（ひらがな・カタカナどちらでも）を入れると、その場で絞れます。グループの札を押すと、そのグループの人だけになります。',

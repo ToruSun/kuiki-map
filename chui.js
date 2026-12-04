@@ -1,17 +1,17 @@
 /* =========================================================
    chui.js  注意（！）の印
 
-   ・「犬がいる」「午前中は訪問を控える」「夜勤」など、拒否ではない注意の情報
-   ・データ：D().caution（キーは拒否と同じ「家id|部屋」か「pin:…」）
+   ・「犬がいる」「午前中は訪問を控える」「夜勤」など、尊重ではない注意の情報
+   ・データ：D().caution（キーは尊重と同じ「家id|部屋」か「pin:…」）
        値 { n: 注意の文, s: 登録元（kml・adm・pub）, at, lat, lng, p: 1（場所だけ）, t: 区域id,
             room: アパートの部屋（例：1-905）, h: その建物の家id }
-     アパートは部屋を階ごとの枠で登録しているので、部屋ごとの注意は「場所だけの注意」に room・h を付けて持つ（拒否と同じ）
+     アパートは部屋を階ごとの枠で登録しているので、部屋ごとの注意は「場所だけの注意」に room・h を付けて持つ（尊重と同じ）
      アパートの建物ぜんたいの注意は「家id|」（部屋なし）のキー
-   ・地図：家の印の右上に黄色い「！」。拒否の家は「拒」のまま（！は出さない）
+   ・地図：家の印の右上に黄色い「！」。尊重の家は「尊」のまま（！は出さない）
    ・家をタップした記録の画面：上に注意の文を出す（訪問の結果ではない）
-   ・家の編集（「この家を編集」・部屋の編集）：「この家の印」で なし／！注意／拒否 をえらぶ。！なら注意の文を書ける
-     奉仕者は拒否を外せない（区域係だけ）。拒否にすることはできる
-   ・係の画面 ＞ 区域 ＞ 家の印 の「！注意」：区域ごとの一覧から、文を直す・拒否にする・外す・地図で見る
+   ・家の編集（「この家を編集」・部屋の編集）：「この家の印」で なし／！注意／尊重 をえらぶ。！なら注意の文を書ける
+     奉仕者は尊重を外せない（区域係だけ）。尊重にすることはできる
+   ・係の画面 ＞ 区域 ＞ 家の印 の「！注意」：区域ごとの一覧から、文を直す・尊重にする・外す・地図で見る
    ・個人情報：注意の文は、その家を訪ねる人みんなが見る。名前・病気・家庭の事情などは書かない（入力欄に書いてある）
 
    index.html：<script src="kyohi.js"></script> の次に <script src="chui.js"></script>
@@ -22,17 +22,17 @@
 
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.19')) {
     CHANGELOG.unshift({ v: '2026.13.19', items: [
-      ['！', '「犬がいる」「午前中は控える」など、拒否ではない注意の情報を「！」の印で出すようになりました。家をタップすると、記録の画面の上に注意が出ます'],
-      ['！', '「この家を編集」の「この家の印」で、なし・！注意・拒否 を切りかえられます。！では注意の文を書けます'],
+      ['！', '「犬がいる」「午前中は控える」など、尊重ではない注意の情報を「！」の印で出すようになりました。家をタップすると、記録の画面の上に注意が出ます'],
+      ['！', '「この家を編集」の「この家の印」で、なし・！注意・尊重 を切りかえられます。！では注意の文を書けます'],
       ['！', '区域係の画面の「家の印」で、注意の一覧を見て直せます']
     ] });
   }
 
   const css = document.createElement('style');
   css.textContent = `
-  /* 注意（！）の色（2026.13.28）：黄色は地図の上で見えにくいので、拒否の濃い赤とは別の「朱色」にする */
+  /* 注意（！）の色（2026.13.28）：黄色は地図の上で見えにくいので、尊重の濃い赤とは別の「朱色」にする */
   .pin b.cau{position:absolute;right:-9px;top:-9px;width:20px;height:20px;border-radius:99px;background:#E8590C;color:#fff;font-size:13px;font-weight:900;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 3px #0006;line-height:1}
-  /* 集合住宅：右上は残りの部屋の数・右は拒の印なので、！は左に出す */
+  /* 集合住宅：右上は残りの部屋の数・右は尊の印なので、！は左に出す */
   .pin.apt b.cau{right:auto;left:-14px;top:50%;transform:translateY(-50%);width:19px;height:19px;font-size:12px}
   .pin.st-cau{background:#E8590C;color:#fff;font-weight:900;box-shadow:0 0 0 2px #fff,0 0 0 4px #E8590C}
   .pin.st-cau.chpin{border-style:dashed;border-color:#fff}
@@ -121,7 +121,7 @@
   /* 訪問しないをえらべるのは区域係だけ（新しいサーバーのときだけ。app.js の capSkip） */
   const canSkip = () => isAdmin() && typeof capSkip === 'function' && capSkip();
   function markHtml(k, st, opt) {
-    const o = opt || {}, cur = markOf(k), lockDnc = (cur === 'skip' && !isAdmin()) || (cur === 'dnc' && !(typeof isMgr === 'function' ? isMgr() : isAdmin())); // 拒否を外す・変えるのは、区域係と家と拒否の管理の人。訪問しないは区域係だけ
+    const o = opt || {}, cur = markOf(k), lockDnc = (cur === 'skip' && !isAdmin()) || (cur === 'dnc' && !(typeof isMgr === 'function' ? isMgr() : isAdmin())); // 尊重を外す・変えるのは、区域係と家と尊重の管理の人。訪問しないは区域係だけ
     const kind = st.kind || cur;
     const showSkip = !o.noDnc && (canSkip() || cur === 'skip');
     // sub：ボタンの下の一言（押さなくても、どんなときに使うかが分かるように。2026.13.134）
@@ -133,15 +133,15 @@
       <div class="mk-chips${o.noDnc ? ' two' : showSkip ? ' four' : ''}" role="group" aria-label="印の種類">
         ${chip('none', '<i class="pin st-new"></i>', 'なし')}
         ${chip('warn', '<i class="pin st-cau">！</i>', '注意', '夜勤・犬など')}
-        ${chip('dnc', '<i class="pin st-dnc">拒</i>', '拒否', '断られた')}
+        ${chip('dnc', '<i class="pin st-dnc">尊</i>', '尊重', '断られた')}
         ${chip('skip', '<i class="pin st-skip">ー</i>', '訪問しない', '理由は書かない')}
       </div>
       ${kind === 'skip' && cur !== 'skip' ? `<p class="hint">「訪問しない」は、理由を書かない印です。地図に灰色の「ー」が出て、この${what}はだれも訪問しません（数にも入りません）。外せるのは区域係だけです。</p>` : ''}
       ${kind === 'warn' ? `<label class="field"><span>注意の内容（なくてもよい）</span>
         <textarea id="mkNote" maxlength="80" placeholder="${NOTE_HINT}">${esc(n)}</textarea>
         <small class="hint">${NOTE_RULE}</small></label>` : ''}
-      ${kind === 'dnc' && cur !== 'dnc' ? '<p class="hint">拒否にすると、訪問しない家として地図に「拒」が出ます。外せるのは区域係だけです。</p>' : ''}
-      ${lockDnc ? `<p class="hint">${cur === 'skip' ? '訪問しないの印' : '拒否'}を外すのは区域係だけです。まちがいのときは区域係に相談してください。</p>` : ''}
+      ${kind === 'dnc' && cur !== 'dnc' ? '<p class="hint">尊重にすると、訪問しない家として地図に「尊」が出ます。外せるのは区域係だけです。</p>' : ''}
+      ${lockDnc ? `<p class="hint">${cur === 'skip' ? '訪問しないの印' : '尊重'}を外すのは区域係だけです。まちがいのときは区域係に相談してください。</p>` : ''}
       <p class="hint">「！注意」は訪問の結果ではありません。訪ねる前に気をつけることを、みんなに知らせる印です。</p>
     </fieldset>`;
   }
@@ -163,7 +163,7 @@
     if (cur === 'skip' && kind !== cur && !isAdmin()) return;
     if (cur === 'dnc' && kind !== cur && !(typeof isMgr === 'function' ? isMgr() : isAdmin())) return;
     if (kind === 'skip' && !canSkip()) return;
-    // 拒否→訪問しない・訪問しない→拒否は、印を書きかえるだけ（拒否のメモを場所だけの印に残さない）
+    // 尊重→訪問しない・訪問しない→尊重は、印を書きかえるだけ（尊重のメモを場所だけの印に残さない）
     if (kind !== 'dnc' && kind !== 'skip' && D().dnc[k] !== undefined) { if (typeof dncDrop === 'function') dncDrop(k, h); else delete D().dnc[k]; }
     if (kind !== 'warn') delete C()[k];
     if (kind === 'dnc') {
@@ -182,7 +182,7 @@
       C()[k] = o;
     }
   }
-  const markMsg = st => (st.kind === 'warn' ? '注意（！）の印を保存しました' : st.kind === 'dnc' ? '拒否の印にしました' : st.kind === 'skip' ? '訪問しない印にしました' : '印を外しました');
+  const markMsg = st => (st.kind === 'warn' ? '注意（！）の印を保存しました' : st.kind === 'dnc' ? '尊重の印にしました' : st.kind === 'skip' ? '訪問しない印にしました' : '印を外しました');
   window.chuiMark = { html: markHtml, keep: markKeep, bind: markBind, changed: markChanged, apply: markApply, msg: markMsg };
 
   /* ---------- 地図：場所だけの注意（家とつながっていない） ---------- */
@@ -257,7 +257,7 @@
     const gs = groups(), total = Object.keys(C()).length;
     box.insertAdjacentHTML('beforeend', `
       <h2 class="sec">注意（！）の家</h2>
-      <p class="hint">拒否ではない注意（犬・時間帯・夜勤など）です。家を訪ねる人の記録の画面に出ます。<br>家の画面の「この家を編集」の「この家の印」でも、だれでも付けられます。</p>
+      <p class="hint">尊重ではない注意（犬・時間帯・夜勤など）です。家を訪ねる人の記録の画面に出ます。<br>家の画面の「この家を編集」の「この家の印」でも、だれでも付けられます。</p>
       ${total ? `<input type="search" class="dnc-q" id="chQ" placeholder="注意の文・建物・区域番号でさがす" value="${esc(ui.q)}">` : ''}
       <div id="chGroups">${!total ? '<p class="dnc-none">注意の家はまだありません。</p>' : !gs.length ? '<p class="dnc-none">見つかりませんでした</p>'
         : gs.map(g => `<details class="dncg" data-cg="${esc(g.key)}"${ui.q || gs.length === 1 || ui.open.has(g.key) ? ' open' : ''}><summary>${g.no ? `<span class="stamp sm${noCls(g.no)}">${esc(g.no)}</span>` : '<span class="stamp sm">？</span>'}
@@ -281,7 +281,7 @@
         <small class="hint">${NOTE_RULE}</small></label>
       <button type="button" class="btn primary block" id="cdSave">保存する</button>
       ${e.lat != null ? '<button type="button" class="btn block" id="cdMap">地図で見る</button>' : ''}
-      <button type="button" class="btn block" id="cdDnc"><i class="pin st-dnc" style="width:24px;height:24px;font-size:12px;display:inline-grid;vertical-align:-6px;margin-right:6px">拒</i>拒否に変える</button>
+      <button type="button" class="btn block" id="cdDnc"><i class="pin st-dnc" style="width:24px;height:24px;font-size:12px;display:inline-grid;vertical-align:-6px;margin-right:6px">尊</i>尊重に変える</button>
       <button type="button" class="btn block danger" id="cdDel">注意を外す</button>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
@@ -296,9 +296,9 @@
       setTimeout(() => { map.setView([e.lat, e.lng], 19); }, 120);
     });
     on('cdDnc', async () => {
-      if (!await ask('この注意を、拒否に変えますか？', { title: '拒否に変えますか？', body: '訪問しない家として地図に「拒」が出ます。注意の文は消えます。', ok: '拒否に変える' })) return;
+      if (!await ask('この注意を、尊重に変えますか？', { title: '尊重に変えますか？', body: '訪問しない家として地図に「尊」が出ます。注意の文は消えます。', ok: '尊重に変える' })) return;
       closeSheet();
-      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('拒否に変えました', () => {
+      (typeof commitIn === 'function' ? commitIn.bind(null, []) : commit)('尊重に変えました', () => {
         const v = C()[k]; if (!v) return;
         delete C()[k];
         if (isPinK(k)) {

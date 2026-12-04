@@ -15,7 +15,7 @@ var DOUGA = {
   list: [
     { id: 'start-simple',  mode: 'simple', sec: 45, screen: 'home',  t: { ja: '区域マップのはじめかた', es: '' }, file: { ja: 'start-simple-ja.mp4' }, poster: 'start-simple.jpg', ready: false },
     { id: 'take-simple',   mode: 'simple', sec: 45, screen: 'cards', t: { ja: '区域カードを受け取る' },      file: { ja: 'take-simple-ja.mp4' },   poster: 'take-simple.jpg',   ready: false },
-    { id: 'record-simple', mode: 'simple', sec: 60, screen: 'map',   t: { ja: '家を記録する（会えた・留守・拒否）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: false },
+    { id: 'record-simple', mode: 'simple', sec: 60, screen: 'map',   t: { ja: '家を記録する（会えた・留守・尊重）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: false },
     { id: 'apt-simple',    mode: 'simple', sec: 45, screen: 'apt',   t: { ja: 'アパートを記録する' },        file: { ja: 'apt-simple-ja.mp4' },    poster: 'apt-simple.jpg',    ready: false },
     { id: 'return-simple', mode: 'simple', sec: 30, screen: null,    t: { ja: '区域カードを返す' },          file: { ja: 'return-simple-ja.mp4' }, poster: 'return-simple.jpg', ready: false },
     { id: 'start-detail',  mode: 'detail', sec: 60, screen: 'home',  t: { ja: 'くわしい表示のはじめかた' },  file: { ja: 'start-detail-ja.mp4' },  poster: 'start-detail.jpg',  ready: false },

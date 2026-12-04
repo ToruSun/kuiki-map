@@ -1,7 +1,7 @@
-/* 区域係の「状況」：区域カードと留守宅カードの「会えた・留守・拒否」の数え方（joukyou-graph.js）
+/* 区域係の「状況」：区域カードと留守宅カードの「会えた・留守・尊重」の数え方（joukyou-graph.js）
    ・この中は数える関数だけ（画面は作らない）。集計は係の端末の中だけで行い、サーバーには何も保存しない
    ・出すのは会衆全体の日ごとの数と、区域ごとの内訳（棒を押したときに区域係だけに出す）。人・家ごとには分けない
-   ・数え方：同じ日の同じ家（部屋）は1軒。結果は 会えた＞拒否＞留守 の順で1つにする。カードは、その日の最初の訪問のカード
+   ・数え方：同じ日の同じ家（部屋）は1軒。結果は 会えた＞尊重＞留守 の順で1つにする。カードは、その日の最初の訪問のカード
    ・カードの見分け：記録の src に印（card／area）があればそれに従う。おすすめから開いた記録は、おすすめの印（reco…）のあとに付く（reco:after card）。
      印のない記録（古い記録・印のないおすすめ）だけ、留守宅カードの記録（持ち主・今日回る人・家・期間）から見分ける。
      終わった留守宅カードは、サーバーが90日で消すので、印のない記録でそれより前のものは「分けられない」（unsplit）
@@ -190,7 +190,7 @@
     return [...by.values()];
   }
 
-  /* 訪ねた数・会えた割合（会えた÷訪ねた。拒否は会えたに入れない）。訪ねた数が minN 未満なら割合は出さない（データ少） */
+  /* 訪ねた数・会えた割合（会えた÷訪ねた。尊重は会えたに入れない）。訪ねた数が minN 未満なら割合は出さない（データ少） */
   function rate(t, minN) {
     const n = t.met + t.refused + t.away, few = n < minN;
     return { n, met: t.met, refused: t.refused, away: t.away, few, pct: few ? null : Math.round(t.met / n * 100) };
@@ -270,7 +270,7 @@
   const jpDay = k => { const d = parseYmd(k); return `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）`; };
   const visN = t => t.met + t.refused + t.away;
   const tot = (bars, c) => bars.reduce((a, b) => { a.met += b[c].met; a.refused += b[c].refused; a.away += b[c].away; return a; }, tally());
-  const sumLine = t => { const r = rate(t, FEW_BAR); return `訪ねた ${r.n}軒・会えた ${r.met}軒（${r.few ? 'データ少' : r.pct + '%'}）・留守 ${r.away}軒・拒否 ${r.refused}軒`; };
+  const sumLine = t => { const r = rate(t, FEW_BAR); return `訪ねた ${r.n}軒・会えた ${r.met}軒（${r.few ? 'データ少' : r.pct + '%'}）・留守 ${r.away}軒・尊重 ${r.refused}軒`; };
   // 集まりの名前は1つずつ別の部品にする（スペイン語に訳すとき、組み合わせごとの辞書を作らなくてよいように）
   const gatherText = a => (a && a.length ? a.map(g => `<span>${g.group ? esc(g.group) + 'グループ' : '全体の集まり'}${g.time ? ' ' + esc(g.time) : ''}</span>`).join('<span>・</span>') : '<span>なし</span>');
   // 横軸の「集」の印は、辞書の「集」（別の意味で使われている）に頼らず、言語に合わせて出す（日本語＝集・スペイン語＝R。data-notr で自動の置きかえから外す）
@@ -476,7 +476,7 @@
   const barHead = (b, unit) => unit === 'day' ? jpDay(b.key)
     : unit === 'week' ? `${jpDay(b.start).replace(/（.）/, '')}〜${jpDay(b.end).replace(/（.）/, '')}の週` : `${Number(b.key.slice(0, 4))}年${Number(b.key.slice(5))}月`;
   const mini = (t, max, c) => { const n = visN(t); return `<span class="jg-mb ${n ? c : 'none'}" style="width:${n ? Math.max(4, Math.round(n / max * 100)) : 100}%" aria-hidden="true"><i style="width:${n ? Math.round(t.met / n * 100) : 0}%"></i></span>`; };
-  const numLine = t => { const r = rate(t, FEW_BAR); return r.n ? `訪ねた ${r.n}軒・会えた ${r.met}軒（${r.few ? 'データ少' : r.pct + '%'}）・留守 ${r.away}軒・拒否 ${r.refused}軒` : '訪ねた 0軒'; };
+  const numLine = t => { const r = rate(t, FEW_BAR); return r.n ? `訪ねた ${r.n}軒・会えた ${r.met}軒（${r.few ? 'データ少' : r.pct + '%'}）・留守 ${r.away}軒・尊重 ${r.refused}軒` : '訪ねた 0軒'; };
   function rowHtml(x, c, max) {
     const t = typeof terrById === 'function' ? terrById(x.terr) : null, ok = !!(t && window.KM && KM.openKarte);
     const stamp = t ? `<span class="stamp sm${typeof noCls === 'function' ? noCls(t.no) : ''}">${esc(t.no)}</span>` : '<span class="stamp sm">-</span>';

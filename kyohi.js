@@ -1,9 +1,9 @@
 /* =========================================================
-   kyohi.js  係の画面の「拒否」
+   kyohi.js  係の画面の「尊重」
 
-   ・入口：係の画面 ＞ 区域 ＞［一覧］［状況］［拒否］［期限の地図］の「拒否」
-   ・一覧：区域ごとにたたんで出す（「区域12　拒否5件」の行を押すと開く）。上に「すべて／要確認」と検索
-           奉仕者が訪問で記録した拒否も、係が取り込んだ・追加した拒否も、同じ一覧に入る
+   ・入口：係の画面 ＞ 区域 ＞［一覧］［状況］［尊重］［期限の地図］の「尊重」
+   ・一覧：区域ごとにたたんで出す（「区域12　尊重5件」の行を押すと開く）。上に「すべて／要確認」と検索
+           奉仕者が訪問で記録した尊重も、係が取り込んだ・追加した尊重も、同じ一覧に入る
            1件を押すと、くわしい画面（地図で見る・家をえらび直す・住所を直す・外す）
    ・取り込み：
        エクセル … 住所の列だけを読む（見出し「住所」など。見出しがなければ、住所らしいセルをさがす）。
@@ -12,24 +12,24 @@
        マイマップ … KML／KMZ のピン（場所が正確）。えらんだレイヤーのピンだけ。
                    ピンの名前・説明は、住所の形のときだけ残す（人の名前などは残さない）
        どちらも、近くに家の印が1軒だけなら、その家に自動でつなぐ（「自動」の目印。あとで確かめる）。
-       迷うときは「場所だけの拒否」として地図に赤い点線の印を出し、係が地図で家をタップしてつなぐ
-   ・係の追加：「＋ 地図でえらぶ」（家をタップ → 拒否。続けてえらべる。家の印がない所は、その場所に印を置く）
+       迷うときは「場所だけの尊重」として地図に赤い点線の印を出し、係が地図で家をタップしてつなぐ
+   ・係の追加：「＋ 地図でえらぶ」（家をタップ → 尊重。続けてえらべる。家の印がない所は、その場所に印を置く）
                「＋ 住所で追加」（住所を入れる → その場所の地図で家をタップ）
    ・要確認（自動でつないだ・場所だけ・場所が分からない）は「地図で順に確かめる」で、地図の上で1件ずつ片づけられる
    ・データ：D().dnc（キーは「家id|部屋」か「pin:…」。値の形は index.html の dncDrop の上の説明）
-   ・奉仕者の画面：場所だけの拒否も地図に赤い点線の印で出る（押すと「このあたりに拒否の家があります」と住所）
+   ・奉仕者の画面：場所だけの尊重も地図に赤い点線の印で出る（押すと「このあたりに尊重の家があります」と住所）
 
    index.html：<script src="naoshi.js"></script> の次に <script src="kyohi.js"></script>
    ========================================================= */
 (function () {
   'use strict';
-  /* 拒否・注意の印だけを変える保存は、家（2〜3万件）を比べない速い保存にする（改善案B2。印・受け持ち・区域などは今までどおり全部を比べる） */
+  /* 尊重・注意の印だけを変える保存は、家（2〜3万件）を比べない速い保存にする（改善案B2。印・受け持ち・区域などは今までどおり全部を比べる） */
   const cmI = (msg, fn, onUndo) => (typeof commitIn === 'function' ? commitIn([], msg, fn, onUndo) : commit(msg, fn, onUndo));
   if (typeof Store === 'undefined' || typeof D !== 'function' || typeof isPinKey !== 'function') return;
 
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.15')) {
     CHANGELOG.unshift({ v: '2026.13.15', items: [
-      ['拒', 'アパートの一覧の備考にある部屋ごとの拒否（例：603拒）を、拒否の一覧に入れられるようになりました。建物の画面にも「拒否の部屋」と出ます']
+      ['尊', 'アパートの一覧の備考にある部屋ごとの尊重（例：603尊）を、尊重の一覧に入れられるようになりました。建物の画面にも「尊重の部屋」と出ます']
     ] });
   }
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.14')) {
@@ -49,13 +49,13 @@
   }
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.11')) {
     CHANGELOG.unshift({ v: '2026.13.11', items: [
-      ['地', '区域係が住所から拒否の家をさがすとき、地番の地図（法務省）がある市町村では土地まで調べるようになりました（より正確になりました）']
+      ['地', '区域係が住所から尊重の家をさがすとき、地番の地図（法務省）がある市町村では土地まで調べるようになりました（より正確になりました）']
     ] });
   }
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.10')) {
     CHANGELOG.unshift({ v: '2026.13.10', items: [
-      ['拒', '区域係の画面の「区域」に「拒否」の一覧ができました（エクセルの住所・マイマップのピンから取り込めます）'],
-      ['拒', '家の印とまだつながっていない拒否も、地図に赤い点線の印で出るようになりました']
+      ['尊', '区域係の画面の「区域」に「尊重」の一覧ができました（エクセルの住所・マイマップのピンから取り込めます）'],
+      ['尊', '家の印とまだつながっていない尊重も、地図に赤い点線の印で出るようになりました']
     ] });
   }
 
@@ -164,7 +164,7 @@
   }
   function entryOf(k) {
     const raw = D().dnc[k];
-    if (raw === undefined || isSkipV(raw)) return null; // 訪問しないは、拒否の一覧に入れない（下の「訪問しない」の一覧）
+    if (raw === undefined || isSkipV(raw)) return null; // 訪問しないは、尊重の一覧に入れない（下の「訪問しない」の一覧）
     const v = raw && typeof raw === 'object' ? raw : {};
     if (isPinKey(k)) {
       const has = v.lat != null && isFinite(v.lat);
@@ -180,7 +180,7 @@
     for (const k in D().dnc) { const e = entryOf(k); if (e) out.push(e); }
     return out;
   }
-  const isCheck = e => e.state !== 'ok' && e.state !== 'room'; // アパートの部屋ごとの拒否は、家とつながなくてよい
+  const isCheck = e => e.state !== 'ok' && e.state !== 'room'; // アパートの部屋ごとの尊重は、家とつながなくてよい
   function placeName(e) {
     if (!e.h) return '';
     const h = e.h;
@@ -212,7 +212,7 @@
     const arr = [...g.entries()].map(([key, es]) => {
       const t = key.startsWith('t:') ? terrById(key.slice(2)) : null;
       const no = t ? t.no : key.startsWith('n:') ? key.slice(2) : '';
-      return { key, t, no, name: t ? t.name : no ? '（この番号の区域の線がありません）' : '区域が分からない拒否', es: sortEntries(es) };
+      return { key, t, no, name: t ? t.name : no ? '（この番号の区域の線がありません）' : '区域が分からない尊重', es: sortEntries(es) };
     });
     return arr.sort((a, b) => (a.no ? 0 : 1) - (b.no ? 0 : 1) || cmpNo(a.no, b.no));
   }
@@ -223,12 +223,12 @@
   };
 
   /* =========================================================
-     係の画面 ＞ 区域 ＞ 拒否
+     係の画面 ＞ 区域 ＞ 尊重
      ========================================================= */
   function renderDncAdmin() {
     const box = $('#adDnc');
     if (!box || !isAdmin()) return;
-    // 上の切りかえ：拒否／注意（！）（chui.js）
+    // 上の切りかえ：尊重／注意（！）（chui.js）
     // 訪問しない（区域係が付ける・理由なし）：新しいサーバーか、もう付いている印があるときだけ出す
     const skN = skipEntries().length, showSk = capSkip() || skN > 0;
     if (ui.mode === 'skip' && !showSk) ui.mode = 'dnc';
@@ -236,8 +236,8 @@
     const lgN = window.langCount ? window.langCount() : 0, showLg = !!window.renderLangAdmin && (capLang() || lgN > 0);
     if (ui.mode === 'lang' && !showLg) ui.mode = 'dnc';
     const nSeg = 2 + (showSk ? 1 : 0) + (showLg ? 1 : 0);
-    const seg = window.renderChuiAdmin ? `<div class="ch-seg${nSeg === 4 ? ' four' : nSeg === 3 ? ' three' : ''}" role="group" aria-label="拒否・注意・訪問しない・外国語の切りかえ">
-        <button type="button" data-dncmode="dnc" aria-pressed="${ui.mode === 'dnc'}"><i class="pin st-dnc">拒</i>拒否 ${dncRefN()}</button>
+    const seg = window.renderChuiAdmin ? `<div class="ch-seg${nSeg === 4 ? ' four' : nSeg === 3 ? ' three' : ''}" role="group" aria-label="尊重・注意・訪問しない・外国語の切りかえ">
+        <button type="button" data-dncmode="dnc" aria-pressed="${ui.mode === 'dnc'}"><i class="pin st-dnc">尊</i>尊重 ${dncRefN()}</button>
         <button type="button" data-dncmode="warn" aria-pressed="${ui.mode === 'warn'}"><i class="pin st-cau">！</i>注意（！） ${window.chuiCount()}</button>
         ${showSk ? `<button type="button" data-dncmode="skip" aria-pressed="${ui.mode === 'skip'}"><i class="pin st-skip">ー</i>訪問しない（ー） ${skN}</button>` : ''}
         ${showLg ? `<button type="button" data-dncmode="lang" aria-pressed="${ui.mode === 'lang'}"><i class="pin st-new">外</i>外国語 ${lgN}</button>` : ''}</div>` : '';
@@ -261,7 +261,7 @@
     const autoOpen = !!q || ui.filter === 'check' || shown.length === 1;
     const keepFocus = document.activeElement && document.activeElement.id === 'dncQ';
     box.innerHTML = seg + `
-      <h2 class="sec">拒否の家</h2>
+      <h2 class="sec">尊重の家</h2>
       <div class="dnc-sum" role="group" aria-label="しぼりこみ">
         <button type="button" data-dncf="all" aria-pressed="${ui.filter === 'all'}"><b>${all.length}</b><span>すべて</span></button>
         <button type="button" data-dncf="check" class="chk${nCheck ? '' : ' zero'}" aria-pressed="${ui.filter === 'check'}"${nCheck ? '' : ' disabled'}><b>${nCheck}</b><span>要確認（家とつなぐ）</span></button>
@@ -278,12 +278,12 @@
           <label class="btn">マイマップ（ピン）<input type="file" id="dncKml" multiple hidden></label>
         </div>
         <p class="hint">エクセル・CSVは、ファイルを選ぶと<b>取り込む行をえらぶ画面</b>が出ます。使うのは<b>住所の列と区域番号の列だけ</b>で、名前などほかの列は保存しません。<br>
-          マイマップは「KML/KMZにエクスポート」したファイル（いくつでも）を選びます。ピンを拒否・注意に分けて、確かめてから入れます（区域の線は変えません）。<br>
-          今ある拒否を残して足すか、入れなおすかを、取り込む前にえらべます。</p>
+          マイマップは「KML/KMZにエクスポート」したファイル（いくつでも）を選びます。ピンを尊重・注意に分けて、確かめてから入れます（区域の線は変えません）。<br>
+          今ある尊重を残して足すか、入れなおすかを、取り込む前にえらべます。</p>
       </details>
       ${all.length ? `<input type="search" class="dnc-q" id="dncQ" placeholder="住所・区域番号でさがす" value="${esc(ui.q)}" aria-label="住所・区域番号でさがす">` : ''}
       <div id="dncGroups">${!all.length
-        ? '<p class="dnc-none">拒否の家はまだありません。<br>奉仕者が「拒否」と記録すると、ここに入ります。</p>'
+        ? '<p class="dnc-none">尊重の家はまだありません。<br>奉仕者が「尊重」と記録すると、ここに入ります。</p>'
         : !shown.length ? '<p class="dnc-none">見つかりませんでした</p>'
         : shown.map(g => groupHtml(g, autoOpen || ui.open.has(g.key))).join('')}</div>`;
     if (keepFocus) { const i = $('#dncQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
@@ -298,7 +298,7 @@
       ${open ? rowsHtml(g.es) : ''}</details>`;
   }
   const rowsHtml = es => es.map(e => `<button type="button" class="dncrow" data-dk="${esc(e.k)}">
-      <i class="pin st-dnc${isPinKey(e.k) ? ' dncpin' : ''}">拒</i>
+      <i class="pin st-dnc${isPinKey(e.k) ? ' dncpin' : ''}">尊</i>
       <span class="tx"><b data-notr>${esc(titleOf(e))}</b><small>${stateTag(e)}${e.v.a && e.h ? `<span data-notr>${esc(placeName(e))}</span>・` : ''}${esc(srcText(e))}</small></span>
       <span class="chev" aria-hidden="true">›</span></button>`).join('');
 
@@ -328,7 +328,7 @@
     const km = $('#dncKml'); if (km) km.onchange = e => {
       const fs = [...e.target.files]; e.target.value = '';
       if (!fs.length) return;
-      if (window.kmlKoushinStart) window.kmlKoushinStart(fs, 'pins'); else readKml(fs[0]); // 拒否・注意だけ（kml-koushin.js）
+      if (window.kmlKoushinStart) window.kmlKoushinStart(fs, 'pins'); else readKml(fs[0]); // 尊重・注意だけ（kml-koushin.js）
     };
   }
   function bindRows(root) { $$('[data-dk]', root).forEach(b => b.onclick = () => openDetail(b.dataset.dk)); }
@@ -368,15 +368,15 @@
       <div class="dnchead"><i class="pin st-skip">ー</i><div><b data-notr>${esc(placeName(e))}</b><small><span>係が設定</span>${e.v.at ? '・' + fmtDay(e.v.at) : ''}</small></div></div>
       <p class="hint">理由は記録していません。地図では灰色の「ー」で、だれも訪問しません。</p>
       ${e.lat != null ? '<button type="button" class="btn block" id="skMap">地図で見る</button>' : ''}
-      <button type="button" class="btn block" id="skDnc"><i class="pin st-dnc" style="width:24px;height:24px;font-size:12px;display:inline-grid;vertical-align:-6px;margin-right:6px">拒</i>拒否に変える</button>
+      <button type="button" class="btn block" id="skDnc"><i class="pin st-dnc" style="width:24px;height:24px;font-size:12px;display:inline-grid;vertical-align:-6px;margin-right:6px">尊</i>尊重に変える</button>
       <button type="button" class="btn block danger" id="skDel">訪問しない印を外す</button>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     const on = (id, f) => { const el = $('#' + id); if (el) el.onclick = f; };
     on('skMap', () => { closeSheet(); showOnMap(e); });
     on('skDnc', async () => {
-      if (!await ask('拒否に変えますか？', { title: '拒否に変えますか？', body: '地図の「ー」が「拒」になります。訪問しないことは変わりません。', ok: '拒否に変える' })) return;
+      if (!await ask('尊重に変えますか？', { title: '尊重に変えますか？', body: '地図の「ー」が「尊」になります。訪問しないことは変わりません。', ok: '尊重に変える' })) return;
       closeSheet();
-      cmI('拒否に変えました', () => { if (!isSkipV(D().dnc[k])) return; D().dnc[k] = { s: 'adm', at: now(), lat: e.h.lat, lng: e.h.lng }; });
+      cmI('尊重に変えました', () => { if (!isSkipV(D().dnc[k])) return; D().dnc[k] = { s: 'adm', at: now(), lat: e.h.lat, lng: e.h.lng }; });
       renderDncAdmin();
     });
     on('skDel', async () => {
@@ -391,20 +391,20 @@
   /* ---------- 1件のくわしい画面 ---------- */
   function openDetail(k) {
     const e = entryOf(k);
-    if (!e) { toast('この拒否は、もうありません'); renderDncAdmin(); return; }
+    if (!e) { toast('この尊重は、もうありません'); renderDncAdmin(); return; }
     const t = e.tid ? terrById(e.tid) : null;
     const note = e.state === 'auto'
       ? `<div class="notice warn"><b>住所から、近くの家に自動でつなぎました。</b><br>地図で、この家で合っているか確かめてください。
           <div class="actions"><button class="btn small primary" id="ddOk">合っている</button><button class="btn small" id="ddPick">ちがう家をえらぶ</button></div></div>`
       : e.state === 'pin'
-        ? `<div class="notice warn"><b>まだ家の印とつながっていません。</b><br>地図には${e.v.appx ? '住所から調べた<b>だいたいの場所</b>' : 'この場所'}に、赤い点線の拒否の印を出しています。
+        ? `<div class="notice warn"><b>まだ家の印とつながっていません。</b><br>地図には${e.v.appx ? '住所から調べた<b>だいたいの場所</b>' : 'この場所'}に、赤い点線の尊重の印を出しています。
           <div class="actions"><button class="btn small primary" id="ddPick">地図で家をえらぶ</button></div></div>`
         : e.state === 'nopos'
           ? `<div class="notice warn"><b>住所から場所が分かりませんでした。</b><br>地図には出ていません。地図で家をえらんでください。
             <div class="actions"><button class="btn small primary" id="ddPick">地図で家をえらぶ</button></div></div>`
           : '';
-    setSheet(headHtml(t, '拒否の家', t ? esc(t.name) : e.no ? `区域${esc(e.no)}` : '') + `
-      <div class="dnchead"><i class="pin st-dnc${isPinKey(k) ? ' dncpin' : ''}">拒</i><div><b data-notr>${esc(titleOf(e))}</b>${e.v.a && e.h ? `<small data-notr>${esc(placeName(e))}</small>` : ''}</div></div>
+    setSheet(headHtml(t, '尊重の家', t ? esc(t.name) : e.no ? `区域${esc(e.no)}` : '') + `
+      <div class="dnchead"><i class="pin st-dnc${isPinKey(k) ? ' dncpin' : ''}">尊</i><div><b data-notr>${esc(titleOf(e))}</b>${e.v.a && e.h ? `<small data-notr>${esc(placeName(e))}</small>` : ''}</div></div>
       ${note}
       <p class="dncmeta">登録：${esc(srcText(e))}</p>
       ${e.v.o || e.v.m ? `<div class="notice dncmemo"><b>マイマップのピン（元の文）</b><p data-notr>${esc(e.v.o || e.v.m)}</p>
@@ -413,10 +413,10 @@
       <label class="field"><span>住所（メモ）</span><input type="text" id="ddA" maxlength="120" value="${esc(e.v.a || '')}" placeholder="例：${esc(CFG_AREA.addrEx)}"></label>
       <button type="button" class="btn block" id="ddSaveA" hidden>住所を保存する</button>
       ${e.lat != null ? '<button type="button" class="btn block" id="ddMap">地図で見る</button>' : ''}
-      ${e.state === 'room' ? '<p class="hint">アパートの部屋ごとの拒否です（部屋は階ごとに登録しているため、建物のそばに印を出しています）。建物の画面にも「拒否の部屋」として出ます。</p>' : ''}
+      ${e.state === 'room' ? '<p class="hint">アパートの部屋ごとの尊重です（部屋は階ごとに登録しているため、建物のそばに印を出しています）。建物の画面にも「尊重の部屋」として出ます。</p>' : ''}
       ${e.state === 'ok' ? '<button type="button" class="btn block" id="ddPick">ちがう家につなぎ直す</button>' : ''}
       <button type="button" class="btn block" id="ddCau"><i class="pin st-cau" style="width:24px;height:24px;font-size:13px;display:inline-grid;vertical-align:-6px;margin-right:6px">！</i>注意（！）に変える</button>
-      <button type="button" class="btn block danger" id="ddDel">拒否を外す</button>
+      <button type="button" class="btn block danger" id="ddDel">尊重を外す</button>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     const ai = $('#ddA'), sv = $('#ddSaveA');
     ai.oninput = () => { sv.hidden = ai.value.trim() === (e.v.a || ''); };
@@ -435,7 +435,7 @@
     on('ddPick', () => startReview([k], 0));
     on('ddMap', () => { closeSheet(); showOnMap(e); });
     on('ddCau', async () => {
-      if (!await ask('注意（！）に変えますか？', { title: '注意（！）に変えますか？', body: '「拒」が「！」になり、訪ねてよい家になります。注意の文は、その家を訪ねる人みんなが見ます。次の画面で文を確かめてください。', ok: '注意に変える' })) return;
+      if (!await ask('注意（！）に変えますか？', { title: '注意（！）に変えますか？', body: '「尊」が「！」になり、訪ねてよい家になります。注意の文は、その家を訪ねる人みんなが見ます。次の画面で文を確かめてください。', ok: '注意に変える' })) return;
       closeSheet();
       let nk = k;
       cmI('注意（！）に変えました', () => {
@@ -445,7 +445,7 @@
         delete D().dnc[k];
         const c = { s: o.s === 'kml' ? 'kml' : 'adm', at: new Date().toISOString() };
         if (o.m) c.n = String(o.m).slice(0, 80);
-        if (isPinKey(k)) { // 場所だけの拒否は、場所だけの注意にする
+        if (isPinKey(k)) { // 場所だけの尊重は、場所だけの注意にする
           ['lat', 'lng', 't', 'room', 'h'].forEach(f => { if (o[f] != null && o[f] !== '') c[f] = o[f]; });
           c.p = 1; nk = 'pin:' + uid();
         }
@@ -454,9 +454,9 @@
       if (window.openChuiDetail) window.openChuiDetail(nk); else renderDncAdmin();
     });
     on('ddDel', async () => {
-      if (!await ask('この家の拒否を外しますか？', { title: 'この家の拒否を外しますか？', body: '地図の拒否の印も消えます。訪問の記録は残ります。まちがえたときは、お知らせの「取り消す」でもどせます。', ok: '外す' })) return;
+      if (!await ask('この家の尊重を外しますか？', { title: 'この家の尊重を外しますか？', body: '地図の尊重の印も消えます。訪問の記録は残ります。まちがえたときは、お知らせの「取り消す」でもどせます。', ok: '外す' })) return;
       closeSheet();
-      cmI('拒否を外しました', () => { delete D().dnc[k]; });
+      cmI('尊重を外しました', () => { delete D().dnc[k]; });
     });
   }
   function confirmAuto(k) {
@@ -477,10 +477,10 @@
     if ((mode === 'draw' && typeof drawTap !== 'undefined' && drawTap === 'line') || mode === 'sen' || mode === 'tok') return;
     if (map.getZoom() < 14) return;
     const b = map.getBounds().pad(0.2), cur = pick && pick.cur;
-    /* 見やすさ（2026.13.29）：拒否は区域を回るときに要るものなので、
+    /* 見やすさ（2026.13.29）：尊重は区域を回るときに要るものなので、
        ・区域がたくさん入る遠い表示では出さない（区域の数が DNC_FAR より多いとき）
        ・1つの区域が画面に入る少し手前（区域 DNC_FAR〜DNC_NEAR 個ぶん）は、小さな赤い点
-       ・1つの区域が画面に収まるくらい（DNC_NEAR 個ぶん以下）からは、小さめの「拒」の印。アパートの部屋の拒否は建物の「集」の横の小さな拒 */
+       ・1つの区域が画面に収まるくらい（DNC_NEAR 個ぶん以下）からは、小さめの「尊」の印。アパートの部屋の尊重は建物の「集」の横の小さな尊 */
     const DNC_NEAR = 3, DNC_FAR = 8;
     const n = pick ? 0 : typeof terrsOnScreen === 'function' ? terrsOnScreen() : (map.getZoom() >= 17 ? 0 : map.getZoom() >= 16 ? 5 : 99);
     if (n > DNC_FAR) return;
@@ -492,7 +492,7 @@
         seen.add(id);
         L.circleMarker([lat, lng], { renderer: rd, interactive: false, radius: 3.5, weight: 1, color: '#fff', fillColor: sk ? '#6B7280' : '#B91C1C', fillOpacity: 0.9, opacity: 0.9 }).addTo(pinLayer); // 訪問しないは灰色
       };
-      const housesShown = typeof iconFade === 'function' && iconFade() > 0.05; // 家の印が出ているときは、家につながった拒否は家の印で分かる
+      const housesShown = typeof iconFade === 'function' && iconFade() > 0.05; // 家の印が出ているときは、家につながった尊重は家の印で分かる
       for (const k in D().dnc) {
         const v = D().dnc[k];
         if (isPinKey(k)) {
@@ -502,17 +502,17 @@
           dot(v.lat, v.lng, k);
         } else if (!housesShown) {
           const h = houseById(parseKey(k)[0]);
-          if (h) dot(h.lat, h.lng, h.id, isSkipV(v)); // 同じ家に拒否の部屋があれば、先に見た印の色（seen）
+          if (h) dot(h.lat, h.lng, h.id, isSkipV(v)); // 同じ家に尊重の部屋があれば、先に見た印の色（seen）
         }
       }
       return;
     }
     dncPins().forEach(([k, v]) => {
       if (!b.contains([v.lat, v.lng])) return;
-      if (v.room && v.h && cur !== k && houseById(v.h)) return; // 建物の印（集）に小さな拒が出ている
+      if (v.room && v.h && cur !== k && houseById(v.h)) return; // 建物の印（集）に小さな尊が出ている
       const m = L.marker([v.lat, v.lng], {
-        icon: L.divIcon({ className: '', html: `<div class="pin st-dnc dncpin sm${v.appx ? ' appx' : ''}${cur === k ? ' cur' : ''}">拒</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
-        title: '拒否', zIndexOffset: 500, keyboard: false
+        icon: L.divIcon({ className: '', html: `<div class="pin st-dnc dncpin sm${v.appx ? ' appx' : ''}${cur === k ? ' cur' : ''}">尊</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
+        title: '尊重', zIndexOffset: 500, keyboard: false
       });
       m.on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; pinTap(k); }); // 家の場所を直しているときは、その場所に動かす
       m.addTo(pinLayer);
@@ -521,12 +521,12 @@
   function pinTap(k) {
     if (pick) {
       if (pick.kind === 'review' && pick.cur === k) { toast('この印の家を、地図の家の印からタップしてください'); return; }
-      toast('ここには、もう拒否の印があります');
+      toast('ここには、もう尊重の印があります');
       return;
     }
     if (isAdmin()) { openDetail(k); return; }
     const v = D().dnc[k] || {}, t = dncTerrOf(v) ? terrById(dncTerrOf(v)) : null;
-    setSheet(headHtml(t, '拒否の家', '') + `
+    setSheet(headHtml(t, '尊重の家', '') + `
       <div class="notice refnote"><b>このあたりに、訪問を断られた家があります。</b><br>訪問しないでください。</div>
       ${v.a ? `<p>住所：<b data-notr>${esc(v.a)}</b></p>` : ''}
       ${v.room ? `<p>部屋：<b data-notr>${esc(roomLab(String(v.room)))}</b></p>` : ''}
@@ -586,7 +586,7 @@
     if (!silent) { showView('admin'); setAdPane('dnc'); renderAdmin(); }
   }
 
-  /* 追加：家をタップ → 拒否。家の印がない所は、その場所に印を置く */
+  /* 追加：家をタップ → 尊重。家の印がない所は、その場所に印を置く */
   function startAdd(o) {
     closeSheet();
     pick = { kind: 'add', a: o.a || '', n: 0, one: !!o.a, parcel: !!(o.polys && o.polys.length) };
@@ -605,8 +605,8 @@
   }
   function paintAddBar() {
     setBar(`<p>${pick.a ? `<span class="addr" data-notr><b>${esc(pick.a)}</b></span><br>` : ''}${pick.parcel
-      ? '<b>点線で囲んだ土地（住所の地番）の、拒否の家をタップしてください。</b><br><small class="muted">家の印がない所は、その場所をタップすると印だけ置けます。</small>'
-      : '<b>拒否にする家をタップしてください。</b><br><small class="muted">アパートは、そのあと部屋をえらびます。家の印がない所は、その場所をタップすると印だけ置けます。</small>'}</p>
+      ? '<b>点線で囲んだ土地（住所の地番）の、尊重の家をタップしてください。</b><br><small class="muted">家の印がない所は、その場所をタップすると印だけ置けます。</small>'
+      : '<b>尊重にする家をタップしてください。</b><br><small class="muted">アパートは、そのあと部屋をえらびます。家の印がない所は、その場所をタップすると印だけ置けます。</small>'}</p>
       <div class="row">${pick.n ? `<span class="muted">${pick.n}件 追加しました</span>` : ''}<button type="button" class="btn small primary" data-dncb="end">${pick.n ? 'おわって一覧へ' : 'やめる'}</button></div>`);
   }
 
@@ -629,7 +629,7 @@
     if (pick.i >= pick.keys.length) {
       pick.cur = null; setRing(null);
       renderDncPins();
-      setBar(`<p><b>✓ ${pick.done ? `${pick.done}件を確かめました。` : ''}${pick.keys.length > 1 ? '確かめる拒否は、もうありません。' : ''}</b></p>
+      setBar(`<p><b>✓ ${pick.done ? `${pick.done}件を確かめました。` : ''}${pick.keys.length > 1 ? '確かめる尊重は、もうありません。' : ''}</b></p>
         <div class="row"><button type="button" class="btn small primary" data-dncb="end">一覧にもどる</button><button type="button" class="btn small" data-dncb="stay">地図を見る</button></div>`);
       return;
     }
@@ -644,12 +644,12 @@
       setRing(e.lat, e.lng, 0);
       map.setView([e.lat, e.lng], 19);
     } else if (e.state === 'pin' || (e.state === 'ok' && pick.keys.length === 1)) {
-      msg = '<b>拒否の家の印をタップしてください。</b><br><small class="muted">' + (e.state === 'pin' && e.v.appx ? '点線の円は、住所から調べただいたいの場所です。' : '') + '家の印がないときは、その場所をタップすると印を動かせます。</small>';
+      msg = '<b>尊重の家の印をタップしてください。</b><br><small class="muted">' + (e.state === 'pin' && e.v.appx ? '点線の円は、住所から調べただいたいの場所です。' : '') + '家の印がないときは、その場所をタップすると印を動かせます。</small>';
       btns = '';
       setRing(e.lat, e.lng, e.v.appx ? 60 : 0);
       map.setView([e.lat, e.lng], e.v.appx ? 17 : 19);
     } else { // 場所が分からない
-      msg = '<b>地図を動かして、拒否の家の印をタップしてください。</b><br><small class="muted">家の印がないときは、その場所をタップすると印を置けます。</small>';
+      msg = '<b>地図を動かして、尊重の家の印をタップしてください。</b><br><small class="muted">家の印がないときは、その場所をタップすると印を置けます。</small>';
       btns = '';
       setRing(null);
       if (t && okPoly(t.polygon)) fitTerr(t.id);
@@ -683,9 +683,9 @@
     return true;
   }
   function chooseUnit(h) {
-    setSheet(headHtml(terrById(h.terrId), esc(h.label || '集合住宅'), pick && pick.kind === 'skipimp' ? '訪問しない部屋をえらんでください' : '拒否の部屋をえらんでください') + `
+    setSheet(headHtml(terrById(h.terrId), esc(h.label || '集合住宅'), pick && pick.kind === 'skipimp' ? '訪問しない部屋をえらんでください' : '尊重の部屋をえらんでください') + `
       <div class="dnc-unit">${h.units.map(u => `<button type="button" data-du="${esc(u)}"${D().dnc[K(h.id, u)] && !(pick && pick.cur === K(h.id, u)) ? ' disabled' : ''}>${esc(uName(h, u))}</button>`).join('')}</div>
-      <p class="hint">赤い部屋は、もう拒否になっています。</p>
+      <p class="hint">赤い部屋は、もう尊重になっています。</p>
       <button type="button" class="btn block" data-close>やめる</button>`);
     $$('[data-du]', $('#sheet')).forEach(b => b.onclick = () => { closeSheet(); applyHouse(h, b.dataset.du); });
   }
@@ -696,33 +696,33 @@
       const from = pick.cur;
       if (!from || !D().dnc[from]) { reviewNext(false); return; }
       if (from === k) { if (D().dnc[k].auto) confirmAuto(k); reviewNext(true); return; }
-      if (dncSkip(k)) { // 訪問しないの家・部屋：拒否には変えない（理由になりうるメモを持ちこまない・監査 HS-A6）
-        cmI('この家は「訪問しない」の家なので、拒否の印は入れずに外しました', () => { delete D().dnc[from]; });
+      if (dncSkip(k)) { // 訪問しないの家・部屋：尊重には変えない（理由になりうるメモを持ちこまない・監査 HS-A6）
+        cmI('この家は「訪問しない」の家なので、尊重の印は入れずに外しました', () => { delete D().dnc[from]; });
         reviewNext(true);
         return;
       }
-      cmI(`${name}を拒否の家にしました`, () => moveTo(from, h, unit));
+      cmI(`${name}を尊重の家にしました`, () => moveTo(from, h, unit));
       reviewNext(true);
       return;
     }
     // 追加
-    if (D().dnc[k]) { toast(isSkipV(D().dnc[k]) ? 'この家は「訪問しない」の家です。拒否にするときは「訪問しない」の一覧から変えてください' : 'この家は、もう拒否になっています'); return; }
-    askAddr(`${esc(name)}を拒否にしますか？`, pick.a, '拒否にする', a => {
-      cmI(`${name}を拒否にしました`, () => {
+    if (D().dnc[k]) { toast(isSkipV(D().dnc[k]) ? 'この家は「訪問しない」の家です。尊重にするときは「訪問しない」の一覧から変えてください' : 'この家は、もう尊重になっています'); return; }
+    askAddr(`${esc(name)}を尊重にしますか？`, pick.a, '尊重にする', a => {
+      cmI(`${name}を尊重にしました`, () => {
         D().dnc[k] = Object.assign({ s: 'adm', at: now(), lat: r6(h.lat), lng: r6(h.lng) }, a ? { a } : {});
         delete D().follows[k]; delete D().released[k];
       });
       afterAdd();
     }, terrById(h.terrId));
   }
-  /* 拒否を、ほかの家（部屋）に移す。移す先にもう拒否があれば、住所などをまぜる */
+  /* 尊重を、ほかの家（部屋）に移す。移す先にもう尊重があれば、住所などをまぜる */
   function moveTo(from, h, unit) {
     const src = D().dnc[from], k = K(h.id, unit);
     const o = src && typeof src === 'object' ? Object.assign({}, src) : {};
     ['p', 'appx', 'auto', 't', 'no'].forEach(x => delete o[x]);
     o.lat = r6(h.lat); o.lng = r6(h.lng);
     const cur = D().dnc[k];
-    D().dnc[k] = cur && typeof cur === 'object' && !isSkipV(cur) ? Object.assign({}, o, cur, { a: cur.a || o.a }) : (Object.keys(o).length ? o : true); // 訪問しないの家に移したら、拒否にする
+    D().dnc[k] = cur && typeof cur === 'object' && !isSkipV(cur) ? Object.assign({}, o, cur, { a: cur.a || o.a }) : (Object.keys(o).length ? o : true); // 訪問しないの家に移したら、尊重にする
     if (from !== k) delete D().dnc[from];
     delete D().follows[k]; delete D().released[k];
   }
@@ -732,14 +732,14 @@
     if (!pick) return false;
     if (pick.kind === 'skipimp') { toast('訪問しないは、家の印にだけ付けられます。家の印をタップしてください'); return true; }
     if (pick.kind === 'review' && !pick.cur) return true;
-    if (map.getZoom() < 17) { map.setView(ll, 18); toast('拡大しました。拒否の家の印をタップしてください'); return true; }
+    if (map.getZoom() < 17) { map.setView(ll, 18); toast('拡大しました。尊重の家の印をタップしてください'); return true; }
     const terr = terrOf(ll.lat, ll.lng), lat = Math.round(ll.lat * 1e6) / 1e6, lng = Math.round(ll.lng * 1e6) / 1e6;
     if (pick.kind === 'review') {
       const from = pick.cur, cv = D().dnc[from], isPin = isPinKey(from), move = isPin && cv && cv.lat != null;
-      const q = move ? '拒否の印を、ここに動かしますか？' : 'ここに、拒否の印を置きますか？';
+      const q = move ? '尊重の印を、ここに動かしますか？' : 'ここに、尊重の印を置きますか？';
       ask(q, { title: q, body: '家の印がない場所です。家の印があるときは、家の印をタップしてください。', ok: move ? 'ここに動かす' : 'ここに置く', danger: false }).then(yes => {
         if (!yes || !pick) return;
-        cmI('拒否の印の場所を決めました', () => {
+        cmI('尊重の印の場所を決めました', () => {
           const src = D().dnc[from]; if (src === undefined) return;
           const o = Object.assign({}, src && typeof src === 'object' ? src : {}, { p: 1, lat, lng });
           delete o.appx; delete o.auto; delete o.no;
@@ -750,8 +750,8 @@
       });
       return true;
     }
-    askAddr('ここに拒否の印を置きますか？', pick.a, 'ここに置く', a => {
-      cmI('拒否の印を置きました', () => {
+    askAddr('ここに尊重の印を置きますか？', pick.a, 'ここに置く', a => {
+      cmI('尊重の印を置きました', () => {
         D().dnc['pin:' + uid()] = Object.assign({ p: 1, s: 'adm', at: now(), lat, lng }, terr ? { t: terr } : {}, a ? { a } : {});
       });
       afterAdd();
@@ -761,7 +761,7 @@
   function afterAdd() {
     if (!pick) return;
     pick.n++;
-    if (pick.one) { dncPickEnd(true); toast('拒否を追加しました。一覧は「係の画面」＞「区域」＞「拒否」で見られます'); return; }
+    if (pick.one) { dncPickEnd(true); toast('尊重を追加しました。一覧は「係の画面」＞「区域」＞「尊重」で見られます'); return; }
     pick.a = ''; pick.parcel = false;
     if (ring) { map.removeLayer(ring); ring = null; }
     paintAddBar();
@@ -779,9 +779,9 @@
 
   /* ---------- 住所で追加 ---------- */
   function openAddrSheet() {
-    setSheet(headHtml(null, '住所で拒否を追加', '') + `
+    setSheet(headHtml(null, '住所で尊重を追加', '') + `
       <label class="field"><span>住所</span><input type="text" id="daA" maxlength="120" placeholder="例：${esc(CFG_AREA.addrEx)}" autocomplete="off"></label>
-      <p class="hint">住所の場所の地図を出します。拒否の家の印をタップしてください。<br>地番の地図（この端末の中で調べます）で見つからないときだけ、住所の文字を国土地理院の住所検索に送ります。</p>
+      <p class="hint">住所の場所の地図を出します。尊重の家の印をタップしてください。<br>地番の地図（この端末の中で調べます）で見つからないときだけ、住所の文字を国土地理院の住所検索に送ります。</p>
       <button type="button" class="btn primary block" id="daGo">地図で家をえらぶ</button>
       <button type="button" class="btn block" id="daOnly" style="white-space:normal;line-height:1.3">住所だけ登録する<br><small>（あとで地図で家とつなぐ）</small></button>
       <button type="button" class="btn block" data-close>やめる</button>`);
@@ -801,7 +801,7 @@
       if (onlyAddr) {
         const terr = pos ? terrOf(pos.lat, pos.lng) : null;
         closeSheet();
-        cmI('拒否の住所を登録しました', () => {
+        cmI('尊重の住所を登録しました', () => {
           D().dnc['pin:' + uid()] = Object.assign({ p: 1, s: 'adm', at: now(), a }, pos ? { lat: r6(pos.lat), lng: r6(pos.lng) } : {}, pos && !pos.good ? { appx: 1 } : {}, terr ? { t: terr } : {});
         });
         renderDncAdmin();
@@ -1007,20 +1007,20 @@
      ① ファイルを読む（CSVは文字コードを見分ける：UTF-8でなければ、エクセルで保存した Shift_JIS として読む）
      ② 取り込む行をえらぶ：住所の列・区域番号の列をえらび、文字でしぼりこんで、行ごとにチェック
         （ほかの列は、えらびやすいように画面に出すだけ。保存も送信もしない）
-     ③ 同じ住所の拒否がすでにあるとき：「上書きしない（新しい住所だけ足す）」か「上書きする」をえらぶ
-        上書きしても、地図で確かめて家とつないだ拒否・訪問で記録した拒否は、家とのつながりを残し、住所の書き方だけ新しくする
+     ③ 同じ住所の尊重がすでにあるとき：「上書きしない（新しい住所だけ足す）」か「上書きする」をえらぶ
+        上書きしても、地図で確かめて家とつないだ尊重・訪問で記録した尊重は、家とのつながりを残し、住所の書き方だけ新しくする
      ========================================================= */
   const HEAD_A = /^(住所|所在地|住所1|住所１|address|direcci[oó]n ?1?)$/i;
-  const HEAD_A2 = /住所|所在地|address|direcci[oó]n/i; // 「拒否の住所」など、見出しに住所をふくむ列
+  const HEAD_A2 = /住所|所在地|address|direcci[oó]n/i; // 「尊重の住所」など、見出しに住所をふくむ列
   const HEAD_N = /^(区域|区域番号|区域no\.?|区域NO|番号|no\.?|territorio|zona)$/i;
   const MODE_KEY = 'kuiki_dnc_mode';
   const MAX_ROWS = 20000;   // 1つのファイルで読む行の上限（それ以上は読まない）
   const PAGE = 150;          // 行をえらぶ画面に一度に出す行の数（多くても軽いように）
   const getMode = () => (lsGet(MODE_KEY) === 'over' ? 'over' : 'add');
   const colName = i => { let s = '', n = i + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
-  /* 家につながっていて、自動でつないだものではない拒否（係が地図で確かめた・訪問で記録した）。上書きでも家とのつながりは消さない */
+  /* 家につながっていて、自動でつないだものではない尊重（係が地図で確かめた・訪問で記録した）。上書きでも家とのつながりは消さない */
   const isFirm = (k, v) => !isPinKey(k) && !(v && typeof v === 'object' && v.auto);
-  /* 住所 → 今ある拒否のキー（アパートの部屋ごとの拒否は、建物の住所と同じことがあるので入れない） */
+  /* 住所 → 今ある尊重のキー（アパートの部屋ごとの尊重は、建物の住所と同じことがあるので入れない） */
   function addrIndex() {
     const m = new Map(), d = D().dnc;
     for (const k in d) {
@@ -1032,9 +1032,9 @@
     return m;
   }
   function modeHtml(mode) {
-    return `<fieldset class="dx-mode"><legend>すでに同じ拒否があるとき</legend>
-      <label class="check"><input type="radio" name="dxMode" value="add"${mode === 'add' ? ' checked' : ''}><span><b>上書きしない</b><small>今ある拒否はそのまま。新しいものだけを足します</small></span></label>
-      <label class="check"><input type="radio" name="dxMode" value="over"${mode === 'over' ? ' checked' : ''}><span><b>上書きする</b><small>新しい一覧の内容（住所の書き方・区域・場所）で入れかえます。地図で確かめて家とつないだ拒否は、家とのつながりを残します</small></span></label>
+    return `<fieldset class="dx-mode"><legend>すでに同じ尊重があるとき</legend>
+      <label class="check"><input type="radio" name="dxMode" value="add"${mode === 'add' ? ' checked' : ''}><span><b>上書きしない</b><small>今ある尊重はそのまま。新しいものだけを足します</small></span></label>
+      <label class="check"><input type="radio" name="dxMode" value="over"${mode === 'over' ? ' checked' : ''}><span><b>上書きする</b><small>新しい一覧の内容（住所の書き方・区域・場所）で入れかえます。地図で確かめて家とつないだ尊重は、家とのつながりを残します</small></span></label>
     </fieldset>`;
   }
   function bindMode(root, onChange) {
@@ -1213,7 +1213,7 @@
         if (SK) r.txt = r.a.normalize('NFKC').toLowerCase(); // 検索も住所の文字だけ
       });
     }
-    /* はじめのえらび方：住所以外の列に「拒」をふくむ行と、ふくまない行がまざっていれば、「拒」の行だけをえらんでおく */
+    /* はじめのえらび方：住所以外の列に「尊」をふくむ行と、ふくまない行がまざっていれば、「尊」の行だけをえらんでおく */
     function firstSelect() {
       st.sel.clear();
       if (SK) { S.rows.forEach((r, i) => { if (r.ok) st.sel.add(i); }); st.note = ''; return; }
@@ -1281,7 +1281,7 @@
         ${st.a.i >= 0 && sampleOf(st.a.i) ? `<p class="muted dx-sample">住所の列の例：<span data-notr>${esc(sampleOf(st.a.i).slice(0, 60))}</span></p>` : ''}
         ${st.note ? `<div class="notice info">${esc(st.note)}</div>` : ''}
         ${SK && !S.rows.some(r => r.ok) ? '<div class="notice warn"><b>住所が読めませんでした。</b><br>「住所の列」をえらび直してください。PDFで読めないときは、エクセルかCSVのファイルでためしてください。</div>' : ''}
-        <input type="search" class="dnc-q" id="dxQ" placeholder="${SK ? '住所の文字でしぼりこむ（例：' + esc(String(CFG_AREA.addrEx).replace(/^.*?[市町村]/, '').replace(/^(大字|字)/, '').replace(/[\d\-丁目番地号].*$/, '') || '町名') + '）' : 'この文字をふくむ行だけ表示（例：拒否）'}" value="${esc(st.q)}" aria-label="しぼりこむ文字">
+        <input type="search" class="dnc-q" id="dxQ" placeholder="${SK ? '住所の文字でしぼりこむ（例：' + esc(String(CFG_AREA.addrEx).replace(/^.*?[市町村]/, '').replace(/^(大字|字)/, '').replace(/[\d\-丁目番地号].*$/, '') || '町名') + '）' : 'この文字をふくむ行だけ表示（例：尊重）'}" value="${esc(st.q)}" aria-label="しぼりこむ文字">
         <div class="dx-tools">
           <button type="button" class="btn small" id="dxAll">表示中をすべてえらぶ</button>
           <button type="button" class="btn small" id="dxNone">表示中を外す</button>
@@ -1340,7 +1340,7 @@
     const muni = muniSel || defMuni(probe);
     const P = xlPrepare(rows, muni, mode), noMuni = P.ok.filter(e => e.noMuni).length;
     const withNo = P.ok.filter(e => e.no).length;
-    setSheet(headHtml(null, 'エクセル・CSVから拒否の住所を取り込む', esc(fileName)) + `
+    setSheet(headHtml(null, 'エクセル・CSVから尊重の住所を取り込む', esc(fileName)) + `
       <div class="notice info">取り込む住所は <b>${P.ok.length}件</b> です。${withNo ? `<br>（うち区域番号つき ${withNo}件）` : ''}
         ${P.exist ? (mode === 'over' ? `<br>すでに登録されている住所 ${P.exist}件は、<b>新しい内容で上書きします</b>。` : `<br>すでに登録されている住所 ${P.exist}件は入れません。`) : ''}${P.dup ? `<br>同じ住所の重なり ${P.dup}件は1件にまとめます。` : ''}</div>
       <p class="hint">「場所を調べる」を押すと、まず<b>地番の地図</b>（法務省の地図をもとにした表。この端末の中で調べます）で土地を調べます。見つからない住所だけ、住所の文字を国土地理院の住所検索に送ります。</p>
@@ -1405,14 +1405,14 @@
      住所の一覧から「訪問しない」を入れる（設計書 docs/superpowers/specs/2026-11-05-jusho-ichiran-shinai-design.md）
      ・住所の列だけを使う（ほかの列は見せない・検索しない・保存しない・送らない）。住所の文字も、この端末のメモリの中だけ
      ・全件を地図で1軒ずつ確かめる（自動では付けない）。家につながらないものは入れない
-     ・すでに印（拒否・訪問しない・注意）がある家は変えない。書くのは { q:1, s:'adm', at, lat, lng } だけ
+     ・すでに印（尊重・訪問しない・注意）がある家は変えない。書くのは { q:1, s:'adm', at, lat, lng } だけ
      ========================================================= */
   function skConfirm(rows, fileName, muniSel) {
     const probe = rows.map(r => parseAddr(r.raw, '')).filter(Boolean);
     const muni = muniSel || defMuni(probe);
     const P = xlPrepare(rows, muni, 'over');
     P.ok.forEach(e => { e.a = skShort(e); });
-    // 住所を保存しないので、登録ずみの拒否の住所でも除かない（家の印の有無はあとで見る）
+    // 住所を保存しないので、登録ずみの尊重の住所でも除かない（家の印の有無はあとで見る）
     const noMuni = P.ok.filter(e => e.noMuni).length;
     setSheet(headHtml(null, '住所から場所を調べる', esc(fileName)) + `
       <div class="notice info">調べる住所は ${P.ok.length}件です。${P.dup ? `<br>同じ住所の重なり ${P.dup}件は1件にまとめます。` : ''}</div>
@@ -1445,7 +1445,7 @@
         ${have ? `<div class="tile"><b>${have}</b><span>すでに印がある</span></div>` : ''}
         ${watch ? `<div class="tile"><b>${watch}</b><span>見守り中の家</span></div>` : ''}</div>
       <p class="hint">1軒ずつ、地図の上で「この家で合っていますか？」とおたずねします。「合っている」を押した家だけに「訪問しない」が付きます。自動では付けません。</p>
-      ${have ? '<p class="hint">すでに拒否・訪問しない・注意の印がある家は、変えません。</p>' : ''}
+      ${have ? '<p class="hint">すでに尊重・訪問しない・注意の印がある家は、変えません。</p>' : ''}
       ${watch ? '<p class="hint">見守り中（再訪問）の家は、記録を消さないために入れません。必要なら家の画面から1軒ずつ付けてください。</p>' : ''}
       ${away.length ? `<details class="dncfold"><summary>家につながらなかった住所（${away.length}件）</summary><p class="hint">この住所は入れません。地図で家を開いて、「この家の印」から1軒ずつ付けられます。</p><ul>${away.slice(0, 300).map(x => `<li data-notr>${esc(x)}</li>`).join('')}</ul></details>` : ''}
       <button type="button" class="btn primary block" id="skMapGo"${items.length ? '' : ' disabled'}>地図で確かめはじめる（${items.length}件）</button>
@@ -1517,7 +1517,7 @@
   }
 
   const cbSrc = () => '出典：' + (CB.src || '「登記所備付地図データ」（法務省）をAIGIDがGeoJSONに変換したもの（CC BY 4.0）を加工して作成');
-  /* 上書きの対象：エクセルは同じ住所の拒否、マイマップはピンのすぐそば（3m）の拒否（kmlPlan で p.replace に入れる） */
+  /* 上書きの対象：エクセルは同じ住所の尊重、マイマップはピンのすぐそば（3m）の尊重（kmlPlan で p.replace に入れる） */
   function overTargets(p, idx) {
     if (p.replace) return p.replace.filter(k => D().dnc[k] !== undefined);
     if (!p.e.a || !idx) return [];
@@ -1536,14 +1536,14 @@
       <div class="tiles"><div class="tile"><b>${nH}</b><span>家に自動でつなぐ</span></div>
         <div class="tile"><b>${nPin}</b><span>地図に印だけ置く</span></div>
         ${nNo ? `<div class="tile alert"><b>${nNo}</b><span>場所が分からない</span></div>` : ''}</div>
-      ${nOver ? `<div class="notice warn"><b>上書き：${nOver}件</b><br>すでにある同じ拒否を、新しい内容で入れかえます。地図で確かめて家とつないだ拒否・訪問で記録した拒否は、家とのつながりを残し、住所の書き方だけ新しくします。</div>` : ''}
-      ${nSame ? `<p class="hint">すでに拒否になっている家 ${nSame}件は、${over ? '新しい住所の書き方で上書きします' : '住所が空いているときだけ、住所を書き足します（ほかは変えません）'}。</p>` : ''}
+      ${nOver ? `<div class="notice warn"><b>上書き：${nOver}件</b><br>すでにある同じ尊重を、新しい内容で入れかえます。地図で確かめて家とつないだ尊重・訪問で記録した尊重は、家とのつながりを残し、住所の書き方だけ新しくします。</div>` : ''}
+      ${nSame ? `<p class="hint">すでに尊重になっている家 ${nSame}件は、${over ? '新しい住所の書き方で上書きします' : '住所が空いているときだけ、住所を書き足します（ほかは変えません）'}。</p>` : ''}
       ${plan.some(p => p.pl.cb) ? `<p class="hint">${plan.filter(p => p.pl.cb).length}件は、地番の地図で土地まで分かりました（その土地の中に家が1軒だけなら、その家につなぎます）。${plan.some(p => p.cbOld) ? `<br>うち<b>${plan.filter(p => p.cbOld).length}件</b>は今の地図にない古い地番で、前の年の地図で、その土地があった場所を見つけました。` : ''}</p>` : ''}
       ${nNo ? `<p class="hint">「場所が分からない」${nNo}件も一覧には入ります（地図には出ません）。あとで地図で家をえらんでください。</p>` : ''}
       <p class="hint">「自動でつなぐ」は、近くに家の印が1軒だけあったものです。印だけのもの・場所が分からないものと一緒に「要確認」に入るので、あとで「地図で順に確かめる」で片づけられます。<br>
-        どれも、取り込んだときから地図に拒否の印が出ます（場所が分からないものをのぞく）。取り込んだすぐあとなら、下に出る「取り消す」で元にもどせます。</p>
+        どれも、取り込んだときから地図に尊重の印が出ます（場所が分からないものをのぞく）。取り込んだすぐあとなら、下に出る「取り消す」で元にもどせます。</p>
       <details class="dncfold"><summary>区域ごとの件数</summary><ul>${[...byT.entries()].sort((a, b) => (a[0] === '？') - (b[0] === '？') || cmpNo(a[0], b[0])).map(([no, n]) => `<li>${no === '？' ? '区域が分からない' : '区域' + esc(no)}：${n}件</li>`).join('')}</ul></details>
-      <button type="button" class="btn primary block" id="dpGo"${plan.length ? '' : ' disabled'}>拒否 ${plan.length}件を取り込む</button>
+      <button type="button" class="btn primary block" id="dpGo"${plan.length ? '' : ' disabled'}>尊重 ${plan.length}件を取り込む</button>
       ${plan.some(p => p.pl.cb) ? `<p class="hint dnc-src">地番の場所は、${esc(cbSrc())}</p>` : ''}
       <button type="button" class="btn block" data-close>やめる</button>`);
     $('#dpGo').onclick = () => commitPlan(plan, src, mode);
@@ -1552,7 +1552,7 @@
     const at = now(), over = mode === 'over';
     const idx0 = over ? addrIndex() : null, nOver = over ? plan.filter(p => overTargets(p, idx0).length).length : 0; // 先に数える（あとでお知らせを出すと「取り消す」が消えるため）
     closeSheet();
-    commit(`拒否 ${plan.length}件を取り込みました${nOver ? `（うち上書き ${nOver}件）` : ''}`, () => {
+    commit(`尊重 ${plan.length}件を取り込みました${nOver ? `（うち上書き ${nOver}件）` : ''}`, () => {
       const idx = over ? addrIndex() : null;
       plan.forEach(p => {
         const base = Object.assign({ s: src, at }, p.e.a ? { a: p.e.a } : {});
@@ -1628,7 +1628,7 @@
       infoSheet('ファイルを読み込めませんでした', 'マイマップで「KML/KMZにエクスポート」したファイルを選んでください。書き出すときは「ネットワーク リンク」のチェックを外してください。');
       return;
     }
-    if (!pins.length) { infoSheet('ピンが見つかりませんでした', 'このファイルには、ピン（地点）が入っていません。拒否の家のピンがあるマイマップを書き出してください。'); return; }
+    if (!pins.length) { infoSheet('ピンが見つかりませんでした', 'このファイルには、ピン（地点）が入っていません。尊重の家のピンがあるマイマップを書き出してください。'); return; }
     kmlConfirm(pins, file.name || '');
   }
   function kmlConfirm(pins, fileName) {
@@ -1639,11 +1639,11 @@
     let mode = getMode();
     const paint = () => {
       const n = pins.filter(p => use.has(p.folder)).length;
-      setSheet(headHtml(null, 'マイマップから拒否のピンを取り込む', esc(fileName)) + `
-        <p class="q">拒否の家のピンが入っているレイヤーをえらんでください</p>
+      setSheet(headHtml(null, 'マイマップから尊重のピンを取り込む', esc(fileName)) + `
+        <p class="q">尊重の家のピンが入っているレイヤーをえらんでください</p>
         <div class="dnc-flist">${names.map((f, i) => `<label class="check"><input type="checkbox" data-kf="${i}"${use.has(f) ? ' checked' : ''}><span><b data-notr>${esc(f)}</b>　ピン ${fs.get(f)}本</span></label>`).join('')}</div>
-        ${!hit.length ? '<div class="notice warn">「拒否」という名前のレイヤーがありませんでした。拒否の家ではないピンがまざっていないか、確かめてからえらんでください。</div>' : ''}
-        <p class="hint">ピンの場所をそのまま使います。ピンの名前・説明は、住所の形のときだけ住所として残します（人の名前などは残しません）。「同じ拒否」は、ピンのすぐそば（3m以内）にある拒否の印のことです。</p>
+        ${!hit.length ? '<div class="notice warn">「尊重」という名前のレイヤーがありませんでした。尊重の家ではないピンがまざっていないか、確かめてからえらんでください。</div>' : ''}
+        <p class="hint">ピンの場所をそのまま使います。ピンの名前・説明は、住所の形のときだけ住所として残します（人の名前などは残しません）。「同じ尊重」は、ピンのすぐそば（3m以内）にある尊重の印のことです。</p>
         ${modeHtml(mode)}
         <button type="button" class="btn primary block" id="dkGo"${n ? '' : ' disabled'}>${n}本のピンを調べる</button>
         <button type="button" class="btn block" data-close>やめる</button>`);
@@ -1662,7 +1662,7 @@
       const pt = [p.lat, p.lng];
       if (taken.some(x => xlDist(x, pt) < 3)) { skip++; return; } // 同じファイルの中で重なるピン
       const hits = old.filter(x => xlDist(x.p, pt) < 3);
-      // 上書きしない：すでに拒否の印がある場所は入れない／上書きする：その印を入れかえる（アパートの部屋ごとの拒否には手をふれない）
+      // 上書きしない：すでに尊重の印がある場所は入れない／上書きする：その印を入れかえる（アパートの部屋ごとの尊重には手をふれない）
       if (hits.length && (!over || hits.some(x => x.room))) { skip++; return; }
       taken.push(pt);
       const parsed = p.texts.map(tx => (looksAddr(xlNorm(tx)) ? parseAddr(tx, muni) : null)).find(Boolean);
@@ -1672,23 +1672,23 @@
       if (over) item.replace = hits.map(x => x.k);
       plan.push(item);
     });
-    if (!plan.length) { infoSheet('取り込むピンはありません', `えらんだピン ${pins.length}本は、どれも、すでに拒否の印がある場所でした。`); return; }
-    if (skip) toast(over ? `重なるピン・アパートの部屋の拒否のそばのピン ${skip}本は入れません` : `すでに拒否の印がある場所のピン ${skip}本は入れません`);
+    if (!plan.length) { infoSheet('取り込むピンはありません', `えらんだピン ${pins.length}本は、どれも、すでに尊重の印がある場所でした。`); return; }
+    if (skip) toast(over ? `重なるピン・アパートの部屋の尊重のそばのピン ${skip}本は入れません` : `すでに尊重の印がある場所のピン ${skip}本は入れません`);
     showPlan(plan, 'kml', fileName, mode);
   }
 
-  /* ---------- 地図の「印の見かた」に、場所だけの拒否を足す ---------- */
+  /* ---------- 地図の「印の見かた」に、場所だけの尊重を足す ---------- */
   const lg = document.querySelector('#legend .legendgrid');
   if (lg && !lg.querySelector('.dncpin')) {
     const ref = [...lg.children].find(x => x.querySelector('.st-dnc'));
     const sp = document.createElement('span');
-    sp.innerHTML = '<i class="pin st-dnc dncpin">拒</i>拒否（家の印とまだつながっていない。このあたりの家）';
+    sp.innerHTML = '<i class="pin st-dnc dncpin">尊</i>尊重（家の印とまだつながっていない。このあたりの家）';
     if (ref) ref.after(sp); else lg.appendChild(sp);
   }
 
   window.kyohiApi = { houseGrid, placeOne, unitMatch: (h, u) => unitMatch(h, u), looksAddr: t => looksAddr(xlNorm(t)), readXl: (f, o) => readXl(f, o), pdfRowsFromItems, skCutRaw }; // kml-koushin.js・torikomi.js で使う
   window.chibanSrc = () => cbSrc(); // apt-import.js の出典の表示に使う
-  /* 建物の画面に出す「拒否の部屋」（備考から取り込んだ、部屋ごとの拒否）。index.html の banNotice から呼ぶ */
+  /* 建物の画面に出す「尊重の部屋」（備考から取り込んだ、部屋ごとの尊重）。index.html の banNotice から呼ぶ */
   function dncRoomNote(h) {
     if (!h || h.type !== 'apt') return '';
     const rooms = [], m = D().dnc || {};
@@ -1699,7 +1699,7 @@
     if (!rooms.length) return '';
     rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
     const lab = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
-    return `<div class="notice refnote"><b>拒否の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。</div>`;
+    return `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。</div>`;
   }
   window.dncRoomNote = dncRoomNote;
   window.renderDncAdmin = renderDncAdmin;

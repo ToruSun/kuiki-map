@@ -1,14 +1,14 @@
 /* =========================================================
    kantan.js  簡単モード（シニア向け）見直し　第1段・第2段
    第1段（見た目）
-   ・body.simple の文字・ボタン・下のタブ・会えた／留守／拒否の大きさ、ボタンの間隔
+   ・body.simple の文字・ボタン・下のタブ・会えた／留守／尊重の大きさ、ボタンの間隔
    ・13〜15pxの小さな文字をやめる／説明文（.hint）は、残す3つ以外をかくす
    ・集合住宅の部屋と地図の印：薄くせず「済」と緑の淡い背景／✓を大きく
    第2段（かくす・ととのえる）
    ・下のタブ：おすすめを出さない（showView('reco') もホームへ）
    ・毎日のひと言：出さない（計算もしない）
    ・設定（歯車）：言語・画面の見え方・文字の大きさ・地図／写真だけ。「機能をふやす」の中に奉仕時間・再訪問
-   ・家の記録（openTarget）：名前・大事なお知らせ・会えた／留守・離して拒否・前回の記録1行・閉じる
+   ・家の記録（openTarget）：名前・大事なお知らせ・会えた／留守・離して尊重・前回の記録1行・閉じる
    ・区域カード画面：今日の記録1行／「あと○軒」を大きく／ボタンは「返す」だけ（グループ区域は2段目に小さく）
    ・上の「未送信」の言葉
    守っていること
@@ -22,10 +22,10 @@
    スペイン語の辞書（i18n-es.js）に足す、新しい日本語の文（辞書の形を見て、足してください）
      今日の記録／件／あと／軒／返す／返す日を過ぎています／返す目安：／地図をひらく／まで
      今日回る人をえらぶ／回る範囲を分ける／機能をふやす／前回：／閉じる／最近会えた家です
-     拒否の家です。訪問しないでください。／拒否の部屋です。訪問しないでください。
+     尊重の家です。訪問しないでください。／尊重の部屋です。訪問しないでください。
      ほかの人が再訪問している家です。／ほかの人が再訪問している部屋です。／訪問は控えてください。
-     それでも記録する／拒否マークを外す／← 部屋の一覧にもどる／区域の線の外
-     この家に赤い「拒」の印がつきます／この部屋に赤い「拒」の印がつきます
+     それでも記録する／尊重マークを外す／← 部屋の一覧にもどる／区域の線の外
+     この家に赤い「尊」の印がつきます／この部屋に赤い「尊」の印がつきます
      まだ送っていない記録／電波が戻ったら送ります／かんたんな表示を、見やすくしました
    ========================================================= */
 (function () {
@@ -287,16 +287,16 @@
 
   /* =========================================================
      第2段（5）家の記録（openTarget）
-     上から：家の名前／大事なお知らせだけ／会えた・留守／離して拒否／前回の記録1行／閉じる
+     上から：家の名前／大事なお知らせだけ／会えた・留守／離して尊重／前回の記録1行／閉じる
      出さない：これまでの記録の一覧・くわしく表示・留守だった時間帯の案内・Googleマップ・家の編集・仮の家のお知らせ
      押したらすぐ閉じる（quickVisit のまま）。住んでいる人に関わる情報（年代・メモ）は出さない
      ========================================================= */
   const _refuseStepHtml = window.refuseStepHtml;
   window.refuseStepHtml = function (isUnit) {
     if (!simple()) return _refuseStepHtml.apply(this, arguments);
-    return `<div class="refhead"><i class="pin st-dnc">拒</i><b>拒否として記録します</b></div>
-      <p class="hint-must">この${isUnit ? '部屋' : '家'}に赤い「拒」の印がつきます</p>
-      <button class="btn block refok" data-refok>拒否として記録する</button>
+    return `<div class="refhead"><i class="pin st-dnc">尊</i><b>尊重として記録します</b></div>
+      <p class="hint-must">この${isUnit ? '部屋' : '家'}に赤い「尊」の印がつきます</p>
+      <button class="btn block refok" data-refok>尊重として記録する</button>
       <button class="btn block" data-back="result">まちがえた（もどる）</button>`;
   };
 
@@ -325,7 +325,7 @@
       } else if (dnc && typeof isSkipV === 'function' && isSkipV(dnc)) {
         b += skipNoteHtml(what, isAdmin());
       } else if (dnc) {
-        b += `<div class="notice refnote"><b>拒否の${what}です。訪問しないでください。</b>${isAdmin() ? '<span class="actions"><button class="btn small" id="unDnc">拒否マークを外す</button></span>' : ''}</div>`;
+        b += `<div class="notice refnote"><b>尊重の${what}です。訪問しないでください。</b>${isAdmin() ? '<span class="actions"><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : ''}</div>`;
       } else if (other) {
         b += `<div class="notice warn"><b>ほかの人が再訪問している${what}です。</b>${blocked ? '訪問は控えてください。<span class="actions"><button class="btn small" id="shOverride">それでも記録する</button></span>' : ''}</div>`;
       }
@@ -355,14 +355,14 @@
         else if (r === 'refused') { st.step = 'dnc'; paint(); }
         else saveVisit(hid, unit, 'away', {});
       });
-      $$('[data-int]', S2).forEach(x => x.onclick = () => { st.step = 'dnc'; paint(); }); // 「拒否」ボタン
+      $$('[data-int]', S2).forEach(x => x.onclick = () => { st.step = 'dnc'; paint(); }); // 「尊重」ボタン
       $$('[data-fol]', S2).forEach(x => x.onclick = () => { if (x.dataset.fol === '1') { st.step = 'memo'; paint(); } else saveVisit(hid, unit, 'met', {}); });
       $$('[data-memosave]', S2).forEach(x => x.onclick = () => saveFollowVisit(hid, unit, $('#stepMemo').value, false, readNext('stepNext')));
       $$('[data-refok]', S2).forEach(x => x.onclick = () => saveVisit(hid, unit, 'refused', { dnc: true }));
       $$('[data-back]', S2).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });
       const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
       on('backBld', () => openAptSeq(hid, unit));
-      on('unDnc', () => { commit(dncSkip(k) ? '訪問しない印を外しました' : '拒否マークを外しました', () => { delete D().dnc[k]; }); paint(); });
+      on('unDnc', () => { commit(dncSkip(k) ? '訪問しない印を外しました' : '尊重マークを外しました', () => { delete D().dnc[k]; }); paint(); });
       on('shOverride', () => { st.override = true; paint(); });
     };
     paint();
@@ -484,7 +484,7 @@
   function simpleLegend() {
     const box = document.getElementById('legendInfo'); if (!box) return;
     const key = (cls, mark, label) => `<span><i class="pin mini st-plain${cls}">${mark}</i>${label}</span>`;
-    const keys = `<p class="keys">${key('', '', 'まだ訪ねていない家')}${key(' done', '<u>✓</u>', '訪ねた家')}${key(' prev', '<u class="b">✓</u>', '最近会えた家')}<span><i class="pin mini st-dnc">拒</i>拒否（断られた家）</span><span><i class="pin mini st-skip">ー</i>訪問しない</span></p>`; // 監査 HS-A3・HS-A10
+    const keys = `<p class="keys">${key('', '', 'まだ訪ねていない家')}${key(' done', '<u>✓</u>', '訪ねた家')}${key(' prev', '<u class="b">✓</u>', '最近会えた家')}<span><i class="pin mini st-dnc">尊</i>尊重（断られた家）</span><span><i class="pin mini st-skip">ー</i>訪問しない</span></p>`; // 監査 HS-A3・HS-A10
     const r = typeof roundTerr !== 'undefined' && roundTerr ? roundInfo(roundTerr) : null;
     if (!r) { box.innerHTML = keys; return; }
     const n = r.c, own = r.t.holder === me().id, lead = !own && typeof isLead === 'function' && isLead(r.t);

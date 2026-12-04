@@ -61,9 +61,9 @@
     const cols = Math.max(...rows.map(r => r.us.length));
     const cell = (u, r, c) => {
       const k = K(hid, u), ref = !!dncAt(k), done = !ref && visitedSince(k, since), q = owner.get(u);
-      const sub = ref ? (skipAt(k) ? 'ー' : '拒') : done ? '済' : '';
+      const sub = ref ? (skipAt(k) ? 'ー' : '尊') : done ? '済' : '';
       return `<button type="button" class="rcell${sel.has(u) ? ' on' : ''}${q ? ' taken' : ''}" data-ru="${esc(u)}" data-r="${r}" data-c="${c}" aria-pressed="${sel.has(u)}"
-        aria-label="${esc(unitTitle(h, u))}${sub ? '（' + (ref ? (skipAt(k) ? '訪問しない' : '拒否') : '訪問済み') + '）' : ''}${q ? '（' + esc(partName(q)) + 'の範囲）' : ''}">
+        aria-label="${esc(unitTitle(h, u))}${sub ? '（' + (ref ? (skipAt(k) ? '訪問しない' : '尊重') : '訪問済み') + '）' : ''}${q ? '（' + esc(partName(q)) + 'の範囲）' : ''}">
         <b>${esc(uName(h, u))}</b>${sub ? `<i>${sub}</i>` : ''}${q ? `<small>${esc(shortName(q))}</small>` : ''}</button>`;
     };
     const grid = `<div class="roomgrid" data-hid="${esc(hid)}" style="--cols:${cols}">${rows.map((row, r) => `
@@ -73,7 +73,7 @@
     setSheet(headHtml(t, esc(h.label || '集合住宅'), `わたす部屋をえらぶ　${pool.length}部屋`) + `
       <p class="hint">部屋をタップするか、指でなぞると、まとめてえらべます。えらんだ部屋からなぞると、はずれます。階の名前を押すと、その階を全部えらびます。${hasPoly ? '<br>地図で囲んだ範囲と合わせて、わたします。' : ''}</p>
       ${grid}
-      <div class="rlegend muted"><span><b class="lg on"></b>えらんだ部屋</span>${owner.size ? '<span><b class="lg taken"></b>ほかの人の範囲（えらぶと、こちらに移ります）</span>' : ''}<span>済＝訪問済み　拒＝拒否</span></div>
+      <div class="rlegend muted"><span><b class="lg on"></b>えらんだ部屋</span>${owner.size ? '<span><b class="lg taken"></b>ほかの人の範囲（えらぶと、こちらに移ります）</span>' : ''}<span>済＝訪問済み　尊＝尊重</span></div>
       <div class="row"><button type="button" class="btn small" id="rwAll">全部えらぶ</button><button type="button" class="btn small" id="rwNone">全部はずす</button></div>
       <p class="rcount" id="rwCount" aria-live="polite"></p>
       <button type="button" class="btn primary block" id="rwGive">この範囲をわたす</button>

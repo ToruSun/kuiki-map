@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.337"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.338"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1423,7 +1423,7 @@ body:not(.f-time) .homeside{display:none}
 .aboutbox .notice{margin-top:4px}
 /* 再訪問のカード：「リストから外す」は右はしに離して、ほかのボタンと押しまちがえないように */
 .fcard .actions [data-fact="remove"],.ritem .actions [data-fact="remove"]{margin-left:auto}
-/* 拒否のボタンは、会えた・留守より目立たせない（必要なときだけ押すもの） */
+/* 尊重のボタンは、会えた・留守より目立たせない（必要なときだけ押すもの） */
 body:not(.f-follow) .refbtn{min-height:52px;font-size:16px;margin-top:18px;background:#fff}
 @media (min-width:1024px) and (min-height:541px){
   body:not(.f-time) #view-home .wrap{max-width:760px}
@@ -1461,7 +1461,7 @@ body.big .choices.two:has(small) .choice{min-height:72px}
 /* えらぶボタン：大きい文字では3つ並びを2つ並びに、字を少しだけ小さくして変な折り返しを減らす */
 body.big .choices.three,body.big .linecolors{grid-template-columns:repeat(2,1fr)}
 body.big .choice{font-size:17px}
-/* 拒否のボタン：「拒否」は1行で、説明はその下に */
+/* 尊重のボタン：「尊重」は1行で、説明はその下に */
 .refbtn{flex-wrap:wrap;white-space:nowrap;row-gap:2px}
 .refbtn small{white-space:normal;flex-basis:100%;text-align:center}
 /* 文字の大きさは zoom で変えている。zoom をかけた部品では画面の高さ（vh）も大きくなるので、
@@ -1666,7 +1666,7 @@ body.renshu #btnUpd{display:none!important}
           <details class="all" id="allDetails"><summary>ほかの区域を見る</summary><div id="allCards"></div></details>
         </div>
         <details class="more aboutbox"><summary>記録のきまり・このスマホの操作</summary>
-          <div class="notice info">記録に残すのは「会えた・留守・拒否」だけです。住んでいる人の名前・電話番号・家族のこと・会話の内容は書かないでください。</div>
+          <div class="notice info">記録に残すのは「会えた・留守・尊重」だけです。住んでいる人の名前・電話番号・家族のこと・会話の内容は書かないでください。</div>
           <div class="row" id="liveTools" hidden><button class="btn small" id="btnHome">ホーム画面に追加する</button><button class="btn small" id="btnLogout">この端末から消す</button>
             <span class="muted">端末を人に渡すときや、使わなくなったときに押してください。</span></div>
         </details>
@@ -1707,7 +1707,7 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin st-met done">会<u>✓</u></i>訪ねて、会えた家</span>
           <span><i class="pin st-away done">留<u>✓</u></i>訪ねて、留守だった家</span>
           <span><i class="pin st-plain prev"><u class="b">✓</u></i>最近会えた家・ほかの人が会えた家（青いチェック。とばしてよい）</span>
-          <span><i class="pin st-dnc">拒</i>拒否（断られた家）</span>
+          <span><i class="pin st-dnc">尊</i>尊重（断られた家）</span>
           <span class="lg-skip"><i class="pin st-skip">ー</i>訪問しない（区域係が設定）</span>
           <span><i class="pin apt">集<i>3</i></i>集合住宅（数字はまだの部屋）</span>
             <span><i class="pin st-plain"><s>1</s></i>おすすめの順番</span>
@@ -1716,7 +1716,7 @@ body.renshu #btnUpd{display:none!important}
           <span><i class="pin apt" id="lgLock">集</i>オートロックの集合住宅</span>
           <span><i class="pin apt spr" style="--spc:#E65100">集<u class="spm">★</u></i>特別区域の建物（文字と色は区域ごと。押すと、いちばん上に区域の帯が出ます）</span>
         </div>
-        <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝拒否、点線＝仮の家）。拡大すると、くわしい印になります。</p>
+        <p class="hint">地図を縮めているときは、家は<b>小さな点</b>で出ます（白＝まだ、緑＝今回訪ねた、青＝最近会えた、赤＝尊重、点線＝仮の家）。拡大すると、くわしい印になります。</p>
         <p class="hint">色と文字は、この区域を受け取ってからの結果です。それより前の記録は、家をタップすると見られます。</p>
         <p class="hint">行きたい場所を<b>長押し</b>すると、そこまでの道順をGoogleマップで見られます。</p>
         </details>
@@ -1946,7 +1946,7 @@ body.renshu #btnUpd{display:none!important}
 <script src="apt-wizard.js"></script>
 <script src="apt-heya.js"></script>
 <script src="naoshi.js"></script><!-- まちがえた記録の直し方・二世帯住宅 -->
-<script src="kyohi.js"></script><!-- 係の画面の「拒否」：一覧・エクセル／マイマップの取り込み・地図でえらぶ -->
+<script src="kyohi.js"></script><!-- 係の画面の「尊重」：一覧・エクセル／マイマップの取り込み・地図でえらぶ -->
 <script src="chui.js"></script><script src="kml-koushin.js"></script><script src="gaikokugo.js"></script><!-- 注意（！）の印：地図の！・記録の画面の注意・家の編集の「この家の印」・係の一覧 -->
 <script src="help.js"></script><!-- 区域係の設定の「？」の説明（文はこのファイルだけで直せます） -->
 <script src="douga.js"></script>

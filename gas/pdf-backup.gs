@@ -156,7 +156,7 @@ function pdfFolderMenu() {
   if (cur) { try { curText = DriveApp.getFolderById(cur).getName(); } catch (e) { curText = '見つかりません'; } }
   const r = ui.prompt('紙の予備（S-12・S-13）の保存先',
     '保存先にしたいドライブのフォルダを開き、そのURLを貼り付けてください。\n' +
-    '区域係だけが開けるフォルダにしてください（拒否の家と、区域を受け取った人の名前が入っているため）。\n\n現在：' + curText,
+    '区域係だけが開けるフォルダにしてください（尊重の家と、区域を受け取った人の名前が入っているため）。\n\n現在：' + curText,
     ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   const m = /folders\/([A-Za-z0-9_-]{10,})/.exec(r.getResponseText()) || /^([A-Za-z0-9_-]{20,})$/.exec(r.getResponseText().trim());

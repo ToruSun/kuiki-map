@@ -2,7 +2,7 @@
    区域マップ：スペイン語の辞書の足し分（i18n-es-joukyou.js）／ Diccionario adicional (gráfico de tarjetas, 31/10/2026)
    ・i18n-es.js の「あと」に読み込みます（index.html の辞書の行）。
    ・係の「状況」の「区域カードと留守宅カード」のグラフ（joukyou-graph.js）で足した文。言葉は、アプリの今の用語にそろえています：
-     会えた＝En casa／留守＝Ausente／拒否＝No visitar／訪ねた＝Visitadas
+     会えた＝En casa／留守＝Ausente／尊重＝No visitar／訪ねた＝Visitadas
    ========================================================= */
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
@@ -11,9 +11,9 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "直近30日": "Últimos 30 días",
 "直近90日": "Últimos 90 días",
 "1年": "1 año",
-"訪ねた {0}軒・会えた {1}軒（{2}%）・留守 {3}軒・拒否 {4}軒": "Visitadas {0} · En casa {1} ({2}%) · Ausentes {3} · No visitar {4}",
+"訪ねた {0}軒・会えた {1}軒（{2}%）・留守 {3}軒・尊重 {4}軒": "Visitadas {0} · En casa {1} ({2}%) · Ausentes {3} · No visitar {4}",
 "訪ねた {0}軒・会えた {1}軒（{2}%）・留守 {3}軒": "Visitadas {0} · En casa {1} ({2}%) · Ausentes {3}",
-"訪ねた {0}軒・会えた {1}軒（データ少）・留守 {2}軒・拒否 {3}軒": "Visitadas {0} · En casa {1} (pocos datos) · Ausentes {2} · No visitar {3}",
+"訪ねた {0}軒・会えた {1}軒（データ少）・留守 {2}軒・尊重 {3}軒": "Visitadas {0} · En casa {1} (pocos datos) · Ausentes {2} · No visitar {3}",
 "訪ねた {0}軒・会えた {1}軒（データ少）・留守 {2}軒": "Visitadas {0} · En casa {1} (pocos datos) · Ausentes {2}",
 "訪ねた {0}軒・会えた {1}軒": "Visitadas {0} · En casa {1}",
 "訪ねた {0}軒": "Visitadas {0}",
@@ -24,7 +24,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "凡例": "Leyenda",
 "会えた（塗りつぶし）": "En casa (relleno)",
 "留守（斜線）": "Ausente (rayas)",
-"拒否（点々）": "No visitar (puntos)",
+"尊重（点々）": "No visitar (puntos)",
 "集まりのあった日": "Días con reunión",
 "集まりのなかった日": "Días sin reunión",
 "途中（今日をふくむ）": "En curso (incluye hoy)",

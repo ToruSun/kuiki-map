@@ -989,7 +989,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 
   /* ---------- 選んで、まとめて空にする・消す（区域係） ----------
      地図の集：空の集にもどす（場所と区域だけ残し、名前・部屋・記録を消す。仮の家を集合住宅にしたばかりのときと同じ形）・地図から消す
-       どちらも、家を消すときと同じく、拒否は場所だけの拒否として残る。結んでいた外の一覧の建物は「まだ」にもどす
+       どちらも、家を消すときと同じく、尊重は場所だけの尊重として残る。結んでいた外の一覧の建物は「まだ」にもどす
      外の一覧の建物：手で登録・一覧にない は消す。ほかは消しても次の取り込みでまた届くので「取り込まない」にする */
   function selPick() {
     if (!st.sel) return null;
@@ -1129,7 +1129,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const what = kara ? `地図の集 ${list.length}件を、空の集にもどします。地図の「集」の印は残り、名前・部屋・オートロック・メモが消えます。`
       : `地図の集 ${list.length}件を、地図から消します。`;
     if (!await ask(`${what}
-その建物の訪問の記録 ${vis}件も消えます。${dnc ? `拒否などの印 ${dnc}件は、場所だけの拒否として残ります（訪問しないの印は消えます）。` : ''}${links.length ? `結んでいた外の一覧の建物 ${links.length}件は「まだ」にもどります。` : ''}
+その建物の訪問の記録 ${vis}件も消えます。${dnc ? `尊重などの印 ${dnc}件は、場所だけの尊重として残ります（訪問しないの印は消えます）。` : ''}${links.length ? `結んでいた外の一覧の建物 ${links.length}件は「まだ」にもどります。` : ''}
 先にスプレッドシートをバックアップします。よろしいですか？`, { ok: kara ? '空にする' : '消す' })) return;
     if (!await selBackup()) return;
     const now = new Date().toISOString();
@@ -1139,7 +1139,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         const h = houseById(r.h.id); if (!h || !kara || h.lat == null) return;
         add.push({ id: 'h' + uid(), terrId: h.terrId || null, type: 'apt', lat: h.lat, lng: h.lng, label: '', units: [], createdAt: now, createdBy: me().id });
       });
-      // まとめて消す（記録も一緒に消える。拒否は場所だけの拒否にする・家を消すときと同じ）。サーバーへも1回の保存で送る
+      // まとめて消す（記録も一緒に消える。尊重は場所だけの尊重にする・家を消すときと同じ）。サーバーへも1回の保存で送る
       if (typeof deleteHousesData === 'function') deleteHousesData(list.map(r => r.h.id));
       else list.forEach(r => deleteHouseData(r.h.id));
       add.forEach(h => D().houses.push(h));
@@ -2255,7 +2255,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 
   /* 結び直すとき、前の家（まちがった場所に残る印）をどうするか、結ぶ前に決める（答えは、結べたあとに使う）。
      前の家に、ほかの一覧の建物がまだ結ばれているときは、そのまま（null）。
-     一覧から地図に置いた家（id が hg）で、アプリの記録・拒否・注意・再訪問が無ければ、聞かずに消す（失うものが無い）。
+     一覧から地図に置いた家（id が hg）で、アプリの記録・尊重・注意・再訪問が無ければ、聞かずに消す（失うものが無い）。
      それ以外は聞く：記録が無い → 印を消す／家の印にする。記録がある → 印を消す／残す
      返す値：null（何もしない）・'del'（印を消す）・'house'（ふつうの家の印にする）・'keep'（残す） */
   function oldInfo(oid, bid) {
@@ -2265,7 +2265,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const apt = o.type === 'apt', kind = apt ? '集合住宅' : '家', name = o.label || `名前のない${kind}`;
     const c = typeof houseRecCounts === 'function' ? houseRecCounts(o) : { v: 0, dnc: 0, cau: 0, fol: 0, rel: 0 };
     const own = (D().visits || []).filter(v => v.houseId === oid && v.src !== 'imp' && v.by !== 'imp').length; // アプリで入れた記録
-    const more = [own ? `アプリで入れた訪問の記録 ${own}件` : '', c.dnc ? `拒否 ${c.dnc}件（場所だけの印として残ります）` : '', c.cau ? `注意 ${c.cau}件` : '', c.fol + c.rel ? `再訪問の受け持ち ${c.fol + c.rel}件` : ''].filter(Boolean);
+    const more = [own ? `アプリで入れた訪問の記録 ${own}件` : '', c.dnc ? `尊重 ${c.dnc}件（場所だけの印として残ります）` : '', c.cau ? `注意 ${c.cau}件` : '', c.fol + c.rel ? `再訪問の受け持ち ${c.fol + c.rel}件` : ''].filter(Boolean);
     return { o, apt, kind, name, more };
   }
   async function oldPlan(oid, bid) {

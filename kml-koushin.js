@@ -1,14 +1,14 @@
 /* =========================================================
-   kml-koushin.js  マイマップ（KML）で、区域と拒否・注意を新しくする
+   kml-koushin.js  マイマップ（KML）で、区域と尊重・注意を新しくする
 
-   ・入口：係の画面 ＞ 区域 ＞「区域の取り込み…」＞［マイマップで区域と拒否を新しくする（全部置きかえ）］
+   ・入口：係の画面 ＞ 区域 ＞「区域の取り込み…」＞［マイマップで区域と尊重を新しくする（全部置きかえ）］
    ・読めるもの：KML・KMZ・ZIP（Googleドライブのフォルダをまとめてダウンロードしたもの）。いくつでもまとめて選べる
    ・マイマップの作り（会衆の区域のマイマップの例から）
        親の区域  … 線の名前が「A05」「B18」「G62」（英字＝ブロック、数字＝区域番号）
        枝番の区域 … 線の名前が「5-①」「5-③」（丸数字か数字）→ 区域番号「5-1」「5-3」
                    枝番の線がない親（例：18）は、親の線をそのまま区域「18」にする
-       枝番の目印 … 「ポイント ①」などのピン → 拒否・注意としては取り込まない。線のない枝番を作る手がかりに使う（下の「枝番の整理」）
-       拒否のピン … 赤紫など。説明欄に「18-① 1-905、1-1001」のように部屋番号（「18-①」は枝番の参照なので読まない）
+       枝番の目印 … 「ポイント ①」などのピン → 尊重・注意としては取り込まない。線のない枝番を作る手がかりに使う（下の「枝番の整理」）
+       尊重のピン … 赤紫など。説明欄に「18-① 1-905、1-1001」のように部屋番号（「18-①」は枝番の参照なので読まない）
        注意のピン … 黒いピン（例：「5-③ 夜勤」）。部屋番号のあとのカッコ書き「1002（夜勤）」も注意
    ・枝番の整理：親の線の中で、枝番が重なり・すき間なく、親とぴったり同じ形になるようにする（親ごと。planTerrs ＞ planKids）
         ① 線を単純化して、となりの区域の角にそろえる（このあとは単純化しない）
@@ -32,11 +32,11 @@
         - 枝番の目印（「ポイント ①」・番号だけの点「13－①」）は、同じファイルの親のもの（親が1つのとき）。親のないファイルだけ、場所で決める
    ・置きかえ：区域…番号が同じ区域は、そのまま（貸し出し・S-13の記録を引き継ぐ）線と名前だけ新しく。
                      番号がなくなる区域は消す（家は残り、新しい線で区域を決め直す）。特別区域・検証用の区域はそのまま
-              拒否…今ある拒否をすべて消して、KMLのピンで入れなおす（チェックを外すと、今の拒否も残す）
+              尊重…今ある尊重をすべて消して、KMLのピンで入れなおす（チェックを外すと、今の尊重も残す）
               注意…以前にマイマップから入れた注意だけ入れなおす（奉仕者・係が書いた注意は残す）
    ・個人情報：ピンの名前は、住所の形のときだけ住所として残す（人の名前などは残さない）。
               注意の文に病気・家庭の事情などが書かれていそうなものは、確認画面で目印を付ける
-   ・置きかえる前に、今の区域・拒否・注意を、この端末にファイルで控える
+   ・置きかえる前に、今の区域・尊重・注意を、この端末にファイルで控える
 
    index.html：<script src="chui.js"></script> の次に <script src="kml-koushin.js"></script>
    ========================================================= */
@@ -68,7 +68,7 @@
   const RE_PARENT = /^\s*([A-Za-zＡ-Ｚａ-ｚ])\s*0*(\d{1,3})\s*$/;
   const RE_KID = new RegExp('^\\s*0*(\\d{1,3})\\s*' + DASH + '\\s*([' + CIRC + ']|\\d{1,2})\\s*$');
   /* 枝番の目印のピン：名前が「ポイント ①」「ポイント 1」「ポイント11」「①」だけのもの（説明なし）。
-     番地だけの名前（例：305-2）は目印にしない（拒否として入れ、要確認にする） */
+     番地だけの名前（例：305-2）は目印にしない（尊重として入れ、要確認にする） */
   const isMark = (name, desc) => {
     if (String(desc || '').trim()) return false;
     const raw = String(name || '').trim();
@@ -77,11 +77,11 @@
   };
   const REF_W = /拒|断わ|断り|断る|お断|NG|ＮＧ|来ないで|訪問(しない|不可|禁止|お断)|もう来/;
   const WARN_W = /犬|猫|控え|注意|午前|午後|夕|夜勤|夜|朝|昼|時|曜|ノック|インターホン|チャイム|ベル|鳴らさ|留守|吠|危|工事|休み|寝|赤ちゃん|乳児|裏|玄関|門/;
-  /* 時間・曜日の条件つきの「訪問しない」（例：夕方は訪問しない・午前中は来ないで・日曜は控える）は拒否ではなく注意（2026.13.26）。
-     「一切」「二度と」などがあれば、時間の言葉があっても拒否のまま */
+  /* 時間・曜日の条件つきの「訪問しない」（例：夕方は訪問しない・午前中は来ないで・日曜は控える）は尊重ではなく注意（2026.13.26）。
+     「一切」「二度と」などがあれば、時間の言葉があっても尊重のまま */
   const COND_W = /夕|午前|午後|夜|朝|昼|日中|平日|休日|週末|土日|[月火水木金土日]曜|祝|\d+\s*時|時間帯|食事/;
   const ABS_W = /一切|二度と|絶対|すべて|全て|いつも|完全|永久/;
-  /* 文から種類を決める：'dnc'（拒否）・'warn'（注意）・''（決め手なし） */
+  /* 文から種類を決める：'dnc'（尊重）・'warn'（注意）・''（決め手なし） */
   const kindOf = t => {
     t = String(t || '');
     if (REF_W.test(t)) return COND_W.test(t) && !ABS_W.test(t) ? 'warn' : 'dnc';
@@ -130,7 +130,7 @@
       if (!pt) continue;
       const c = coordsOf(pt)[0];
       if (!c) continue;
-      if (isMark(name, desc)) { out.marks.push({ n: markNo(name), lat: c[0], lng: c[1], file: fileName || '' }); continue; } // 「ポイント ①」「ポイント 1」など、枝番の目印（拒否・注意には入れない。枝番の区域づくりに使う）
+      if (isMark(name, desc)) { out.marks.push({ n: markNo(name), lat: c[0], lng: c[1], file: fileName || '' }); continue; } // 「ポイント ①」「ポイント 1」など、枝番の目印（尊重・注意には入れない。枝番の区域づくりに使う）
       let fo = pm.parentElement, folder = '';
       while (fo && !folder) { if (fo.localName === 'Folder') folder = textOf(fo, 'name'); fo = fo.parentElement; }
       out.pins.push({ name, desc, style, lat: c[0], lng: c[1], file: fileName || '', folder });
@@ -145,7 +145,7 @@
       out.parents.push({ pno: no, pnm: t, ring: o.ring, file: fileName || '' });
       return false;
     });
-    // 名前が「13－①」「31-1」のような番号だけの点（説明なし）で、番号がこのファイルの親と同じものは、枝番の目印（拒否・注意の候補にはしない）
+    // 名前が「13－①」「31-1」のような番号だけの点（説明なし）で、番号がこのファイルの親と同じものは、枝番の目印（尊重・注意の候補にはしない）
     const fileNos = new Set(out.parents.map(p => p.pno));
     if (fileNos.size) {
       out.pins = out.pins.filter(p => {
@@ -161,7 +161,7 @@
   /* 点が輪の中か（偶奇判定）。輪は [緯度, 経度] の並び */
   const inRingLL = (la, ln, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [yi, xi] = ring[i], [yj, xj] = ring[j]; if (((yi > la) !== (yj > la)) && (ln < (xj - xi) * (la - yi) / (yj - yi) + xi)) c = !c; } return c; };
   const cenLL = ring => [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length];
-  /* ピン1本を、拒否・注意の項目に分ける */
+  /* ピン1本を、尊重・注意の項目に分ける */
   function splitPin(p) {
     const black = /-000000(?:-|$)/.test(p.style || '');
     let d = String(p.desc || '');
@@ -197,7 +197,7 @@
       if (black) { kind = 'warn'; note = left || (!looksAddr(nm) ? nm : ''); }
       else if (left && kindOf(left) === 'warn') { kind = 'warn'; note = left; }
       else if (!left && !a && kindOf(nm) === 'warn') { kind = 'warn'; note = nm; }
-      // 拒否のときも、ピンのメモ（説明欄）は区域係が見られるように残す（m）。注意に切りかえたら、注意の文の下書きにする
+      // 尊重のときも、ピンのメモ（説明欄）は区域係が見られるように残す（m）。注意に切りかえたら、注意の文の下書きにする
       const m = kind === 'dnc' ? (left || (!a && !looksAddr(nm) && REF_W.test(nm) ? nm : '')) : '';
       items.push(Object.assign({}, base, { room: '', kind, note: note.slice(0, 80), m: m.slice(0, 200) }));
     }
@@ -242,17 +242,17 @@
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.19' && c.items.some(i => /枝番/.test(i[1])))) {
     const cl = CHANGELOG.find(c => c.v === '2026.13.19');
     const it = [['区', '区域の線と番号が新しくなりました。枝番の区域（例：5-1）は、地図で親の区域（5）の太い線の中に出ます'],
-      ['区', '区域係の画面から、マイマップ（KML）で区域と拒否・注意をまとめて新しくできるようになりました']];
+      ['区', '区域係の画面から、マイマップ（KML）で区域と尊重・注意をまとめて新しくできるようになりました']];
     if (cl) cl.items.push(...it); else CHANGELOG.unshift({ v: '2026.13.19', items: it });
   }
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.26')) {
     CHANGELOG.unshift({ v: '2026.13.26', items: [
-      ['！', 'マイマップの取り込みで、「夕方は訪問しない」のような時間・曜日つきのピンは、拒否ではなく注意（！）になるようにしました'],
-      ['拒', '区域係の画面の拒否の家に、マイマップのメモが出るようになり、「注意（！）に変える」ボタンを付けました']] });
+      ['！', 'マイマップの取り込みで、「夕方は訪問しない」のような時間・曜日つきのピンは、尊重ではなく注意（！）になるようにしました'],
+      ['尊', '区域係の画面の尊重の家に、マイマップのメモが出るようになり、「注意（！）に変える」ボタンを付けました']] });
   }
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.29')) {
     CHANGELOG.unshift({ v: '2026.13.29', items: [
-      ['拒', '地図を遠くから見ているときは、拒否の印を出さないようにしました。1つの区域が画面に入るくらいまで近づくと出ます']] });
+      ['尊', '地図を遠くから見ているときは、尊重の印を出さないようにしました。1つの区域が画面に入るくらいまで近づくと出ます']] });
   }
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.28')) {
     CHANGELOG.unshift({ v: '2026.13.28', items: [
@@ -260,8 +260,8 @@
   }
   if (typeof CHANGELOG !== 'undefined' && !CHANGELOG.some(c => c.v === '2026.13.27')) {
     CHANGELOG.unshift({ v: '2026.13.27', items: [
-      ['拒', '地図の拒否は、遠くから見ると小さな赤い点、区域が画面に入るくらい近づくと小さめの「拒」になりました'],
-      ['拒', '拒否の家に部屋番号が出るようになりました。区域係の画面では、マイマップのピンの元の文も確かめられます']] });
+      ['尊', '地図の尊重は、遠くから見ると小さな赤い点、区域が画面に入るくらい近づくと小さめの「尊」になりました'],
+      ['尊', '尊重の家に部屋番号が出るようになりました。区域係の画面では、マイマップのピンの元の文も確かめられます']] });
   }
   LIB.pclip = 'vendor/polygon-clipping-0.15.7/polygon-clipping.umd.min.js';
   const r6 = x => Math.round(Number(x) * 1e6) / 1e6;
@@ -733,9 +733,9 @@
   }
 
   /* ---------- 入口 ---------- */
-  /* mode：'all'＝区域の線と拒否・注意をまとめて新しくする（全部置きかえ）
-           'lines'＝区域の線だけ（はじめは、ファイルにある区域だけを新しくする。拒否・注意・家はそのまま）
-           'pins'＝拒否・注意だけ（区域の線は変えない。はじめは、今の拒否に足す。同じ家・同じ場所は足さない） */
+  /* mode：'all'＝区域の線と尊重・注意をまとめて新しくする（全部置きかえ）
+           'lines'＝区域の線だけ（はじめは、ファイルにある区域だけを新しくする。尊重・注意・家はそのまま）
+           'pins'＝尊重・注意だけ（区域の線は変えない。はじめは、今の尊重に足す。同じ家・同じ場所は足さない） */
   async function start(files, mode) {
     if (!isAdmin()) return;
     if (!files || !files.length) return;
@@ -748,12 +748,12 @@
     const m = mergeParsed(parsed);
     const hasLines = m.parents.size || m.kids.size || m.others.length;
     if (mode !== 'pins' && !m.parents.size && !m.kids.size) { infoSheet('区域の線が見つかりませんでした', 'マイマップで書き出すときに「ネットワーク リンク」のチェックを外して、もう一度書き出してください。'); return; }
-    if (mode === 'pins' && !m.pins.length) { infoSheet('ピンが見つかりませんでした', 'このファイルには、ピン（地点）が入っていません。拒否・注意のピンがあるマイマップを書き出してください。'); return; }
+    if (mode === 'pins' && !m.pins.length) { infoSheet('ピンが見つかりませんでした', 'このファイルには、ピン（地点）が入っていません。尊重・注意のピンがあるマイマップを書き出してください。'); return; }
     try { await loadScript(LIB.pclip); } catch (e) { /* なくても、抜けた枝番を作らないだけ */ }
     const tp = mode !== 'pins' || hasLines ? planTerrs(m) : { specs: [], notes: [], made: [], madeMark: [], madeOld: [], absorbed: [], fixNotes: [], checks: [] };
     const items = [];
     if (mode !== 'lines') m.pins.forEach(p => splitPin(p).forEach(it => items.push(it)));
-    // ピンの区域：線も新しくするときは新しい線で、拒否・注意だけのときは今の区域の線で決める
+    // ピンの区域：線も新しくするときは新しい線で、尊重・注意だけのときは今の区域の線で決める
     const tno = mode === 'pins' ? ((la, ln) => { const id = terrOf(la, ln), t = id ? terrById(id) : null; return t ? normNo(t.no) : ''; }) : terrOfSpecs(tp.specs);
     // ピンの名前が区域番号と同じもの（例：「1-1」「01-①」「12」）は、枝番などの目印の可能性が高いので、はじめは「入れない」にする
     const nos = new Set(tp.specs.map(s => s.no).concat(tp.specs.filter(s => s.pno).map(s => s.pno)));
@@ -801,19 +801,19 @@
   const itemPlace = it => `${it.a || it.src || '（名前なし）'}${it.room ? '　' + (/\d$/.test(it.room) ? it.room + '号室' : it.room) : ''}`;
   function itemRow(it) {
     const k = it.use ? it.kind : 'skip';
-    const icon = k === 'dnc' ? '<i class="pin st-dnc">拒</i>' : k === 'warn' ? '<i class="pin st-cau">！</i>' : '<i class="pin st-new">－</i>';
+    const icon = k === 'dnc' ? '<i class="pin st-dnc">尊</i>' : k === 'warn' ? '<i class="pin st-cau">！</i>' : '<i class="pin st-new">－</i>';
     return `<div class="kk-it${k === 'skip' ? ' off' : ''}" data-it="${it.i}">
-      <button type="button" class="kk-kind" data-cyc="${it.i}" aria-label="種類を切りかえる（拒否→注意→入れない）">${icon}<small>${k === 'dnc' ? '拒否' : k === 'warn' ? '注意' : '入れない'}</small></button>
+      <button type="button" class="kk-kind" data-cyc="${it.i}" aria-label="種類を切りかえる（尊重→注意→入れない）">${icon}<small>${k === 'dnc' ? '尊重' : k === 'warn' ? '注意' : '入れない'}</small></button>
       <div class="tx"><b data-notr>${esc(itemPlace(it))}</b>
         ${k === 'warn' ? `<input type="text" class="kk-note" data-note="${it.i}" maxlength="80" value="${esc(it.note || '')}" placeholder="注意の内容（例：犬がいます）">` : ''}
         ${k === 'dnc' && it.m ? `<small class="kk-memo">メモ：<span data-notr>${esc(it.m)}</span></small>` : ''}
-        ${it.sameNo ? '<small class="kk-part">名前が区域番号と同じなので、目印とみなして入れません（拒否なら左の印を押してください）</small>' : ''}
+        ${it.sameNo ? '<small class="kk-part">名前が区域番号と同じなので、目印とみなして入れません（尊重なら左の印を押してください）</small>' : ''}
         ${it.part && !it.sameNo ? '<small class="kk-part">住所が番地だけです（取り込んだあと「要確認」で家を確かめてください）</small>' : ''}
         ${it.sens && k !== 'skip' ? '<small class="kk-sens">病気・家庭の事情など、個人のことが書かれていないか確かめてください</small>' : ''}
         <small>ピン：<span data-notr>${esc(it.o || String(it.src || ''))}</span>${it.black ? '（黒いピン）' : ''}</small></div></div>`;
   }
-  const TITLE = { all: 'マイマップで区域と拒否を新しくする', lines: 'マイマップから区域の線だけを取り込む', pins: 'マイマップから拒否・注意だけを取り込む' };
-  /* 拒否・注意だけのとき：入れなおす区域（ピンがある区域）と、そこにある今の拒否・注意の数 */
+  const TITLE = { all: 'マイマップで区域と尊重を新しくする', lines: 'マイマップから区域の線だけを取り込む', pins: 'マイマップから尊重・注意だけを取り込む' };
+  /* 尊重・注意だけのとき：入れなおす区域（ピンがある区域）と、そこにある今の尊重・注意の数 */
   function pinScope(st) {
     const tids = new Set();
     st.items.forEach(it => { if (it.use && !st.offFolders.has(it.folder || '')) { const id = terrOf(it.lat, it.lng); if (id) tids.add(id); } });
@@ -846,13 +846,13 @@
       <div class="tiles">
         ${showTerr ? `<div class="tile"><b>${nPar + nSingle}</b><span>区域（親）</span></div>
         <div class="tile"><b>${nKid}</b><span>枝番の区域</span></div>` : ''}
-        ${showPin ? `<div class="tile"><b>${nD}</b><span>拒否</span></div>
+        ${showPin ? `<div class="tile"><b>${nD}</b><span>尊重</span></div>
         <div class="tile"><b>${nW}</b><span>注意（！）</span></div>` : ''}
       </div>
       ${st.bad.length ? `<div class="notice warn">読めなかったファイル：${st.bad.map(esc).join('、')}</div>` : ''}
       ${showTerr && showPin ? `<div class="seg kk-tabs" role="group">
         <button type="button" data-kktab="terr" aria-pressed="${tab === 'terr'}">区域の線</button>
-        <button type="button" data-kktab="pin" aria-pressed="${tab === 'pin'}">拒否・注意（${nD + nW}）</button>
+        <button type="button" data-kktab="pin" aria-pressed="${tab === 'pin'}">尊重・注意（${nD + nW}）</button>
       </div>` : ''}
       <div id="kkBody">${tab === 'terr' ? `
         <h3 class="sub">区域の線</h3>
@@ -865,7 +865,7 @@
           <li>番号が同じ今の区域 ${oi.keep.length}：線と名前を新しくします（貸し出し・S-13の記録は引き継ぎます${oi.lentKeep.length ? `。貸し出し中 ${oi.lentKeep.length}` : ''}）</li>
           <li>なくなる今の区域 ${oi.gone.length}${oi.gone.length ? `（${oi.gone.slice(0, 12).map(t => esc(t.no)).join('・')}${oi.gone.length > 12 ? ' ほか' : ''}）` : ''}：消します（家は残り、新しい線で区域を決め直します）</li>
           ${mode === 'lines' && st.scope === 'files' ? `<li>ファイルにない区域（${Math.max(0, D().territories.filter(t => !t.dummy && !isSpecial(t)).length - oi.keep.length - oi.gone.length)}）は、そのままです</li>` : ''}
-          ${mode === 'lines' ? '<li>拒否・注意・家の印は変えません</li>' : ''}
+          ${mode === 'lines' ? '<li>尊重・注意・家の印は変えません</li>' : ''}
           ${m0(st)}
         </ul>
         ${oi.lentGone.length ? `<div class="notice warn"><b>貸し出し中の区域で、番号がなくなるものがあります：</b>${oi.lentGone.map(t => `区域${esc(t.no)}（${esc(uname(t.holder))}さん）`).join('、')}<br>この区域の貸し出しは終わります。</div>` : ''}
@@ -875,27 +875,27 @@
         ${tp.fixNotes.length ? `<details class="dncfold"><summary>直した重なり・はみ出し ${tp.fixNotes.length}件</summary><ul>${tp.fixNotes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
         ${tp.notes.length ?`<details class="dncfold"><summary>気づいたこと ${tp.notes.length}件</summary><ul>${tp.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}`
       : `
-        <h3 class="sub">拒否・注意</h3>
+        <h3 class="sub">尊重・注意</h3>
         ${st.folders.length > 1 ? `<p class="q">入れるレイヤー（マイマップのフォルダ）</p><div class="kk-folders">${st.folders.map(f => `<label class="check"><input type="checkbox" data-kkfo="${esc(f)}"${st.offFolders.has(f) ? '' : ' checked'}>${esc(f || '（名前のないレイヤー）')}（${items.filter(i => (i.folder || '') === f).length}）</label>`).join('')}</div>` : ''}
-        <p class="hint">左の印を押すと「拒否 → 注意 → 入れない」の順に切りかわります。黒いピンと、部屋番号のあとのカッコ書き（例：1002（夜勤））、<b>時間や曜日つきの「訪問しない」（例：夕方は訪問しない）</b>は「注意」にしています。<br>
+        <p class="hint">左の印を押すと「尊重 → 注意 → 入れない」の順に切りかわります。黒いピンと、部屋番号のあとのカッコ書き（例：1002（夜勤））、<b>時間や曜日つきの「訪問しない」（例：夕方は訪問しない）</b>は「注意」にしています。<br>
           注意の内容は、その家を訪ねる人みんなが見ます。<b>名前・病気・家庭の事情など、個人のことは書かない</b>でください。</p>
         ${items.some(i => i.sens) ? `<div class="notice warn">個人の事情が書かれているかもしれない注意が ${items.filter(i => i.sens).length}件あります（<span class="kk-sens">目印</span>のもの）。内容を確かめてください。</div>` : ''}
         ${tGroups.map(([no, its]) => `<details class="dncg kk-g" data-kg="${esc(no)}"${ui.open.has(no) ? ' open' : ''}><summary><span class="stamp sm${noCls(no)}">${esc(no)}</span><span class="nm">${no === '？' ? (mode === 'pins' ? '区域の線の外' : '新しい区域の線の外') : '区域' + esc(no)}</span>
-          <span class="cnt">拒 ${its.filter(i => i.use && i.kind === 'dnc').length}・！ ${its.filter(i => i.use && i.kind === 'warn').length}</span></summary>
+          <span class="cnt">尊 ${its.filter(i => i.use && i.kind === 'dnc').length}・！ ${its.filter(i => i.use && i.kind === 'warn').length}</span></summary>
           ${ui.open.has(no) ? its.map(itemRow).join('') : ''}</details>`).join('')}
-        ${st.m.marks.length ? `<p class="hint">枝番の目印のピン（「ポイント ①」など）${st.m.marks.length}本は、拒否・注意としては入れません${mode === 'pins' ? '' : '（枝番の区域づくりに使います）'}。</p>` : ''}
+        ${st.m.marks.length ? `<p class="hint">枝番の目印のピン（「ポイント ①」など）${st.m.marks.length}本は、尊重・注意としては入れません${mode === 'pins' ? '' : '（枝番の区域づくりに使います）'}。</p>` : ''}
         ${items.some(i => i.sameNo) ? `<p class="hint">名前が区域番号と同じピン ${items.filter(i => i.sameNo).length}本は、目印とみなして「入れない」にしています（各区域の一覧で確かめられます）。</p>` : ''}`}
       </div>
       <div class="dx-foot">
-        ${mode === 'all' ? `<label class="check"><input type="checkbox" id="kkRep"${st.replaceDnc ? ' checked' : ''}>今ある拒否 ${dc.all}件をすべて消して入れなおす<small>（訪問で記録 ${dc.visit}・取り込み ${dc.imp}・アパートの部屋 ${dc.room}）</small></label>
+        ${mode === 'all' ? `<label class="check"><input type="checkbox" id="kkRep"${st.replaceDnc ? ' checked' : ''}>今ある尊重 ${dc.all}件をすべて消して入れなおす<small>（訪問で記録 ${dc.visit}・取り込み ${dc.imp}・アパートの部屋 ${dc.room}）</small></label>
         ${nKmlCau ? `<p class="hint">以前にマイマップから入れた注意 ${nKmlCau}件は入れなおします（奉仕者・係が書いた注意は残します）。</p>` : ''}` : ''}
         ${mode === 'lines' ? `<p class="q">どこまで新しくしますか</p><div class="choices two kk-way">
           <button type="button" class="choice" data-kkscope="files" aria-pressed="${st.scope === 'files'}">ファイルにある区域だけ<small>同じ番号・同じ親の区域だけを新しくします。ほかの区域はそのまま</small></button>
           <button type="button" class="choice" data-kkscope="all" aria-pressed="${st.scope === 'all'}">全部置きかえる<small>ファイルにない区域は消します（家は残ります）。全区域のファイルをえらんだときに</small></button></div>` : ''}
-        ${mode === 'pins' ? `<p class="q">今ある拒否・注意は</p><div class="choices two kk-way">
-          <button type="button" class="choice" data-kkway="add" aria-pressed="${st.pinWay === 'add'}">残して、足す<small>同じ家・同じ場所の拒否は、もう一度入れません</small></button>
-          <button type="button" class="choice" data-kkway="replace" aria-pressed="${st.pinWay === 'replace'}">入れなおす<small>ピンのある区域（${ps.tids.size}）の拒否 ${ps.dnc}件と、マイマップから入れた注意 ${ps.cau}件を消してから入れます</small></button></div>` : ''}
-        <button type="button" class="btn primary block" id="kkGo">${mode === 'lines' ? 'この内容で区域の線を新しくする' : mode === 'pins' ? 'この内容で拒否・注意を入れる' : 'この内容で新しくする'}</button>
+        ${mode === 'pins' ? `<p class="q">今ある尊重・注意は</p><div class="choices two kk-way">
+          <button type="button" class="choice" data-kkway="add" aria-pressed="${st.pinWay === 'add'}">残して、足す<small>同じ家・同じ場所の尊重は、もう一度入れません</small></button>
+          <button type="button" class="choice" data-kkway="replace" aria-pressed="${st.pinWay === 'replace'}">入れなおす<small>ピンのある区域（${ps.tids.size}）の尊重 ${ps.dnc}件と、マイマップから入れた注意 ${ps.cau}件を消してから入れます</small></button></div>` : ''}
+        <button type="button" class="btn primary block" id="kkGo">${mode === 'lines' ? 'この内容で区域の線を新しくする' : mode === 'pins' ? 'この内容で尊重・注意を入れる' : 'この内容で新しくする'}</button>
         <button type="button" class="btn block" data-close>やめる</button>
       </div>`);
     const S = $('#sheet');
@@ -933,19 +933,19 @@
     let body;
     if (mode === 'pins') {
       const ps = pinScope(st), n = st.items.filter(i => live(st, i)).length;
-      if (!n) { toast('入れる拒否・注意がありません'); return; }
+      if (!n) { toast('入れる尊重・注意がありません'); return; }
       body = st.pinWay === 'replace'
-        ? `ピンのある区域（${ps.tids.size}）の今の拒否 ${ps.dnc}件と、マイマップから入れた注意 ${ps.cau}件を消して、マイマップの拒否・注意（${n}件）を入れます。区域の線は変えません。`
-        : `今の拒否・注意は残して、マイマップの拒否・注意（${n}件）を足します。同じ家・同じ場所のものは足しません。区域の線は変えません。`;
+        ? `ピンのある区域（${ps.tids.size}）の今の尊重 ${ps.dnc}件と、マイマップから入れた注意 ${ps.cau}件を消して、マイマップの尊重・注意（${n}件）を入れます。区域の線は変えません。`
+        : `今の尊重・注意は残して、マイマップの尊重・注意（${n}件）を足します。同じ家・同じ場所のものは足しません。区域の線は変えません。`;
     } else {
       const oi = oldInfo(st.tp.specs, st.scope);
       body = mode === 'lines'
-        ? `${st.scope === 'files' ? 'ファイルにある区域' : 'すべての区域'}の線を新しくします（番号が同じ区域 ${oi.keep.length}・なくなる区域 ${oi.gone.length}）。拒否・注意・家の印は変えません。`
-        : `区域の線をすべて新しくします（なくなる区域 ${oi.gone.length}）。${st.replaceDnc ? '今の拒否はすべて消して、' : ''}マイマップの拒否・注意を入れます。`;
+        ? `${st.scope === 'files' ? 'ファイルにある区域' : 'すべての区域'}の線を新しくします（番号が同じ区域 ${oi.keep.length}・なくなる区域 ${oi.gone.length}）。尊重・注意・家の印は変えません。`
+        : `区域の線をすべて新しくします（なくなる区域 ${oi.gone.length}）。${st.replaceDnc ? '今の尊重はすべて消して、' : ''}マイマップの尊重・注意を入れます。`;
     }
     const ok = await ask(TITLE[mode].replace(/する$/, 'しますか？').replace(/取り込む$/, '取り込みますか？'), {
       title: TITLE[mode].replace(/する$/, 'しますか？').replace(/取り込む$/, '取り込みますか？'),
-      body: body + '\n始める前に、今の区域・拒否・注意を、この端末にファイルで控えます。',
+      body: body + '\n始める前に、今の区域・尊重・注意を、この端末にファイルで控えます。',
       ok: mode === 'pins' ? '入れる' : '新しくする'
     });
     if (!ok) return;
@@ -970,9 +970,9 @@
     const res = { nNew: 0, nKeep: 0, nGone: 0, dnc: 0, cau: 0, pinOnly: 0, skip: 0, delD: 0, delC: 0 };
     closeSheet();
     const before = new Map(D().houses.map(h => [h.id, h.terrId || null]));
-    const msg = mode === 'lines' ? '区域の線を新しくしました' : mode === 'pins' ? '拒否・注意を取り込みました' : '区域と拒否・注意を新しくしました';
+    const msg = mode === 'lines' ? '区域の線を新しくしました' : mode === 'pins' ? '尊重・注意を取り込みました' : '区域と尊重・注意を新しくしました';
     commit(msg, () => {
-      // 1) 区域（拒否・注意だけのときは、さわらない）
+      // 1) 区域（尊重・注意だけのときは、さわらない）
       if (mode !== 'pins') {
         const olds = mode === 'lines' && st.scope === 'files' ? scopeOld(specs) : D().territories.filter(t => !t.dummy && !isSpecial(t));
         const byNo = new Map();
@@ -998,7 +998,7 @@
         if (LIVE && Store.fp && Store.fp.houses) D().houses.forEach(h => { if ((h.terrId || null) !== before.get(h.id)) Store.fp.houses.set(h.id, JSON.stringify(h)); });
       }
       if (mode === 'lines') return;
-      // 2) 拒否・注意（今あるものを消す）
+      // 2) 尊重・注意（今あるものを消す）
       const cm = C();
       if (mode === 'all') {
         if (st.replaceDnc) { const keep = {}; Object.keys(D().dnc).forEach(k => { if (isSkipV(D().dnc[k])) keep[k] = D().dnc[k]; }); D().dnc = keep; } // 訪問しない（係が付けた印）は残す
@@ -1008,7 +1008,7 @@
         Object.keys(D().dnc).forEach(k => { if (!isSkipV(D().dnc[k]) && tids.has(dncTidOf(k, D().dnc[k]))) { delete D().dnc[k]; res.delD++; } }); // 訪問しないは残す
         Object.keys(cm).forEach(k => { if (cm[k] && cm[k].s === 'kml' && tids.has(dncTidOf(k, cm[k]))) { delete cm[k]; res.delC++; } });
       }
-      // 足すときは、同じ家・同じ場所（3m以内・同じ部屋）の拒否・注意を、もう一度入れない
+      // 足すときは、同じ家・同じ場所（3m以内・同じ部屋）の尊重・注意を、もう一度入れない
       const addOnly = mode === 'pins' && st.pinWay === 'add';
       const pinNear = (m, lat, lng, room) => Object.keys(m).some(k => {
         const v = m[k]; if (!isPinKey(k) || !v || typeof v !== 'object' || !isFinite(v.lat)) return false;
@@ -1037,7 +1037,7 @@
         if (pl.kind === 'house') {
           const h = pl.h, k = K(h.id, '');
           if (it.kind === 'warn') { if ((addOnly && cm[k]) || isSkipV(D().dnc[k])) { res.skip++; return; } /* 訪問しないの家に、取り込みで注意の文を付けない（監査 HS-A7） */ cm[k] = { s: 'kml', at }; if (it.note) cm[k].n = it.note; res.cau++; }
-          else { if ((addOnly && D().dnc[k]) || isSkipV(D().dnc[k])) { res.skip++; return; } /* 訪問しないの家は、拒否で上書きしない */ D().dnc[k] = Object.assign(base, { lat: r6(h.lat), lng: r6(h.lng), auto: 1 }); delete D().follows[k]; delete D().released[k]; delete cm[k]; res.dnc++; }
+          else { if ((addOnly && D().dnc[k]) || isSkipV(D().dnc[k])) { res.skip++; return; } /* 訪問しないの家は、尊重で上書きしない */ D().dnc[k] = Object.assign(base, { lat: r6(h.lat), lng: r6(h.lng), auto: 1 }); delete D().follows[k]; delete D().released[k]; delete cm[k]; res.dnc++; }
           return;
         }
         if (it.kind === 'warn') { // 近くにアパートがあれば、建物ぜんたいの注意にする
@@ -1057,11 +1057,11 @@
     // 4) 終わりの画面
     const gaps = st.fit ? [...st.fit.gaps.entries()].sort((a, b) => cmpNo(a[0], b[0])) : [];
     const terrLine = `<li>区域：新しく ${res.nNew}・線を新しくした ${res.nKeep}・消した ${res.nGone}${st.tp.made.length ? `（自動で作った枝番：${st.tp.made.map(esc).join('、')}）` : ''}</li>`;
-    const pinLine = `<li>拒否 ${res.dnc}件・注意（！）${res.cau}件${res.skip ? `・同じものがあったので入れなかった ${res.skip}件` : ''}${res.delD || res.delC ? `（入れる前に消した拒否 ${res.delD}・注意 ${res.delC}）` : ''}${res.pinOnly ? `（うち家の印とつながっていないもの ${res.pinOnly}件は「家の印」の一覧の「要確認」から地図で家とつなげます）` : ''}</li>`;
+    const pinLine = `<li>尊重 ${res.dnc}件・注意（！）${res.cau}件${res.skip ? `・同じものがあったので入れなかった ${res.skip}件` : ''}${res.delD || res.delC ? `（入れる前に消した尊重 ${res.delD}・注意 ${res.delC}）` : ''}${res.pinOnly ? `（うち家の印とつながっていないもの ${res.pinOnly}件は「家の印」の一覧の「要確認」から地図で家とつなげます）` : ''}</li>`;
     infoSheet(msg, `
       <ul class="kk-ul">${mode !== 'pins' ? terrLine : ''}${mode !== 'lines' ? pinLine : ''}</ul>
       ${gaps.length ? `<div class="notice warn"><b>枝番の線の外に残った家：</b>${gaps.map(([p, n]) => `区域${esc(p)} ${n}軒`).join('、')}<br>「区域の線・取り込み」の「区域の線を直す」で、枝番の線を引き直してください。</div>` : ''}
-      <p class="hint">控えのファイル（${mode === 'pins' ? '取り込む前の区域・拒否・注意の控え' : '区域を新しくする前の控え'}）が、この端末に保存されています。</p>`);
+      <p class="hint">控えのファイル（${mode === 'pins' ? '取り込む前の区域・尊重・注意の控え' : '区域を新しくする前の控え'}）が、この端末に保存されています。</p>`);
     firstMapShow = false;
   }
 

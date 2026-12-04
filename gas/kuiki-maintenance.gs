@@ -207,7 +207,7 @@ function cacheDrop_() {
    訪問の記録（会えた・留守）を消す（2026.10.22・フェーズ1の準備で追加）
    ・メニュー「区域マップ」→「訪問の記録（会えた・留守）を消す」で、区域係が実行する
    ・消すもの：訪問の記録のうち「会えた」「留守」と、終わった留守宅カード（留守の記録から作ったカード）
-   ・残すもの：拒否（訪問で「拒否」にした記録と、拒否の印 dnc）・注意（！）・家・区域・S-13・返却の記録・
+   ・残すもの：尊重（訪問で「尊重」にした記録と、尊重の印 dnc）・注意（！）・家・区域・S-13・返却の記録・
      再訪問の受け持ち・今使っている留守宅カード
    ・消す前に、スプレッドシートを丸ごとバックアップする（戻すときは「バックアップから戻す」）
    ・消したあと、みんなのスマホは次に開いたとき（開いていれば数十秒以内に）全部を読み直す。
@@ -222,7 +222,7 @@ function clearVisitHistoryCount_() {
   });
   let cards = 0, live = 0;
   readCol_('awayCards').forEach(function (x) { if (x && x.data && x.data.endedAt) cards++; else live++; });
-  let dnc = 0, skip = 0; // 訪問しない（dnc の q）は拒否と分けて数える（監査 HS-A9）
+  let dnc = 0, skip = 0; // 訪問しない（dnc の q）は尊重と分けて数える（監査 HS-A9）
   readCol_('dnc').forEach(function (x) { if (isDncQ_(x && x.data)) skip++; else dnc++; });
   const caution = readCol_('caution').size;
   return { visits: visits, met: met, away: away, keep: keep, cards: cards, live: live, dnc: dnc, skip: skip, caution: caution };
@@ -240,7 +240,7 @@ function clearVisitHistoryMenu() {
     T_('次の記録を、すべて消します。\n' +
       '・会えた：' + c.met + '件\n・留守：' + c.away + '件\n・終わった留守宅カード：' + c.cards + '件\n\n' +
       '次のものは残します。\n' +
-      '・訪問で「拒否」にした記録：' + c.keep + '件\n・拒否の印：' + c.dnc + '件\n' + (c.skip ? '・訪問しない（区域係が付けた印）：' + c.skip + '件\n' : '') + '・注意（！）：' + c.caution + '件\n' +
+      '・訪問で「尊重」にした記録：' + c.keep + '件\n・尊重の印：' + c.dnc + '件\n' + (c.skip ? '・訪問しない（区域係が付けた印）：' + c.skip + '件\n' : '') + '・注意（！）：' + c.caution + '件\n' +
       '・家・区域・区域割り当ての記録（S-13）・返却の記録・再訪問の受け持ち' + (c.live ? '・今使っている留守宅カード（' + c.live + '件）' : '') + '\n\n' +
       '消す前に、このスプレッドシートを丸ごとバックアップします。\n消したあと、みんなのスマホは次に開いたときに全部を読み直します。\n\nよろしいですか？',
       'Se borrarán todos estos registros:\n・Encontrado: ' + c.met + '\n・Ausente: ' + c.away + '\n・Tarjetas de ausentes terminadas: ' + c.cards + '\n\n' +
@@ -258,7 +258,7 @@ function clearVisitHistoryMenu() {
   }
   ui.alert(T_('訪問の記録を消しました', 'Registros borrados'),
     T_('会えた ' + r.met + '件・留守 ' + r.away + '件・終わった留守宅カード ' + r.cards + '件を消しました。\n' +
-      '拒否の記録 ' + r.keep + '件は残しています。\n\n消す前のバックアップ：' + r.backup,
+      '尊重の記録 ' + r.keep + '件は残しています。\n\n消す前のバックアップ：' + r.backup,
       'Se borraron: encontrado ' + r.met + ', ausente ' + r.away + ', tarjetas ' + r.cards + '. Se conservan ' + r.keep + ' rechazos.\n\nCopia: ' + r.backup),
     ui.ButtonSet.OK);
 }
@@ -292,6 +292,6 @@ function clearVisitHistory_() {
   if (typeof visitSnapBuild_ === 'function') {
     try { if (!visitSnapBuild_()) visitSnapSoon_(); } catch (e) { console.warn(e); try { visitSnapSoon_(); } catch (e2) { /* 1時間ごとの見直しで作られる */ } }
   }
-  console.log('訪問の記録を消しました：会えた ' + res.met + '・留守 ' + res.away + '・留守宅カード ' + res.cards + '（拒否 ' + res.keep + ' は残す）');
+  console.log('訪問の記録を消しました：会えた ' + res.met + '・留守 ' + res.away + '・留守宅カード ' + res.cards + '（尊重 ' + res.keep + ' は残す）');
   return res;
 }
