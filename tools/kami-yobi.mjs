@@ -143,7 +143,7 @@ async function main() {
       };
       const safe = s => String(s).replace(/[\\/:*?"<>|]/g, '_');
       const dnc = D().dnc || {};
-      const sk = v => (!v ? 0 : v && typeof v === 'object' && v.q && !v.p ? 2 : 1); // 拒否＝1・訪問しない＝2（切りかえたら作り直す・監査 HS-A4）
+      const sk = v => (!v ? 0 : v && typeof v === 'object' && v.q && !v.p ? 2 : 1); // 尊重＝1・訪問しない＝2（切りかえたら作り直す・監査 HS-A4）
       const terrs = D().territories.filter(t => !t.dummy).slice().sort(byNo);
       const lines = await sha(JSON.stringify(polyTerrs().map(t => [t.id, t.no, t.polygon]))); // となりの区域の線も地図に出るため
       const tkv = window.tochiKugiri ? await window.tochiKugiri.ver().catch(() => '') : ''; // 土地の区切りのデータの版（変わったら作り直す）

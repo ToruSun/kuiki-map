@@ -124,7 +124,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "区域{0}の残りの留守宅を、おすすめに出さないようにしました": "Las casas ausentes restantes del territorio {0} ya no salen en recomendaciones",
 /* 区域係：訪ね直したと数える条件 */
 "留守宅を「訪ね直した」と数える条件": "Cuándo cuenta como «revisitada» una casa ausente",
-"上の割合を数えるときに、どう訪ねたら「訪ね直した」とするかです。会えた・拒否は、時間帯にかかわらず数えます": "Al contar el porcentaje de arriba, cómo debe revisitarse para contar como «revisitada». Si se encontró a alguien o hubo rechazo, cuenta sin importar el horario",
+"上の割合を数えるときに、どう訪ねたら「訪ね直した」とするかです。会えた・尊重は、時間帯にかかわらず数えます": "Al contar el porcentaje de arriba, cómo debe revisitarse para contar como «revisitada». Si se encontró a alguien o hubo rechazo, cuenta sin importar el horario",
 "訪ね直したと数える条件": "Cuándo cuenta como revisitada",
 "別の日": "Otro día",
 "別の日で、別の時間帯": "Otro día y otro horario",

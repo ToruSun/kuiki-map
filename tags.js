@@ -2,7 +2,7 @@
    tags.js  建物のタグ（区域係の画面）
 
    ・タグを作る・名前を変える・消すのは、この画面だけ（区域係）。名前は D().settings.htags（[{ id, name }]）
-   ・建物に付ける・外すのは、建物の画面（区域係と「家と拒否の管理」の人）と、集合住宅の一覧のまとめて（区域係）
+   ・建物に付ける・外すのは、建物の画面（区域係と「家と尊重の管理」の人）と、集合住宅の一覧のまとめて（区域係）
    ・特別区域の条件（special.tags）にえらべる。タグは「かつ」（えらんだタグが全部付いている建物だけ）
    ・タグを消すと、建物（地図の家・外の一覧の建物）からも外れる。特別区域で使っていれば、入る建物の数が
      どう変わるかを先に見せて、確かめてから消す（特別区域の条件には残り、その区域には建物が入らなくなる）
@@ -63,7 +63,7 @@
       <p class="q">新しく作る</p>
       <label class="field"><input type="text" id="tgNew" maxlength="20" placeholder="例：だれでも回れるアパート" aria-label="タグの名前"></label>
       <button type="button" class="btn primary block" id="tgAdd">作る</button>
-      <p class="hint">建物に付ける・外すのは、区域係と「家と拒否の管理」を任された人が、建物の画面でできます。</p>
+      <p class="hint">建物に付ける・外すのは、区域係と「家と尊重の管理」を任された人が、建物の画面でできます。</p>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     const S = $('#sheet');
     $('#tgAdd', S).onclick = () => {

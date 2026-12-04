@@ -2,7 +2,7 @@
    apt-import.js  区域マップ：アパートの登録（やり直し・取り込み）  ※区域係だけ
 
    使いはじめの前に、実際のアパートの一覧に合わせて、次の2つをやり直すための画面です。
-   ① リセット：訪問の記録・拒否・再訪問・留守宅カードを消し、アパートの印と部屋を元の「家」にもどす
+   ① リセット：訪問の記録・尊重・再訪問・留守宅カードを消し、アパートの印と部屋を元の「家」にもどす
         （「仮の家」の印と場所はそのまま。区域の線・担当・予定・利用者には手をふれない）
    ② 取り込み：個人情報を除いた一覧（CSV）から、建物の名前・階・オートロック・立入禁止を登録する
         ・住所は国土地理院の住所検索で地図の位置にするだけで、アプリには住所を保存しない
@@ -13,7 +13,7 @@
    CSVの列：建物名,住所,建物ID,階数,1F有,建物タイプ,備考（1F有は TRUE/FALSE でもよい。見出しの前に余計な行があってもよい）
      ・区域の欄は使わない（2026.13.25〜）。区域は、住所から出した場所が入る区域の線で決める（線の外なら、いちばん近い区域）
      ・建物タイプ：オートロック／立入禁止／手紙のみ／エレベーター有／縦階段 を建物の情報にする
-     ・備考：部屋ごとの拒否（例：603拒）は拒否の一覧へ、のこりは「建物のメモ」（建物の画面で、だれでも直せる）にする
+     ・備考：部屋ごとの尊重（例：603拒）は尊重の一覧へ、のこりは「建物のメモ」（建物の画面で、だれでも直せる）にする
    取り込みのしかたは2通り
      A) CSV：住所を国土地理院の住所検索で位置にする
      B) マイマップのKML/KMZ：CSVをGoogleマイマップに読ませて、ピンを地図で確かめ・直してから書き出したもの
@@ -67,7 +67,7 @@
     return out.slice(0, 400); // とても大きな土地（畑など）でも重くならないように
   }
 
-  /* ---------- 備考の部屋ごとの拒否 → 拒否の一覧（場所だけの拒否。建物のそばに印） ---------- */
+  /* ---------- 備考の部屋ごとの尊重 → 尊重の一覧（場所だけの尊重。建物のそばに印） ---------- */
   const roomLabel = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
   function refCount(list) { return list.reduce((n, b) => n + ((b.refs || []).length), 0); }
   /* at：{ lat, lng, tid, h（家id）, cid（候補の番号） } */
@@ -94,7 +94,7 @@
     });
     return n;
   }
-  const refBox = (n, id) => n ? `<label class="check"><input type="checkbox" id="${id}" checked><span>備考の<b>部屋ごとの拒否 ${n}件</b>を、拒否の一覧に入れる<br><small class="muted">例：「603拒」→「〇〇アパート 603号室」。建物のそばに拒否の印を出し、建物の画面にも「拒否の部屋」として出します。備考のほかの文字は「建物のメモ」に入ります（拒否の部屋はメモに入れません）。</small></span></label>` : '';
+  const refBox = (n, id) => n ? `<label class="check"><input type="checkbox" id="${id}" checked><span>備考の<b>部屋ごとの尊重 ${n}件</b>を、尊重の一覧に入れる<br><small class="muted">例：「603拒」→「〇〇アパート 603号室」。建物のそばに尊重の印を出し、建物の画面にも「尊重の部屋」として出します。備考のほかの文字は「建物のメモ」に入ります（尊重の部屋はメモに入れません）。</small></span></label>` : '';
 
   /* ---------- CSV ---------- */
   function parseCsv(text) {
@@ -129,7 +129,7 @@
     fl: /^(階数|階)$/, f1: /^(1F有|１F有|1階有|1階に部屋)$/i, lock: /^(オートロック)$/, ban: /^(立入|立ち入り)$/, type: /^(建物タイプ|種類|タイプ)$/, memo: /^(確認事項)$/,
     note: /^(備考|メモ)$/
   };
-  /* 備考から、部屋ごとの拒否だけを取り出す（例：「603拒」「1-1001拒」「拒302」「302(B302)拒」）。
+  /* 備考から、部屋ごとの尊重だけを取り出す（例：「603拒」「1-1001拒」「拒302」「302(B302)拒」）。
      備考のほかの文字は読まない。部屋の書き方の漢字・かな（人の名前のこともある）は捨て、数字・英字・記号だけ残す。
      「拒」のあとの文字（日付・年代などのメモ）も捨てる */
   function refRooms(note) {
@@ -142,7 +142,7 @@
     });
     return out;
   }
-  /* 備考から、部屋ごとの拒否（拒否の一覧に入れるもの）をのぞいた残り。区切りは「、」にそろえる */
+  /* 備考から、部屋ごとの尊重（尊重の一覧に入れるもの）をのぞいた残り。区切りは「、」にそろえる */
   function dropRefs(note) {
     const parts = String(note || '').split(/([,、，\s]+)/), out = [];
     for (let i = 0; i < parts.length; i += 2) {
@@ -202,7 +202,7 @@
     const d = D();
     const apt = d.houses.filter(h => h.type === 'apt');
     return {
-      // 住所のある拒否（と訪問しない）は残すので数えない。前はこの説明が follows まで行の終わりのコメントに入れてしまい、確認の「再訪問 ○件」が出ていなかった（再監査 R-2）
+      // 住所のある尊重（と訪問しない）は残すので数えない。前はこの説明が follows まで行の終わりのコメントに入れてしまい、確認の「再訪問 ○件」が出ていなかった（再監査 R-2）
       visits: d.visits.length, dnc: Object.keys(d.dnc || {}).filter(k => { const v = d.dnc[k]; return k.indexOf('|') > 0 && !(v && typeof v === 'object' && (v.a || v.s)); }).length,
       // 再訪問：受け持ちと、受け持ちを外したときの印（引き継ぎ待ち・外した＝released）を合わせて、家の数で数える
       follows: new Set(Object.keys(d.follows || {}).concat(Object.keys(d.released || {}))).size,
@@ -214,7 +214,7 @@
     const d = D();
     opt = opt || {};
     d.visits = []; d.follows = {}; d.released = {}; d.awayCards = []; // 再訪問の印（released）も消す。前は残っていて、記録のない家が「引き継ぎを待っている家」に出ていた
-    // 拒否：訪問で記録したものは消す。取り込み・係が追加した住所のある拒否は、場所だけの拒否にして残す（kyohi.js）
+    // 尊重：訪問で記録したものは消す。取り込み・係が追加した住所のある尊重は、場所だけの尊重にして残す（kyohi.js）
     Object.keys(d.dnc || {}).forEach(k => { if (k.indexOf('|') < 0 || isSkipV(d.dnc[k])) return; if (typeof dncDrop === 'function') dncDrop(k); else delete d.dnc[k]; }); // 訪問しない（係が付けた印）は、訪問の記録ではないので残す
     // 取り込みで新しく置いた家は、家ごと消す（元からあった家は残して、ふつうの家にもどす）
     d.houses = d.houses.filter(h => !(isNewImp(h) || (opt.legacy && isLegacyNew(h))));
@@ -239,7 +239,7 @@
     const inApt = k => { const i = k.lastIndexOf('|'); return i > 0 && ids.has(k.slice(0, i)) && k.slice(i + 1) !== ''; };
     return {
       apt: apt.length, imp: apt.filter(isNewImp).length, legacy: apt.filter(isLegacyNew).length, roomV,
-      // 訪問しないは家の印に移して残すので、拒否の数に入れない（監査 HS-A9）
+      // 訪問しないは家の印に移して残すので、尊重の数に入れない（監査 HS-A9）
       roomD: Object.keys(d.dnc || {}).filter(k => inApt(k) && !isSkipV(d.dnc[k])).length,
       roomF: new Set(Object.keys(d.follows || {}).concat(Object.keys(d.released || {})).filter(inApt)).size // 受け持ちと再訪問の印
     };
@@ -268,7 +268,7 @@
     const c = aptCounts();
     setSheet(headHtml(null, 'アパートを全部消す', '元にもどせません') + `
       <div class="notice warn"><b>次のものを消します。</b><br>アパート ${c.apt}棟の「アパート」の印と部屋（ふつうの家にもどります）<br>
-        部屋ごとの記録：訪問 ${c.roomV}件／拒否 ${c.roomD}件／再訪問 ${c.roomF}件<br>
+        部屋ごとの記録：訪問 ${c.roomV}件／尊重 ${c.roomD}件／再訪問 ${c.roomF}件<br>
         取り込みで新しく置いた家 ${c.imp}軒（家ごと消えます）</div>
       ${c.legacy ? `<label class="check"><input type="checkbox" id="aiLegacy2">前回までの取り込みで新しく置いたと思われる家も、家ごと消す（${c.legacy}軒）</label>` : ''}
       <p class="hint"><b>残すもの：</b>一戸建ての訪問の記録・家の場所・仮の家の印・区域の線と担当・予定・利用者。<br>登録ずみの「候補」（エクセルの建物）にも、手をふれません。</p>
@@ -503,7 +503,7 @@
       if (conv) {
         x.type = 'house'; x.units = []; x.label = '';
         delete x.lock; delete x.ban; delete x.ul; delete x.uk; delete x.bn; delete x.ac;
-        const dnc = D().dnc; // 部屋ごとの拒否の印は、建物とのつながりだけ外して、場所の印として残す
+        const dnc = D().dnc; // 部屋ごとの尊重の印は、建物とのつながりだけ外して、場所の印として残す
         Object.keys(dnc).forEach(k => { const v = dnc[k]; if (v && typeof v === 'object' && v.room && v.h === hid) delete v.h; });
       }
     });
@@ -568,7 +568,7 @@
       if (!isAdmin()) return;
       const withRefs = !!($('#aiCandRefs') && $('#aiCandRefs').checked);
       const withAuto = !!($('#aiCandAuto') && $('#aiCandAuto').checked);
-      // 建物のメモ：備考から部屋ごとの拒否（例：603拒）をのぞいた残り。拒否は拒否の一覧で持つ（メモには入れない）
+      // 建物のメモ：備考から部屋ごとの尊重（例：603拒）をのぞいた残り。尊重は尊重の一覧で持つ（メモには入れない）
       plan.items.forEach((it, i) => {
         const v = noteTrim(edited.has(i) ? edited.get(i) : it.b.noteRest);
         if (v) it.c.m = v; else delete it.c.m;
@@ -599,7 +599,7 @@
         });
       }
       Store.save(); renderAll();
-      toast(`${plan.n}棟を登録しました（家の印をアパートに ${nAuto}棟・候補 ${plan.n - nAuto}棟）${nRef ? `。部屋ごとの拒否 ${nRef}件を拒否の一覧に入れました` : ''}`);
+      toast(`${plan.n}棟を登録しました（家の印をアパートに ${nAuto}棟・候補 ${plan.n - nAuto}棟）${nRef ? `。部屋ごとの尊重 ${nRef}件を尊重の一覧に入れました` : ''}`);
       if (nAuto) openAutoList(); else openMain();
     };
   }
@@ -636,7 +636,7 @@
       <label class="btn block">読み取り一覧（エクセル）を選ぶ<input type="file" id="ahFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden></label>
       <details class="more"><summary>くわしい方法（全部の記録のリセット・家に直接取り込む）</summary>
         <h3 class="sub">全部の記録をリセット</h3>
-        <p class="hint">訪問の記録 ${c.visits}件・拒否 ${c.dnc}件・再訪問 ${c.follows}件・留守宅カード ${c.cards}件も、すべて消します。</p>
+        <p class="hint">訪問の記録 ${c.visits}件・尊重 ${c.dnc}件・再訪問 ${c.follows}件・留守宅カード ${c.cards}件も、すべて消します。</p>
         <button class="btn block danger" id="aiReset">すべてリセットする…</button>
         <h3 class="sub">家に直接取り込む</h3>
         <p class="hint">住所の場所のすぐ近くの家を、そのままアパートに変えます。位置がずれると、まちがいやすい方法です。</p>
@@ -661,7 +661,7 @@
   function openReset() {
     const c = counts();
     setSheet(headHtml(null, 'リセットの確認', '元にもどせません') + `
-      <div class="notice warn"><b>次のものを消します。</b><br>訪問の記録 ${c.visits}件／拒否 ${c.dnc}件／再訪問 ${c.follows}件／留守宅カード ${c.cards}件<br>
+      <div class="notice warn"><b>次のものを消します。</b><br>訪問の記録 ${c.visits}件／尊重 ${c.dnc}件／再訪問 ${c.follows}件／留守宅カード ${c.cards}件<br>
         アパート ${c.apt}棟の「アパート」の印と部屋の名前（ふつうの家にもどります）<br>
         取り込みで新しく置いた家 ${c.imp}軒（家ごと消えます）</div>
       ${c.legacy ? `<label class="check"><input type="checkbox" id="aiLegacy">前回までの取り込みで新しく置いたと思われる家も、家ごと消す（${c.legacy}軒）</label>

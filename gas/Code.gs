@@ -73,7 +73,7 @@ const DEFAULT_SETTINGS = {
   extDays: 60,        // 返却後のカードを出す期間（正式に返却されてからの日数）
   extStopBefore: 14,  // 自動受け取りの区域では、自由に受け取れる日のこの日数前で止める
   awayDayOnly: 3,     // 家がこの軒数以下の留守宅カードは「その日限り」（受け取った日の終わりに自動で終わる。0＝使わない）
-  awayAgainSlot: 1,   // 留守宅を「訪ね直した」と数える条件（0＝別の日、1＝別の日で、別の時間帯。会えた・拒否は時間帯にかかわらず数える）
+  awayAgainSlot: 1,   // 留守宅を「訪ね直した」と数える条件（0＝別の日、1＝別の日で、別の時間帯。会えた・尊重は時間帯にかかわらず数える）
   recoLock: 0,        // オートロックの建物を、おすすめ（完了のあとの留守宅）に出すか（1＝出す）
   osaeMax: 2,         // おすすめの「予定に入れる」で、1人が同時に押さえられる予定の数
   osaeDays: 7,        // おすすめの「予定に入れる」で、何日先まで予定に入れられるか（その日の終わりまで家を押さえる）
@@ -106,7 +106,7 @@ const RECO_CARD_SRC_RE = /^reco(:[a-z]{1,12})? (card|area)$/;
 // id と鍵の形（監査①S2）。id は画面の属性や検索にそのまま入るので、係以外の人が新しく作るものは、
 // 英数字・_・.・- だけにする（アプリが作る id はすべてこの形。今あるデータと係の操作は変えない）
 const ID_RE = /^[\w.\-]{1,40}$/;
-// 家につながった印（拒否・注意・受け持ち・引き継ぎ）の鍵「家id|部屋」。部屋の名前に、画面で問題になる文字（< > " ' & |）と制御文字を使わない
+// 家につながった印（尊重・注意・受け持ち・引き継ぎ）の鍵「家id|部屋」。部屋の名前に、画面で問題になる文字（< > " ' & |）と制御文字を使わない
 const KEY_RE = /^[\w.\-]{1,40}\|[^<>"'&|\u0000-\u001f\u007f]{0,12}$/;
 const UNIT_BAD_RE = /[<>"'&|\u0000-\u001f\u007f]/;
 
@@ -579,7 +579,7 @@ function rewriteRowsWithout_(sh, rows) {
    ========================================================= */
 const USER_HEAD = ['id', '名前 / Nombre', '役割 / Rol', '招待コード / Código', '有効 / Activo', '設定', '登録日 / Alta', 'グループ / Grupo', '監督 / Superint.', '司会者 / Conductor', 'よみ / Lectura', '家と拒否の管理 / Gestión'];
 const YOMI_COL = 11; // よみ（ひらがな）。区域係が入れる。名前の一覧をあいうえお順にし、ひらがなでも探せるようにする
-const MGR_COL = 12; // 家と拒否の管理（mgr）。区域係以外に、家の削除・拒否の削除・家の編集を任せる（指示書・よみの列の右）
+const MGR_COL = 12; // 家と尊重の管理（mgr）。区域係以外に、家の削除・尊重の削除・家の編集を任せる（指示書・よみの列の右）
 
 function usersSheet_() {
   let sh = book_().getSheetByName(USERS);
@@ -598,7 +598,7 @@ function usersSheet_() {
   ensureMgrCol_(sh);
   return sh;
 }
-/* users シートの L 列（12列目）「家と拒否の管理」（mgr）。前からあるシートには、末尾に足すだけ（既存の列・行は動かさない。H1）。
+/* users シートの L 列（12列目）「家と尊重の管理」（mgr）。前からあるシートには、末尾に足すだけ（既存の列・行は動かさない。H1）。
    見出しがなければ1回だけ書き、人の行にチェックボックスを付ける（はじめは全員チェックなし）。確かめは6時間に1回 */
 function ensureMgrCol_(sh) {
   try {
@@ -609,17 +609,17 @@ function ensureMgrCol_(sh) {
       const n = sh.getLastRow();
       // 見出しが空でも、下に何か書いてある列は使わない（insertCheckboxes は値を false にするため、ほかの使い方の値を消さない。監査 M-3）
       if (n >= 2 && sh.getRange(2, c, n - 1, 1).getValues().some(function (r) { return r[0] !== '' && r[0] !== null; })) {
-        console.warn('users の12列目に見出しのない値があるため、家と拒否の管理の列を作りませんでした');
+        console.warn('users の12列目に見出しのない値があるため、家と尊重の管理の列を作りませんでした');
       } else {
         sh.getRange(1, c).setValue(USER_HEAD[c - 1]);
         if (n >= 2) sh.getRange(2, c, n - 1, 1).insertCheckboxes();
       }
     }
     CacheService.getScriptCache().put('users_mgrcol', '1', 21600);
-  } catch (e) { console.warn('家と拒否の管理の列を確かめられませんでした：' + e); }
+  } catch (e) { console.warn('家と尊重の管理の列を確かめられませんでした：' + e); }
 }
 function isAdminRole_(v) { const s = String(v).trim(); return s === ROLE_ADMIN || s === ROLE_ADMIN_ES; }
-/* 家の削除・拒否の削除・家の編集ができる人：区域係、または「家と拒否の管理」が付いた有効な人（H4・H7）。
+/* 家の削除・尊重の削除・家の編集ができる人：区域係、または「家と尊重の管理」が付いた有効な人（H4・H7）。
    貸し出し・設定・点検・S-12／S-13・目印・名簿・バックアップなどの判定には使わない（H5）。ここの判定だけを広げる */
 function isMgr_(user) { return !!user && (user.role === 'admin' || (user.mgr === true && user.active === true)); }
 function roleValue_(isAdmin) { return uiLang_() === 'es' ? (isAdmin ? ROLE_ADMIN_ES : ROLE_PUB_ES) : (isAdmin ? ROLE_ADMIN : ROLE_PUB); }
@@ -636,7 +636,7 @@ function usersAll_() {
   if (n < 2) return [];
   const all = sh.getRange(1, 1, n, USER_HEAD.length).getValues();
   const yomiOk = String(all[0][YOMI_COL - 1]).trim() === USER_HEAD[YOMI_COL - 1]; // 11列目の見出しが「よみ」のときだけ、よみとして読む（ほかの使い方をしていた列を配らない・監査 よみ M-2）
-  const mgrOk = String(all[0][MGR_COL - 1]).trim() === USER_HEAD[MGR_COL - 1]; // 12列目の見出しが「家と拒否の管理」のときだけ読む（ほかの使い方をしていた列で権限を広げない）
+  const mgrOk = String(all[0][MGR_COL - 1]).trim() === USER_HEAD[MGR_COL - 1]; // 12列目の見出しが「家と尊重の管理」のときだけ読む（ほかの使い方をしていた列で権限を広げない）
   const list = all.slice(1).map(function (r, i) {
     return {
       row: i + 2,
@@ -650,7 +650,7 @@ function usersAll_() {
       overseer: r[8] === true,
       leader: r[9] === true,
       yomi: yomiOk ? normYomi_(r[YOMI_COL - 1]) : '',
-      mgr: mgrOk && r[MGR_COL - 1] === true, // 家と拒否の管理（区域係以外に任せる。区域係本人には意味がない）
+      mgr: mgrOk && r[MGR_COL - 1] === true, // 家と尊重の管理（区域係以外に任せる。区域係本人には意味がない）
     };
   }).filter(function (u) { return u.id && u.name; });
   // 読んでいるあいだに名簿が書きかえられたときは、一時保存しない（古い名簿が30秒残り、画面の変更が元にもどって見えるのを防ぐ）
@@ -809,8 +809,8 @@ function userSet_(user, req) {
       // 列がほかに使われているときは、よみだけ書かない（ほかの項目は保存する）
       if (yomiHead_(sh)) { sh.getRange(u.row, YOMI_COL).setValue(normYomi_(req.yomi)); yomiDone = 1; }
     }
-    // 家と拒否の管理（mgr）：区域係だけが変えられる（user_set は係だけが呼べる。H2）。区域係には付けない（H3）。送らない古い画面では、今のまま（H10）
-    // 12列目の見出しが「家と拒否の管理」のときだけ書く（ほかの使い方をしている列をこわさない）。書いたら mgr: 1 を返す（画面は、なければ「保存できなかった」と知らせる）
+    // 家と尊重の管理（mgr）：区域係だけが変えられる（user_set は係だけが呼べる。H2）。区域係には付けない（H3）。送らない古い画面では、今のまま（H10）
+    // 12列目の見出しが「家と尊重の管理」のときだけ書く（ほかの使い方をしている列をこわさない）。書いたら mgr: 1 を返す（画面は、なければ「保存できなかった」と知らせる）
     let mgrDone = 0;
     const mgrHd = String(sh.getRange(1, MGR_COL).getValue() || '').trim() === USER_HEAD[MGR_COL - 1];
     if (mgrHd && typeof req.mgr === 'boolean') { sh.getRange(u.row, MGR_COL).setValue((req.role || u.role) === 'admin' ? false : req.mgr); mgrDone = 1; } // 新しい役割で決める（係を伝道者にもどすときに付けられる。監査 L-1）
@@ -1491,7 +1491,7 @@ function settingsFor_(user) {
   const s = getSettings_();
   if (user && user.role === 'admin') return s;
   const o = Object.assign({}, s); delete o.langSkip;
-  // 建物のタグ：区域係と「家と拒否の管理」の人は全部。ほかの人は「建物の画面に出す」（pub）のタグだけ（建物の画面・だれでも回れる建物のさがす画面で見る）
+  // 建物のタグ：区域係と「家と尊重の管理」の人は全部。ほかの人は「建物の画面に出す」（pub）のタグだけ（建物の画面・だれでも回れる建物のさがす画面で見る）
   if (!isMgr_(user)) o.htags = (Array.isArray(s.htags) ? s.htags : []).filter(function (x) { return x && x.pub === true; }).map(function (x) { return { id: x.id, name: x.name, pub: true }; });
   return o;
 }
@@ -1533,16 +1533,16 @@ function langRejournal_() {
 }
 
 /* =========================================================
-   拒否（dnc）の値
-   ・キーは「家id|部屋」（家につながった拒否）か「pin:…」（家とつながっていない、場所だけの拒否）
-   ・値は true（訪問で記録した拒否・以前の形）か、区域係が取り込み・追加したときの形
+   尊重（dnc）の値
+   ・キーは「家id|部屋」（家につながった尊重）か「pin:…」（家とつながっていない、場所だけの尊重）
+   ・値は true（訪問で記録した尊重・以前の形）か、区域係が取り込み・追加したときの形
      { a: 住所, s: 登録元（xl＝エクセル・kml＝マイマップ・adm＝係）, at: 登録した日, lat/lng: 場所,
-       p: 1（場所だけの拒否）, appx: 1（場所はだいたい）, auto: 1（自動で家につないだ・まだ確かめていない）,
+       p: 1（場所だけの尊重）, appx: 1（場所はだいたい）, auto: 1（自動で家につないだ・まだ確かめていない）,
        t: 区域id, no: 区域番号（場所が分からないときの区域）,
-       room: アパートの部屋（例：603）・h: その建物の家id・cid: その建物の候補の番号（アパートの部屋ごとの拒否。部屋が階ごとの枠なので、場所だけの拒否として持つ），
+       room: アパートの部屋（例：603）・h: その建物の家id・cid: その建物の候補の番号（アパートの部屋ごとの尊重。部屋が階ごとの枠なので、場所だけの尊重として持つ），
        m: マイマップのピンに書かれていたメモ（例：「夕方は訪問しない」。区域係だけが見る・2026.13.26），
        o: マイマップのピンの元の文（名前／説明をそのまま。区域係だけが見る） }
-   ・伝道者に渡すのは、場所だけの拒否の「住所と場所」だけ。家につながった拒否は true にする（住所や登録元は渡さない）
+   ・伝道者に渡すのは、場所だけの尊重の「住所と場所」だけ。家につながった尊重は true にする（住所や登録元は渡さない）
    ========================================================= */
 function dncMask_(v) {
   if (!v || typeof v !== 'object') return v;
@@ -1557,7 +1557,7 @@ function cleanDnc_(v) {
   if (v.q && !v.p) return cleanDncQ_(v);
   const o = {};
   if (v.a) o.a = str_(v.a, 120);
-  if (['xl', 'kml', 'adm', 'del'].indexOf(v.s) >= 0) o.s = v.s; // del＝家を消したときに残した拒否（H8）
+  if (['xl', 'kml', 'adm', 'del'].indexOf(v.s) >= 0) o.s = v.s; // del＝家を消したときに残した尊重（H8）
   if (v.at) o.at = str_(v.at, 40);
   const la = Number(v.lat), ln = Number(v.lng);
   if (v.lat != null && v.lng != null && isFinite(la) && isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180) {
@@ -1571,12 +1571,12 @@ function cleanDnc_(v) {
   if (v.room) o.room = str_(v.room, 20);
   if (v.h) o.h = str_(v.h, 40);
   if (v.cid) o.cid = str_(v.cid, 40);
-  if (v.dk) o.dk = str_(v.dk, 60); // 家を消したときに残した拒否の、もとのキー（家id|部屋。H8）
+  if (v.dk) o.dk = str_(v.dk, 60); // 家を消したときに残した尊重の、もとのキー（家id|部屋。H8）
   if (v.m) o.m = str_(v.m, 200); // マイマップのメモ（伝道者には渡さない：dncMask_ に入れない）
   if (v.o) o.o = str_(v.o, 300); // マイマップのピンの元の文（名前／説明。部屋番号を確かめるため。区域係だけ）
   return Object.keys(o).length ? o : true;
 }
-/* 訪問しない（HS-2）：区域係が付ける、理由を記録しない印。拒否と同じように訪問・数の対象から外す。
+/* 訪問しない（HS-2）：区域係が付ける、理由を記録しない印。尊重と同じように訪問・数の対象から外す。
    値は { q: 1, s: 'adm', at, lat, lng, t } だけ。理由になりうるメモ（m）・元の文（o）・住所（a）は持たない。
    家につながったキー（家id|部屋）だけ（場所だけの印には付けない：ruleDnc_） */
 function cleanDncQ_(v) {
@@ -1590,12 +1590,12 @@ function cleanDncQ_(v) {
   return o;
 }
 const isDncQ_ = function (v) { return !!(v && typeof v === 'object' && v.q && !v.p); };
-/** 区域係が家を消す前に（H8）：その家の拒否を「場所だけの拒否」（pin:…）として先に残す。
- *  ・住所のある拒否（取り込み・係が追加）も、住所のない拒否（伝道者が付けた true）も残す。もとのキーを dk に残す
- *  ・場所は、拒否にある位置、なければ家の位置。どちらもないときは、その家を消さない（拒否が消えないように）
+/** 区域係が家を消す前に（H8）：その家の尊重を「場所だけの尊重」（pin:…）として先に残す。
+ *  ・住所のある尊重（取り込み・係が追加）も、住所のない尊重（伝道者が付けた true）も残す。もとのキーを dk に残す
+ *  ・場所は、尊重にある位置、なければ家の位置。どちらもないときは、その家を消さない（尊重が消えないように）
  *  ・印の id は、もとのキーから決める（同じ送信をくり返しても、印が増えない）
- *  ・ここでは印を足すだけ。もとのキーは、家を消したあとの cascadeHouses_ が消す（家の削除が失敗しても、拒否はなくならない）
- *  ・画面がもう場所だけの印に移した拒否（ctx.dncMoved）は、画面の印をここで先に書く（書けなければ家を消さない。画面の印は、あとで書かない）
+ *  ・ここでは印を足すだけ。もとのキーは、家を消したあとの cascadeHouses_ が消す（家の削除が失敗しても、尊重はなくならない）
+ *  ・画面がもう場所だけの印に移した尊重（ctx.dncMoved）は、画面の印をここで先に書く（書けなければ家を消さない。画面の印は、あとで書かない）
  *  返り値：消すのをやめる家の id（印を残せなかった家） */
 function dncPinBeforeHouseDel_(ctx, hids) {
   const stop = [];
@@ -1620,7 +1620,7 @@ function dncPinBeforeHouseDel_(ctx, hids) {
     const mine = [];
     keys.forEach(function (k) {
       // 画面がもう場所だけの印にしたもの：その印を、家を消す前に書く（書けなければ家を消さない。点検M-1・D5）
-      if (isDncQ_(m.get(k) ? m.get(k).data : null)) return; // 訪問しない印は、家と一緒に消す（場所だけの拒否にしない。古い画面が移した印も書かない・監査 HS-A1）
+      if (isDncQ_(m.get(k) ? m.get(k).data : null)) return; // 訪問しない印は、家と一緒に消す（場所だけの尊重にしない。古い画面が移した印も書かない・監査 HS-A1）
       const mv = ctx.dncMoved && ctx.dncMoved[k];
       if (mv) { mine.push([mv.id, cleanDnc_(mv.v)]); (screenPins[h] || (screenPins[h] = [])).push(mv.id); return; }
       const v = m.get(k) ? m.get(k).data : null;
@@ -1646,16 +1646,16 @@ function dncPinBeforeHouseDel_(ctx, hids) {
     ups.forEach(function (p) { if (m.has(p[0])) had[p[0]] = true; }); // 前からあった印（送り直し）
     try { writeCol_('dnc', m, ups, [], ctx.me); }
     catch (e) {
-      console.warn('拒否を場所だけの印にできませんでした。家は消しません', e);
+      console.warn('尊重を場所だけの印にできませんでした。家は消しません', e);
       upHouse.forEach(function (h) { stop.push(h); });
       dncPinUndo_(ctx, m, ups.map(function (p) { return p[0]; }).filter(function (id) { return !had[id]; }));
     }
   }
-  // 消さない家の、画面が移した印は、あとで書かない（もとの拒否が残るので、二重にしない）
+  // 消さない家の、画面が移した印は、あとで書かない（もとの尊重が残るので、二重にしない）
   stop.forEach(function (h) { (screenPins[h] || []).forEach(function (id) { (ctx.pinStop || (ctx.pinStop = {}))[id] = true; }); });
   return stop;
 }
-/** 係以外が消そうとしている家に、記録・拒否・注意・受け持ち・引き継ぎがあるか（H8）。ctx.houseHasRec に入れる。
+/** 係以外が消そうとしている家に、記録・尊重・注意・受け持ち・引き継ぎがあるか（H8）。ctx.houseHasRec に入れる。
  *  訪問の記録が数えられないときは、消させない（記録がないと確かめられないため） */
 function houseRecScan_(ctx, ids) {
   const set = {}, hit = ctx.houseHasRec = {};
@@ -1702,9 +1702,9 @@ function houseRecScan_(ctx, ids) {
     }
   }
 }
-/* 区域係の画面が、同じ送信で場所だけの印に移した拒否：{ もとのキー: { id: 印のid, v: 印の中身 } }
+/* 区域係の画面が、同じ送信で場所だけの印に移した尊重：{ もとのキー: { id: 印のid, v: 印の中身 } }
    「移した」と見るのは、同じ送信に位置のある場所だけの印があり、もとのキー（dk）が合うとき。
-   dk を付けない古い画面（13.98 まで）は、住所・登録元のある拒否の中身をそのまま写して移すので、住所・登録元・日が合うとき */
+   dk を付けない古い画面（13.98 まで）は、住所・登録元のある尊重の中身をそのまま写して移すので、住所・登録元・日が合うとき */
 function dncMovedByScreen_(ctx, ch) {
   const out = {};
   if (!ch || !Array.isArray(ch.del) || !ch.del.length) return out;
@@ -1727,7 +1727,7 @@ function dncMovedByScreen_(ctx, ch) {
     const cur = m.get(id), cv = cur ? cur.data : null;
     if (byKey[id]) { out[id] = byKey[id]; return; }
     if (!(cv && typeof cv === 'object' && (cv.a || cv.s))) return;
-    // 古い画面の印は、家の位置を写している。中身が同じ拒否がほかの家にあっても取りちがえないように、位置も合うものだけ（点検②L1）
+    // 古い画面の印は、家の位置を写している。中身が同じ尊重がほかの家にあっても取りちがえないように、位置も合うものだけ（点検②L1）
     const hd = houseData_(ctx, id.split('|')[0]);
     const list = bySig[sig(cv)] || [];
     const i = hd ? list.findIndex(function (p) { return near(p.v.lat, hd.lat) && near(p.v.lng, hd.lng); }) : -1;
@@ -1736,14 +1736,14 @@ function dncMovedByScreen_(ctx, ch) {
   return out;
 }
 /* 印の保存に失敗したとき（点検②M1）：書けたかどうか分からないので、シートを読み直して表を本当の中身にもどし、
-   書けてしまった新しい印は取り消す（もとの拒否が残るので、二重にしない）。取り消せなくても、拒否は消えない。
+   書けてしまった新しい印は取り消す（もとの尊重が残るので、二重にしない）。取り消せなくても、尊重は消えない。
    読み直せないときは、表が信用できないので、この送信全体を止める（まだ家は消していない。画面はあとで送り直す） */
 function dncPinUndo_(ctx, m, newIds) {
   reindex_(m, 'dnc'); // 失敗したら、そのまま送信全体の失敗にする
   const left = newIds.filter(function (id) { return m.has(id); });
   if (!left.length) return;
   try { writeCol_('dnc', m, [], left, ctx.me); }
-  catch (e) { console.warn('書けてしまった印を取り消せませんでした（拒否は残っています）', e); reindex_(m, 'dnc'); }
+  catch (e) { console.warn('書けてしまった印を取り消せませんでした（尊重は残っています）', e); reindex_(m, 'dnc'); }
 }
 /* 「家id|部屋」のキーが、この送信で消すのをやめた家のものか（点検M-1） */
 function houseStopKey_(ctx, key) {
@@ -1782,11 +1782,11 @@ function provUndoCreate_(ctx, created) {
 }
 /* =========================================================
    注意（！）の印（caution）
-   ・「犬がいる」「午前中は訪問を控える」など、拒否ではない注意の情報
-   ・キーは拒否と同じ形：「家id|部屋」（家につながった注意）か「pin:…」（場所だけ。区域係だけが作れる）
+   ・「犬がいる」「午前中は訪問を控える」など、尊重ではない注意の情報
+   ・キーは尊重と同じ形：「家id|部屋」（家につながった注意）か「pin:…」（場所だけ。区域係だけが作れる）
    ・値 { n: 注意の文（80字まで）, s: 登録元（kml＝マイマップ・adm＝係・pub＝奉仕者）, at: 登録した日,
           lat/lng: 場所, p: 1（場所だけ）, t: 区域id,
-          room: アパートの部屋（例：1-905）・h: その建物の家id（部屋は階ごとの枠なので、拒否と同じく場所だけの印として持つ） }
+          room: アパートの部屋（例：1-905）・h: その建物の家id（部屋は階ごとの枠なので、尊重と同じく場所だけの印として持つ） }
    ・注意の文は、その家を訪ねる人みんなが見る（記録の画面に出す）。名前や病気など、個人のことは書かない約束（画面にも書いてある）
    ・消せるのは、区域係と、その注意を書いた本人
    ========================================================= */
@@ -1829,17 +1829,17 @@ function ruleCaution_(ctx, old, v) {
   return o;
 }
 
-/** 伝道者は、家に拒否の印を付けるだけ（係が入れた住所などは、そのまま残す）。区域係は住所・場所も保存できる */
+/** 伝道者は、家に尊重の印を付けるだけ（係が入れた住所などは、そのまま残す）。区域係は住所・場所も保存できる */
 function ruleDnc_(ctx, old, v) {
   if (!ctx.admin) {
     if (old != null && old !== false) return old;
-    // 新しい拒否の印は、ある家だけ（電波のない所でつけた印が、家が消されたあとに届いたときに残らないように・点検②V6）
+    // 新しい尊重の印は、ある家だけ（電波のない所でつけた印が、家が消されたあとに届いたときに残らないように・点検②V6）
     const hid = String(ctx.curId || '').split('|')[0];
     return hid && houseData_(ctx, hid) ? true : null;
   }
   if (v && typeof v === 'object' && v.q) {
     // 場所だけの印（pin:）に「訪問しない」は置かない。古い区域係の画面（13.121 まで）は、家・部屋を消すとき訪問しない印も
-    // 場所だけの拒否にして送ってくるので、受け付けない（家と一緒に消す。赤い「拒」の場所の印を残さない・監査 HS-A1）
+    // 場所だけの尊重にして送ってくるので、受け付けない（家と一緒に消す。赤い「尊」の場所の印を残さない・監査 HS-A1）
     if (String(ctx.curId || '').indexOf('|') < 0) return null;
     // ない家には付けない（監査 HS-A11）
     if (!houseData_(ctx, String(ctx.curId).split('|')[0])) return null;
@@ -1991,7 +1991,7 @@ function clampTime_(v) {
 
 function applyChanges_(user, ch, opt) {
   const admin = user.role === 'admin';
-  const mgr = isMgr_(user); // 区域係、または「家と拒否の管理」が付いた有効な人。家の削除・拒否の削除・家の編集の判定だけに使う（H4・H5）
+  const mgr = isMgr_(user); // 区域係、または「家と尊重の管理」が付いた有効な人。家の削除・尊重の削除・家の編集の判定だけに使う（H4・H5）
   const me = user.id;
   const settings = getSettings_();
   const rejected = [];
@@ -2031,16 +2031,16 @@ function applyChanges_(user, ch, opt) {
   // おすすめの押さえ（古い画面からは来ない）。家より先に入れる（同じ送信で「今行く」と仮の家を消すが来たとき、消せるように）
   applySet_(ctx, 'holds', ch.holds, ruleHold_, function (c) { return ctx.admin || (c.data && c.data.by === me); }, reject);
   // 家の削除の前に（H8）
-  //  ・係以外：記録・拒否・注意・受け持ち・引き継ぎのある家は消せない（記録のある家は区域係だけが消せる）。先に調べておく
-  //  ・係：拒否を「場所だけの印」として先に残す。残せなかった家は消さない（拒否が消えないように）
+  //  ・係以外：記録・尊重・注意・受け持ち・引き継ぎのある家は消せない（記録のある家は区域係だけが消せる）。先に調べておく
+  //  ・係：尊重を「場所だけの印」として先に残す。残せなかった家は消さない（尊重が消えないように）
   const hdel = ch.houses && Array.isArray(ch.houses.del) ? ch.houses.del.map(String) : [];
   if (hdel.length > 3) prefetchHouses_(ctx, hdel); // 消す家が多いときは、家のシートを1回で読む（1軒ずつ探すと、まとめて消したときの送り直しで何分もかかる）
   if (hdel.length && !mgr) houseRecScan_(ctx, hdel);
   if (hdel.length && mgr) {
-    // 同じ送信で、画面がもう拒否を移している（区域係の画面は、家を消すときに自分で場所だけの拒否にする）ものは、ここでは動かさない。
+    // 同じ送信で、画面がもう尊重を移している（区域係の画面は、家を消すときに自分で場所だけの尊重にする）ものは、ここでは動かさない。
     // 「移した」と見るのは、同じ送信に、位置のある場所だけの印があり、もとのキー（dk）か住所（a）が合うときだけ。
-    // 印のないまま消そうとしている拒否（古い画面・位置のない家）は、ここで印にする（できなければ家を消さない。点検L-3・L-4）
-    // 区域係以外の画面には拒否の住所が届かない（伏せてある）ので、画面が作った場所だけの印は使わない。サーバーが、シートにある拒否から印を作る（住所を失わないため）
+    // 印のないまま消そうとしている尊重（古い画面・位置のない家）は、ここで印にする（できなければ家を消さない。点検L-3・L-4）
+    // 区域係以外の画面には尊重の住所が届かない（伏せてある）ので、画面が作った場所だけの印は使わない。サーバーが、シートにある尊重から印を作る（住所を失わないため）
     ctx.dncMoved = ctx.mgrOnly ? {} : dncMovedByScreen_(ctx, ch.dnc);
     const stop = dncPinBeforeHouseDel_(ctx, hdel);
     if (stop.length) {
@@ -2061,10 +2061,10 @@ function applyChanges_(user, ch, opt) {
     return ok;
   }, reject);
   if (deletedHouses.length && ctx.mgrOnly) mgrLog_(ctx, '家の削除', deletedHouses.length); // 区域係以外が消したものは、だれが・いつ・何を・件数だけ残す（H6）
-  if (deletedHouses.length) cascadeHouses_(ctx, deletedHouses); // 拒否は上で場所だけの印にしてあるので、ここで家のキーごと消してよい
+  if (deletedHouses.length) cascadeHouses_(ctx, deletedHouses); // 尊重は上で場所だけの印にしてあるので、ここで家のキーごと消してよい
   provUndoNote_(ctx, deletedHouses);
-  // 区域係が消そうとして、消さなかった家（拒否を場所だけの印にできなかった）は、同じ送信で届いた
-  // その家の記録・拒否・注意・受け持ち・引き継ぎの削除と、その家の拒否を移した印も断る（家だけ残って記録が消えないように。点検M-1）
+  // 区域係が消そうとして、消さなかった家（尊重を場所だけの印にできなかった）は、同じ送信で届いた
+  // その家の記録・尊重・注意・受け持ち・引き継ぎの削除と、その家の尊重を移した印も断る（家だけ残って記録が消えないように。点検M-1）
   // 係以外は、自分の記録など、もともと消してよいものしか消せないので、今までどおりそれぞれの決まりで決める
   // （電波のない所で「記録の取り消し」と「家を消す」が1つの送信になったときに、取り消しまで断らないように。点検②M2）
   if (hdel.length && mgr) {
@@ -2083,19 +2083,19 @@ function applyChanges_(user, ch, opt) {
     return visitCanDelete_(ctx, c);
   }, reject);
   if (ctx.fixLog && ctx.fixLog.length) fixLogWrite_(ctx);
-  if (ch.dnc && !mgr && Array.isArray(ch.dnc.up)) { // 場所だけの拒否（pin:…）は区域係だけが作れる
+  if (ch.dnc && !mgr && Array.isArray(ch.dnc.up)) { // 場所だけの尊重（pin:…）は区域係だけが作れる
     ch.dnc.up = ch.dnc.up.filter(function (x) {
       if (x && String(x.id).indexOf('|') > 0) return true;
       reject('dnc', x ? String(x.id) : '', 'not_allowed');
       return false;
     });
   }
-  if (ch.dnc && ctx.mgrOnly && Array.isArray(ch.dnc.up)) { // 場所だけの印は、サーバーが作ったものだけ（家と拒否の管理の人は、場所だけの拒否を作れない・書きかえられない。H5）
+  if (ch.dnc && ctx.mgrOnly && Array.isArray(ch.dnc.up)) { // 場所だけの印は、サーバーが作ったものだけ（家と尊重の管理の人は、場所だけの尊重を作れない・書きかえられない。H5）
     ch.dnc.up = ch.dnc.up.filter(function (x) { return !(x && String(x.id).indexOf('pin:') === 0); });
   }
   if (ch.dnc && mgr && Array.isArray(ch.dnc.up) && ch.dnc.up.length) {
     // 区域係の場所だけの印：位置のない印は入れない（地図に出せない。点検②L2）。
-    // 同じもとの拒否（dk）の印が、ちがう id ですでにあれば入れない（2人の係が同じ家を消したとき・大きな送信が分かれたとき。点検②L3）
+    // 同じもとの尊重（dk）の印が、ちがう id ですでにあれば入れない（2人の係が同じ家を消したとき・大きな送信が分かれたとき。点検②L3）
     const dm = ctx.col('dnc'), dkHas = {};
     dm.forEach(function (x, id) { const d = x && x.data; if (d && typeof d === 'object' && d.p && d.dk) dkHas[String(d.dk)] = String(id); });
     ch.dnc.up = ch.dnc.up.filter(function (x) {
@@ -2110,7 +2110,7 @@ function applyChanges_(user, ch, opt) {
       return false;
     });
   }
-  if ((ctx.houseStop || ctx.pinStop) && ch.dnc && Array.isArray(ch.dnc.up)) { // 消さなかった家の拒否を、画面が場所だけの印に移したもの（点検M-1）
+  if ((ctx.houseStop || ctx.pinStop) && ch.dnc && Array.isArray(ch.dnc.up)) { // 消さなかった家の尊重を、画面が場所だけの印に移したもの（点検M-1）
     ch.dnc.up = ch.dnc.up.filter(function (x) {
       const v = x && x.value && typeof x.value === 'object' ? x.value : null;
       if (!(ctx.pinStop && x && ctx.pinStop[String(x.id)]) && !(v && v.dk && houseStopKey_(ctx, v.dk))) return true;
@@ -2120,7 +2120,7 @@ function applyChanges_(user, ch, opt) {
   }
   if (ctx.mgrGone && ch.dnc && Array.isArray(ch.dnc.del) && ch.dnc.del.length) mgrUnitPins_(ctx, ch.dnc);
   const deletedDnc = applySet_(ctx, 'dnc', ch.dnc, ruleDnc_, function (c, id) {
-    if (houseStopKey_(ctx, id)) return false; // 消さなかった家の拒否（点検M-1）
+    if (houseStopKey_(ctx, id)) return false; // 消さなかった家の尊重（点検M-1）
     if (!ctx.admin && isDncQ_(c.data)) return false; // 訪問しない印を外せるのは区域係だけ（HS-9）
     return ctx.mgr || (c.by === me && Date.now() - new Date(c.at).getTime() < DAY_MS) || dncLeaderDel_(ctx, c, id);
   }, reject);
@@ -2223,7 +2223,7 @@ function applyChanges_(user, ch, opt) {
       fix.push([r.c, r.id, v]);
     });
   }
-  if (ctx.mgrOnly && deletedDnc && deletedDnc.length) mgrLog_(ctx, '拒否の削除', deletedDnc.length);
+  if (ctx.mgrOnly && deletedDnc && deletedDnc.length) mgrLog_(ctx, '尊重の削除', deletedDnc.length);
   mgrLogWrite_(ctx);
   return { rejected: rejected, fix: fixAll ? null : fix, fixAll: fixAll, skew: ctx.skew ? Math.round(ctx.skew / 60000) : 0 };
 }
@@ -2365,7 +2365,7 @@ function applySet_(ctx, name, ch, rule, canDelete, reject) {
     const ok = rule(ctx, cur ? cur.data : null, data);
     if (ok === null || ok === undefined || ok === false) return reject(name, id, 'not_allowed');
     // 内容が変わらないもの（送り直し・係以外が書きかえられない印を同じ内容で送ってきた等）は、行を書き直さない（A-2・H9b）。
-    // 書き直すと「更新した人・時刻」が送った人の今になり、係が入れた拒否を伝道者が 24時間は消せる穴になっていた。変更の記録（差分）にも残らない
+    // 書き直すと「更新した人・時刻」が送った人の今になり、係が入れた尊重を伝道者が 24時間は消せる穴になっていた。変更の記録（差分）にも残らない
     if (cur && (ok === cur.data || stable_(ok) === stable_(cur.data))) return;
     ups.push([id, ok]);
   });
@@ -2644,7 +2644,7 @@ function readFound_(sh, col, cells, gap) {
 }
 
 /* 区域の「回った割合」をサーバーで数える（返却で「回り終えた」と送られたときだけ使う）
-   ・家：その区域の家（集合住宅は部屋ごと）。拒否の家・部屋は数に入れない
+   ・家：その区域の家（集合住宅は部屋ごと）。尊重の家・部屋は数に入れない
    ・回った：回りはじめた日から後の記録がある家。係の設定で「最近会えた家」も回った数に入れる
    ・同じ送信で届いた記録も入れる（記録と返却を一緒に送ることがあるため）
    ・数えられないとき（家の行が読めない等）は null（画面の割合を使う） */
@@ -2668,7 +2668,7 @@ function terrDonePct_(ctx, t, since) {
       const us = h.type === 'apt' ? (Array.isArray(h.units) ? h.units : []) : [''];
       us.forEach(function (u) {
         const k = String(h.id) + '|' + String(u || '');
-        if (dnc.get(k) || cov(h, u) || langNo(k)) return; // 拒否の家・特別区域（コンビニなど）で回る家・訪問しない言語の家は数えない（画面の coveredBySpecial・noVisit と同じ）
+        if (dnc.get(k) || cov(h, u) || langNo(k)) return; // 尊重の家・特別区域（コンビニなど）で回る家・訪問しない言語の家は数えない（画面の coveredBySpecial・noVisit と同じ）
         keys[k] = false;
       });
     });
@@ -3198,7 +3198,7 @@ function ruleHouse_(ctx, old, h) {
     }
     if (!ctx.admin) { // 立入禁止の印・取り込みの目印・仮の家の印（H8・D4）は、区域係だけがつけられる（候補を選んだときは、候補のとおり）
       delete created.ban; delete created.imp; delete created.prov; candFix_(ctx, created);
-      if (!ctx.mgr) delete created.tg; // タグは区域係と「家と拒否の管理」の人だけ
+      if (!ctx.mgr) delete created.tg; // タグは区域係と「家と尊重の管理」の人だけ
       if (h.prov) provUndoCreate_(ctx, created); // 本人が消した仮の家の「取り消す」だけは、仮の家にもどす（点検M-2）
     }
     return created;
@@ -3236,7 +3236,7 @@ function ruleHouse_(ctx, old, h) {
     if (old.gs) res.gs = old.gs; else delete res.gs;
     if (old.gbn) res.gbn = old.gbn; else delete res.gbn;
   }
-  // 建物のタグ：付けられるのは区域係と「家と拒否の管理」の人。tg を送らない画面（古い版）・ほかの人の送信では、今のタグを残す
+  // 建物のタグ：付けられるのは区域係と「家と尊重の管理」の人。tg を送らない画面（古い版）・ほかの人の送信では、今のタグを残す
   if (!ctx.mgr || !Array.isArray(h.tg)) { if (Array.isArray(old.tg) && old.tg.length) res.tg = old.tg.slice(); else delete res.tg; }
   // この送信の一覧にない部屋（ほかの人が足した・記録があるので残した部屋）の種別と表示名は、今の内容を引き継ぐ
   mu.forEach(function (u) {
@@ -3285,8 +3285,8 @@ function mergeUnits_(ctx, old, h, units) {
     }
   }
   if (ctx.mgrOnly) {
-    // 家と拒否の管理の人が消す部屋：訪問しない印のある部屋は消さない（区域係だけが外せる印のため）。
-    // 消す部屋は覚えておき、その部屋の住所つきの拒否を、あとで場所だけの印にして残す（区域係の画面と同じ。監査 H-1）
+    // 家と尊重の管理の人が消す部屋：訪問しない印のある部屋は消さない（区域係だけが外せる印のため）。
+    // 消す部屋は覚えておき、その部屋の住所つきの尊重を、あとで場所だけの印にして残す（区域係の画面と同じ。監査 H-1）
     const inOut = {};
     out.forEach(function (u) { inOut[u] = true; });
     cur.filter(function (u) { return !inOut[u]; }).forEach(function (u) {
@@ -3298,7 +3298,7 @@ function mergeUnits_(ctx, old, h, units) {
   const seen = {};
   return out.filter(function (u) { if (seen[u]) return false; seen[u] = true; return true; }).slice(0, 300);
 }
-/* 家と拒否の管理の人が部屋を消したとき、その部屋の住所つきの拒否を、シートの値から場所だけの印にして残す（監査 H-1）。
+/* 家と尊重の管理の人が部屋を消したとき、その部屋の住所つきの尊重を、シートの値から場所だけの印にして残す（監査 H-1）。
    その人の画面には住所が届かないので、画面では作れない。区域係の画面が部屋を消すときに作る印と同じ形 */
 function mgrUnitPins_(ctx, dch) {
   const m = ctx.col('dnc'), dkHas = {}, ups = [];
@@ -3310,7 +3310,7 @@ function mgrUnitPins_(ctx, dch) {
     const o = Object.assign({}, v);
     const gl = Number(g.lat), gg = Number(g.lng), gOk = g.lat != null && g.lng != null && isFinite(gl) && isFinite(gg);
     if (gOk) { o.lat = Math.round(gl * 1e6) / 1e6; o.lng = Math.round(gg * 1e6) / 1e6; }
-    if (o.lat == null || o.lng == null) { (ctx.mgrPinNo || (ctx.mgrPinNo = {}))[k] = true; return; } // 位置がなく印を作れない拒否は、消さない（再監査 L-B）
+    if (o.lat == null || o.lng == null) { (ctx.mgrPinNo || (ctx.mgrPinNo = {}))[k] = true; return; } // 位置がなく印を作れない尊重は、消さない（再監査 L-B）
     delete o.auto;
     o.p = 1; o.dk = k;
     if (!o.at) o.at = nowIso_();
@@ -3322,13 +3322,13 @@ function mgrUnitPins_(ctx, dch) {
   if (ctx.mgrPinNo) dch.del = dch.del.filter(function (k) { return !ctx.mgrPinNo[String(k)]; });
   if (!ups.length) return;
   try { writeCol_('dnc', m, ups, [], ctx.me); }
-  catch (e) { // 印を書けなければ、その拒否は消さない（住所を失わない）
-    console.warn('部屋の拒否を場所だけの印にできませんでした', e);
+  catch (e) { // 印を書けなければ、その尊重は消さない（住所を失わない）
+    console.warn('部屋の尊重を場所だけの印にできませんでした', e);
     const keep = {}; ups.forEach(function (p) { keep[p[1].dk] = true; });
     dch.del = dch.del.filter(function (k) { return !keep[String(k)]; });
   }
 }
-/* 区域係だけが外せる印（訪問しない q:1）がそのキーにあるか（家と拒否の管理の人の削除を止めるため・監査 M-2）。
+/* 区域係だけが外せる印（訪問しない q:1）がそのキーにあるか（家と尊重の管理の人の削除を止めるため・監査 M-2）。
    外国語の印は伝道者でも外せるので、ここでは止めない（再監査 M-A） */
 function adminMarkKey_(ctx, k) {
   try { const d = ctx.col('dnc').get(k); return !!(d && isDncQ_(d.data)); } catch (e) { return true; }
@@ -3433,8 +3433,8 @@ function dncLeaderDel_(ctx, c, id) {
   const hd = houseData_(ctx, String(id).split('|')[0]);
   return groupHoldsKey_(ctx, hd && hd.terrId, String(id));
 }
-/* 家と拒否の管理の人（区域係以外）が行った削除・編集を、operations に「だれが・いつ・何を・件数」だけ残す（H6）。
-   家の名前・住所・拒否の中身は残さない。1回の送信につき、種類ごとに1行 */
+/* 家と尊重の管理の人（区域係以外）が行った削除・編集を、operations に「だれが・いつ・何を・件数」だけ残す（H6）。
+   家の名前・住所・尊重の中身は残さない。1回の送信につき、種類ごとに1行 */
 function mgrLog_(ctx, what, n) {
   const o = ctx.mgrOps || (ctx.mgrOps = {});
   o[what] = (o[what] || 0) + (Number(n) || 0);
@@ -3446,18 +3446,18 @@ function mgrLogWrite_(ctx) {
     const kinds = Object.keys(ops).filter(function (k) { return ops[k] > 0; });
     if (!kinds.length) return;
     const sh = opsSheet_(), at = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm');
-    const rows = kinds.map(function (k) { return [at, String(ctx.user.name || '').slice(0, 30), k + '（家と拒否の管理）', '', ops[k] + '件']; });
+    const rows = kinds.map(function (k) { return [at, String(ctx.user.name || '').slice(0, 30), k + '（家と尊重の管理）', '', ops[k] + '件']; });
     const first = Math.max(2, sh.getLastRow() + 1);
     if (first + rows.length > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 50);
     sh.getRange(first, 1, rows.length, 5).setValues(rows);
     if (sh.getLastRow() > OPS_KEEP + 100) opsTrim_();
-  } catch (e) { console.warn('家と拒否の管理の記録を残せませんでした：' + e); }
+  } catch (e) { console.warn('家と尊重の管理の記録を残せませんでした：' + e); }
 }
 function fixLogAdd_(ctx, v) {
   const t = v.t ? ctx.col('territories').get(String(v.t)) : null;
   const no = t && t.data ? String(t.data.no || '') : '';
   const when = isFinite(Date.parse(v.at)) ? Utilities.formatDate(new Date(v.at), 'Asia/Tokyo', 'M/d HH:mm') : '';
-  (ctx.fixLog || (ctx.fixLog = [])).push((no ? '区域' + no + '・' : '') + when + '・' + ({ met: '会えた', away: '留守', refused: '拒否' }[v.result] || ''));
+  (ctx.fixLog || (ctx.fixLog = [])).push((no ? '区域' + no + '・' : '') + when + '・' + ({ met: '会えた', away: '留守', refused: '尊重' }[v.result] || ''));
 }
 function fixLogWrite_(ctx) {
   try {
@@ -4018,7 +4018,7 @@ function onOpen() {
     .addItem(T_('すべての区域の字を調べ直す', 'Volver a buscar todos los barrios'), 'azaRedoAllMenu')
     .addItem(T_('年齢データを取り込む（毎月の自動取り込みも設定）', 'Importar datos de edad (y cada mes)'), 'ageAutoMenu')
     .addItem(T_('全員のスマホに、データを読み直してもらう', 'Pedir a todos los teléfonos que recarguen los datos'), 'refreshAllDevices')
-    .addItem(T_('訪問の記録（会えた・留守）を消す（拒否・注意は残す）', 'Borrar registros de visitas (se conservan rechazos y avisos)'), 'clearVisitHistoryMenu')
+    .addItem(T_('訪問の記録（会えた・留守）を消す（尊重・注意は残す）', 'Borrar registros de visitas (se conservan rechazos y avisos)'), 'clearVisitHistoryMenu')
     .addSeparator()
     .addItem(T_('自動バックアップを始める（毎週）', 'Iniciar copia automática (semanal)'), 'backupInstallMenu')
     .addItem(T_('毎月の自動整理を始める（毎月1日）', 'Iniciar limpieza mensual automática'), 'cleanupInstallMenu')

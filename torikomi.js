@@ -5,9 +5,9 @@
    ・一覧の上に並んでいた「新しい区域の線を引く」「地図で区域の線を直す」「区域の取り込み・特別区域・アパートの登録」を、
      下から出る1つの画面にまとめる（一覧まですぐ届くように）
    ・取り込みは、変えたいものだけをえらべるようにする
-       区域の線だけ（マイマップ）／拒否・注意だけ（マイマップ・エクセル）／アパートだけ／区域と家（エクセル）／
-       まとめて新しくする（区域の線と拒否・注意を全部置きかえ）
-   ・区域の線を消す（家・拒否・記録は残す）：区域をえらんで、線だけを消す
+       区域の線だけ（マイマップ）／尊重・注意だけ（マイマップ・エクセル）／アパートだけ／区域と家（エクセル）／
+       まとめて新しくする（区域の線と尊重・注意を全部置きかえ）
+   ・区域の線を消す（家・尊重・記録は残す）：区域をえらんで、線だけを消す
    ・元のボタンとファイルの入り口（#adNewTerr・#adKmlAll など）は index.html の #adMakeSrc に残し、その動きをそのまま使う
 
    index.html：kyoukai.js のあとに <script src="torikomi.js"></script>
@@ -49,15 +49,15 @@
       <p class="tk-sec">地図で</p>
       ${item('new', '＋', '新しい区域の線を引く', '地図をタップして、区域の線を引きます', null, 'primary')}
       ${item('fix', '✎', '区域の線を直す', '形・となりに合わせる・分ける（家の数を見ながら）・1つにする')}
-      ${item('del', '−', '区域の線を消す', '線だけを消します。家・拒否・訪問の記録は残ります')}
+      ${item('del', '−', '区域の線を消す', '線だけを消します。家・尊重・訪問の記録は残ります')}
       <p class="tk-sec">ファイルから（えらんだものだけが変わります）</p>
-      ${item('lines', '線', '区域の線だけ（マイマップ）', 'ファイルにある区域の線だけを新しくします。拒否・注意・家はそのまま', 'multi')}
-      ${item('pins', '拒', '拒否・注意だけ（マイマップ）', '区域の線は変えずに、ピンを拒否・注意として入れます', 'multi')}
-      ${item('dncXl', '拒', '拒否だけ（エクセル・CSVの住所の一覧）', '住所から場所を調べて、拒否として入れます', 'one')}
+      ${item('lines', '線', '区域の線だけ（マイマップ）', 'ファイルにある区域の線だけを新しくします。尊重・注意・家はそのまま', 'multi')}
+      ${item('pins', '尊', '尊重・注意だけ（マイマップ）', '区域の線は変えずに、ピンを尊重・注意として入れます', 'multi')}
+      ${item('dncXl', '尊', '尊重だけ（エクセル・CSVの住所の一覧）', '住所から場所を調べて、尊重として入れます', 'one')}
       ${item('apt', '集', 'アパートだけ（アパートの一覧）', 'アパートの一覧から、建物と階ごとの部屋を登録します')}
       ${item('xlsx', '表', '区域と家（エクセル）', 'シートごとの住所の一覧から、区域の線と家の印をつくります', 'one')}
       <details class="tk-more"><summary>まとめて新しくする</summary>
-        ${item('all', '⟳', '区域の線と拒否・注意をまとめて新しくする', '全区域のKMLをえらびます。今の区域の線と拒否を置きかえます（全部置きかえ）', 'multi')}
+        ${item('all', '⟳', '区域の線と尊重・注意をまとめて新しくする', '全区域のKMLをえらびます。今の区域の線と尊重を置きかえます（全部置きかえ）', 'multi')}
       </details>
       <p class="tk-sec">特別区域</p>
       ${item('special', '特', '特別区域をつくる', 'コンビニ・オートロックなどを集めて、決めた件数ずつのカードに分けます')}
@@ -83,14 +83,14 @@
     if (k === 'gaibu') { if (window.gaibu) window.gaibu.open(); return; }
   }
 
-  /* ---------- 区域の線を消す（家・拒否・記録は残す） ---------- */
+  /* ---------- 区域の線を消す（家・尊重・記録は残す） ---------- */
   const del = { sel: new Set(), q: '' };
   function openDelLines() {
     const ts = D().territories.filter(t => !t.dummy && !isSpecial(t)).sort(byNo);
     const q = del.q.trim().normalize('NFKC');
     const shown = q ? ts.filter(t => String(t.no).startsWith(q) || String(t.name || '').normalize('NFKC').includes(q)) : ts;
     const lent = [...del.sel].map(terrById).filter(t => t && t.holder);
-    setSheet(headHtml(null, '区域の線を消す', '家・拒否・訪問の記録は残ります') + `
+    setSheet(headHtml(null, '区域の線を消す', '家・尊重・訪問の記録は残ります') + `
       <p class="hint">消した区域の家は「区域の外の家」になり、あとで線を引くと、その区域に入ります。区域の割り当ての記録（S-13）は残ります。
         線を引き直すだけなら、消さずに「区域の線を直す」を使ってください。</p>
       <input type="search" id="tkDelQ" value="${esc(del.q)}" placeholder="番号・名前でさがす" aria-label="区域をさがす" style="width:100%;min-height:50px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:17px;margin:4px 0 8px">
@@ -111,7 +111,7 @@
       const ids = [...del.sel].filter(id => terrById(id));
       if (!ids.length) return;
       const nos = ids.map(id => terrById(id).no).sort(cmpNo);
-      if (!await ask(`区域 ${nos.slice(0, 15).join('・')}${nos.length > 15 ? ` ほか（${nos.length}区域）` : ''} の線を消します。\n家・拒否・訪問の記録は残ります。よろしいですか？`, { ok: '線を消す' })) return;
+      if (!await ask(`区域 ${nos.slice(0, 15).join('・')}${nos.length > 15 ? ` ほか（${nos.length}区域）` : ''} の線を消します。\n家・尊重・訪問の記録は残ります。よろしいですか？`, { ok: '線を消す' })) return;
       closeSheet();
       del.sel.clear(); del.q = '';
       commit(`区域 ${nos.length}つの線を消しました（家は残しました）`, () => ids.forEach(id => deleteTerrData(id, false)));

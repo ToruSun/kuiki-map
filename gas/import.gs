@@ -34,19 +34,19 @@ function wipeHouses() {
   const ui = SpreadsheetApp.getUi();
   const n = rowCount_('houses'), v = rowCount_('visits');
   const r = ui.prompt('家をすべて削除',
-    '家 ' + n + '件と、訪問記録 ' + v + '件を、すべて消します。\n区域の線と使う人は残ります（住所のある拒否は、地図の拒否の印として残ります）。元にはもどせません。\n\n消してよければ「削除」と入力してください。',
+    '家 ' + n + '件と、訪問記録 ' + v + '件を、すべて消します。\n区域の線と使う人は残ります（住所のある尊重は、地図の尊重の印として残ります）。元にはもどせません。\n\n消してよければ「削除」と入力してください。',
     ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK || r.getResponseText().trim() !== '削除') return;
   const lock = LockService.getScriptLock();
   lock.waitLock(60000);
   try {
-    // 住所や場所のある拒否（取り込み・係が追加したもの）は、家が消えても「場所だけの拒否」として残す
+    // 住所や場所のある尊重（取り込み・係が追加したもの）は、家が消えても「場所だけの尊重」として残す
     const keepDnc = [], hpos = {};
     readCol_('houses').forEach(function (x, id) { hpos[id] = x.data; });
     readCol_('dnc').forEach(function (x, id) {
       const v = x.data;
       if (!v || typeof v !== 'object' || !(v.a || v.s || v.p)) return;
-      if (v.q && !v.p) return; // 訪問しない印は、家と一緒に消す（場所だけの拒否にしない）
+      if (v.q && !v.p) return; // 訪問しない印は、家と一緒に消す（場所だけの尊重にしない）
       const h = hpos[String(id).split('|')[0]];
       const o = Object.assign({}, v, { p: 1 });
       delete o.auto;
@@ -85,7 +85,7 @@ function wipeProvHouses() {
   let n = 0;
   try {
     const map = readCol_('houses');
-    const keep = [], refused = {}; // 拒否の印がある家は、仮の家でも消さない（拒否が見えなくならないように）
+    const keep = [], refused = {}; // 尊重の印がある家は、仮の家でも消さない（尊重が見えなくならないように）
     readCol_('dnc').forEach(function (x, id) { refused[String(id).split('|')[0]] = true; });
     map.forEach(function (x, id) {
       const hit = x.data && x.data.prov && !refused[id] && (!ids || ids[x.data.terrId]);

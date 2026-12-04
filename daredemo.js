@@ -219,7 +219,7 @@
       head: `久しぶりの部屋 ${b.top} / ${b.n}`,
       chip(u, i, cur, doneToday, baseHtml) {
         const r = info.get(u);
-        if (!r || r.off) return baseHtml; // 区域に入っていない部屋・拒否・訪問しない部屋は、今の印のまま
+        if (!r || r.off) return baseHtml; // 区域に入っていない部屋・尊重・訪問しない部屋は、今の印のまま
         const c = colorOf(t, r.tier), st = r.today ? '' : r.untried ? '<span class="dsst" aria-hidden="true">☆</span>' : '';
         const res = r.last && (r.last.result === 'met' || r.last.result === 'away') ? `<span class="dsr ${r.last.result}" aria-hidden="true">${UST_GLYPH[r.last.result]}</span>` : '';
         const label = `${unitTitle(h, u)}（${agoTxt(r.days)}${r.last ? '・' + RESULT_LABEL[r.last.result] : ''}${sug.has(u) ? '・おすすめ' : ''}${st ? '・この時間帯はまだ' : ''}）へ`;

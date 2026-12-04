@@ -13,7 +13,7 @@
      今のまま残します（戻したあとも、みんなのスマホはそのまま使えます）
    ・再訪問の受け持ち（follows・released）も、今のまま残します（戻した家に無いものだけ外します）。
      受け持ちを古くすると、各自の再訪問メモが、サーバーからもスマホからも10分後に消えてしまうためです
-   ・拒否（dnc）は、バックアップと今の両方を残します（バックアップより後に受けた拒否を失わないため）
+   ・尊重（dnc）は、バックアップと今の両方を残します（バックアップより後に受けた尊重を失わないため）
    ・戻す前に、念のため今の状態も自動でバックアップします
    ・戻したあと、みんなのスマホは次に開いたとき、一度だけ全部を読み直します
    ・記録が多くて時間内に終わらないときは、途中で安全に止まります。もう一度同じURLで戻すと、最後まで戻ります
@@ -25,7 +25,7 @@ const BACKUP_FOLDER_NAME = '区域マップ_バックアップ';
 const BACKUP_PREFIX = '区域マップ_バックアップ_';
 const BACKUP_KEEP = 10;   // 残すバックアップの数
 // 戻すときに書き戻すシート（小さいものから。いちばん大きい訪問記録は最後）。
-// 使う人・スマホの登録・変更の記録・再訪問の受け持ちとメモは戻さない。拒否（dnc）は、まぜて戻す
+// 使う人・スマホの登録・変更の記録・再訪問の受け持ちとメモは戻さない。尊重（dnc）は、まぜて戻す
 const RESTORE_SHEETS = ['settings', 'territories', 'requests', 'awayCards', 'returns', 'schedules', 's13', 'agedata',
   'houses', 'dnc', 'caution', 'visits'];
 const RESTORE_TIME_MS = 5 * 60000; // メニューから動かす処理は6分で止められるので、その前に自分で止める
@@ -168,7 +168,7 @@ function restoreMenu() {
   const r1 = ui.prompt('バックアップから戻す',
     '戻したいバックアップのスプレッドシートを開いて、そのURL（アドレス）をここに貼り付けてください。\n' +
     '区域・家・訪問記録・予定・設定などが、そのときの状態にもどります。\n' +
-    '使う人とスマホの登録、再訪問の受け持ちは、今のまま残します。拒否は、今の分も残します。', ui.ButtonSet.OK_CANCEL);
+    '使う人とスマホの登録、再訪問の受け持ちは、今のまま残します。尊重は、今の分も残します。', ui.ButtonSet.OK_CANCEL);
   if (r1.getSelectedButton() !== ui.Button.OK) return;
   const m = r1.getResponseText().match(/[-\w]{25,}/);
   if (!m) { ui.alert('URLが読み取れませんでした。バックアップのスプレッドシートのURLを貼り付けてください。'); return; }
@@ -192,7 +192,7 @@ function restoreMenu() {
   const done = [];
   let started = false, stopped = null;
   try {
-    let houseIds = null; // 戻した家のid（受け持ち・拒否が、戻した家にあるかを確かめる）
+    let houseIds = null; // 戻した家のid（受け持ち・尊重が、戻した家にあるかを確かめる）
     RESTORE_SHEETS.forEach(function (name) {
       restoreTimeUp_(t0, name);
       let rows = restoreRows_(src, name);
@@ -202,11 +202,11 @@ function restoreMenu() {
         rows.forEach(function (r) { houseIds[String(r[0])] = true; });
       }
       if (name === 'dnc') {
-        // 拒否：バックアップの分に、今の分（戻した家にあるもの）を足す
+        // 尊重：バックアップの分に、今の分（戻した家にあるもの）を足す
         const have = {};
         rows.forEach(function (r) { have[String(r[0])] = true; });
         readCol_('dnc').forEach(function (x, id) {
-          if (have[id] || (houseIds && String(id).indexOf('|') > 0 && !houseIds[restoreHid_(id)])) return; // 場所だけの拒否（pin:…）は家に関係なく残す
+          if (have[id] || (houseIds && String(id).indexOf('|') > 0 && !houseIds[restoreHid_(id)])) return; // 場所だけの尊重（pin:…）は家に関係なく残す
           rows.push([id, JSON.stringify(x.data), x.at || new Date(), x.by || '']);
         });
       }

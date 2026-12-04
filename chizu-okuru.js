@@ -55,7 +55,7 @@
     if (share) { const f = cachedImg(t); if (f) shareNow(t, f); else run(t, 'img'); return; }
     setSheet(`<h2>区域${esc(t.no)}の地図</h2>
       <p class="muted">${esc(t.name || '')}</p>
-      <p>区域の線・家・拒否の印が入った地図を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t) ? '2枚' : '1枚'}にします。</p>
+      <p>区域の線・家・尊重の印が入った地図を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t) ? '2枚' : '1枚'}にします。</p>
       ${hasApts(t) ? (paperNo() ? '<p>2枚目に、集合住宅の部屋の一覧が入ります。</p>' : '<p>下半分に、集合住宅の部屋の一覧が入ります。</p>') : ''}
       ${share ? '<button type="button" class="btn primary block" id="msImg">共有する（LINE・印刷など）</button>' : '<button type="button" class="btn primary block" id="msPdf">PDFを保存する</button>'}
       ${!share || isAndroid() ? '<button type="button" class="btn block" id="msPrint" style="margin-top:10px">印刷する</button>' : ''}

@@ -5,7 +5,7 @@
    ・本人：自分の記録を、その日のうち（区域を返す前）に直せる
    ・司会者・グループ監督：自分が持つグループの区域（グループの留守宅カード）の、その日の記録を直せる
    ・区域係：いつでも直せる
-   ・直し方：取り消す／会えた⇔留守に変える（記録した時刻は元のまま）。拒否を取り消すと、拒否の印も外れる
+   ・直し方：取り消す／会えた⇔留守に変える（記録した時刻は元のまま）。尊重を取り消すと、尊重の印も外れる
    ・入口：家の画面の「あなたの記録：今日 10:12 留守［直す］」（かんたん・くわしい両方）
            区域カード画面の「今日の記録を見る・直す」／グループの区域の「今日の記録を直す」
    ・ほかの人の名前は出さない（時刻と家の場所だけ）
@@ -102,10 +102,10 @@
     if (!cur) { toast('この記録は、もう取り消されています'); if (after) after(); return; }
     if (!canFixVisit(cur)) { toast(denyMsg(cur)); return; }
     const k = K(cur.houseId, cur.unit);
-    const dv = D().dnc[k], dropDnc = cur.result === 'refused' && !!dv && !(typeof dv === 'object' && (dv.a || dv.s)) && !visitsOf(k).some(x => x.id !== cur.id && x.result === 'refused'); // 係が取り込んだ・追加した拒否は残す
+    const dv = D().dnc[k], dropDnc = cur.result === 'refused' && !!dv && !(typeof dv === 'object' && (dv.a || dv.s)) && !visitsOf(k).some(x => x.id !== cur.id && x.result === 'refused'); // 係が取り込んだ・追加した尊重は残す
     const nv = action === 'met' || action === 'away'
       ? { id: uid(), houseId: cur.houseId, unit: cur.unit || '', result: action, at: cur.at, by: me().id } : null;
-    const msg = nv ? `「${RESULT_LABEL[action]}」に直しました` : (dropDnc ? '記録を取り消し、拒否の印も外しました' : '記録を取り消しました');
+    const msg = nv ? `「${RESULT_LABEL[action]}」に直しました` : (dropDnc ? '記録を取り消し、尊重の印も外しました' : '記録を取り消しました');
     const fn = () => {
       D().visits = D().visits.filter(x => x.id !== cur.id);
       if (nv) D().visits.push(nv);
@@ -139,7 +139,7 @@
       <div class="fixacts">
         ${v.result === 'away' ? '<button class="btn primary block" data-fx="met">「会えた」に変える</button>' : ''}
         ${v.result === 'met' ? '<button class="btn primary block" data-fx="away">「留守」に変える</button>' : ''}
-        <button class="btn danger block" data-fx="cancel">${v.result === 'refused' ? '拒否の記録を取り消す' : 'この記録を取り消す'}</button>
+        <button class="btn danger block" data-fx="cancel">${v.result === 'refused' ? '尊重の記録を取り消す' : 'この記録を取り消す'}</button>
         <button class="btn block" id="fxBack">もどる</button>
       </div>
       <p class="hint-must">記録した時刻は、元のまま残ります。直せるのは、その日のうちです。</p>`);
@@ -359,7 +359,7 @@
       const cell = u => {
         const k = K(hid, u), last = visitsOf(k)[0];
         const cls = isRef(u) ? ' ref' : doneNow(u) ? ' done' : '';
-        const sub = isRef(u) ? '拒否の世帯' : doneNow(u) && last ? `済：${RESULT_LABEL[last.result]}　${isToday(last.at) ? hhmm(last.at) : fmtDate(last.at)}` : 'まだ';
+        const sub = isRef(u) ? '尊重の世帯' : doneNow(u) && last ? `済：${RESULT_LABEL[last.result]}　${isToday(last.at) ? hhmm(last.at) : fmtDate(last.at)}` : 'まだ';
         return `<button type="button" class="du${cls}${u === st.unit ? ' sel' : ''}" data-du="${esc(u)}"><b>${esc(sideName(u))}</b><small>${sub}</small></button>`;
       };
       let b = (typeof spBanner === 'function' ? spBanner(h) : '') + headHtml(t, `二世帯住宅（${LAY_NAME[lay]}）`, lay === 'lr' ? '左・右は、道から玄関を見たときの向きです' : (t ? `区域${esc(t.no)}　${esc(t.name || '')}` : '')) + (typeof tagLine === 'function' ? tagLine(h) : '');
@@ -379,7 +379,7 @@
         if (window.chuiNotice) b += window.chuiNotice(h, u); // 注意（！）
         if (dncSkip(k)) b += skipNoteHtml('世帯', false);
         else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('世帯', k);
-        else if (D().dnc[k]) b += `<div class="notice refnote"><b>拒否の世帯です。</b>訪問しないでください。${h.units.length > 1 ? 'ほかの世帯は訪ねられます。' : ''}</div>`;
+        else if (D().dnc[k]) b += `<div class="notice refnote"><b>尊重の世帯です。</b>訪問しないでください。${h.units.length > 1 ? 'ほかの世帯は訪ねられます。' : ''}</div>`;
         else if (other && !isAdmin() && !st.override && recentMet(k)) b += `<div class="notice warn"><b>再訪問を受け持っている人がいます。</b>訪問は控えてください。<span class="actions"><button class="btn small" id="duOverride">それでも記録する</button></span></div>`;
         else b += st.step === 'result' ? resultChoicesHtml('') : seqStepsHtml(st, k);
         b += '<button class="btn block" data-close>閉じる</button>';
@@ -405,7 +405,7 @@
       $$('[data-age]', S).forEach(x => x.onclick = () => { st.age = x.dataset.age; if (metNext(st, k, save)) paint(); });
       $$('[data-int]', S).forEach(x => x.onclick = () => {
         const it = x.dataset.int;
-        if (it === '拒否') { st.step = 'dnc'; paint(); }
+        if (it === '尊重') { st.step = 'dnc'; paint(); }
         else if (INTERESTED.has(it) && !fol(k)) { st.interest = it; st.step = 'follow'; paint(); }
         else save('met', { age: st.age, interest: it });
       });
@@ -421,7 +421,7 @@
       on('duOverride', () => { st.override = true; paint(); });
       on('duUndo', () => undoDuplex(hid));
       on('duDel', async () => {
-        if (!(typeof mgrCanDel === 'function' ? mgrCanDel(houseById(hid)) : isAdmin())) { closeSheet(); openDelRequest(h); return; } // 家と拒否の管理の人は、区域係と同じように消せる
+        if (!(typeof mgrCanDel === 'function' ? mgrCanDel(houseById(hid)) : isAdmin())) { closeSheet(); openDelRequest(h); return; } // 家と尊重の管理の人は、区域係と同じように消せる
         if (!await ask(`この二世帯住宅と、すべての世帯の記録を削除します。${(typeof houseRecText === 'function' && houseRecText(houseById(hid))) || ''}よろしいですか？`)) return; // 件数つき（H8）
         closeSheet(); deleteHouse(hid);
       });
