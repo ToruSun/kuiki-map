@@ -22,7 +22,7 @@
 
   const CUT0 = [60, 120, 180], MIN_STEPS = 2, MAX_STEPS = 5, MAX_DAYS = 3650;
   const SUG_KEY = 'kuiki_ds_sug'; // おすすめの部屋（太い枠）を使うか（'on' で使う。はじめは使わない。このスマホだけ）
-  const N_KEY = 'kuiki_ds_n', SORT_KEY = 'kuiki_ds_sort2';
+  const N_KEY = 'kuiki_ds_n', SORT_KEY = 'kuiki_ds_sort2', TAG_KEY = 'kuiki_ds_tags';
   /* 段の色（灰色 → いちばん濃い）。段の数ごとに決めておく。文字は背景に合わせる */
   const PAL = {
     2: ['#E4E7EB', '#0F6E56'],
@@ -286,6 +286,12 @@
   const SORT_LABEL = [['reco', 'おすすめ順'], ['long', '前回から長い順'], ['near', '近い順'], ['name', '名前順']];
   const sortNow = () => (SORTS[lsGet(SORT_KEY)] ? lsGet(SORT_KEY) : 'reco');
   const normQ = s => normNo(String(s || '')).toLowerCase();
+  /* タグでしぼる：「建物の画面に出す」タグのうち、だれでも回れる建物に付いているものだけ出す。いくつでも選べて「かつ」。
+     もう一度押すと外れる。選んだのは次に開いたときも同じ（使われなくなったタグは外す） */
+  const dsTags = all => { if (typeof pubTags !== 'function') return []; const used = new Set(); all.forEach(b => tagsOf(b.h).forEach(id => used.add(id))); return pubTags().filter(x => used.has(x.id)); };
+  let tagSel = null;
+  const tagSelNow = avail => { if (!tagSel) tagSel = String(lsGet(TAG_KEY) || '').split(',').filter(Boolean); tagSel = tagSel.filter(id => avail.some(x => x.id === id)); return tagSel; };
+  const matchTag = b => !tagSel || !tagSel.length || tagSel.every(id => tagsOf(b.h).includes(id));
   function matchQ(b) {
     if (!q) return true;
     const nq = normQ(q), nt = b.h.terrId ? terrById(b.h.terrId) : null;
@@ -299,11 +305,11 @@
     if (b.dist != null) sub.push(`ここから約${fmtDist(b.dist)}`);
     return `<article class="dsitem">
       <span class="dspin${h.type === 'apt' ? '' : ' r'}" style="${styleOf(c)}">${h.type === 'apt' ? '集' : ''}${b.today ? '<b class="dsok">✓</b>' : ''}</span>
-      <div class="dsitxt"><b>${esc(name)}</b>${nt ? ` <span class="muted">区域${esc(nt.no)}</span>` : ''}<p class="muted">${esc(sub.join('・'))}</p></div>
+      <div class="dsitxt"><b>${esc(name)}</b>${nt ? ` <span class="muted">区域${esc(nt.no)}</span>` : ''}<p class="muted">${esc(sub.join('・'))}</p>${typeof pubTagsOf === 'function' && pubTagsOf(h).length ? `<span class="tgline" style="margin:4px 0 0">${pubTagsOf(h).map(tagLabel).join('')}</span>` : ''}</div>
       <div class="dsibtn"><button type="button" class="btn small primary" data-dsgo="${esc(h.id)}">開く</button><button type="button" class="btn small" data-dsmap="${esc(h.id)}">地図</button></div></article>`;
   }
   function listHtml(all) {
-    const list = all.filter(matchQ).sort(SORTS[sortNow()]);
+    const list = all.filter(b => matchQ(b) && matchTag(b)).sort(SORTS[sortNow()]);
     return `${list.length ? list.slice(0, shown).map(rowHtml).join('') : '<p class="muted">合う建物がありません。</p>'}
       ${list.length > shown ? `<button class="btn block" id="dsMore">もっと見る（あと${list.length - shown}件）</button>` : ''}`;
   }
@@ -314,7 +320,7 @@
   }
   function openList(sort) {
     if (sort && SORTS[sort]) lsSet(SORT_KEY, sort);
-    const all = listAll(), t0 = areas()[0], s = sortNow();
+    const all = listAll(), t0 = areas()[0], s = sortNow(), tgs = dsTags(all), ts = tagSelNow(tgs);
     if (!all.length) {
       setSheet(headHtml(null, 'だれでも回れる建物', '') + '<p class="notice">今は、だれでも回れる建物がありません。</p><button class="btn block" data-close>閉じる</button>');
       return;
@@ -323,6 +329,7 @@
     setSheet(headHtml(null, 'だれでも回れる建物', `カードを受け取らずに回れます（${all.length}件）`) + `
       <label class="field">建物の名前・区域番号でさがす <input type="search" id="dsQ" value="${esc(q)}" placeholder="例：コーポ・53" autocomplete="off"></label>
       <div class="chips dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" class="chip" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
+      ${tgs.length ? `<div class="dstags"><b>タグ</b><div class="tgpick">${tgs.map(x => `<button type="button" class="tgchip" data-dstg="${esc(x.id)}" aria-pressed="${ts.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}</div>${ts.length ? `<p class="hint">選んだタグが全部付いている建物だけ出しています（${all.filter(b => matchQ(b) && matchTag(b)).length}件）。もう一度押すと外れます。</p>` : ''}</div>` : ''}
       <div class="dsctl"><label>いつ <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label></div>
       ${s === 'reco' ? `<p class="hint">この時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。${sugOn() ? '開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。' : ''}</p>` : ''}
       ${s === 'near' && !myPos ? '<p class="hint">今いる場所が分からないので、近い順にできません。位置の使用を許してください。</p>' : ''}
@@ -338,6 +345,7 @@
       again();
     });
     $('#dsSlot', S).onchange = e => { slotSel = Number(e.target.value); again(); };
+    $$('[data-dstg]', S).forEach(x => x.onclick = () => { tagSel = tagToggle(tagSel || [], x.dataset.dstg); lsSet(TAG_KEY, tagSel.join(',')); shown = 10; again(); });
     const inp = $('#dsQ', S);
     // 打つたびに一覧だけを作り直す（入力欄はそのまま。スマホのキーボードが閉じないように）
     inp.oninput = () => { q = inp.value.trim(); shown = 10; const box = $('#dsList', S); if (box) { box.innerHTML = listHtml(all); bindRows(box, again); } };
@@ -379,6 +387,10 @@
 .dsctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .dsctl select{min-height:46px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:16px}
 .chips.dssort{margin:8px 0 4px}
+.dstags{border:2px solid var(--line);border-radius:12px;padding:6px 10px 8px;margin:8px 0}
+.dstags > b{display:block;font-size:15px;margin:0 0 4px}
+.dstags .tgchip{min-height:40px}
+.dsitxt .tgline{display:flex}
 .chips.dssort .chip{min-height:44px;padding:0 14px}
 .dsentry{margin:14px 0}
 .btn.block.wideadd.dsfind{margin:2px 0 14px;white-space:normal}
