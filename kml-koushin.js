@@ -869,7 +869,7 @@
           ${m0(st)}
         </ul>
         ${oi.lentGone.length ? `<div class="notice warn"><b>貸し出し中の区域で、番号がなくなるものがあります：</b>${oi.lentGone.map(t => `区域${esc(t.no)}（${esc(uname(t.holder))}さん）`).join('、')}<br>この区域の貸し出しは終わります。</div>` : ''}
-        ${gapList.length ? `<div class="notice warn"><b>枝番の線の外に残る家があります（どの区域にも入りません）：</b><br>${gapList.map(([p, n]) => `区域${esc(p)}：${n}軒`).join('、')}<br>新しくしたあと、「区域の線・取り込み」の「区域の線を直す」で、枝番の線を引き直してください。</div>` : ''}
+        ${gapList.length ? `<div class="notice warn"><b>枝番の線の外に残る家があります（どの区域にも入りません）：</b><br>${gapList.map(([p, n]) => `区域${esc(p)}：${n}軒`).join('、')}<br>新しくしたあと、「区域の線・取り込み・書き出し」の「区域の線を直す」で、枝番の線を引き直してください。</div>` : ''}
         ${tp.checks.length ? `<div class="notice warn"><b>枝番の面積が、親の線と合わない区域があります：</b><br>${tp.checks.map(esc).join('<br>')}<br>取り込みはできます。新しくしたあと、「区域の線を直す」で確かめてください。</div>` : ''}
         ${fit && fit.outside ? `<p class="hint">どの区域の線にも入らない家：${fit.outside}軒（区域の外の家として残ります）</p>` : ''}
         ${tp.fixNotes.length ? `<details class="dncfold"><summary>直した重なり・はみ出し ${tp.fixNotes.length}件</summary><ul>${tp.fixNotes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
@@ -1060,7 +1060,7 @@
     const pinLine = `<li>尊重 ${res.dnc}件・注意（！）${res.cau}件${res.skip ? `・同じものがあったので入れなかった ${res.skip}件` : ''}${res.delD || res.delC ? `（入れる前に消した尊重 ${res.delD}・注意 ${res.delC}）` : ''}${res.pinOnly ? `（うち家の印とつながっていないもの ${res.pinOnly}件は「家の印」の一覧の「要確認」から地図で家とつなげます）` : ''}</li>`;
     infoSheet(msg, `
       <ul class="kk-ul">${mode !== 'pins' ? terrLine : ''}${mode !== 'lines' ? pinLine : ''}</ul>
-      ${gaps.length ? `<div class="notice warn"><b>枝番の線の外に残った家：</b>${gaps.map(([p, n]) => `区域${esc(p)} ${n}軒`).join('、')}<br>「区域の線・取り込み」の「区域の線を直す」で、枝番の線を引き直してください。</div>` : ''}
+      ${gaps.length ? `<div class="notice warn"><b>枝番の線の外に残った家：</b>${gaps.map(([p, n]) => `区域${esc(p)} ${n}軒`).join('、')}<br>「区域の線・取り込み・書き出し」の「区域の線を直す」で、枝番の線を引き直してください。</div>` : ''}
       <p class="hint">控えのファイル（${mode === 'pins' ? '取り込む前の区域・尊重・注意の控え' : '区域を新しくする前の控え'}）が、この端末に保存されています。</p>`);
     firstMapShow = false;
   }

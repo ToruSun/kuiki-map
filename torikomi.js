@@ -1,7 +1,7 @@
 /* =========================================================
-   torikomi.js  区域係の「区域の線・取り込み」
+   torikomi.js  区域係の「区域の線・取り込み・書き出し」
 
-   ・入口：係の画面 ＞ 区域 ＞「区域の線・取り込み」（一覧の上の2つのボタンの左）
+   ・入口：係の画面 ＞ 区域 ＞「区域の線・取り込み・書き出し」（一覧の上の2つのボタンの左）
    ・一覧の上に並んでいた「新しい区域の線を引く」「地図で区域の線を直す」「区域の取り込み・特別区域・アパートの登録」を、
      下から出る1つの画面にまとめる（一覧まですぐ届くように）
    ・取り込みは、変えたいものだけをえらべるようにする
@@ -41,11 +41,11 @@
     ? `<label class="tk-it${cls ? ' ' + cls : ''}"><span class="ic" aria-hidden="true">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="chev" aria-hidden="true">›</span><input type="file" data-tkf="${key}"${file === 'multi' ? ' multiple' : ''}${key === 'xlsx' || key === 'dncXl' ? ' accept=".xlsx,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"' : ''}></label>`
     : `<button type="button" class="tk-it${cls ? ' ' + cls : ''}" data-tk="${key}"><span class="ic" aria-hidden="true">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="chev" aria-hidden="true">›</span></button>`;
 
-  /* ---------- 区域の線・取り込み（下から出る画面） ---------- */
+  /* ---------- 区域の線・取り込み・書き出し（下から出る画面） ---------- */
   function openMake() {
     if (!isAdmin()) { toast('区域係だけが使えます'); return; }
     const nT = D().territories.filter(t => !t.dummy && !isSpecial(t)).length;
-    setSheet(headHtml(null, '区域の線・取り込み', `全部で ${nT}区域`) + `
+    setSheet(headHtml(null, '区域の線・取り込み・書き出し', `全部で ${nT}区域`) + `
       <p class="tk-sec">地図で</p>
       ${item('new', '＋', '新しい区域の線を引く', '地図をタップして、区域の線を引きます', null, 'primary')}
       ${item('fix', '✎', '区域の線を直す', '形・となりに合わせる・分ける（家の数を見ながら）・1つにする')}
@@ -58,6 +58,8 @@
       <details class="tk-more"><summary>まとめて新しくする</summary>
         ${item('all', '⟳', '区域の線と尊重・注意をまとめて新しくする', '全区域のKMLをえらびます。今の区域の線と尊重を置きかえます（全部置きかえ）', 'multi')}
       </details>
+      <p class="tk-sec">ファイルへ</p>
+      ${item('out', '出', '区域の線を書き出す（Googleマップ用）', 'マイマップ・Googleアースで見られるファイル（KMZ）にします。家・尊重は入りません')}
       <p class="tk-sec">特別区域</p>
       ${item('special', '特', '特別区域をつくる', 'コンビニ・オートロックなどを集めて、決めた件数ずつのカードに分けます')}
       <button type="button" class="btn block" data-close>閉じる</button>`);
@@ -80,6 +82,7 @@
     if (k === 'marks') { if (window.shirushi) window.shirushi.open({ kind: '' }); return; }
     if (k === 'apt') { closeSheet(); $('#adAptImp').click(); return; }
     if (k === 'special') { openSpecialSheet(null); return; }
+    if (k === 'out') { if (window.kmlKakidashi) window.kmlKakidashi.open(); return; }
     if (k === 'gaibu') { if (window.gaibu) window.gaibu.open(); return; }
   }
 

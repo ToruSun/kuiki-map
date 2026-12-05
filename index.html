@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.340"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.341"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1842,10 +1842,10 @@ body.renshu #btnUpd{display:none!important}
         <div class="apane" data-apane="terr" hidden>
         <h2 class="sec" data-hqk="terrList">区域の一覧</h2>
         <!-- 一覧の上はボタンだけにして、一覧まですぐ届くようにする。
-             「区域の線・取り込み」は下から出る画面（torikomi.js）、「区域の決まり」は設定タブの「区域の決まり」を開く。
-             並びは「区域の線・取り込み」（1行）→ S-13・S-12（KS-7）。「区域の決まり」は設定タブ（⚙）から -->
+             「区域の線・取り込み・書き出し」は下から出る画面（torikomi.js）、「区域の決まり」は設定タブの「区域の決まり」を開く。
+             並びは「区域の線・取り込み・書き出し」（1行）→ S-13・S-12（KS-7）。「区域の決まり」は設定タブ（⚙）から -->
         <div class="tbar" id="adTerrTools">
-          <button type="button" class="btn tbtn wide" id="adMake"><span>区域の線・取り込み</span><small>線を引く・直す・ファイル・特別区域</small></button>
+          <button type="button" class="btn tbtn wide" id="adMake"><span>区域の線・取り込み・書き出し</span><small>線を引く・直す・ファイルから入れる・ファイルに書き出す・特別区域</small></button>
           <button type="button" class="btn tbtn wide" id="adGaibu"><span>集合住宅の一覧</span><small>地図の集合住宅・地図にまだ無い建物・外の一覧から取り込み</small></button>
           <button type="button" class="btn tbtn wide" id="adTags"><span>建物のタグ</span><small>作る・名前を変える・消す</small></button>
           <button type="button" class="btn tbtn" id="adS13"><span>区域割り当ての記録（S-13）</span><small>見る・印刷する</small></button>
@@ -1948,12 +1948,12 @@ body.renshu #btnUpd{display:none!important}
 <script src="apt-heya.js"></script>
 <script src="naoshi.js"></script><!-- まちがえた記録の直し方・二世帯住宅 -->
 <script src="kyohi.js"></script><!-- 係の画面の「尊重」：一覧・エクセル／マイマップの取り込み・地図でえらぶ -->
-<script src="chui.js"></script><script src="kml-koushin.js"></script><script src="gaikokugo.js"></script><script src="shirushi.js"></script><!-- 注意（！）の印：地図の！・記録の画面の注意・家の編集の「この家の印」・係の一覧 -->
+<script src="chui.js"></script><script src="kml-koushin.js"></script><script src="kml-kakidashi.js"></script><script src="gaikokugo.js"></script><script src="shirushi.js"></script><!-- 注意（！）の印：地図の！・記録の画面の注意・家の編集の「この家の印」・係の一覧 -->
 <script src="help.js"></script><!-- 区域係の設定の「？」の説明（文はこのファイルだけで直せます） -->
 <script src="douga.js"></script>
 <script src="kyoukai.js"></script><!-- 区域の線を直す（区域係だけ）：区域をえらんで、形を直す・となりに合わせる・分ける・1つにする・すき間と重なり --><!-- 使い方の動画（動画の一覧と文はこのファイルだけで直せます） -->
 <script src="michi.js"></script><!-- 道で囲む：区域の線を引くとき、ブロックを大まかに囲むと、まわりの道の真ん中に線を引く（osm/roads.json） -->
-<script src="torikomi.js"></script><!-- 区域係の「区域の線・取り込み」：線を引く・直す・消す、えらんだものだけを取り込む -->
+<script src="torikomi.js"></script><!-- 区域係の「区域の線・取り込み・書き出し」：線を引く・直す・消す、えらんだものだけを取り込む、区域の線を書き出す -->
 <script src="gaibu.js"></script><!-- 区域係の「外の一覧とつなぐ」：ほかで使っている一覧の記録を、移行のあいだ何度でも取り込む（サーバーは gas/gaibu.gs） -->
 <script src="tokubetsu.js"></script><!-- 特別区域を決めた件数ずつのカードに分ける・ふつうの区域カードから外す切りかえ -->
 <script src="tags.js"></script><!-- 建物のタグ（区域係の画面：作る・名前を変える・消す） -->
