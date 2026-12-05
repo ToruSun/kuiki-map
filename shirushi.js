@@ -629,7 +629,60 @@
   /* =========================================================
      取り込んだ印の一覧（タブ：全部・まだ・家が無い・仮（未確認）・一覧にない・履歴）
      ========================================================= */
-  const LS = { tab: 'all', imp: '' };
+  const LS = { tab: 'all', imp: '', on: false, top: null };
+
+  /* ---------- 地図の上の「← 取り込んだ印の一覧」（集合住宅の一覧の「← 集合住宅の一覧」と同じ）----------
+     一覧を開くと出す準備をし（LS.on）、一覧が見えていないあいだ地図の画面に出す。× で出さなくする。
+     もどると、前に見ていたタブ・しぼり・スクロールから開く。地図の帯（確かめ・家をえらぶ）のあいだは出さない（帯に「一覧へ」がある） */
+  const listShown = () => { const el = document.getElementById('sheet'); return !!(el && !el.hidden && el.querySelector('#srNew')); };
+  const keepTop = () => { if (listShown()) LS.top = document.getElementById('sheet').scrollTop; };
+  let backBtn = null;
+  function paintBack() {
+    const show = LS.on && typeof isAdmin === 'function' && isAdmin() && typeof currentView !== 'undefined' && currentView === 'map' && !bar && !listShown() &&
+      !(document.body.classList.contains('gbwide') && document.body.classList.contains('sheet-open'));
+    if (!show) { if (backBtn) backBtn.hidden = true; return; }
+    if (!backBtn) {
+      backBtn = document.createElement('div');
+      backBtn.style.cssText = 'position:fixed;z-index:2050;display:flex;align-items:stretch;border-radius:24px;overflow:hidden;box-shadow:0 4px 14px #0005;background:var(--brand);zoom:var(--z,1)';
+      backBtn.innerHTML = '<button type="button" data-srl="go" style="min-height:48px;border:0;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:700;padding:0 6px 0 16px;cursor:pointer">← 取り込んだ印の一覧</button>' +
+        '<button type="button" data-srl="x" aria-label="このボタンを消す" style="min-width:44px;min-height:48px;border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer">×</button>';
+      backBtn.onclick = e => {
+        const a = e.target.closest('[data-srl]'); if (!a) return;
+        if (a.dataset.srl === 'x') { LS.on = false; paintBack(); return; }
+        const t = LS.top; openList();
+        if (t != null) setTimeout(() => { const el = document.getElementById('sheet'); if (el) el.scrollTop = t; }, 50);
+      };
+      document.body.appendChild(backBtn);
+    }
+    const m = document.getElementById('map'), r = m ? m.getBoundingClientRect() : null;
+    const S0 = document.getElementById('sheet'), open1 = document.body.classList.contains('sheet-open') && S0 && !S0.hidden;
+    // 「← 集合住宅の一覧」が出ているときは、その下に出す
+    const gb = [...document.querySelectorAll('[data-gbl="go"]')].map(b => b.parentElement).find(x => x && !x.hidden && x.offsetParent !== null);
+    const top0 = (r ? r.top : 60) + 64 + (gb ? 58 : 0);
+    let top = top0;
+    if (open1) { // 下から出た画面があるときは、その画面のすぐ上に。地図がほとんど見えないときは出さない
+      const sr = S0.getBoundingClientRect(), w = innerWidth;
+      const side = sr.left > 330 || w - sr.right > 330;
+      if (!side) {
+        top = Math.min(top0, sr.top - 48 - 12 - (gb ? 58 : 0));
+        if (top < (r ? r.top : 60) + 8) { backBtn.hidden = true; return; }
+      }
+    }
+    backBtn.style.top = Math.round(top) + 'px';
+    backBtn.style.right = Math.round(r ? Math.max(10, innerWidth - r.right + 10) : 10) + 'px';
+    backBtn.hidden = false;
+  }
+  const paintSoon = () => setTimeout(() => { try { paintBack(); } catch (e) { /* 見た目だけ */ } }, 30);
+  { // 画面の出し入れ・タブの切りかえのたびに、出すか決め直す
+    const s0 = window.setSheet, c0 = window.closeSheet, v0 = window.showView;
+    window.setSheet = function () { keepTop(); const r = s0.apply(this, arguments); paintSoon(); return r; };
+    window.closeSheet = function () { keepTop(); const r = c0.apply(this, arguments); paintSoon(); return r; };
+    if (typeof v0 === 'function') window.showView = function () { keepTop(); const r = v0.apply(this, arguments); paintSoon(); return r; };
+    window.addEventListener('resize', paintSoon);
+    const S1 = document.getElementById('sheet');
+    if (S1 && typeof ResizeObserver === 'function') new ResizeObserver(paintSoon).observe(S1);
+    if (S1) S1.addEventListener('transitionend', paintSoon);
+  }
   function listItems() {
     const pend = ldJ(PEND_KEY, {}), out = [];
     unconfirmed(LS.imp).forEach(x => out.push(Object.assign({ t: 'tmp' }, x)));
@@ -661,6 +714,7 @@
   }
   function openList(tab) {
     if (tab) LS.tab = tab;
+    LS.on = true;
     const items = listItems(), imps = imports();
     const cnt = t => items.filter(x => x.t === t).length;
     const tabs = [['all', '全部', items.length], ['wait', 'まだ', cnt('wait')], ['nohouse', '家が無い', cnt('nohouse')], ['tmp', '仮（未確認）', cnt('tmp')], ['gone', '一覧にない', cnt('gone')], ['hist', '履歴', imps.length]];
@@ -812,6 +866,7 @@
   let bar = null, layer = null, cross = null;
   function mapOff() {
     if (bar) { bar.remove(); bar = null; }
+    paintSoon(); // 帯を閉じたら「← 取り込んだ印の一覧」を出し直す
     if (cross) { cross.remove(); cross = null; }
     if (layer && typeof map !== 'undefined') { try { map.removeLayer(layer); } catch (e) { /* そのまま */ } }
     layer = null;
