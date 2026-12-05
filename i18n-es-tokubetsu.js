@@ -433,5 +433,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "書き出す（{0}区域・{1}）": "Exportar ({0} territorios · {1})",
 "区域の線を書き出しました（{0}区域）": "Se exportaron los límites ({0} territorios)",
 "書き出しをやめました": "Se canceló la exportación",
+"区域の線の書き出し（KMZ・KML）を、Googleマイマップに取り込めるように直しました（前は「レイヤが多すぎる」と出て、取り込めませんでした）": "Se corrigió la exportación de límites (KMZ · KML) para que se pueda importar en Google My Maps (antes aparecía «demasiadas capas» y no se importaba)",
 "区域係の画面：「区域の線・取り込み・書き出し」（前の「区域の線・取り込み」）の「ファイルへ」から、区域の線を Googleマップ用のファイル（KMZ・KML）に書き出せるようになりました。マイマップ・Googleアースで見られます。入るのは区域の線・番号・名前だけで、家・尊重・注意・訪問の記録は入りません": "Pantalla del encargado: desde «Hacia archivos» de «Límites, importación y exportación» (antes «Límites e importación») ya se pueden exportar los límites a un archivo para Google Maps (KMZ · KML). Se ven en My Maps y Google Earth. Solo incluye límites, números y nombres; no incluye casas, «No visitar», avisos ni registros de visitas",
 });
