@@ -170,6 +170,13 @@ function doPost(e) {
     try { return json_(gbSync_(req)); } catch (err) { console.error(err && err.stack ? err.stack : err); return json_({ ok: false, error: 'server' }); }
   }
 
+  // 印の一覧（尊重・注意・訪問しない・外国語）のスプレッドシートからの取り込み（marks-in.gs）：外の一覧と同じ取り込みの鍵で受け付ける
+  if (req.action === 'mk_sync') {
+    if (typeof mkSync_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
+    if (!rateOk_(req.action)) return json_({ ok: false, error: 'slow' });
+    try { return json_(mkSync_(req)); } catch (err) { console.error(err && err.stack ? err.stack : err); return json_({ ok: false, error: 'server' }); }
+  }
+
   const user = findUser_(req.token);
   if (!user) return json_({ ok: false, error: 'auth' });
   if (typeof robotBlocked_ === 'function' && robotBlocked_(user, req)) return json_({ ok: false, error: 'robot' });
@@ -209,6 +216,11 @@ function doPost(e) {
     if (req.action === 'ops' || req.action === 'ops_check' || req.action === 'ops_ck' || req.action === 'ops_log') {
       if (user.role !== 'admin') return json_({ ok: false, error: 'admin' });
       return json_(opsApi_(user, req));
+    }
+    // 区域係：印の一覧のスプレッドシートから届いた行（marks-in.gs）
+    if (String(req.action || '').indexOf('mk_') === 0) {
+      if (typeof mkApi_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
+      return json_(mkApi_(user, req));
     }
     // 区域係：外の一覧の取り込み（gaibu.gs）の建物の結びつき・鍵
     if (String(req.action || '').indexOf('gb_') === 0) {
@@ -950,7 +962,7 @@ function deviceLabel_(v) {
    数えるのは一時保存（CacheService）。ロックを使わないので、同時に来たときは少しずれるが、連打を止めるには十分。
    join_scan（共通リンクの申し込み）は、説明会で十数人が一斉に QR を読んでも断らないよう30回（点検③P7）。
    申し込み中の端末の数は、別に PENDING_MAX（30台）で止めている */
-const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, gb_pull: 20, gb_near: 120, gb_tmp_link: 30 };
+const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, mk_sync: 30, gb_pull: 20, gb_near: 120, gb_tmp_link: 30 };
 function rateOk_(action) {
   const max = RATE_PER_MIN[action];
   if (!max) return true;
@@ -1527,8 +1539,11 @@ function ruleLang_(ctx, old, v) {
   // 取り込みの目印（区域係だけが付け・見る）：a＝元の書きこみ・住所のメモ、s＝取り込みの番号、u＝自動でつないだ（まだ確かめていない）。
   // 係以外がえらび直したときは、今の目印をそのまま残す。係の送信は、送ってきたとおり（ないものは外す）
   const prev = old && typeof old === 'object' ? old : {};
-  const ex = ctx.admin ? { a: str_(v.a, 200), s: str_(v.s, 40), u: v.u ? 1 : 0 } : { a: str_(prev.a, 200), s: str_(prev.s, 40), u: prev.u ? 1 : 0 };
-  if (prev.l === v.l && String(prev.a || '') === ex.a && String(prev.s || '') === ex.s && (prev.u ? 1 : 0) === ex.u) return old; // 送り直し（同じ中身）
+  // p＝元の位置 [緯度, 経度]（一覧の住所・ピンから調べた位置。地図でつないだ家と見くらべるため）
+  const pos_ = x => (Array.isArray(x) && x.length === 2 && isFinite(Number(x[0])) && isFinite(Number(x[1])) && Math.abs(Number(x[0])) <= 90 && Math.abs(Number(x[1])) <= 180
+    ? [Math.round(Number(x[0]) * 1e6) / 1e6, Math.round(Number(x[1]) * 1e6) / 1e6] : null);
+  const ex = ctx.admin ? { a: str_(v.a, 200), s: str_(v.s, 40), u: v.u ? 1 : 0, p: pos_(v.p) } : { a: str_(prev.a, 200), s: str_(prev.s, 40), u: prev.u ? 1 : 0, p: pos_(prev.p) };
+  if (prev.l === v.l && String(prev.a || '') === ex.a && String(prev.s || '') === ex.s && (prev.u ? 1 : 0) === ex.u && JSON.stringify(pos_(prev.p)) === JSON.stringify(ex.p)) return old; // 送り直し（同じ中身）
   if (prev.l !== v.l) {
     if (ctx.admin) langUndoDrop_(key); // 係が変えたあとは、前の控えで上書きさせない（再監査 Low）
     if (!v.back) langUndoPut_(ctx, key, old); // 係以外がえらび直したとき：もとの言語を控える（取り消しでもどしたときは控えない）
@@ -1537,6 +1552,7 @@ function ruleLang_(ctx, old, v) {
   if (ex.a) o.a = ex.a;
   if (ex.s) o.s = ex.s;
   if (ex.u) o.u = 1;
+  if (ex.p) o.p = ex.p;
   return o;
 }
 /** 訪問しない言語の設定が変わったとき：全部の言語の印を、変更の記録に入れ直す（中身は変えない。係以外には新しい x で届く） */
@@ -1819,6 +1835,10 @@ function cleanCaution_(v) {
   if (v.t) o.t = str_(v.t, 40);
   if (v.room) o.room = str_(v.room, 20);
   if (v.h) o.h = str_(v.h, 40);
+  // 取り込み（印の取り込み・shirushi.js）：im＝取り込みの番号、ck＝自動でつないだ（まだ確かめていない）。区域係だけが見る（cautionMask_ は配らない）
+  const im = str_(v.im, 40);
+  if (im) o.im = im;
+  if (v.ck) o.ck = 1;
   return o;
 }
 function cautionMask_(v) {

@@ -52,8 +52,7 @@
       ${item('del', '−', '区域の線を消す', '線だけを消します。家・尊重・訪問の記録は残ります')}
       <p class="tk-sec">ファイルから（えらんだものだけが変わります）</p>
       ${item('lines', '線', '区域の線だけ（マイマップ）', 'ファイルにある区域の線だけを新しくします。尊重・注意・家はそのまま', 'multi')}
-      ${item('pins', '尊', '尊重・注意だけ（マイマップ）', '区域の線は変えずに、ピンを尊重・注意として入れます', 'multi')}
-      ${item('dncXl', '尊', '尊重だけ（エクセル・CSVの住所の一覧）', '住所から場所を調べて、尊重として入れます', 'one')}
+      ${item('marks', '印', '印だけ（尊重・注意・訪問しない・外国語）', 'エクセル・CSV・PDF・マイマップ・スプレッドシートから。区域の線と家はそのまま')}
       ${item('apt', '集', 'アパートだけ（アパートの一覧）', 'アパートの一覧から、建物と階ごとの部屋を登録します')}
       ${item('xlsx', '表', '区域と家（エクセル）', 'シートごとの住所の一覧から、区域の線と家の印をつくります', 'one')}
       <details class="tk-more"><summary>まとめて新しくする</summary>
@@ -78,6 +77,7 @@
     if (k === 'new') { closeSheet(); $('#adNewTerr').click(); return; }
     if (k === 'fix') { closeSheet(); if (window.kyoukai) window.kyoukai.open(null); return; }
     if (k === 'del') { openDelLines(); return; }
+    if (k === 'marks') { if (window.shirushi) window.shirushi.open({ kind: '' }); return; }
     if (k === 'apt') { closeSheet(); $('#adAptImp').click(); return; }
     if (k === 'special') { openSpecialSheet(null); return; }
     if (k === 'gaibu') { if (window.gaibu) window.gaibu.open(); return; }
