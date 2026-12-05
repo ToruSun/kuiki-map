@@ -1146,7 +1146,7 @@ const SETTING_LIMITS = {
   recoKinds: [0, 63], recoCount: [1, 5], recoDist: [100, 3000], recoLongDays: [30, 730], recoSkipDays: [0, 60],
   youngW: [0, 40], awayTries: [2, 10], contDays: [0, 365], awayCap: [1, 15],
   extRest: [7, 30], extCap: [1, 5], extDays: [14, 180], extStopBefore: [0, 60], awayDayOnly: [0, 10],
-  lowWait: [3, 30], osaeMax: [1, 5], osaeDays: [1, 14], ikenWho: [0, 1], langSkip: [0, 127]
+  lowWait: [3, 30], osaeMax: [1, 5], osaeDays: [1, 14], ikenWho: [0, 1], langSkip: [0, 32767]
 };
 const SETTING_FLAGS = { mapStd: true, recAge: true, recInterest: true, skipDone: true, lockOthers: true, groupOn: true, memoShare: true, memoSync: true, awayAllTerr: true, ageShowMode: true,
   kgGoal: true, recoOn: true, recoOthers: true, recoCardOut: true, recoCardBtn: true, autoFree: true, awayExp: true, nightOn: true,
@@ -1473,13 +1473,15 @@ function mask_(user, c, v, pv) {
 
 /* =========================================================
    外国語の家
-   ・キーは「家id|部屋」、値は { l: 言語（LANGS のどれか）, at }
-   ・言語は区域係だけが見る（手話は障害を示すことがあり、言語は国籍の推測につながるため）。
-     係以外には { g: 1 }（外国語の家）と、係の設定で訪問しない言語なら x: 1 だけを配る
+   ・キーは「家id|部屋」、値は { l: 言語（LANGS のどれか）, at }。取り込んだ印には a（元の書きこみ）・s（取り込みの番号）・u（未確認）。
+     a・s・u は区域係だけに配る
+   ・言語は会衆の全員に見せる（訪ねる前に、その言語の準備ができるように）。
+     係以外には { g: 1, l: 言語 } と、係の設定で訪問しない言語なら x: 1 を配る。
+     古いサーバーは { g: 1 } だけを配っていたので、画面は l がなくても動く
    ・付けるのは、家の編集ができる人ならだれでも。係以外が送れるのは、言語をえらんだ値（l）だけ
    ・訪問しない言語の設定（langSkip）を変えたら、全部の印を変更の記録に入れ直す（係以外の x を新しくするため）
    ========================================================= */
-const LANGS = ['en', 'zh', 'ne', 'es', 'ko', 'tl', 'sgn']; // 英語・中国語・ネパール語・スペイン語・韓国語・タガログ語・手話（この順がビットの順）
+const LANGS = ['en', 'zh', 'ne', 'es', 'ko', 'tl', 'sgn', 'vi', 'pt', 'si', 'ta', 'hi', 'km', 'id', 'my']; // 英語・中国語・ネパール語・スペイン語・韓国語・タガログ語・手話・ベトナム語・ポルトガル語・シンハラ語・タミル語・ヒンディー語・クメール語・インドネシア語・ミャンマー語（この順がビットの順。足すときは後ろに）
 function langBit_(l) { const i = LANGS.indexOf(String(l || '')); return i < 0 ? 0 : (1 << i); }
 let LANG_SKIP_MEMO_ = null; // 係以外への配信で1件ごとに設定を読まないように（監査 M3）。設定を保存したら空にする
 function langSkipOf_(v, settings) {
@@ -1504,7 +1506,9 @@ function langUndoPut_(ctx, id, old) {
 }
 function langMask_(v) {
   if (!v || typeof v !== 'object' || LANGS.indexOf(String(v.l || '')) < 0) return undefined;
-  return langSkipOf_(v) ? { g: 1, x: 1 } : { g: 1 };
+  const o = { g: 1, l: String(v.l) };
+  if (langSkipOf_(v)) o.x = 1;
+  return o;
 }
 function ruleLang_(ctx, old, v) {
   const key = String(ctx.curId || ''), i = key.indexOf('|');
@@ -1520,10 +1524,20 @@ function ruleLang_(ctx, old, v) {
   const h = houseData_(ctx, key.slice(0, i)), u = key.slice(i + 1);
   if (!h) return null; // ない家には付けない
   if (u ? !(h.type === 'apt' && Array.isArray(h.units) && h.units.map(String).indexOf(u) >= 0) : h.type === 'apt') return null; // ない部屋・建物ぜんたいには付けない
-  if (old && typeof old === 'object' && old.l === v.l) return old; // 送り直し（同じ言語）
-  if (ctx.admin) langUndoDrop_(key); // 係が変えたあとは、前の控えで上書きさせない（再監査 Low）
-  if (!v.back) langUndoPut_(ctx, key, old); // 係以外がえらび直したとき：もとの言語を控える（取り消しでもどしたときは控えない）
-  return { l: String(v.l), at: nowIso_() };
+  // 取り込みの目印（区域係だけが付け・見る）：a＝元の書きこみ・住所のメモ、s＝取り込みの番号、u＝自動でつないだ（まだ確かめていない）。
+  // 係以外がえらび直したときは、今の目印をそのまま残す。係の送信は、送ってきたとおり（ないものは外す）
+  const prev = old && typeof old === 'object' ? old : {};
+  const ex = ctx.admin ? { a: str_(v.a, 200), s: str_(v.s, 40), u: v.u ? 1 : 0 } : { a: str_(prev.a, 200), s: str_(prev.s, 40), u: prev.u ? 1 : 0 };
+  if (prev.l === v.l && String(prev.a || '') === ex.a && String(prev.s || '') === ex.s && (prev.u ? 1 : 0) === ex.u) return old; // 送り直し（同じ中身）
+  if (prev.l !== v.l) {
+    if (ctx.admin) langUndoDrop_(key); // 係が変えたあとは、前の控えで上書きさせない（再監査 Low）
+    if (!v.back) langUndoPut_(ctx, key, old); // 係以外がえらび直したとき：もとの言語を控える（取り消しでもどしたときは控えない）
+  }
+  const o = { l: String(v.l), at: prev.l === v.l && prev.at ? String(prev.at) : nowIso_() };
+  if (ex.a) o.a = ex.a;
+  if (ex.s) o.s = ex.s;
+  if (ex.u) o.u = 1;
+  return o;
 }
 /** 訪問しない言語の設定が変わったとき：全部の言語の印を、変更の記録に入れ直す（中身は変えない。係以外には新しい x で届く） */
 function langRejournal_() {
