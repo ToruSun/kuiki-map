@@ -7,8 +7,8 @@
        ① 言語ごとに「区域カードで訪問する／しない」（係の設定 langSkip）
        ② 言語ごと → 区域ごとの一覧（住所は地番の地図から・地図で見る）
        ③ 言語ごとの一覧を送る（外国語の会衆に知らせるとき。住所と地図のリンクだけ）
-   ・個人情報：言語は区域係だけが見る（サーバーが係以外に渡さない）。手話は障害を示すことがあり、
-     言語は国籍の推測につながるため。一覧を送るときも、名前やメモは入れない（もともと持っていない）
+   ・言語は会衆の全員に見える（地図の言語の1文字・家の画面・印刷）。訪ねる前に、その言語の準備ができるように。
+     一覧を送るときも、名前やメモは入れない（もともと持っていない）
 
    index.html：<script src="kyohi.js"></script> と chui.js の次に <script src="gaikokugo.js"></script>
    ========================================================= */
@@ -54,7 +54,7 @@
       const v = m[k]; if (!v || !v.l || LANG_IDX[v.l] === undefined) continue;
       const [hid, unit] = parseKey(k), h = houseById(hid);
       if (!h || (unit ? !(h.type === 'apt' && h.units.includes(unit)) : h.type === 'apt')) continue;
-      out.push({ k, l: v.l, at: v.at, h, unit, tid: h.terrId || null });
+      out.push({ k, l: v.l, at: v.at, a: v.a || '', s: v.s || '', u: !!v.u, h, unit, tid: h.terrId || null });
     }
     return out;
   }
@@ -87,9 +87,14 @@
     const byL = new Map(LANGS.map(([l]) => [l, []]));
     es.forEach(e => byL.get(e.l).push(e));
     const bits = skipBits();
+    const unc = window.langUnconfirmed ? window.langUnconfirmed().filter(k => es.some(e => e.k === k)) : [];
+    const imps = window.langImports ? window.langImports() : [];
     box.insertAdjacentHTML('beforeend', `
       <h2 class="sec">外国語の家</h2>
-      <p class="hint">家の編集の「種別」で「外国語」をえらんだ家・部屋です。言語は区域係だけに見えます（ほかの人の地図には「外」とだけ出ます）。</p>
+      <p class="hint">家の編集の「種別」で「外国語」をえらんだ家・部屋です。言語は会衆のみんなに見えます（地図では言語の1文字、家の画面では言語の名前）。</p>
+      ${window.openLangImport ? '<button type="button" class="btn block" id="lgImp">一覧から取り込む（KML・エクセル）</button>' : ''}
+      ${unc.length ? `<button type="button" class="btn primary block" id="lgUnc">未確認の ${unc.length}件を順に確かめる</button>` : ''}
+      ${imps.length ? `<p class="q">取り込み</p><div class="lgset">${imps.map(x => `<div class="row"><span><b data-notr>${esc(x.id)}</b><small class="muted">　${x.file ? esc(x.file) + '・' : ''}${x.n}件${x.u ? `（未確認 ${x.u}）` : '（全部確かめずみ）'}</small></span><span class="tg"><button type="button" data-lgundo="${esc(x.id)}"${x.u ? '' : ' disabled'}>取り消す</button></span></div>`).join('')}</div>` : ''}
       <p class="q">区域カードで訪問しますか</p>
       <p class="hint">「しない」にした言語の家は、地図で灰色の「ー」になり、区域カードの数・留守宅・おすすめから外れます。外国語の会衆が回るときに使います。変えるとすぐ全員に効き、もどせます。</p>
       <div class="lgset">${LANGS.map(([l, nm], i) => { const no = !!(bits & (1 << i)); return `<div class="row"><b>${esc(nm)}<small class="muted"> ${byL.get(l).length}件</small></b>
@@ -97,7 +102,7 @@
       ${!es.length ? '<p class="dnc-none">外国語の家はまだありません。</p>' : LANGS.filter(([l]) => byL.get(l).length).map(([l, nm]) => {
         const list = byL.get(l).sort((a, b) => cmpNo((terrById(a.tid) || {}).no || '', (terrById(b.tid) || {}).no || '') || nameOf(a).localeCompare(nameOf(b), 'ja', { numeric: true }));
         return `<details class="dncg"${ui.open.has(l) ? ' open' : ''} data-lgg="${l}"><summary><span class="stamp sm">${esc(LANGS[LANG_IDX[l]][2])}</span><span class="nm">${esc(nm)}</span><span class="cnt">${list.length}件</span></summary>
-          ${list.map(e => { const t = e.tid ? terrById(e.tid) : null; return `<button type="button" class="dncrow lgrow" data-lgk="${esc(e.k)}"><i class="pin st-new">外</i><span class="tx"><b data-notr>${t ? `区域${esc(t.no)}　` : ''}${esc(nameOf(e))}</b><small><span class="ad" data-lgad="${esc(e.h.id)}">住所を調べています…</span>${e.at ? fmtDay(e.at) : ''}</small></span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}
+          ${list.map(e => { const t = e.tid ? terrById(e.tid) : null; return `<button type="button" class="dncrow lgrow" data-lgk="${esc(e.k)}"><i class="pin st-new">${esc(LANGS[LANG_IDX[e.l]][2])}</i><span class="tx"><b data-notr>${t ? `区域${esc(t.no)}　` : ''}${esc(nameOf(e))}${e.u ? '　<small class="muted">（未確認）</small>' : ''}</b><small><span class="ad" data-lgad="${esc(e.h.id)}">住所を調べています…</span>${e.at ? fmtDay(e.at) : ''}</small></span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}
           <button type="button" class="btn block" data-lgsend="${l}">${esc(nm)}の一覧を送る（住所と地図）</button></details>`;
       }).join('')}`);
     $$('[data-lgset]', box).forEach(b => b.onclick = () => {
@@ -117,22 +122,33 @@
       d.addEventListener('toggle', () => { if (d.open) { ui.open.add(d.dataset.lgg); fill(); } else ui.open.delete(d.dataset.lgg); });
     });
     $$('[data-lgk]', box).forEach(b => b.onclick = () => openLangDetail(b.dataset.lgk));
+    const imp = $('#lgImp', box); if (imp) imp.onclick = () => window.openLangImport();
+    const ub = $('#lgUnc', box); if (ub) ub.onclick = () => openLangDetail(unc[0], unc);
+    $$('[data-lgundo]', box).forEach(b => b.onclick = () => window.undoLangImport(b.dataset.lgundo));
     $$('[data-lgsend]', box).forEach(b => b.onclick = () => sendList(b.dataset.lgsend));
   };
 
-  function openLangDetail(k) {
+  function openLangDetail(k, seq) {
     const e = langEntries().find(x => x.k === k);
     if (!e) { toast('この印は、もうありません'); renderAll(); return; }
     const t = e.tid ? terrById(e.tid) : null;
     setSheet(headHtml(t, '外国語の' + (e.unit ? '部屋' : '家'), t ? esc(t.name || '') : '') + `
       <p><b data-notr>${esc(nameOf(e))}</b></p>
       <p>言語：<b>${esc(langName(e.l))}</b>${e.at ? `<small class="muted">（${fmtDay(e.at)}）</small>` : ''}</p>
+      ${e.s ? `<p>取り込み：<b data-notr>${esc(e.s)}</b>${e.u ? '　<b>未確認</b>（自動で近くの家につないだ印です）' : '　確かめずみ'}</p>` : ''}
+      ${e.a ? `<p class="muted">元の書きこみ：<span data-notr>${esc(e.a)}</span></p>` : ''}
       <p class="muted" id="lgAd">住所を調べています…</p>
+      ${seq ? `<p class="hint">未確認 ${seq.indexOf(k) + 1} / ${seq.length}件目。地図で、元の書きこみの家とつないだ家が同じか確かめてください。ちがうときは、家の画面で外国語の印を外し、正しい家に付けてください。</p>` : ''}
+      ${e.u ? '<button type="button" class="btn primary block" id="lgOk">これでよい</button>' : ''}
+      ${seq && seq.indexOf(k) < seq.length - 1 ? '<button type="button" class="btn block" id="lgNext">次の件へ（あとで確かめる）</button>' : ''}
       <button type="button" class="btn block" id="lgMap">地図で見る</button>
       <p class="hint">言語を変える・外すときは、家の画面の「この家を編集」（部屋は「この部屋の編集」）の種別で変えます。</p>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     addrOf(e).then(a => { const el = $('#lgAd'); if (el) el.textContent = a ? '住所（地番）：' + a : '住所は分かりません'; });
     $('#lgMap').onclick = () => { closeSheet(); goTo(e.h.id, e.unit); };
+    const nextOf = () => (seq ? seq[seq.indexOf(k) + 1] : null);
+    const ok = $('#lgOk'); if (ok) ok.onclick = () => { window.langConfirm(k); const nx = nextOf(); if (nx) setTimeout(() => openLangDetail(nx, seq), 300); else closeSheet(); };
+    const nb = $('#lgNext'); if (nb) nb.onclick = () => openLangDetail(nextOf(), seq);
   }
 
   async function sendList(l) {

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.338';
+var APP_JS_VER = '2026.13.339';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -92,7 +92,7 @@ const ST_CHAR = { new: '未', met: '会', away: '留', refused: '尊', dnc: '尊
 /* 訪問しないの家・部屋・世帯のお知らせ（記録の画面。理由は出さない）。what：家・部屋・世帯 */
 const skipNoteHtml = (what, admin) => `<div class="notice skipnote"><b>この${what}は訪問しない${what}です（区域係が設定）。</b>${what === '家' ? '' : 'ほかは訪ねられます。'}${admin ? '<span class="actions"><button class="btn small" id="unDnc">訪問しない印を外す</button></span>' : ''}</div>`;
 /* 外国語の家で、係の設定により区域カードでは訪問しない言語のとき。言語の名前は区域係にだけ出す */
-const langNoteHtml = (what, k) => { const v = langV(k), nm = isAdmin() && v && v.l ? langName(v.l) : ''; return `<div class="notice skipnote"><b>外国語の${what}です${nm ? `（${esc(nm)}）` : ''}。</b>区域係の設定で、この言語の${what}は区域カードでは訪問しません。</div>`; };
+const langNoteHtml = (what, k) => { const v = langV(k), nm = v && v.l ? langName(v.l) : ''; return `<div class="notice skipnote"><b>外国語の${what}です${nm ? `（${esc(nm)}）` : ''}。</b>区域係の設定で、この言語の${what}は区域カードでは訪問しません。</div>`; };
 const refuseBtnHtml = () => `<button class="choice refbtn" data-int="尊重"><i class="pin st-dnc">尊</i>尊重<small>もう来ないでほしいと言われた</small></button>`;
 function resultChoicesHtml(awaySub) {
   return `<div class="choices two">
@@ -2458,12 +2458,14 @@ function skipToHouse(h) { // 部屋のどれかが訪問しない → 家の印�
 }
 const hasSkip = h => !!h && (dncSkip(K(h.id, '')) || (h.units || []).some(u => dncSkip(K(h.id, u)))); // この家（部屋のどれか）に訪問しない印
 /* 外国語の家（GK）：家の編集の種別「外国語」と、その言語。D().langs に「家id|部屋」→ 値
-   ・区域係の端末：{ l: 言語, at }。係以外の端末：{ g: 1 }（外国語の家）と、訪問しない言語なら x: 1（言語はサーバーが渡さない）
+   ・区域係の端末：{ l: 言語, at, … }。係以外の端末：{ g: 1, l: 言語 } と、訪問しない言語なら x: 1
+     （古いサーバーは係以外に l を渡さなかったので、l のない { g: 1 } でも動くようにしておく）
    ・係の設定 langSkip（LANGS の順のビット）で「区域カードで訪問しない」にした言語の家・部屋は、訪問しない印と同じように
      数・留守宅・おすすめから外す（dncAt が { q:1, lg:1 } を返す）。地図の見せ方は灰色の「ー」と、外国語の印
    ・家の種別（kind・uk）には入れない（サーバーの種別はそのまま。外国語にするときは種別を住居にもどす）
    ・capLang：新しいサーバー（設定に capLang:1）のときだけ付けられる */
-const LANGS = [['en', '英語', '英'], ['zh', '中国語', '中'], ['ne', 'ネパール語', 'ネ'], ['es', 'スペイン語', 'ス'], ['ko', '韓国語', '韓'], ['tl', 'タガログ語', 'タ'], ['sgn', '手話', '手']];
+const LANGS = [['en', '英語', '英'], ['zh', '中国語', '中'], ['ne', 'ネパール語', 'ネ'], ['es', 'スペイン語', 'ス'], ['ko', '韓国語', '韓'], ['tl', 'タガログ語', 'タ'], ['sgn', '手話', '手'],
+  ['vi', 'ベトナム語', 'ベ'], ['pt', 'ポルトガル語', 'ポ'], ['si', 'シンハラ語', 'シ'], ['ta', 'タミル語', 'ミ'], ['hi', 'ヒンディー語', 'ヒ'], ['km', 'クメール語', 'ク'], ['id', 'インドネシア語', 'イ'], ['my', 'ミャンマー語', 'ビ']]; // 足した言語は後ろに（順がサーバーの langSkip のビット）
 const LANG_IDX = Object.fromEntries(LANGS.map((x, i) => [x[0], i]));
 const langName = l => (LANG_IDX[l] >= 0 ? LANGS[LANG_IDX[l]][1] : '');
 const capLang = () => !!(D().settings && Number(D().settings.capLang) === 1);
@@ -2471,7 +2473,8 @@ const langV = k => { const m = D().langs; const v = m && m[k]; return v && typeo
 const langSkipBit = l => !!(LANG_IDX[l] >= 0 && (Number(D().settings && D().settings.langSkip) || 0) & (1 << LANG_IDX[l]));
 function langNo(k) { // 係の設定で、区域カードでは訪問しない言語の家・部屋か
   const v = langV(k); if (!v) return false;
-  return v.l ? langSkipBit(v.l) : !!v.x;
+  if (v.x) return true; // 係以外の端末：サーバーが付けた「訪問しない言語」の印（係以外は設定 langSkip を持たない）
+  return v.l ? langSkipBit(v.l) : false;
 }
 const LANG_SKIP_V = Object.freeze({ q: 1, lg: 1 });
 /* 訪問・数の対象から外すかを見るときの尊重の値：尊重・訪問しないの印（D().dnc）か、訪問しない言語の家（LANG_SKIP_V） */
@@ -2479,19 +2482,20 @@ const dncAt = k => D().dnc[k] || (langNo(k) ? LANG_SKIP_V : undefined);
 const skipAt = k => isSkipV(dncAt(k)); // 地図などの見せ方：訪問しない（印・言語）
 const isLangKey = k => !!langV(k);
 const hasLang = h => !!h && (isLangKey(K(h.id, '')) || (h.units || []).some(u => isLangKey(K(h.id, u)))); // この家（部屋のどれか）が外国語
-/* 外国語の印を、家と部屋のあいだで移す（家の種類を変えるとき。区域係だけ：係以外は言語を持たないので、種類を変えさせない） */
+/* 外国語の印を、家と部屋のあいだで移す（家の種類を変えるとき。言語の分からない印があるときは、区域係だけ） */
+const langHidden = h => !!h && [K(h.id, '')].concat((h.units || []).map(u => K(h.id, u))).some(k => { const v = langV(k); return !!v && !v.l; });
 function langToUnits(h) {
   const k0 = K(h.id, ''), v = langV(k0);
   if (!v || !v.l || !h.units.length) return;
   delete D().langs[k0];
-  h.units.forEach(u => { D().langs[K(h.id, u)] = { l: v.l, at: new Date().toISOString() }; });
+  h.units.forEach(u => { D().langs[K(h.id, u)] = Object.assign({}, v, { at: new Date().toISOString() }); });
 }
 function langToHouse(h) {
   const v = h.units.map(u => langV(K(h.id, u))).find(x => x && x.l);
-  if (v) D().langs[K(h.id, '')] = { l: v.l, at: new Date().toISOString() };
+  if (v) D().langs[K(h.id, '')] = Object.assign({}, v, { at: new Date().toISOString() });
   if (v) h.units.forEach(u => { delete D().langs[K(h.id, u)]; }); // 部屋の印は残さない（監査 M6）
 }
-/* 言語の札（地図・一覧）：区域係には言語の頭文字、係以外は「外」 */
+/* 言語の札（地図・一覧・印刷）：言語の頭文字。言語の分からない印（古いサーバー）だけ「外」 */
 const langMark = k => { const v = langV(k); return v && v.l && LANG_IDX[v.l] >= 0 ? LANGS[LANG_IDX[v.l]][2] : '外'; };
 const dncRefN = () => { let n = 0; for (const k in D().dnc) if (!isSkipV(D().dnc[k])) n++; return n; }; // 尊重の数（訪問しないは入れない）
 const dncTerrOf = d => (d && d.t && terrById(d.t) ? d.t : d && isFinite(d.lat) && d.lat != null ? terrOf(d.lat, d.lng) : null); // 場所だけの尊重の区域
@@ -3019,6 +3023,12 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.339', items: [
+    ['外', '外国語の家の言語が、会衆のみんなに見えるようになりました。地図では「外」ではなく言語の1文字（英・中・ス・ベ など）、家の画面では「外国語：スペイン語」のように出ます。訪ねる前に、その言語の準備ができます'],
+    ['外', '言語を8つ足しました（ベトナム語「ベ」・ポルトガル語「ポ」・シンハラ語「シ」・タミル語「ミ」・ヒンディー語「ヒ」・クメール語「ク」・インドネシア語「イ」・ミャンマー語「ビ」）'],
+    ['外', '区域係：外国語の家を、一覧（KML・エクセル）から取り込めるようになりました（区域係の画面 ＞ 区域 ＞ 家の印 ＞ 外国語）。近くの家に「未確認」でつなぎ、1件ずつ確かめます。取り込みごとに取り消せます'],
+    ['印', '区域カード（S-12）の印刷でも、外国語の家に言語の1文字が出ます']
+  ] },
   { v: '2026.13.338', items: [
     ['尊', '「拒否」という言葉を「尊重」に変えました。地図の印も「拒」から「尊」になります（訪問しないことは変わりません）']
   ] },
@@ -4945,19 +4955,21 @@ function kindChips(cur, attr, lo) {
   return chips + `<div class="langpick" role="group" aria-label="何語ですか">
     <p class="q">何語ですか</p>
     <div class="kindpick">${LANGS.map(([l, nm]) => `<button type="button" class="kchip lchip" data-lang="${l}" aria-pressed="${lo.l === l}"><span>${nm}</span></button>`).join('')}</div>
-    <p class="hint">${isAdmin() ? '言語は区域係だけに見えます。ほかの人の地図には「外国語」とだけ出ます。' : '言語は区域係だけに伝わります。地図には「外国語」とだけ出ます。'}${langV(lo.key) && !isAdmin() ? '<br>言語をえらび直したときだけ、言語が変わります。' : ''}</p></div>`;
+    <p class="hint">言語は、会衆のみんなの地図（言語の1文字）と家の画面に出ます。訪ねる前に、その言語の準備ができるようにするためです。</p></div>`;
 }
 /* 外国語の家・部屋にする（言語をえらんだとき）。種別は住居にもどす */
 function setLang(hid, unit, l, after) {
   const h = houseById(hid); if (!h || LANG_IDX[l] === undefined) return;
   const k = K(hid, unit || '');
-  commitIn([hid], `${unit ? unitTitle(h, unit) + 'を' : ''}外国語${isAdmin() ? '（' + langName(l) + '）' : ''}にしました`, () => {
+  commitIn([hid], `${unit ? unitTitle(h, unit) + 'を' : ''}外国語（${langName(l)}）にしました`, () => {
     if (unit) { const m = Object.assign({}, h.uk || {}); delete m[unit]; if (Object.keys(m).length) h.uk = m; else delete h.uk; }
     else delete h.kind;
-    D().langs[k] = { l, at: new Date().toISOString() };
+    D().langs[k] = langKeep(k, l);
   });
   if (after) after();
 }
+/* 言語をえらび直すときの値：取り込みの目印（a・s・u。区域係の端末だけが持つ）は残す */
+const langKeep = (k, l) => { const o = Object.assign({}, langV(k) || {}, { l, at: new Date().toISOString() }); delete o.g; delete o.x; delete o.r; return o; };
 const langOpt = (k, pick) => ({ key: k, l: (langV(k) || {}).l || null, pick });
 /* 建物・家の種別を保存する */
 function setHouseKind(hid, kind, after) {
@@ -6125,6 +6137,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     let b = spBanner(h, unit || '') + headHtml(t, title, sub) + tagLine(h); // 特別区域の建物：いちばん上に区域の色の帯。名前の下に出すタグ
     if (fromBuilding) b += `<button class="btn small" id="backBld">← 建物の編集にもどる</button>`;
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
+    else if (langV(k) && langV(k).l && !dnc) { const lv = langV(k); b += `<div class="notice langnote"><b>外国語：${esc(langName(lv.l))}</b>　その言語の準備をして訪ねてください。${isAdmin() && lv.s ? `<br><small>取り込み ${esc(lv.s)}${lv.u ? '・<b>未確認</b>（区域係の画面の「外国語」で確かめます）' : ''}${lv.a ? `<br>元の書きこみ：<span data-notr>${esc(lv.a)}</span>` : ''}</small>` : ''}</div>`; }
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
     else if (dnc) b += `<div class="notice refnote"><b>尊重の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
     if (h.ban) b += banNotice(h);
@@ -8114,7 +8127,7 @@ function openAddForm(ll, tid, editId) {
     const l = $('#fLabel'); if (l) f.label = l.value;
   };
   const recN = eh ? visitsOf(K(eh.id, '')).length : 0;
-  const typeLock = !!eh && !isAdmin() && (hasSkip(eh) || hasLang(eh)); // 外国語の家も（係以外は言語を持たないので、部屋に移せない） // 訪問しないの家の種類は、区域係だけが変えられる（監査 HS-A8）
+  const typeLock = !!eh && !isAdmin() && (hasSkip(eh) || langHidden(eh)); // 言語の分からない外国語の印（古いサーバー）がある家も（部屋に移せない） // 訪問しないの家の種類は、区域係だけが変えられる（監査 HS-A8）
   const paint = () => {
     const apt = f.type === 'apt';
     setSheet(headHtml(t, eh ? 'この家を編集' : 'ここに追加します', t ? `区域${esc(t.no)}　${esc(t.name)}` : '区域は、線を完成したときに決まります') + `
@@ -8169,7 +8182,7 @@ function openAddForm(ll, tid, editId) {
       const kindSave = f.kind === 'lang' ? 'home' : f.kind;
       const langSave = (h0) => { // 一戸建ての外国語の印（えらび直したときだけ書く。係以外は言語を知らないので、えらばなければ今のまま）
         const k0 = K(h0.id, '');
-        if (asLang) { if (f.lang) D().langs[k0] = { l: f.lang, at: new Date().toISOString() }; }
+        if (asLang) { if (f.lang) D().langs[k0] = langKeep(k0, f.lang); }
         else delete D().langs[k0];
       };
       closeSheet();
@@ -16835,7 +16848,7 @@ function s12MapSvg(c, tileUrl) {
     } else if (dispKind(h) !== 'home') {
       const w = mm(2.1);
       L2.push(`<rect x="${f(x - w / 2)}" y="${f(y - w / 2)}" width="${w}" height="${w}" fill="#fff" stroke="#222" stroke-width="${mm(0.22)}"/>` +
-        `<text x="${x}" y="${f(y + mm(0.05))}" font-size="${mm(1.6)}" fill="#222" text-anchor="middle" dominant-baseline="central">${S12_KCH[dispKind(h)] || ''}</text>`);
+        `<text x="${x}" y="${f(y + mm(0.05))}" font-size="${mm(1.6)}" fill="#222" text-anchor="middle" dominant-baseline="central">${dispKind(h) === 'lang' ? langMark(K(h.id, '')) : S12_KCH[dispKind(h)] || ''}</text>`);
     } else {
       L1.push(`<circle cx="${x}" cy="${y}" r="${mm(0.8)}" fill="#fff" stroke="${h.prov ? '#888' : '#222'}" stroke-width="${mm(0.22)}"/>`);
     }
@@ -16900,7 +16913,7 @@ function s12BackHtml(c, S, fs) {
   const t = c.t, dnc = s12Dnc();
   const room = (h, u) => {
     const uk = dispUnitKind(h, u);
-    return `<span class="rm${isSkipV(dnc[K(h.id, u)]) ? ' k' : dnc[K(h.id, u)] ? ' x' : ''}">${isSkipV(dnc[K(h.id, u)]) ? 'ー' : ''}${esc(uName(h, u))}${uk !== 'home' ? `<small>${S12_KCH[uk] || ''}</small>` : ''}</span>`;
+    return `<span class="rm${isSkipV(dnc[K(h.id, u)]) ? ' k' : dnc[K(h.id, u)] ? ' x' : ''}">${isSkipV(dnc[K(h.id, u)]) ? 'ー' : ''}${esc(uName(h, u))}${uk !== 'home' ? `<small>${uk === 'lang' ? langMark(K(h.id, u)) : S12_KCH[uk] || ''}</small>` : ''}</span>`;
   };
   const body = !c.apts.length ? '<p class="s12empty">この区域には、集合住宅の登録はありません。</p>' : c.apts.map((h, i) => {
     if (c.ds.has(h.id)) { // だれでも回れる区域の建物：名前だけ（紙では部屋の記録をしない）
