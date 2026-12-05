@@ -703,6 +703,8 @@
     unconfirmed(LS.imp).forEach(x => out.push(Object.assign({ t: 'tmp' }, x)));
     Object.keys(pend).forEach(id => { if (LS.imp && id !== LS.imp) return; (pend[id] || []).forEach((p, j) => out.push(Object.assign({ t: p.st === 'nohouse' ? 'nohouse' : 'wait', s: id, j }, p))); });
     goneItems().forEach(x => { if (!LS.imp || x.s === LS.imp) out.push(x); });
+    // 尊重の取り込み（タブ「尊重」。取り込みでしぼったときは「全部」にも）
+    dncImports().forEach(d => { if (LS.imp && LS.imp !== d.id) return; d.keys.forEach(k => out.push({ t: 'dnc', kind: 'dnc', k, s: d.id, src: d.src, at: d.at })); });
     return out;
   }
   let SYNC = null; // mk_list の返事（スプレッドシートの一覧を開いたとき）
@@ -718,7 +720,19 @@
     });
     return out;
   }
+  function dncInfo(k) {
+    const v = (D().dnc || {})[k]; if (!v) return null;
+    let h = null, u = '';
+    if (k.indexOf('|') > 0) { const pk = parseKey(k); h = houseById(pk[0]); u = pk[1] || ''; }
+    const pos = h ? [h.lat, h.lng] : (isFinite(v.lat) ? [v.lat, v.lng] : null);
+    const t = h && h.terrId ? terrById(h.terrId) : v.t ? terrById(v.t) : (pos ? terrById(terrOf(pos[0], pos[1])) : null);
+    return { v, h, u, pos, t };
+  }
   function itemTitle(x) {
+    if (x.t === 'dnc') {
+      const I = dncInfo(x.k) || {};
+      return { a: (I.h && I.h.label) || (I.v && I.v.a) || (I.h ? '家' : '場所だけの尊重'), sub: `${I.t ? '区域' + I.t.no + '・' : ''}${I.u && I.h ? uName(I.h, I.u) + '号室・' : ''}${I.h ? '' : '家とつながっていない・'}${DNC_SRC[x.src]} ${fmtDay(x.at)}` };
+    }
     if (x.t === 'tmp') {
       const v = x.kind === 'lang' ? langV(x.k) : C()[x.k];
       const [hid, u] = x.kind === 'lang' || x.k.indexOf('|') > 0 ? parseKey(x.k) : [v && v.h, v && v.room];
@@ -732,29 +746,31 @@
     LS.on = true;
     const items = listItems(), imps = imports();
     const cnt = t => items.filter(x => x.t === t).length;
-    const tabs = [['all', '全部', items.length], ['wait', 'まだ', cnt('wait')], ['nohouse', '家が無い', cnt('nohouse')], ['tmp', '仮（未確認）', cnt('tmp')], ['gone', '一覧にない', cnt('gone')], ['hist', '履歴', imps.length]];
-    const shown = LS.tab === 'all' ? items : items.filter(x => x.t === LS.tab);
+    const dncSel = /^dnc-/.test(LS.imp);
+    const allItems = dncSel ? items : items.filter(x => x.t !== 'dnc'); // 尊重は数が多いので、「全部」には、尊重の取り込みでしぼったときだけ入れる
+    const tabs = [['all', '全部', allItems.length], ['wait', 'まだ', cnt('wait')], ['nohouse', '家が無い', cnt('nohouse')], ['tmp', '仮（未確認）', cnt('tmp')], ['gone', '一覧にない', cnt('gone')], ['dnc', '尊重', cnt('dnc')], ['hist', '履歴', imps.length]];
+    const shown = LS.tab === 'all' ? allItems : items.filter(x => x.t === LS.tab);
     const nPut = items.filter(x => (x.t === 'nohouse' || x.t === 'wait') && x.lat != null && !x.appx).length;
     const body = LS.tab === 'hist' ? histHtml(imps) : `
-      <div class="sr-box" style="border-color:var(--brand-ink)">
+      ${LS.tab === 'dnc' || dncSel ? `<p class="hint">取り込みで入った尊重です（手で付けた尊重・訪問しないは出ません）。行をタップすると地図で場所を見られます。その回をまとめて外すときは「履歴」から。</p>` : `<div class="sr-box" style="border-color:var(--brand-ink)">
         <button type="button" class="btn primary block" id="srPutAll"${nPut ? '' : ' disabled'}>残りを全部、仮に置く（${nPut}件）</button>
         <small class="muted">近くに家があればつなぐ（仮の家 ${HOUSE_M}m・集合住宅 ${APT_M}m）。無ければ外国語は仮の家を置き、注意は場所だけの印にする。1つの家に1行だけ。場所が「だいたい」の行は置かずに残す。</small>
         <button type="button" class="btn block" id="srUnAll"${cnt('tmp') ? '' : ' disabled'}>仮をまとめて外す（未確認 ${cnt('tmp')}件）</button>
         ${cnt('tmp') ? `<button type="button" class="btn block" id="srSeq">未確認を地図で順に確かめる</button>` : ''}
-      </div>
-      ${shown.slice(0, 300).map((x, i) => { const tt = itemTitle(x); const kb = x.kind === 'lang' ? (tt.l && LANG_IDX[tt.l] !== undefined ? LANGS[LANG_IDX[tt.l]][2] : '外') : KIND[x.kind] ? KIND[x.kind].ic : '？';
-        return `<button type="button" class="sr-row${x.appx || x.t === 'gone' ? ' warn' : ''}" data-sri="${i}"><span class="kb ${x.kind}">${esc(kb)}</span><span class="tx"><b data-notr>${esc(tt.a)}</b><small>${esc(tt.sub)}</small></span><span class="sr-tag${x.t === 'tmp' ? ' u' : x.t === 'gone' ? ' x' : ''}">${{ tmp: '未確認', wait: 'まだ', nohouse: '家が無い', gone: '一覧にない' }[x.t]}</span></button>`; }).join('') || '<div class="empty">ありません</div>'}
+      </div>`}
+      ${shown.slice(0, 300).map((x, i) => { const tt = itemTitle(x); const kb = x.kind === 'dnc' ? '尊' : x.kind === 'lang' ? (tt.l && LANG_IDX[tt.l] !== undefined ? LANGS[LANG_IDX[tt.l]][2] : '外') : KIND[x.kind] ? KIND[x.kind].ic : '？';
+        return `<button type="button" class="sr-row${x.appx || x.t === 'gone' ? ' warn' : ''}" data-sri="${i}"><span class="kb ${x.kind}">${esc(kb)}</span><span class="tx"><b data-notr>${esc(tt.a)}</b><small>${esc(tt.sub)}</small></span><span class="sr-tag${x.t === 'tmp' ? ' u' : x.t === 'gone' ? ' x' : ''}">${{ tmp: '未確認', wait: 'まだ', nohouse: '家が無い', gone: '一覧にない', dnc: '尊重' }[x.t]}</span></button>`; }).join('') || '<div class="empty">ありません</div>'}
       ${shown.length > 300 ? `<p class="muted">ほか ${shown.length - 300}件</p>` : ''}`;
     setSheet(headHtml(null, '取り込んだ印', '尊重・注意・外国語') + `
       <div class="sr-tabs">${tabs.map(([k, t, n]) => `<button type="button" data-srtab="${k}" aria-pressed="${LS.tab === k}">${t}${n ? ' ' + n : ''}</button>`).join('')}</div>
-      ${imps.some(x => !x.dnc) && LS.tab !== 'hist' ? `<select id="srImp" aria-label="取り込みでしぼる" style="width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;margin-bottom:6px"><option value="">全部の取り込み</option>${imps.filter(x => !x.dnc).map(x => `<option value="${esc(x.id)}"${LS.imp === x.id ? ' selected' : ''}>${esc(x.id)}${x.file ? '　' + esc(x.file) : ''}</option>`).join('')}</select>` : ''}
+      ${imps.length && LS.tab !== 'hist' ? `<select id="srImp" aria-label="取り込みでしぼる" style="width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;margin-bottom:6px"><option value="">全部の取り込み</option>${imps.map(x => `<option value="${esc(x.id)}"${LS.imp === x.id ? ' selected' : ''}>${x.dnc ? `${DNC_SRC[x.src]}　${esc(fmtDay(x.at))}　${x.n}件` : esc(x.id) + (x.file ? '　' + esc(x.file) : '')}</option>`).join('')}</select>` : ''}
       ${body}
       <button type="button" class="btn block" id="srNew">新しく取り込む</button>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     $$('[data-srtab]').forEach(b => b.onclick = () => { LS.tab = b.dataset.srtab; sheetKeep = true; openList(); });
     const si = $('#srImp'); if (si) si.onchange = () => { LS.imp = si.value; sheetKeep = true; openList(); };
     $('#srNew').onclick = () => open();
-    $$('[data-sri]').forEach(b => b.onclick = () => itemSheet(shown[Number(b.dataset.sri)]));
+    $$('[data-sri]').forEach(b => b.onclick = () => { const x = shown[Number(b.dataset.sri)]; itemSheet(x, x && x.t === 'dnc' ? shown.filter(y => y.t === 'dnc') : null); });
     const pa = $('#srPutAll'); if (pa) pa.onclick = () => putAll(items.filter(x => (x.t === 'nohouse' || x.t === 'wait') && x.lat != null && !x.appx));
     const ua = $('#srUnAll'); if (ua) ua.onclick = () => unAll(LS.imp);
     const sq = $('#srSeq'); if (sq) sq.onclick = () => { const seq = items.filter(x => x.t === 'tmp'); check(seq, 0); };
@@ -774,8 +790,9 @@
   }
 
   /* 1件（まだ・家が無い・一覧にない） */
-  function itemSheet(x) {
+  function itemSheet(x, seq) {
     if (!x) return;
+    if (x.t === 'dnc') { const sq = seq || [x]; dncBar(sq, Math.max(0, sq.indexOf(x))); return; }
     if (x.t === 'tmp') { check([x], 0); return; }
     const tt = itemTitle(x);
     setSheet(headHtml(null, x.t === 'gone' ? '一覧にない' : x.t === 'nohouse' ? '家が無い' : 'まだ', KIND[x.kind] ? KIND[x.kind].name : '') + `
@@ -944,6 +961,46 @@
       if (act === 'ok') { confirmMark(x); toast('次の件です'); setTimeout(() => check(seq, i + 1), 300); return; }
       if (act === 'room') { chooseUnit(I.h, I.u, u => { moveMark(x, I.h, u); setTimeout(() => check(seq, i), 300); }); return; }
       if (act === 'other') pickOnMap(I.p ? { lat: I.p[0], lng: I.p[1] } : I.h, h => { moveMark(x, h); setTimeout(() => check(seq, i), 300); }, () => check(seq, i));
+    };
+  }
+  /* 取り込んだ尊重を地図の帯で見る（家を見る・外す・一覧へ・次の件） */
+  function dncBar(seq, i) {
+    const x = seq[i];
+    if (!x) { mapOff(); openList(); return; }
+    const I = dncInfo(x.k);
+    if (!I || !I.pos) { dncBar(seq, i + 1); return; }
+    if (typeof L === 'undefined' || typeof map === 'undefined') return;
+    mapOff(); closeSheet(); showView('map');
+    layer = L.layerGroup();
+    L.circleMarker(I.pos, { radius: 22, color: '#C62828', weight: 5, fillOpacity: 0 }).addTo(layer);
+    layer.addTo(map);
+    const go = () => { try { map.invalidateSize(); map.setView(I.pos, 19); } catch (e) { /* そのまま */ } };
+    setTimeout(go, 200); setTimeout(go, 700);
+    const tt = itemTitle(x);
+    bar = document.createElement('div');
+    bar.className = 'gb-mapbar';
+    bar.innerHTML = `<button type="button" class="x" data-a="x" aria-label="閉じる">×</button>
+      <p class="t"><span class="sr-tag" style="background:#C62828;color:#fff">尊重</span> <small>${i + 1} / ${seq.length}</small><br><b data-notr>${esc(tt.a)}</b><br><small>${esc(tt.sub)}</small></p>
+      <div class="acts">
+        ${I.h ? '<button type="button" class="btn" data-a="open">家を見る</button>' : ''}
+        <button type="button" class="btn danger" data-a="del">この尊重を外す</button>
+        <button type="button" class="btn" data-a="list">一覧へ</button>
+        ${i < seq.length - 1 ? '<button type="button" class="btn primary" data-a="next">次の件</button>' : ''}
+      </div>`;
+    document.getElementById('map').parentElement.appendChild(bar);
+    bar.onclick = async e => {
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      const act = a.dataset.a;
+      if (act === 'x') { mapOff(); return; }
+      if (act === 'list') { mapOff(); openList(); return; }
+      if (act === 'next') { dncBar(seq, i + 1); return; }
+      if (act === 'open') { mapOff(); goTo(I.h.id); return; }
+      if (act === 'del') {
+        if (!await askB('この家の尊重の印を外します。', { title: 'この尊重を外しますか', ok: '外す', danger: true })) return;
+        commitIn(I.h ? [I.h.id] : [], '尊重を外しました', () => { delete D().dnc[x.k]; });
+        seq.splice(i, 1);
+        dncBar(seq, i);
+      }
     };
   }
   function confirmMark(x) {
