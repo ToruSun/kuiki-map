@@ -142,7 +142,22 @@
     const Cs = C(); for (const k in Cs) { const v = Cs[k]; if (v && v.im) add(v.im, 'cau', v.ck); }
     const meta = ldJ(IMPS_KEY, {}), pend = ldJ(PEND_KEY, {});
     Object.keys(pend).forEach(id => { if (!g[id] && (pend[id] || []).length) g[id] = { id, n: 0, u: 0, kinds: {} }; });
-    return Object.values(g).map(x => Object.assign(x, meta[x.id] || {}, { pend: (pend[x.id] || []).length })).sort((a, b) => String(b.at || b.id).localeCompare(String(a.at || a.id)));
+    const out = Object.values(g).map(x => Object.assign(x, meta[x.id] || {}, { pend: (pend[x.id] || []).length }));
+    return out.concat(dncImports()).sort((a, b) => String(b.at || b.id).localeCompare(String(a.at || a.id)));
+  }
+  /* 尊重の取り込み：今までの取り込み（エクセル・CSV＝s:'xl'、マイマップ＝s:'kml'）は、1回の取り込みの尊重に同じ時刻（at）を付ける。
+     その「元と時刻」ごとに、1回の取り込みとして履歴に出す（訪問しない・係が手で付けた尊重は入れない） */
+  const DNC_SRC = { kml: '尊重（マイマップ）', xl: '尊重（エクセル・CSV）' };
+  function dncImports() {
+    const g = {}, dn = D().dnc || {};
+    for (const k in dn) {
+      const v = dn[k];
+      if (!v || typeof v !== 'object' || isSkipV(v) || !DNC_SRC[v.s] || !v.at) continue;
+      const id = `dnc-${v.s}-${v.at}`;
+      const x = g[id] || (g[id] = { id, dnc: 1, src: v.s, at: v.at, n: 0, u: 0, pend: 0, kinds: { dnc: 1 }, keys: [] });
+      x.n++; x.keys.push(k);
+    }
+    return Object.values(g);
   }
   function newImpId() {
     const d = new Date(), p = `imp-${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -730,9 +745,9 @@
       ${shown.slice(0, 300).map((x, i) => { const tt = itemTitle(x); const kb = x.kind === 'lang' ? (tt.l && LANG_IDX[tt.l] !== undefined ? LANGS[LANG_IDX[tt.l]][2] : '外') : KIND[x.kind] ? KIND[x.kind].ic : '？';
         return `<button type="button" class="sr-row${x.appx || x.t === 'gone' ? ' warn' : ''}" data-sri="${i}"><span class="kb ${x.kind}">${esc(kb)}</span><span class="tx"><b data-notr>${esc(tt.a)}</b><small>${esc(tt.sub)}</small></span><span class="sr-tag${x.t === 'tmp' ? ' u' : x.t === 'gone' ? ' x' : ''}">${{ tmp: '未確認', wait: 'まだ', nohouse: '家が無い', gone: '一覧にない' }[x.t]}</span></button>`; }).join('') || '<div class="empty">ありません</div>'}
       ${shown.length > 300 ? `<p class="muted">ほか ${shown.length - 300}件</p>` : ''}`;
-    setSheet(headHtml(null, '取り込んだ印', '注意・外国語') + `
+    setSheet(headHtml(null, '取り込んだ印', '尊重・注意・外国語') + `
       <div class="sr-tabs">${tabs.map(([k, t, n]) => `<button type="button" data-srtab="${k}" aria-pressed="${LS.tab === k}">${t}${n ? ' ' + n : ''}</button>`).join('')}</div>
-      ${imps.length && LS.tab !== 'hist' ? `<select id="srImp" aria-label="取り込みでしぼる" style="width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;margin-bottom:6px"><option value="">全部の取り込み</option>${imps.map(x => `<option value="${esc(x.id)}"${LS.imp === x.id ? ' selected' : ''}>${esc(x.id)}${x.file ? '　' + esc(x.file) : ''}</option>`).join('')}</select>` : ''}
+      ${imps.some(x => !x.dnc) && LS.tab !== 'hist' ? `<select id="srImp" aria-label="取り込みでしぼる" style="width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;margin-bottom:6px"><option value="">全部の取り込み</option>${imps.filter(x => !x.dnc).map(x => `<option value="${esc(x.id)}"${LS.imp === x.id ? ' selected' : ''}>${esc(x.id)}${x.file ? '　' + esc(x.file) : ''}</option>`).join('')}</select>` : ''}
       ${body}
       <button type="button" class="btn block" id="srNew">新しく取り込む</button>
       <button type="button" class="btn block" data-close>閉じる</button>`);
@@ -748,12 +763,14 @@
   }
   function histHtml(imps) {
     const srcs = SYNC ? SYNC.srcs || [] : [];
-    return `${imps.map(x => `<div class="sr-box"><div class="row" style="justify-content:space-between;align-items:center"><b data-notr>${esc(x.id)}</b><span class="muted">${x.at ? fmtDay(x.at) : ''}</span></div>
+    return `${imps.map(x => x.dnc ? `<div class="sr-box"><div class="row" style="justify-content:space-between;align-items:center"><b>${DNC_SRC[x.src]}</b><span class="muted">${fmtDay(x.at)} ${esc(String(new Date(x.at).toTimeString()).slice(0, 5))}</span></div>
+      <p style="margin:4px 0">${x.n}件</p>
+      <div class="row"><button type="button" class="btn small danger" data-srundo="${esc(x.id)}">取り消す</button></div></div>` : `<div class="sr-box"><div class="row" style="justify-content:space-between;align-items:center"><b data-notr>${esc(x.id)}</b><span class="muted">${x.at ? fmtDay(x.at) : ''}</span></div>
       <small class="muted">${Object.keys(x.kinds || {}).concat(x.kinds && Array.isArray(x.kinds) ? x.kinds : []).filter((v, i, a) => KIND[v] && a.indexOf(v) === i).map(k => KIND[k].name).join('・')}${x.file ? '・' + esc(x.file) : ''}</small>
       <p style="margin:4px 0">${x.n}件（未確認 ${x.u}${x.pend ? `・まだ ${x.pend}` : ''}）</p>
       <div class="row">${x.u || x.pend ? `<button type="button" class="btn small danger" data-srundo="${esc(x.id)}">取り消す</button>` : '<span class="muted">全部確かめずみ</span>'}
       ${/^sy-/.test(x.id) && srcs.some(s => 'sy-' + s.src === x.id) ? `<button type="button" class="btn small" data-srstop="${esc(x.id.slice(3))}">一覧をやめる</button>` : ''}</div></div>`).join('') || '<div class="empty">まだ取り込んでいません</div>'}
-      <p class="hint">手で付けた印・訪問で記録した印には番号が付かないので、取り消しで消えません。取り込みのファイル名は、この端末の控えです。</p>`;
+      <p class="hint">手で付けた印・訪問で記録した印（尊重・訪問しないも）は、取り消しで消えません。取り込みのファイル名は、この端末の控えです。</p>`;
   }
 
   /* 1件（まだ・家が無い・一覧にない） */
@@ -851,6 +868,14 @@
     if (ps.length) { buildIndex(); renderHouses(); }
   }
   async function undoImport(id) {
+    const dx = dncImports().find(x => x.id === id);
+    if (dx) { // 尊重の取り込み：その回の尊重を外す
+      if (!await askB(`この取り込みで入れた尊重 ${dx.n}件を外します。区域係が手で付けた尊重・訪問しない・ほかの回の取り込みは残します。取り込んだときに外れた再訪問の印は、もどりません。`, { title: `${DNC_SRC[dx.src]}（${fmtDay(dx.at)}）を取り消しますか`, ok: '取り消す', danger: true })) return;
+      const hids = [...new Set(dx.keys.filter(k => k.indexOf('|') > 0).map(k => parseKey(k)[0]))];
+      commitIn(hids, `尊重の取り込みを取り消しました（${dx.n}件）`, () => dx.keys.forEach(k => { delete D().dnc[k]; }));
+      openList('hist');
+      return;
+    }
     const us = unconfirmed(id), all = imports().find(x => x.id === id) || { n: 0, pend: 0 };
     const keep = all.n - us.length;
     if (!await askB(`未確認の印 ${us.length}件を外します。${keep ? `確かめずみの ${keep}件は残します。` : ''}${all.pend ? `まだの ${all.pend}件も一覧から外します。` : ''}記録のない仮の家（この取り込みで置いたもの）も消します。`, { title: `${id} の取り込みを取り消しますか`, ok: '取り消す' })) return;
