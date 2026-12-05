@@ -6,7 +6,7 @@
    ・ファイルに入れるのは、区域の線・番号・名前だけ。家・尊重・注意・訪問の記録・貸し出し中の人は入れない。検証用の区域も入れない
    ・ファイルの中
        区域ごとに1つの線（Placemark・Polygon）。名前は番号（名前が「区域5」のままでないときは「5 本町」のように名前も）
-       枝番（5-1・5-2…）は、親の番号ごとのフォルダ「区域5」に入れる。特別区域は「特別区域」のフォルダ
+       フォルダは使わず、番号の順に1つのレイヤにする（マイマップはフォルダをレイヤにし、レイヤは10個まで）。特別区域は最後
        色は区域マップの区域の色（緑）。特別区域はだいだい
    ・保存：スマホは共有の画面（「ファイル」に保存・ドライブ・AirDrop）、パソコンはそのままダウンロード
        iPhone は、押した直後でないと共有の画面が出ないので、ファイルは画面を描いたときに先に作っておく
@@ -24,7 +24,6 @@
     terr: { line: 'ff667c0e', fill: '40667c0e' }, // #0E7C66（KML の色は aabbggrr）
     sp: { line: 'ff0051e6', fill: '400051e6' }     // #E65100
   };
-  const parentNo = no => { const m = /^(.+?)-[^-]+$/.exec(String(no)); return m ? m[1] : ''; };
   const placeName = t => {
     const no = String(t.no), nm = String(t.name || '').trim();
     return !nm || nm === `区域${no}` || nm === no ? no : `${no} ${nm}`;
@@ -43,42 +42,24 @@
     return `${ind}<Placemark><name>${xmlEsc(placeName(t))}</name><styleUrl>#${style}</styleUrl>` +
       `<Polygon><outerBoundaryIs><LinearRing><coordinates>${ringText(t.polygon)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
   }
-  /* terrs：{ no, name, polygon, sp }（sp＝特別区域）。cmp：番号の並べ方 */
+  /* terrs：{ no, name, polygon, sp }（sp＝特別区域）。cmp：番号の並べ方
+     フォルダは使わない（マイマップはフォルダを1つずつレイヤにし、レイヤは10個までなので、取り込めなくなる）。
+     区域は番号の順に並べ、特別区域はそのあと（色で見分ける） */
   function buildKml(terrs, title, cmp) {
     cmp = cmp || ((a, b) => String(a).localeCompare(String(b), 'ja', { numeric: true }));
-    const normal = terrs.filter(t => !t.sp), sp = terrs.filter(t => t.sp);
-    // 枝番は親の番号ごとのフォルダに入れる。枝番の無い区域は、そのまま一番上に置く
-    const items = [];
-    const groups = {};
-    normal.forEach(t => {
-      const p = parentNo(t.no);
-      if (p) {
-        if (!groups[p]) { groups[p] = []; items.push({ key: p, group: groups[p] }); }
-        groups[p].push(t);
-      } else items.push({ key: String(t.no), t });
-    });
-    items.sort((a, b) => cmp(a.key, b.key));
+    const by = (a, b) => cmp(a.no, b.no);
+    const list = terrs.filter(t => !t.sp).sort(by).concat(terrs.filter(t => t.sp).sort(by));
     const out = [];
     out.push('<?xml version="1.0" encoding="UTF-8"?>');
     out.push('<kml xmlns="http://www.opengis.net/kml/2.2">');
     out.push(`<Document><name>${xmlEsc(title)}</name>`);
     Object.entries(STYLE).forEach(([k, s]) => out.push(`  <Style id="${k}"><LineStyle><color>${s.line}</color><width>3</width></LineStyle><PolyStyle><color>${s.fill}</color></PolyStyle></Style>`));
-    items.forEach(it => {
-      if (it.t) { out.push(placemark(it.t, 'terr', '  ')); return; }
-      out.push(`  <Folder><name>${xmlEsc('区域' + it.key)}</name>`);
-      it.group.sort((a, b) => cmp(a.no, b.no)).forEach(t => out.push(placemark(t, 'terr', '    ')));
-      out.push('  </Folder>');
-    });
-    if (sp.length) {
-      out.push(`  <Folder><name>特別区域</name>`);
-      sp.sort((a, b) => cmp(a.no, b.no)).forEach(t => out.push(placemark(t, 'sp', '    ')));
-      out.push('  </Folder>');
-    }
+    list.forEach(t => out.push(placemark(t, t.sp ? 'sp' : 'terr', '  ')));
     out.push('</Document>');
     out.push('</kml>');
     return out.join('\n') + '\n';
   }
-  root.KmlKakidashi = { buildKml, placeName, parentNo, ringText };
+  root.KmlKakidashi = { buildKml, placeName, ringText };
 
   /* ---------- 画面 ---------- */
   if (typeof document === 'undefined' || typeof D !== 'function' || typeof setSheet !== 'function') return;
