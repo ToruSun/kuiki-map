@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.339';
+var APP_JS_VER = '2026.13.340';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2496,6 +2496,12 @@ function langToHouse(h) {
   if (v) h.units.forEach(u => { delete D().langs[K(h.id, u)]; }); // 部屋の印は残さない（監査 M6）
 }
 /* 言語の札（地図・一覧・印刷）：言語の頭文字。言語の分からない印（古いサーバー）だけ「外」 */
+/* 区域の外国語のまとめ：「ス 2・英 1」（言語のない印は数えない。LANGS の順） */
+function langSumOf(hs) {
+  const n = {};
+  (hs || []).forEach(h => { if (!h) return; [K(h.id, '')].concat((h.units || []).map(u => K(h.id, u))).forEach(k => { const v = langV(k); if (v && v.l && LANG_IDX[v.l] >= 0) n[v.l] = (n[v.l] || 0) + 1; }); });
+  return LANGS.filter(([l]) => n[l]).map(([l, , c]) => `${c} ${n[l]}`).join('・');
+}
 const langMark = k => { const v = langV(k); return v && v.l && LANG_IDX[v.l] >= 0 ? LANGS[LANG_IDX[v.l]][2] : '外'; };
 const dncRefN = () => { let n = 0; for (const k in D().dnc) if (!isSkipV(D().dnc[k])) n++; return n; }; // 尊重の数（訪問しないは入れない）
 const dncTerrOf = d => (d && d.t && terrById(d.t) ? d.t : d && isFinite(d.lat) && d.lat != null ? terrOf(d.lat, d.lng) : null); // 場所だけの尊重の区域
@@ -3023,6 +3029,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.340', items: [
+    ['係', '区域係の画面：「区域の線・取り込み」の取り込みを「印だけ（尊重・注意・訪問しない・外国語）」の1つにまとめました。エクセル・CSV・PDF・マイマップ・Google スプレッドシートから、列と種類をえらび、場所を調べ、家につないで入れます。尊重と訪問しないは今までと同じ動きです'],
+    ['係', '区域係の画面：注意と外国語の取り込みに番号を付け、「取り込んだ印」の一覧（まだ・家が無い・仮・一覧にない・履歴）から、地図で確かめる・残りを仮に置く・まとめて外す・取り消すができるようにしました'],
+    ['外', '区域の「？」と区域地図のカードに、その区域の外国語の数（ス 2・英 1 など）を出すようにしました。印の見かたに外国語の家を足しました']
+  ] },
   { v: '2026.13.339', items: [
     ['外', '外国語の家の言語が、会衆のみんなに見えるようになりました。地図では「外」ではなく言語の1文字（英・中・ス・ベ など）、家の画面では「外国語：スペイン語」のように出ます。訪ねる前に、その言語の準備ができます'],
     ['外', '言語を8つ足しました（ベトナム語「ベ」・ポルトガル語「ポ」・シンハラ語「シ」・タミル語「ミ」・ヒンディー語「ヒ」・クメール語「ク」・インドネシア語「イ」・ミャンマー語「ビ」）'],
@@ -5272,7 +5283,9 @@ function renderLegend() {
   }
   const helpers = helpersOf(r.t).length;
   const mp2 = myPart(r.t), ps2 = partsOf(r.t);
+  const lsum = langSumOf(housesOf(r.t.id));
   box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
+      ${lsum ? `<span class="muted">この区域の外国語：<b>${esc(lsum)}</b></span><br>` : ''}
       <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.done} / ${total}</b>（${pct}%）</span></p>
     <div class="progress big" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${pct}%"></i></div>
     <div class="seg" role="group" aria-label="表示の切りかえ">
@@ -16905,7 +16918,7 @@ function s12FrontHtml(c, tileUrl, stamp, note) {
     <div class="s12row"><span>場所</span><span class="ln">${esc(t.name || '')}</span><span>区域番号</span><span class="ln no">${esc(t.no)}</span></div>
     <div class="s12map">${s12MapSvg(c, tileUrl)}</div>
     <div class="s12ft"><span class="lg">${S12_ICO.line}区域の線 ${S12_ICO.house}家 ${S12_ICO.kind}住居以外 ${S12_ICO.apt}集合住宅（番号は裏面） ${s12HasSkip(c) ? `${S12_ICO.ref}尊重 ${S12_ICO.skip}訪問しない家` : `${S12_ICO.ref}尊重（訪問しない）`}${c.ds.size ? ` ${s12DsMarks(c).map(s12DsIco).join('')}だれでも回れる（記録はアプリで）` : ''}</span>
-      <span class="dt">家${nH}・集合住宅${c.apts.length}・尊重${s12RefCount(c)}${c.ds.size ? `・うちだれでも回れる${c.ds.size}` : ''}${c.spOut ? `・特別区域で回る${c.spOut}（地図に出さない）` : ''}／${stamp}時点</span></div>
+      <span class="dt">家${nH}・集合住宅${c.apts.length}・尊重${s12RefCount(c)}${langSumOf(c.hs) ? `・外国語 ${esc(langSumOf(c.hs))}` : ''}${c.ds.size ? `・うちだれでも回れる${c.ds.size}` : ''}${c.spOut ? `・特別区域で回る${c.spOut}（地図に出さない）` : ''}／${stamp}時点</span></div>
     <p class="s12note">${note || '封筒に入れて持ち歩き、汚さないようにしてください。回り終えたら区域係に知らせてください。'}</p>
   </div>`;
 }

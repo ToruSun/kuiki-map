@@ -1101,6 +1101,8 @@
     } catch (e) { /* 次に送り終えたときに、もう一度ためす */ } finally { reassigning = false; }
   };
   window.kmlKoushinStart = start;
+  window.kmlSensitive = t => SENS_W.test(String(t || '')); // 病気・家庭の事情らしい文（印の取り込みの注意に目印）
+  window.kmlKindOf = t => kindOf(String(t || '')); // 文から尊重・注意を推測する（印の取り込み・shirushi.js の「文から推測」）
   document.addEventListener('change', e => {
     if (e.target && e.target.id === 'adKmlAll') { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) start(fs, 'all'); }
   });

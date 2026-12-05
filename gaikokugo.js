@@ -93,7 +93,8 @@
       <h2 class="sec">外国語の家</h2>
       <p class="hint">家の編集の「種別」で「外国語」をえらんだ家・部屋です。言語は会衆のみんなに見えます（地図では言語の1文字、家の画面では言語の名前）。</p>
       ${window.openLangImport ? '<button type="button" class="btn block" id="lgImp">一覧から取り込む（KML・エクセル）</button>' : ''}
-      ${unc.length ? `<button type="button" class="btn primary block" id="lgUnc">未確認の ${unc.length}件を順に確かめる</button>` : ''}
+      ${unc.length ? `<button type="button" class="btn primary block" id="lgUnc">未確認の ${unc.length}件を地図で順に確かめる</button>` : ''}
+      ${window.shirushi ? '<button type="button" class="btn block" id="lgList">取り込んだ印の一覧（まだ・家が無い・履歴）</button>' : ''}
       ${imps.length ? `<p class="q">取り込み</p><div class="lgset">${imps.map(x => `<div class="row"><span><b data-notr>${esc(x.id)}</b><small class="muted">　${x.file ? esc(x.file) + '・' : ''}${x.n}件${x.u ? `（未確認 ${x.u}）` : '（全部確かめずみ）'}</small></span><span class="tg"><button type="button" data-lgundo="${esc(x.id)}"${x.u ? '' : ' disabled'}>取り消す</button></span></div>`).join('')}</div>` : ''}
       <p class="q">区域カードで訪問しますか</p>
       <p class="hint">「しない」にした言語の家は、地図で灰色の「ー」になり、区域カードの数・留守宅・おすすめから外れます。外国語の会衆が回るときに使います。変えるとすぐ全員に効き、もどせます。</p>
@@ -123,7 +124,8 @@
     });
     $$('[data-lgk]', box).forEach(b => b.onclick = () => openLangDetail(b.dataset.lgk));
     const imp = $('#lgImp', box); if (imp) imp.onclick = () => window.openLangImport();
-    const ub = $('#lgUnc', box); if (ub) ub.onclick = () => openLangDetail(unc[0], unc);
+    const ll = $('#lgList', box); if (ll) ll.onclick = () => window.shirushi.openList('all');
+    const ub = $('#lgUnc', box); if (ub) ub.onclick = () => (window.langCheck ? window.langCheck(unc) : openLangDetail(unc[0], unc));
     $$('[data-lgundo]', box).forEach(b => b.onclick = () => window.undoLangImport(b.dataset.lgundo));
     $$('[data-lgsend]', box).forEach(b => b.onclick = () => sendList(b.dataset.lgsend));
   };

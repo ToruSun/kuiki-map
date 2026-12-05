@@ -1686,7 +1686,10 @@
     if (ref) ref.after(sp); else lg.appendChild(sp);
   }
 
-  window.kyohiApi = { houseGrid, placeOne, unitMatch: (h, u) => unitMatch(h, u), looksAddr: t => looksAddr(xlNorm(t)), readXl: (f, o) => readXl(f, o), pdfRowsFromItems, skCutRaw }; // kml-koushin.js・torikomi.js で使う
+  window.kyohiApi = { houseGrid, placeOne, unitMatch: (h, u) => unitMatch(h, u), looksAddr: t => looksAddr(xlNorm(t)), readXl: (f, o) => readXl(f, o), pdfRowsFromItems, skCutRaw,
+    // 印の取り込み（shirushi.js）：列をえらんだあとの行を、今までの尊重・訪問しないの画面にそのまま渡す
+    parseAddr: (raw, muni) => parseAddr(raw, muni), defMuni: list => defMuni(list), xlConfirm: (rows, fn, mu, mode) => xlConfirm(rows, fn, mu, mode),
+    skConfirm: (rows, fn, mu) => skConfirm(rows, fn, mu), kmlPlan: (pins, fn, mode) => kmlPlan(pins, fn, mode), getMode: () => getMode() }; // kml-koushin.js・torikomi.js・shirushi.js で使う
   window.chibanSrc = () => cbSrc(); // apt-import.js の出典の表示に使う
   /* 建物の画面に出す「尊重の部屋」（備考から取り込んだ、部屋ごとの尊重）。index.html の banNotice から呼ぶ */
   function dncRoomNote(h) {
