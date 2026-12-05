@@ -54,6 +54,7 @@
       ${item('lines', '線', '区域の線だけ（マイマップ）', 'ファイルにある区域の線だけを新しくします。尊重・注意・家はそのまま', 'multi')}
       ${item('marks', '印', '印だけ（尊重・注意・訪問しない・外国語）', 'エクセル・CSV・PDF・マイマップ・スプレッドシートから。区域の線と家はそのまま')}
       ${item('apt', '集', 'アパートだけ（アパートの一覧）', 'アパートの一覧から、建物と階ごとの部屋を登録します')}
+      ${item('aptck', '★', '集合住宅の照らし合わせ（★の一覧）', '区域地図の★などの位置の一覧と、今の集合住宅が合っているかを見ます。何も変えません')}
       ${item('xlsx', '表', '区域と家（エクセル）', 'シートごとの住所の一覧から、区域の線と家の印をつくります', 'one')}
       <details class="tk-more"><summary>まとめて新しくする</summary>
         ${item('all', '⟳', '区域の線と尊重・注意をまとめて新しくする', '全区域のKMLをえらびます。今の区域の線と尊重を置きかえます（全部置きかえ）', 'multi')}
@@ -79,6 +80,7 @@
     if (k === 'new') { closeSheet(); $('#adNewTerr').click(); return; }
     if (k === 'fix') { closeSheet(); if (window.kyoukai) window.kyoukai.open(null); return; }
     if (k === 'del') { openDelLines(); return; }
+    if (k === 'aptck') { if (window.aptCheck) window.aptCheck.open(); return; }
     if (k === 'marks') { if (window.shirushi) window.shirushi.open({ kind: '' }); return; }
     if (k === 'apt') { closeSheet(); $('#adAptImp').click(); return; }
     if (k === 'special') { openSpecialSheet(null); return; }
