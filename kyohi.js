@@ -638,6 +638,9 @@
     pick.cur = e.k;
     const left = pick.keys.length - pick.i, prog = pick.keys.length > 1 ? `<span class="prog">あと${left}件</span>` : '';
     const t = e.tid ? terrById(e.tid) : null, where = t ? `区域${esc(t.no)}　` : e.no ? `区域${esc(e.no)}　` : '';
+    // 次の件が別の区域なら、その区域をえらぶ（区域をえらんでいると、その区域の家の印しか出ないため）
+    const tid = e.tid || (e.lat != null ? terrOf(e.lat, e.lng) : null);
+    if (tid && typeof selectTerr === 'function' && typeof selTerrId === 'function' && selTerrId() !== tid) selectTerr(tid);
     let msg, btns;
     if (e.state === 'auto') {
       msg = '<b>この家で合っていますか？</b><br><small class="muted">ちがうときは、正しい家の印をタップしてください。</small>';
