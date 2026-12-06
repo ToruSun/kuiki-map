@@ -988,16 +988,18 @@ function gbOutAdd_(ctx, list) {
     list.forEach(function (x) { [x.old, x.now].forEach(function (v) { if (v && v.houseId) ids[String(v.houseId)] = true; }); });
     prefetchHouses_(ctx, Object.keys(ids));
   }
-  const ok = function (v) {
-    if (!v || gbImpSrc_(v.src) || v.by === GB_USER || !gbOutRes_(v.result) || !v.unit) return false;
+  // 確定して結んだ家だけ（仮のあいだは書かない）。家の gs（'一覧のID:シートの番号'）を一緒に入れる（書く先のシートは、これで決まる）
+  const gsOf = function (v) {
+    if (!v || gbImpSrc_(v.src) || v.by === GB_USER || !gbOutRes_(v.result) || !v.unit) return '';
     const hd = houseData_(ctx, String(v.houseId || ''));
-    return !!(hd && hd.gs); // 確定して結んだ家だけ（仮のあいだは書かない）
+    return hd && /^[A-Za-z0-9_-]{25,80}:\d+$/.test(String(hd.gs || '')) ? String(hd.gs) : '';
   };
   list.forEach(function (x) {
     const a = x.old, b = x.now;
     if (a && b && gbOutKey_(a) === gbOutKey_(b)) return; // 年代・関心などを直しただけ
-    if (a && ok(a)) items.push({ op: 'del', hid: String(a.houseId), u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result) });
-    if (b && ok(b)) items.push({ op: 'put', hid: String(b.houseId), u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result) });
+    const ga = gsOf(a), gb = gsOf(b);
+    if (ga) items.push({ op: 'del', hid: String(a.houseId), gs: ga, u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result) });
+    if (gb) items.push({ op: 'put', hid: String(b.houseId), gs: gb, u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result) });
   });
   if (!items.length) return false;
   gbOutQueue_(items);
@@ -1039,11 +1041,18 @@ function gbOutSend_(items) {
   // 家 → 結んだ一覧の建物（その部屋がある建物を先に）
   const memo = {}, bySrc = {}, again = [];
   let sent = 0, miss = 0, err = '';
+  // 問い合わせ先（取り込み用プログラムのウェブアプリ）：結んだ一覧の建物の元（src）のもの。無ければ、届いているどれか（同じプログラムなら同じ）
+  let anyHook = '';
+  Object.keys(sp.getProperties()).some(function (k) { if (k.indexOf('GB_HOOK_') === 0) { anyHook = k.slice(8); return true; } return false; });
   items.forEach(function (it) {
     const bs = memo[it.hid] || (memo[it.hid] = gbLinkedOf_(it.hid).filter(function (d) { return !d.tmp; }));
     const d = bs.filter(function (x) { return (x.rooms || []).map(String).indexOf(it.u) >= 0; })[0] || bs[0];
-    if (!d) return; // もう結んでいない
-    (bySrc[d.src] || (bySrc[d.src] = [])).push({ it: it, x: { op: it.op, k: d.k, r: it.u, d: it.d, res: it.res } });
+    const m = /^([A-Za-z0-9_-]{25,80}):(\d+)$/.exec(String(it.gs || ''));
+    if (!d && !m) return; // もう結んでいない
+    // 書く先：家の gs（一覧のID・シートの番号）。古い順番待ち（gs なし）は、結んだ建物の k
+    const x = m ? { op: it.op, b: m[1], k: 'g' + m[2], r: it.u, d: it.d, res: it.res } : { op: it.op, k: d.k, r: it.u, d: it.d, res: it.res };
+    const src = d && sp.getProperty('GB_HOOK_' + d.src) ? d.src : anyHook;
+    (bySrc[src] || (bySrc[src] = [])).push({ it: it, x: x });
   });
   const retry = function (list) { list.forEach(function (y) { if ((y.it.n || 0) + 1 < GB_OUT_TRIES) again.push(Object.assign({}, y.it, { n: (y.it.n || 0) + 1 })); }); };
   Object.keys(bySrc).forEach(function (src) {
