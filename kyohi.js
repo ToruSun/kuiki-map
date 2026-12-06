@@ -1695,7 +1695,7 @@
     parseAddr: (raw, muni) => parseAddr(raw, muni), defMuni: list => defMuni(list), xlConfirm: (rows, fn, mu, mode) => xlConfirm(rows, fn, mu, mode),
     skConfirm: (rows, fn, mu) => skConfirm(rows, fn, mu), kmlPlan: (pins, fn, mode) => kmlPlan(pins, fn, mode), getMode: () => getMode(),
     // 取り込んだ印の一覧（shirushi.js）の尊重：家とつながっていない・自動でつないだ尊重を、地図で直す／くわしい画面を開く
-    dncState: k => { const e = entryOf(k); return e ? e.state : ''; }, dncReview: (keys, onEnd) => startReview(keys, 0, onEnd), dncDetail: k => openDetail(k) }; // kml-koushin.js・torikomi.js・shirushi.js で使う
+    dncState: k => { const e = entryOf(k); return e ? e.state : ''; }, dncConfirm: k => confirmAuto(k), dncReview: (keys, onEnd) => startReview(keys, 0, onEnd), dncDetail: k => openDetail(k) }; // kml-koushin.js・torikomi.js・shirushi.js で使う
   window.chibanSrc = () => cbSrc(); // apt-import.js の出典の表示に使う
   /* 建物の画面に出す「尊重の部屋」（備考から取り込んだ、部屋ごとの尊重）。index.html の banNotice から呼ぶ */
   function dncRoomNote(h) {

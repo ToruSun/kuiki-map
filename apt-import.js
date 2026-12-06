@@ -466,6 +466,7 @@
   }
   const autoBox = n => n ? `<label class="check"><input type="checkbox" id="aiCandAuto" checked><span>近くに家の印がある<b>${n}棟</b>は、その家の印をアパートにする<br><small class="muted">住所の土地の中か、住所の場所のすぐ近く（${MATCH_M}m以内）にある家の印です。「自動」の目印をつけるので、あとで地図で確かめられます。チェックを外すと、全部を候補にします。</small></span></label>` : '';
 
+  window.aptAutoHids = () => autoPending().map(x => x.h.id); // 地図の「？」（app.js の provBuild）
   /* 建物の編集画面のお知らせ（区域係だけ）。index.html の openBuilding から呼ぶ */
   window.aptAutoNotice = h => {
     if (!h || !h.cid || !isAdmin()) return '';
