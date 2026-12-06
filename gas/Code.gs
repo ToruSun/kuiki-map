@@ -275,10 +275,13 @@ function doPost(e) {
       if (!lock.tryLock(25000)) return json_({ ok: false, error: 'busy' });
       let res;
       try {
-        res = applyChanges_(user, req.changes || {}, { re: !!req.re, ct: req.ct });
+        res = applyChanges_(user, req.changes || {}, { re: !!req.re, ct: req.ct, outNow: true });
       } finally {
         lock.releaseLock();
       }
+      // 外の一覧のシートへ書く記録があれば、ロックを外したあと、この場で書く（数秒。画面は送信を待たないので、もたつかない）。
+      // 書けなかったものは順番待ちに残し、時計のきっかけでもう一度（gbOutRun）
+      if (res && res.gbOut && typeof gbOutRun === 'function') { try { gbOutRun(true); } catch (e) { console.warn('一覧のシートへ書けませんでした：' + e); try { gbOutKick_(1000); } catch (e2) { /* 次の送信で */ } } }
       const back = (since !== null && deltaFor_(user, since)) || { mode: 'stale', seq: seqInfo_().seq };
       const out = Object.assign({ ok: true, rejected: res.rejected, fix: res.fix, fixAll: res.fixAll }, back);
       if (res.skew) out.skew = res.skew; // 端末の時計のずれ（分）。画面が「スマホの時刻を確かめてください」と出す
@@ -2075,7 +2078,7 @@ function applyChanges_(user, ch, opt) {
     });
   }
 
-  const ctx = { user: user, admin: admin, mgr: mgr, mgrOnly: mgr && !admin, me: me, settings: settings, cols: {}, re: !!(opt && opt.re), gb: !!(opt && opt.gb), srv: !!(opt && (opt.srv || opt.gb)) }; // srv：サーバーの中（外の一覧の取り込み・結ぶ）からの書きこみ // gb：外の一覧の取り込み（gaibu.gs）から
+  const ctx = { user: user, admin: admin, mgr: mgr, mgrOnly: mgr && !admin, me: me, settings: settings, cols: {}, re: !!(opt && opt.re), gb: !!(opt && opt.gb), outNow: !!(opt && opt.outNow), srv: !!(opt && (opt.srv || opt.gb)) }; // srv：サーバーの中（外の一覧の取り込み・結ぶ）からの書きこみ // gb：外の一覧の取り込み（gaibu.gs）から
   // 端末の時計のずれ（点検②V19）：送信に付いた端末の今の時刻（ct）と、サーバーの時刻が10分以上ちがえば、
   // 新しい訪問記録の日時をそのずれの分だけ直す（ct を送らない古い画面は、今までどおり）
   const ct = Number(opt && opt.ct);
@@ -2152,7 +2155,7 @@ function applyChanges_(user, ch, opt) {
   }, reject);
   // アプリで入れた・消した記録のうち、外の一覧のシートと結んだ家の分を、シートへ書く順番待ちに入れる（gaibu.gs。1分ほどで書く）
   if (ctx.vOut && ctx.vOut.length && typeof gbOutAdd_ === 'function') {
-    try { gbOutAdd_(ctx, ctx.vOut); } catch (e) { console.warn('一覧のシートへ書く順番待ちに入れられませんでした：' + e); }
+    try { ctx.gbOut = gbOutAdd_(ctx, ctx.vOut); } catch (e) { console.warn('一覧のシートへ書く順番待ちに入れられませんでした：' + e); }
   }
   if (ctx.fixLog && ctx.fixLog.length) fixLogWrite_(ctx);
   if (ch.dnc && !mgr && Array.isArray(ch.dnc.up)) { // 場所だけの尊重（pin:…）は区域係だけが作れる
@@ -2297,7 +2300,7 @@ function applyChanges_(user, ch, opt) {
   }
   if (ctx.mgrOnly && deletedDnc && deletedDnc.length) mgrLog_(ctx, '尊重の削除', deletedDnc.length);
   mgrLogWrite_(ctx);
-  return { rejected: rejected, fix: fixAll ? null : fix, fixAll: fixAll, skew: ctx.skew ? Math.round(ctx.skew / 60000) : 0 };
+  return { rejected: rejected, fix: fixAll ? null : fix, fixAll: fixAll, skew: ctx.skew ? Math.round(ctx.skew / 60000) : 0, gbOut: !!ctx.gbOut };
 }
 
 function holdsTerr_(ctx, tid) {
