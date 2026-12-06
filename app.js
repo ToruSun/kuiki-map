@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.345';
+var APP_JS_VER = '2026.13.346';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3029,6 +3029,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.346', items: [
+    ['地', '現在地のボタンを長押しすると、スマホの方位の値が出るようにしました（端末によって扇の向きがずれるときに、原因を調べるためです）']
+  ] },
   { v: '2026.13.345', items: [
     ['係', '「取り込んだ印」の一覧に「尊重」のタブを足しました。取り込みで入った尊重を1件ずつ見て、地図で場所を確かめたり（家を見る・次の件）、1件だけ外したりできます。上のえらぶ欄で、尊重の取り込みの回でもしぼれます']
   ] },
@@ -4554,6 +4557,7 @@ function headingStart(after, noAsk) {
     const abs = 'ondeviceorientationabsolute' in window; // Android：北を基準にした向き
     const st = head = { evt: abs ? 'deviceorientationabsolute' : 'deviceorientation', deg: null, denied };
     st.fn = e => {
+      st.raw = { t: e.type, w: e.webkitCompassHeading, wa: e.webkitCompassAccuracy, a: e.alpha, b: e.beta, g: e.gamma, abs: e.absolute };
       let h = null;
       if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) h = e.webkitCompassHeading; // iPhone
       else if ((abs || e.absolute) && typeof e.alpha === 'number') h = 360 - e.alpha;
@@ -4588,6 +4592,35 @@ function beamTurn() {
   }
   const svg = beamMarker.getElement() && beamMarker.getElement().firstChild;
   if (svg) svg.style.rotate = `${head.deg + mapDeg}deg`;
+}
+
+/* 方位の値を画面に出す（端末によって扇の向きがずれるときに、原因を調べるため）。現在地のボタンを長押しすると出る */
+function compassDiag() {
+  if ($('#cmpDiag')) return;
+  headingStart();
+  const d = document.createElement('div');
+  d.id = 'cmpDiag';
+  d.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 60px);z-index:9999;background:rgba(0,0,0,.82);color:#fff;font:13px/1.5 ui-monospace,monospace;padding:10px 12px;border-radius:10px;white-space:pre-wrap';
+  d.innerHTML = '<button type="button" style="float:right;font-size:15px;padding:4px 10px">閉じる</button><div></div>';
+  document.body.appendChild(d);
+  const f = v => v == null ? '－' : (typeof v === 'number' ? (Math.round(v * 10) / 10) : String(v));
+  const tick = () => {
+    if (!d.isConnected) return;
+    const r = (head && head.raw) || {}, so = screen.orientation || {};
+    d.lastChild.textContent = '方位の値（扇がずれるときの調べ）\n'
+      + '種類：' + f(r.t) + '\n'
+      + 'コンパス（webkitCompassHeading）：' + f(r.w) + '（誤差 ' + f(r.wa) + '）\n'
+      + 'alpha：' + f(r.a) + '　beta：' + f(r.b) + '　gamma：' + f(r.g) + '　absolute：' + f(r.abs) + '\n'
+      + 'window.orientation：' + f(window.orientation) + '\n'
+      + 'screen.orientation：' + f(so.angle) + ' ' + f(so.type) + '\n'
+      + '画面：' + innerWidth + '×' + innerHeight + '\n'
+      + '扇の向き（計算）：' + (head && head.deg != null ? f(((head.deg % 360) + 360) % 360) : '－') + '\n'
+      + '端末：' + f(navigator.platform) + ' / タッチ ' + f(navigator.maxTouchPoints) + '\n'
+      + 'ブラウザ：' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 120);
+    setTimeout(tick, 250);
+  };
+  d.firstChild.onclick = () => d.remove();
+  tick();
 }
 
 /* ---------- 向いている方を上にする（現在地のボタンが青いときに、もう一度押す・Googleマップと同じ） ---------- */
@@ -17448,8 +17481,18 @@ function bindStatic() {
     }
   };
   // 1回目：現在地を真ん中に（青くなる）。青いときにもう一度：向いている方を上に。その次：北を上にもどす（Googleマップと同じ）
+  // 長押し：方位の値を出す（扇の向きを調べるため）
+  (() => {
+    const lb = $('#btnLocate');
+    let t = 0;
+    const clear = () => clearTimeout(t);
+    lb.addEventListener('pointerdown', () => { clear(); t = setTimeout(() => { lb.dataset.lp = Date.now(); compassDiag(); }, 800); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => lb.addEventListener(n, clear));
+    lb.addEventListener('contextmenu', e => e.preventDefault());
+  })();
   $('#btnLocate').onclick = () => {
     const lb = $('#btnLocate');
+    if (Date.now() - (+lb.dataset.lp || 0) < 800) return; // 長押しのあとの指をはなしたときは、押したことにしない
     if (compass) { compassStop(true); return; }
     if (lb.classList.contains('on') && myPos && !posOld() && compassAllowed()) { map.panTo(myPos); compassStart(); return; }
     headingStart(); // 青い点から扇を出す（iPhone で許可を聞くのは、押したその場でないとできない）
