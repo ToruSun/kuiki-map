@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.346';
+var APP_JS_VER = '2026.13.347';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3029,6 +3029,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.347', items: [
+    ['係', '区域係が地図で家・建物を開いたとき、取り込んだ尊重が「自動でつないだ」ままなら「合っている／ちがう家をえらぶ」を、そばに家とつながっていない尊重の印があれば「この家につなぐ／地図で家をえらぶ」を出すようにしました']
+  ] },
   { v: '2026.13.346', items: [
     ['地', '現在地のボタンを長押しすると、スマホの方位の値が出るようにしました（端末によって扇の向きがずれるときに、原因を調べるためです）']
   ] },
@@ -6199,6 +6202,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     else if (langV(k) && langV(k).l && !dnc) { const lv = langV(k); b += `<div class="notice langnote"><b>外国語：${esc(langName(lv.l))}</b>　その言語の準備をして訪ねてください。${isAdmin() && lv.s ? `<br><small>取り込み ${esc(lv.s)}${lv.u ? '・<b>未確認</b>（区域係の画面の「外国語」で確かめます）' : ''}${lv.a ? `<br>元の書きこみ：<span data-notr>${esc(lv.a)}</span>` : ''}</small>` : ''}</div>`; }
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
     else if (dnc) b += `<div class="notice refnote"><b>尊重の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
+    if (window.dncCheckNotice) b += window.dncCheckNotice(h, unit); // 区域係：自動でつないだ尊重・そばの家とつながっていない尊重（kyohi.js）
     if (h.ban) b += banNotice(h);
     if (unit) b += bldMemoHtml(h);
     if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
@@ -7582,7 +7586,7 @@ function openBuilding(hid, startSel) {
   // かんたんな表示では編集しない。部屋があれば入力の画面へ
   if (isSimple()) {
     if (h0.units.length) { openAptSeq(hid); return; }
-    setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + tagLine(h0) + `${banNotice(h0)}${bldMemoHtml(h0)}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
+    setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + tagLine(h0) + `${banNotice(h0)}${bldMemoHtml(h0)}${window.dncCheckNotice ? window.dncCheckNotice(h0, '') : ''}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
       <p class="notice">部屋がまだ登録されていません。</p><button class="btn primary block" data-close>閉じる</button>`);
     return;
   }
@@ -7628,7 +7632,7 @@ function openBuilding(hid, startSel) {
     }
 
     setSheet(headHtml(t, esc(h.label || '集合住宅') + 'の編集', `区域${t ? esc(t.no) : '-'}　${fl ? fl + '階建て・' : ''}${h.units.filter(u => !B_FRAME.test(u)).length}部屋`) + `
-      ${banNotice(h)}${window.chuiNotice ? window.chuiNotice(h, '') : ''}${window.aptAutoNotice ? window.aptAutoNotice(h) : ''}${window.gaibuNotice ? window.gaibuNotice(h) : ''}
+      ${banNotice(h)}${window.dncCheckNotice ? window.dncCheckNotice(h, '') : ''}${window.chuiNotice ? window.chuiNotice(h, '') : ''}${window.aptAutoNotice ? window.aptAutoNotice(h) : ''}${window.gaibuNotice ? window.gaibuNotice(h) : ''}
       ${h.units.length ? '<button class="btn block bback" id="seqStart">← 続けて入力にもどる</button>' : ''}
       ${frames || !h.units.length ? `<button class="btn primary block" data-aptedit="${esc(h.id)}">部屋番号を入れる（階ごとにまとめて）</button>` : ''}
       <div class="bgrid">${grid || '<p class="muted">部屋がまだありません。</p>'}</div>
@@ -7942,6 +7946,7 @@ function openAptSeq(hid, startUnit) {
       : `<div class="unitstrip">${h.units.map(chip).join('')}</div>`;
     if (ds) b += ds.barHtml(); // 色の見本・おすすめの部屋の数（daredemo.js）
     b += banNotice(h) + bldMemoHtml(h);
+    if (window.dncCheckNotice) b += window.dncCheckNotice(h, '') + (st.finished ? '' : window.dncCheckNotice(h, h.units[idx])); // 区域係：要確認の尊重（kyohi.js）
     if (ds) DS.seqOn(true); // 特別区域のお知らせは出さない（前回の行を下に出す）
     if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx]); // 注意（！）
     if (ds) DS.seqOn(false);
