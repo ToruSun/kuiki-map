@@ -365,6 +365,7 @@
       let b = (typeof spBanner === 'function' ? spBanner(h) : '') + headHtml(t, `二世帯住宅（${LAY_NAME[lay]}）`, lay === 'lr' ? '左・右は、道から玄関を見たときの向きです' : (t ? `区域${esc(t.no)}　${esc(t.name || '')}` : '')) + (typeof tagLine === 'function' ? tagLine(h) : '');
       b += banNotice(h);
       if (window.dncCheckNotice) b += window.dncCheckNotice(h, ''); // 区域係：要確認の尊重（kyohi.js）
+      if (window.provMarkNotice) b += window.provMarkNotice(h, '', 'seq'); // 区域係：取り込みで自動でつないだ外国語・注意（shirushi.js）
       b += `<div class="dupx ${cols}">${h.units.map(cell).join('')}</div>`;
       if (!st.unit) {
         const all = h.units.every(u => doneNow(u) || isRef(u));

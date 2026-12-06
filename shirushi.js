@@ -1137,6 +1137,110 @@
   /* =========================================================
      外への口（torikomi.js・gaikokugo.js）
      ========================================================= */
+  /* =========================================================
+     家・建物の画面に出す「確かめていない結びつき」（区域係だけ）：外国語（u）・注意（ck）・部屋の尊重（自動でつないだ）
+     window.provMarkNotice(h, unit, ctx)　ctx：'house'（家・部屋の画面）・'seq'（続けて入力）・'bld'（建物の編集）
+     ・今の家（部屋）の印：何を・どこから・元の書きこみ と「合っている／ちがう家（部屋）をえらぶ／言語を直す／印を外す」
+     ・集合住宅：ほかに確かめていない部屋があれば1行にまとめ、「全部合っている」
+     尊重の自動でつないだ家（部屋）のお知らせは kyohi.js（dncCheckNotice）が出す
+     ========================================================= */
+  function provMarksOf(h) {
+    const out = [], L = D().langs || {}, Cs = C(), dn = D().dnc || {};
+    const units = [''].concat(h.units || []);
+    units.forEach(u => {
+      const k = K(h.id, u);
+      if (L[k] && L[k].u) out.push({ kind: 'lang', k, unit: u, s: L[k].s });
+      if (Cs[k] && Cs[k].ck) out.push({ kind: 'cau', k, unit: u, s: Cs[k].im });
+      if (u && dn[k] && typeof dn[k] === 'object' && dn[k].auto && !isSkipV(dn[k])) out.push({ kind: 'dnc', k, unit: u });
+    });
+    for (const k in Cs) { // 部屋ごとの注意（場所だけの注意に h・room）
+      const v = Cs[k];
+      if (!v || !v.ck || k.indexOf('|') > 0 || v.h !== h.id) continue;
+      out.push({ kind: 'cau', k, unit: (h.units || []).find(x => String(uName(h, x)) === String(v.room || '')) || '', s: v.im, pin: 1 });
+    }
+    return out;
+  }
+  const PV_KIND = { lang: '外国語', cau: '注意', dnc: '尊重' };
+  function provOne(h, x, ctx) {
+    const I = x.kind === 'dnc' ? null : info(x); if (x.kind !== 'dnc' && !I) return '';
+    const v = I ? I.v : null, apt = h.type === 'apt', where = x.unit ? `${esc(String(uName(h, x.unit)))}号室の` : '';
+    const what = x.kind === 'lang' ? `外国語（${esc(langName(v.l))}）` : '注意';
+    const m = I && I.p && I.h ? Math.round(distM(I.p, [I.h.lat, I.h.lng])) : null;
+    const sub = [m != null ? `元の位置から ${m}m の${apt ? '建物' : '家'}につないでいます` : '',
+      v && v.a ? `元の書きこみ：「<span data-notr>${esc(v.a)}</span>」` : '', v && v.n ? `注意の文：「<span data-notr>${esc(v.n)}</span>」` : '', x.s ? esc(x.s) : ''].filter(Boolean).join('<br>');
+    const d = `data-k="${esc(x.k)}" data-kind="${x.kind}" data-h="${esc(h.id)}" data-u="${esc(x.unit)}" data-ctx="${ctx}"`;
+    return `<div class="notice warn" data-pvbox><b>${where}${what}の印を、取り込みで自動でつなぎました。</b> <span class="sr-tag u">未確認</span>${sub ? `<br><small>${sub}</small>` : ''}
+      <div class="actions"><button type="button" class="btn small primary" data-pv="ok" ${d}>合っている</button>
+      <button type="button" class="btn small" data-pv="other" ${d}>${apt ? 'ちがう部屋をえらぶ' : 'ちがう家をえらぶ'}</button>
+      ${x.kind === 'lang' ? `<button type="button" class="btn small" data-pv="lang" ${d}>言語を直す</button>` : ''}
+      ${apt ? '' : `<button type="button" class="btn small" data-pv="del" ${d}>印を外す</button>`}</div></div>`;
+  }
+  function provMarkNotice(h, unit, ctx) {
+    if (!h || typeof isAdmin !== 'function' || !isAdmin()) return '';
+    const all = provMarksOf(h); if (!all.length) return '';
+    const cur = all.filter(x => x.kind !== 'dnc' && (x.unit || '') === (unit || ''));
+    const rest = all.filter(x => (x.unit || '') !== (unit || ''));
+    let out = cur.map(x => provOne(h, x, ctx || 'house')).join('');
+    if (h.type === 'apt' && rest.length) {
+      const lab = x => `${esc(String(x.unit ? uName(h, x.unit) : '建物'))}（${x.kind === 'lang' ? esc(langName((D().langs[x.k] || {}).l)) : PV_KIND[x.kind]}）`;
+      out += `<div class="notice warn" data-pvbox><span>${cur.length ? 'ほかにも' : ''}確かめていない部屋：<span data-notr>${rest.map(lab).join('・')}</span></span>
+        <div class="actions"><button type="button" class="btn small" data-pv="allok" data-h="${esc(h.id)}" data-u="${esc(unit || '')}" data-ctx="${ctx || 'house'}">${rest.length > 1 ? '全部合っている' : '合っている'}</button></div>
+        <small class="muted">部屋のボタンの「？」の部屋です。部屋をえらぶと、その部屋のくわしいお知らせが出ます。</small></div>`;
+    }
+    return out;
+  }
+  window.provMarkNotice = provMarkNotice;
+  function provReopen(hid, unit, ctx) {
+    setTimeout(() => {
+      const h = houseById(hid);
+      if (!h) { closeSheet(); return; }
+      if (ctx === 'seq' && typeof openAptSeq === 'function') openAptSeq(hid, unit || undefined);
+      else if (ctx === 'bld' && typeof openBuilding === 'function') openBuilding(hid);
+      else if (typeof openTarget === 'function') openTarget(hid, unit || '');
+    }, 120);
+  }
+  function langSheet(cur, done) {
+    setSheet(headHtml(null, '言語を直す', '') + `<div class="sr-chips" style="margin-left:0">${LANGS.map(([l, nm]) => `<button type="button" class="sr-chip" data-pvl="${l}" aria-pressed="${l === cur}">${esc(nm)}</button>`).join('')}</div>
+      <button type="button" class="btn block" data-close>やめる</button>`);
+    $$('[data-pvl]').forEach(b => b.onclick = () => done(b.dataset.pvl));
+  }
+  document.addEventListener('click', async ev => {
+    const b = ev.target.closest && ev.target.closest('[data-pv]'); if (!b) return;
+    const act = b.dataset.pv, h = houseById(b.dataset.h), unit = b.dataset.u || '', ctx = b.dataset.ctx || 'house';
+    if (!h) return;
+    if (act === 'allok') {
+      const list = provMarksOf(h).filter(x => (x.unit || '') !== unit); // 今の部屋より外（今の部屋は、上のお知らせで）
+      if (!list.length) return;
+      commitIn([h.id], `${list.length}件を確かめました`, () => list.forEach(x => {
+        if (x.kind === 'lang') { const o = Object.assign({}, D().langs[x.k]); delete o.u; D().langs[x.k] = o; }
+        else if (x.kind === 'cau') { const o = Object.assign({}, D().caution[x.k]); delete o.ck; D().caution[x.k] = o; }
+        else { const o = Object.assign({}, D().dnc[x.k]); delete o.auto; D().dnc[x.k] = o; }
+      }));
+      provReopen(h.id, unit, ctx);
+      return;
+    }
+    const x = { kind: b.dataset.kind, k: b.dataset.k };
+    if (act === 'ok') { confirmMark(x); provReopen(h.id, unit, ctx); return; }
+    if (act === 'del') {
+      if (!await askB(`この${PV_KIND[x.kind]}の印を外します。`, { title: '印を外しますか', ok: '外す', danger: true })) return;
+      removeMarks([x], '印を外しました');
+      provReopen(h.id, unit, ctx);
+      return;
+    }
+    if (act === 'lang') {
+      langSheet((D().langs[x.k] || {}).l, l => {
+        commitIn([h.id], `言語を${langName(l)}に直しました`, () => { const o = Object.assign({}, D().langs[x.k], { l }); delete o.u; D().langs[x.k] = o; });
+        provReopen(h.id, unit, ctx);
+      });
+      return;
+    }
+    if (act === 'other') {
+      if (h.type === 'apt' && (h.units || []).length) { chooseUnit(h, unit, u => { moveMark(x, h, u); provReopen(h.id, u, ctx); }); return; }
+      const I = info(x);
+      pickOnMap(I && I.p ? { lat: I.p[0], lng: I.p[1] } : h, nh => { moveMark(x, nh); }, () => provReopen(h.id, unit, ctx));
+    }
+  });
+
   window.shirushi = { open, openList, imports, unconfirmed, check };
   // gaikokugo.js（外国語の画面）が使う名前
   window.openLangImport = () => open({ kind: 'lang' });

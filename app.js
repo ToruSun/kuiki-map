@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.348';
+var APP_JS_VER = '2026.13.349';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3029,6 +3029,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.349', items: [
+    ['係', '区域係の地図で、結びつきがまだ確かめていない家・建物（自動でつないだ尊重、取り込みで未確認の外国語・注意、自動で入れた建物、外の一覧と仮に結んだ建物）の印に、オレンジの「？」を付けました。集合住宅の部屋のボタンにも付きます'],
+    ['係', '「？」の家・部屋を開くと、外国語・注意の印の「合っている／ちがう家（部屋）をえらぶ／言語を直す／印を外す」を出します。集合住宅では、ほかの確かめていない部屋をまとめて「全部合っている」にできます']
+  ] },
   { v: '2026.13.348', items: [
     ['係', '尊重の「地図で順に確かめる」で、次の件が別の区域にあるときは、その区域を自動でえらぶようにしました（家の印が出ないことがありました）']
   ] },
@@ -5068,6 +5072,30 @@ function setHouseBan(hid, v, after) {
   });
   if (after) after();
 }
+/* ---------- 確かめていない結びつき（区域係だけ・地図の「？」と部屋のボタンの「？」） ----------
+   尊重：自動でつないだ（auto）／外国語：取り込みの未確認（u）／注意：取り込みの未確認（ck）／
+   集合住宅：取り込みで自動で入れた建物（apt-import.js）・外の一覧と仮に結んだ建物（gaibu.js）
+   houses：家の id、units：K(家, 部屋)（部屋ごとの印） */
+let PROV_SET = null;
+function provBuild() {
+  if (typeof isAdmin !== 'function' || !isAdmin()) return null;
+  const houses = new Set(), units = new Set();
+  const addK = k => { const i = String(k).indexOf('|'); if (i > 0) { houses.add(k.slice(0, i)); units.add(k); } };
+  const dn = D().dnc || {}, lg = D().langs || {}, cm = D().caution || {};
+  for (const k in dn) { const v = dn[k]; if (v && typeof v === 'object' && v.auto && !isSkipV(v)) addK(k); }
+  for (const k in lg) { const v = lg[k]; if (v && v.u) addK(k); }
+  for (const k in cm) {
+    const v = cm[k]; if (!v || !v.ck) continue;
+    if (k.indexOf('|') > 0) { addK(k); continue; }
+    if (v.h) { const h = houseById(v.h); if (!h) continue; houses.add(h.id); const u = (h.units || []).find(x => String(uName(h, x)) === String(v.room || '')); if (u) units.add(K(h.id, u)); }
+  }
+  try { if (window.aptAutoHids) window.aptAutoHids().forEach(id => houses.add(id)); } catch (e) { /* そのまま */ }
+  try { if (window.gaibuTmpHids) window.gaibuTmpHids().forEach(id => houses.add(id)); } catch (e) { /* そのまま */ }
+  return { houses, units };
+}
+const provQ = h => (PROV_SET && PROV_SET.houses.has(h.id) ? '<b class="provq" title="確かめていない結びつき" aria-label="確かめていない結びつき">？</b>' : '');
+const provRoomQ = (pv, hid, u) => (pv && pv.units.has(K(hid, u)) ? '<b class="provq" aria-label="確かめていない結びつき">？</b>' : '');
+window.provBuild = provBuild;
 function houseIcon(h, ff, locked) {
   const since = periodStart(h), lk = locked ? ' locked' : '';
   // 特別区域で回る建物：左上に区域の文字、枠を区域の色（spMarkOf）。今回訪ねた ✓ を出すときは、文字は出さない
@@ -5095,8 +5123,8 @@ function houseIcon(h, ff, locked) {
     const nameTag = ''; // 名前は、renderHouses で別の札として出す（小さな点のときも出せるように）
     // だれでも回れる区域の建物：色＝前回からの日数、数字＝久しぶりの部屋の数、左上＝前回だれかが来た日（daredemo.js）
     const dp = !locked && !ff && window.DS ? DS.pinOf(h) : null;
-    if (dp) return L.divIcon({ className: '', html: `<div class="pin apt ds${spCls}${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}" style="${dp.style};${spSty}">集${spU('')}${dp.badge}${dp.tag}${dp.ok}${nb}${rj}${sk}${cau}${kindBadge(ak) + lockBadge(h) + banBadge(h)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
-    return L.divIcon({ className: '', html: `<div class="pin apt${spCls}${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}" style="${spSty}">集${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${spU(doneMark(st))}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+    if (dp) return L.divIcon({ className: '', html: `<div class="pin apt ds${spCls}${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}" style="${dp.style};${spSty}">集${provQ(h)}${spU('')}${dp.badge}${dp.tag}${dp.ok}${nb}${rj}${sk}${cau}${kindBadge(ak) + lockBadge(h) + banBadge(h)}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+    return L.divIcon({ className: '', html: `<div class="pin apt${spCls}${h.prov ? ' prov' : ''}${ak !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}" style="${spSty}">集${locked ? '' : provQ(h)}${left && !nb && !locked ? `<i>${left}</i>` : ''}${fo}${spU(doneMark(st))}${nb}${rj}${sk}${cau}${locked ? '' : kindBadge(ak) + lockBadge(h) + banBadge(h)}${nameTag}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] });
   }
   const k = K(h.id, ''), s = pinState(k, since), fo = '';
   // 選んでいないときも、今回訪ねた家（会えた・留守）は薄く＋緑のチェックにする
@@ -5106,8 +5134,8 @@ function houseIcon(h, ff, locked) {
   const sm = s === 'dnc' ? ' sm' : '', px = s === 'dnc' ? 26 : 34; // 尊重の家は、大きくしすぎない（2026.13.26）
   const skp = s === 'dnc' && skipAt(k); // 訪問しない：灰色の「ー」（尊重と同じ大きさ）
   const dp = !locked && !ff && s !== 'dnc' && window.DS ? DS.pinOf(h) : null; // だれでも回れる区域の家（daredemo.js）
-  if (dp) return L.divIcon({ className: '', html: `<div class="pin ds${spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}" style="${dp.style};${spSty}">${dp.glyph}${spU('')}${dp.tag}${dp.ok}${nb}${cau}${kindBadge(hk, k)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
-  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${s === 'dnc' ? '' : spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}" style="${s === 'dnc' ? '' : spSty}">${skp ? 'ー' : PIN_CHAR[s]}${fo}${s === 'dnc' ? doneMark(st) : spU(doneMark(st))}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
+  if (dp) return L.divIcon({ className: '', html: `<div class="pin ds${spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}" style="${dp.style};${spSty}">${dp.glyph}${provQ(h)}${spU('')}${dp.tag}${dp.ok}${nb}${cau}${kindBadge(hk, k)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+  return L.divIcon({ className: '', html: `<div class="pin st-${skp ? 'skip' : s}${sm}${s === 'dnc' ? '' : spCls}${h.prov ? ' prov' : ''}${hk !== 'home' ? ' biz' : ''}${focusCls(st)}${lk}" style="${s === 'dnc' ? '' : spSty}">${skp ? 'ー' : PIN_CHAR[s]}${locked ? '' : provQ(h)}${fo}${s === 'dnc' ? doneMark(st) : spU(doneMark(st))}${nb}${cau}${locked ? '' : kindBadge(hk, k)}</div>`, iconSize: [px, px], iconAnchor: [px / 2, px / 2] });
 }
 /* ---------- 一緒に回る人（グループ） ----------
    区域の担当者が、今日の終わりまで仲間を加える。データは区域の helpers に入れる：
@@ -5602,6 +5630,7 @@ function mapTagCluster(sel, b, vis, ff) {
 }
 function renderHouses() {
   if (!map) return;
+  PROV_SET = provBuild(); // 区域係：確かめていない結びつきの「？」
   mapTagPaint();
   houseLayer.clearLayers();
   if (window.renderDncPins) window.renderDncPins(); // 場所だけの尊重の印（kyohi.js）
@@ -6206,6 +6235,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
     else if (dnc) b += `<div class="notice refnote"><b>尊重の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
     if (window.dncCheckNotice) b += window.dncCheckNotice(h, unit); // 区域係：自動でつないだ尊重・そばの家とつながっていない尊重（kyohi.js）
+    if (window.provMarkNotice) b += window.provMarkNotice(h, unit, 'house'); // 区域係：取り込みで自動でつないだ外国語・注意（shirushi.js）
     if (h.ban) b += banNotice(h);
     if (unit) b += bldMemoHtml(h);
     if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）。特別区域で回る家のお知らせも、ここに続けて出す（tokubetsu.js）
@@ -7589,7 +7619,7 @@ function openBuilding(hid, startSel) {
   // かんたんな表示では編集しない。部屋があれば入力の画面へ
   if (isSimple()) {
     if (h0.units.length) { openAptSeq(hid); return; }
-    setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + tagLine(h0) + `${banNotice(h0)}${bldMemoHtml(h0)}${window.dncCheckNotice ? window.dncCheckNotice(h0, '') : ''}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
+    setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + tagLine(h0) + `${banNotice(h0)}${bldMemoHtml(h0)}${window.dncCheckNotice ? window.dncCheckNotice(h0, '') : ''}${window.provMarkNotice ? window.provMarkNotice(h0, '', 'bld') : ''}${window.aptAutoNotice ? window.aptAutoNotice(h0) : ''}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
       <p class="notice">部屋がまだ登録されていません。</p><button class="btn primary block" data-close>閉じる</button>`);
     return;
   }
@@ -7604,9 +7634,10 @@ function openBuilding(hid, startSel) {
     const t = terrById(h.terrId), lay = bldLayout(h);
     const frames = h.units.length && h.units.every(u => B_FRAME.test(u));
     const fl = lay.groups.reduce((a, g) => Math.max(a, g.rows.length ? g.rows[0].fl : 0), 0);
+    const pvB = provBuild();
     const tile = u => {
       const rec = unitHasRec(hid, u), uk = dispUnitKind(h, u), fr = B_FRAME.test(u);
-      return `<button type="button" class="bt${st.sel === u ? ' on' : ''}${rec ? ' rec' : ''}${fr ? ' fr' : ''}" data-bt="${esc(u)}" aria-pressed="${st.sel === u}" aria-label="${esc(unitTitle(h, u))}${rec ? '（記録あり）' : ''}">${uk !== 'home' ? kindBadge(uk, K(hid, u)) : ''}${esc(uName(h, u))}${fr ? '<small>部屋はまだ</small>' : ''}</button>`;
+      return `<button type="button" class="bt${st.sel === u ? ' on' : ''}${rec ? ' rec' : ''}${fr ? ' fr' : ''}" data-bt="${esc(u)}" aria-pressed="${st.sel === u}" aria-label="${esc(unitTitle(h, u))}${rec ? '（記録あり）' : ''}">${uk !== 'home' ? kindBadge(uk, K(hid, u)) : ''}${esc(uName(h, u))}${fr ? '<small>部屋はまだ</small>' : ''}${provRoomQ(pvB, hid, u)}</button>`;
     };
     const actions = u => {
       if (st.ren) return `<div class="bact"><div class="inline"><input type="text" id="bRen" maxlength="12" value="${esc(uName(h, u))}" aria-label="部屋の新しい名前"><button class="btn small primary" id="bRenOk">直す</button></div>
@@ -7635,7 +7666,7 @@ function openBuilding(hid, startSel) {
     }
 
     setSheet(headHtml(t, esc(h.label || '集合住宅') + 'の編集', `区域${t ? esc(t.no) : '-'}　${fl ? fl + '階建て・' : ''}${h.units.filter(u => !B_FRAME.test(u)).length}部屋`) + `
-      ${banNotice(h)}${window.dncCheckNotice ? window.dncCheckNotice(h, '') : ''}${window.chuiNotice ? window.chuiNotice(h, '') : ''}${window.aptAutoNotice ? window.aptAutoNotice(h) : ''}${window.gaibuNotice ? window.gaibuNotice(h) : ''}
+      ${banNotice(h)}${window.dncCheckNotice ? window.dncCheckNotice(h, '') : ''}${window.provMarkNotice ? window.provMarkNotice(h, '', 'bld') : ''}${window.chuiNotice ? window.chuiNotice(h, '') : ''}${window.aptAutoNotice ? window.aptAutoNotice(h) : ''}${window.gaibuNotice ? window.gaibuNotice(h) : ''}
       ${h.units.length ? '<button class="btn block bback" id="seqStart">← 続けて入力にもどる</button>' : ''}
       ${frames || !h.units.length ? `<button class="btn primary block" data-aptedit="${esc(h.id)}">部屋番号を入れる（階ごとにまとめて）</button>` : ''}
       <div class="bgrid">${grid || '<p class="muted">部屋がまだありません。</p>'}</div>
@@ -7937,10 +7968,11 @@ function openAptSeq(hid, startUnit) {
     let b = spBanner(h) + headHtml(t, esc(h.label || '集合住宅') + sheetLink(h), ds ? ds.head : mine ? `あなたの部屋　訪ねた ${mc} / ${mn}` : `${inRound ? '受け取ってから訪ねた部屋' : '今日入力した部屋'} ${cnt} / ${need}`) + tagLine(h);
     // 部屋のボタン：前回の結果は色だけでなく「会・留・尊」の字でも見せる。部屋が多い建物は階ごとに分ける（点検④U3）
     const chip = u => (ds ? ds.chip(u, h.units.indexOf(u), h.units.indexOf(u) === idx && !st.finished, doneToday(u), chip0(u)) : chip0(u));
+    const pvS = provBuild(); // 区域係：部屋のボタンの「？」
     const chip0 = u => {
       // 色と字は、見出しと同じ「今の巡回（受け取ってから）」の結果で出す。前の巡回の結果は出さない（総点検 L5・2026.13.105）
       const i = h.units.indexOf(u), s0 = statusOf(K(hid, u)), s1 = s0 === 'dnc' || !inRound || visitedSince(K(hid, u), since) ? s0 : 'new', s = s1 === 'dnc' && skipAt(K(hid, u)) ? 'skip' : s1, uk = dispUnitKind(h, u), g = UST_GLYPH[s];
-      return `<button class="uchip st-${s}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}</button>`;
+      return `<button class="uchip st-${s}${i === idx && !st.finished ? ' cur' : ''}${doneToday(u) ? ' donec' : ''}${!mine ? '' : isMine(u) ? ' mine' : ' notmine'}" data-jump="${i}" aria-label="${esc(unitTitle(h, u))}${isMine(u) ? '' : '（ほかの人の範囲）'}${uk !== 'home' ? '（' + kindName(uk) + '）' : ''}${g ? (s === 'skip' ? '（' + UST_NAME[s] + '）' : '（前回 ' + UST_NAME[s] + '）') : ''}へ">${kindBadge(uk, K(hid, u))}${g ? `<b class="ust" aria-hidden="true">${g}</b>` : ''}${esc(uName(h, u))}${provRoomQ(pvS, hid, u)}</button>`;
     };
     const groups = h.units.length > 10 ? unitGroups(h) : [];
     if (mine) b += `<div class="notice minepart"><b>あなたの範囲：${esc(roomsText(h, h.units.filter(isMine)))}</b><br><span class="mk"></span>緑のわくの部屋を回ります。うすい部屋は、ほかの人の範囲です。</div>`;
@@ -7950,6 +7982,8 @@ function openAptSeq(hid, startUnit) {
     if (ds) b += ds.barHtml(); // 色の見本・おすすめの部屋の数（daredemo.js）
     b += banNotice(h) + bldMemoHtml(h);
     if (window.dncCheckNotice) b += window.dncCheckNotice(h, '') + (st.finished ? '' : window.dncCheckNotice(h, h.units[idx])); // 区域係：要確認の尊重（kyohi.js）
+    if (window.aptAutoNotice) b += window.aptAutoNotice(h); // 区域係：取り込みで自動で入れた建物（apt-import.js）
+    if (window.provMarkNotice) b += window.provMarkNotice(h, st.finished ? '' : h.units[idx], 'seq'); // 区域係：取り込みで自動でつないだ部屋の外国語・注意（shirushi.js）
     if (ds) DS.seqOn(true); // 特別区域のお知らせは出さない（前回の行を下に出す）
     if (window.chuiNotice) b += window.chuiNotice(h, st.finished ? '' : h.units[idx]); // 注意（！）
     if (ds) DS.seqOn(false);

@@ -2065,7 +2065,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   let preloading = null;
   function preload() {
     if (preloading || st.data || typeof isAdmin !== 'function' || !isAdmin()) return;
-    preloading = api('gb_list', {}, { timeout: 45000 }).then(d => { if (d && d.ok) { st.raw = JSON.stringify(d); st.data = d; prep(); chibanPass().catch(() => 0); pendCheck().catch(() => 0); } }) // 住所から位置を調べておく・前に送った結びが終わったか確かめる
+    preloading = api('gb_list', {}, { timeout: 45000 }).then(d => { if (d && d.ok) { st.raw = JSON.stringify(d); st.data = d; prep(); if (typeof renderHouses === 'function') renderHouses(); chibanPass().catch(() => 0); pendCheck().catch(() => 0); } }) // 住所から位置を調べておく・前に送った結びが終わったか確かめる
       .catch(() => { /* 古いサーバー・練習モード */ }).finally(() => { preloading = null; });
   }
   setTimeout(() => { try { if (typeof LIVE !== 'undefined' && LIVE) preload(); } catch (e) { /* そのまま */ } }, 8000);
@@ -2098,6 +2098,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       ${linked.length > 1 ? '<p class="hint">2つ以上の一覧の建物が結ばれています。同じ建物でなければ、ちがう方を外してください。</p>' : ''}
       <small class="hint" style="display:block">区域係だけに出ます。</small></details>`;
   }
+  // 地図の「？」（app.js の provBuild）：外の一覧と仮に結んだ建物。一覧を読んでいないときは空
+  window.gaibuTmpHids = () => (st.data ? (st.data.blds || []).filter(b => b.hid && !b.skip && stOf(b) === 'tmp').map(b => b.hid) : []);
   window.gaibuNotice = (h, short) => (h && fromList(h) && typeof isAdmin === 'function' && isAdmin() ? '<button type="button" class="btn block" data-gbback="1">← 集合住宅の一覧にもどる</button>' : '') + houseNotice(h, short);
 
   document.addEventListener('click', e => {
