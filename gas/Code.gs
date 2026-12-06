@@ -169,6 +169,12 @@ function doPost(e) {
     if (!rateOk_(req.action)) return json_({ ok: false, error: 'slow' });
     try { return json_(gbSync_(req)); } catch (err) { console.error(err && err.stack ? err.stack : err); return json_({ ok: false, error: 'server' }); }
   }
+  // 一覧のシートを書きかえたとき、その1棟だけを送ってくる（取り込み用プログラムの「自動で同期」）
+  if (req.action === 'gb_push') {
+    if (typeof gbPush_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
+    if (!rateOk_(req.action)) return json_({ ok: false, error: 'slow' });
+    try { return json_(gbPush_(req)); } catch (err) { console.error(err && err.stack ? err.stack : err); return json_({ ok: false, error: 'server' }); }
+  }
 
   // 印の一覧（尊重・注意・訪問しない・外国語）のスプレッドシートからの取り込み（marks-in.gs）：外の一覧と同じ取り込みの鍵で受け付ける
   if (req.action === 'mk_sync') {
@@ -962,7 +968,7 @@ function deviceLabel_(v) {
    数えるのは一時保存（CacheService）。ロックを使わないので、同時に来たときは少しずれるが、連打を止めるには十分。
    join_scan（共通リンクの申し込み）は、説明会で十数人が一斉に QR を読んでも断らないよう30回（点検③P7）。
    申し込み中の端末の数は、別に PENDING_MAX（30台）で止めている */
-const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, mk_sync: 30, gb_pull: 20, gb_near: 120, gb_tmp_link: 30 };
+const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, gb_push: 60, mk_sync: 30, gb_pull: 20, gb_near: 120, gb_tmp_link: 30 };
 function rateOk_(action) {
   const max = RATE_PER_MIN[action];
   if (!max) return true;
@@ -1464,12 +1470,13 @@ function mask_(user, c, v, pv) {
   if (c === 'visits') {
     if (v.by === me) return v;
     // 外の一覧から取り込んだ記録（by・src が 'imp'）は人ではないので、その印は残す（時刻がないので、画面が時間帯に数えないように）
-    const imp = v.by === 'imp' || v.src === 'imp';
+    // impt：一覧に日付を書いた時刻が分かる取り込みの記録（画面は時間帯に数える）
+    const imp = v.by === 'imp' || v.src === 'imp' || v.src === 'impt';
     const o = Object.assign({}, v, { by: imp ? 'imp' : '' });
     if (!pv || !pv.allows(o)) { delete o.age; delete o.interest; }
     delete o.t;
     delete o.src;
-    if (imp) o.src = 'imp';
+    if (imp) o.src = v.src === 'impt' ? 'impt' : 'imp';
     return o;
   }
   if (c === 'follows' || c === 'awayCards') return v.by === me ? v : Object.assign({}, v, { by: 'x' });
@@ -2140,9 +2147,13 @@ function applyChanges_(user, ch, opt) {
     if (ctx.houseStop && c.data && ctx.houseStop[String(c.data.houseId || '')]) return false; // 消さなかった家の記録（点検M-1）
     // 外の一覧から取り込んだ記録は、取り込み（gaibu.gs）だけが消す。id は一覧の建物・部屋・日から決まり、結び直すとサーバーで
     // 新しい家に移るので、画面が前の家を消すときに同じ id を消すと、新しい家の記録が消えていた
-    if (!ctx.gb && c.data && (c.data.src === 'imp' || c.data.by === 'imp')) return false;
+    if (!ctx.gb && c.data && (c.data.src === 'imp' || c.data.src === 'impt' || c.data.by === 'imp')) return false;
     return visitCanDelete_(ctx, c);
   }, reject);
+  // アプリで入れた・消した記録のうち、外の一覧のシートと結んだ家の分を、シートへ書く順番待ちに入れる（gaibu.gs。1分ほどで書く）
+  if (ctx.vOut && ctx.vOut.length && typeof gbOutAdd_ === 'function') {
+    try { gbOutAdd_(ctx, ctx.vOut); } catch (e) { console.warn('一覧のシートへ書く順番待ちに入れられませんでした：' + e); }
+  }
   if (ctx.fixLog && ctx.fixLog.length) fixLogWrite_(ctx);
   if (ch.dnc && !mgr && Array.isArray(ch.dnc.up)) { // 場所だけの尊重（pin:…）は区域係だけが作れる
     ch.dnc.up = ch.dnc.up.filter(function (x) {
@@ -2429,6 +2440,7 @@ function applySet_(ctx, name, ch, rule, canDelete, reject) {
     // 書き直すと「更新した人・時刻」が送った人の今になり、係が入れた尊重を伝道者が 24時間は消せる穴になっていた。変更の記録（差分）にも残らない
     if (cur && (ok === cur.data || stable_(ok) === stable_(cur.data))) return;
     ups.push([id, ok]);
+    if (name === 'visits' && !ctx.gb) (ctx.vOut || (ctx.vOut = [])).push({ old: cur ? cur.data : null, now: ok }); // 外の一覧のシートへ書く（gbOutAdd_）
   });
   (ch.del || []).forEach(function (id) {
     id = String(id);
@@ -2436,6 +2448,7 @@ function applySet_(ctx, name, ch, rule, canDelete, reject) {
     if (!cur) return;
     if (!canDelete(cur, id)) return reject(name, id, 'not_allowed');
     dels.push(id);
+    if (name === 'visits' && !ctx.gb) (ctx.vOut || (ctx.vOut = [])).push({ old: cur.data, now: null });
   });
   // 訪問記録を消すときは、同じ番号の行をすべて消す（以前の送り直しで2行になっていた記録が、1行だけ残らないように）
   const extra = name === 'visits' && partial && dels.length ? dupRows_(name, dels, map) : [];
@@ -3436,7 +3449,7 @@ function ruleVisit_(ctx, old, v) {
   if (v.age) o.age = str_(v.age, 20).replace(/[<>"'&]/g, '');
   if (v.result === 'met' && v.interest) o.interest = str_(v.interest, 20).replace(/[<>"'&]/g, '');
   if (v.src && (RECO_SRC_RE.test(String(v.src)) || CARD_SRC_RE.test(String(v.src)) || RECO_CARD_SRC_RE.test(String(v.src)))) o.src = String(v.src);
-  if (ctx.gb && v.src === 'imp') o.src = 'imp'; // 外の一覧から取り込んだ記録の印（gaibu.gs だけがつけられる）
+  if (ctx.gb && (v.src === 'imp' || v.src === 'impt')) o.src = v.src; // 外の一覧から取り込んだ記録の印（gaibu.gs だけがつけられる。impt は一覧に書いた時刻が分かるもの）
   const hd = houseData_(ctx, o.houseId);
   if (!hd && !ctx.admin) return null; // 消された家への記録は受け付けない（電波のない所でつけた記録が、あとで届いたとき・点検②V6）
   if (hd && hd.terrId) {

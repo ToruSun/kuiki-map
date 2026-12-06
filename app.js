@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.351';
+var APP_JS_VER = '2026.13.352';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2375,8 +2375,10 @@ function slotFast(s) {
   } catch (e) { SLOT_OFF = null; }
 })();
 /* 外の一覧から取り込んだ記録（by・src が 'imp'。gaibu.gs）は日付だけで時刻がない（サーバーが正午にして入れる）。
-   時間帯は持たないことにして、会えた時間帯・試した時間帯・会える見込みには数えない（回数と会えた／留守には数える） */
-const noSlotVisit = v => !!v && (v.by === 'imp' || v.src === 'imp');
+   時間帯は持たないことにして、会えた時間帯・試した時間帯・会える見込みには数えない（回数と会えた／留守には数える）。
+   src が 'impt' の取り込みの記録は、一覧にその日付を書いた時刻（その日のうちに書いたとき）が入っているので、時間帯に数える */
+const impTimed = v => !!v && v.src === 'impt';
+const noSlotVisit = v => !!v && (v.by === 'imp' || v.src === 'imp') && !impTimed(v);
 const slotBitOf = v => SLOT_BIT[slotOfVisit(v)] || 0; // 時間帯のない記録は 0
 const metSlotTxt = v => noSlotVisit(v) ? '' : `（${slotShort(slotOf(new Date(v.at)))}）`;
 function slotOfVisit(v) {
@@ -3073,6 +3075,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.352', items: [
+    ['係', '外の一覧（集合住宅の訪問の記録のスプレッドシート）と自動で同期できるようにしました。シートに日付を書くと数秒でアプリに入り、アプリで「会えた」「留守」を入れると1分ほどでシートに日付が書かれます（取り込み用プログラムの「自動で同期する」）'],
+    ['係', 'シートにその日のうちに書いた日付は、書いた時刻を訪問の時刻として入れ、時間帯の分析に数えるようにしました（記録の一覧では「（一覧）」と出ます）'],
+    ['集', '外の一覧と結んだ集合住宅の「続けて入力」を開いたとき、最新の記録を読むようにしました']
+  ] },
   { v: '2026.13.351', items: [
     ['係', '尊重の「地図で順に確かめる」で「とばす」を押した件は、次から最後に回すようにしました（この端末で覚えます）'],
     ['係', '家の画面で尊重を確かめたり、つないだりしたあと、お知らせの「次へ」で、その近くの要確認の尊重から順に確かめられるようにしました']
@@ -6330,7 +6337,7 @@ function openTarget(hid, unit, fromBuilding, review) {
             ? (v.result === 'met' ? `（${esc(ageName(v.age))}・${esc(intName(v.interest))}）` : (v.result === 'refused' && v.age ? `（${esc(ageName(v.age))}）` : ''))
             : (featFollow() && v.result === 'met' && INTERESTED.has(v.interest) ? ' ★' : '');
           const mine2 = window.canFixVisit ? window.canFixVisit(v) : (v.by === me().id || isAdmin()); // 直せる記録だけスワイプで取り消せる（naoshi.js）
-          const row = `<li class="vrow${mine2 ? ' swipe-body' : ''}"><i class="pin st-${v.result}">${ST_CHAR[v.result]}</i><span>${fmtDate(v.at)}　${noSlotVisit(v) ? '（取り込み）' : slotOf(d)}<br>${RESULT_LABEL[v.result]}${extra}</span></li>`;
+          const row = `<li class="vrow${mine2 ? ' swipe-body' : ''}"><i class="pin st-${v.result}">${ST_CHAR[v.result]}</i><span>${fmtDate(v.at)}　${noSlotVisit(v) ? '（取り込み）' : slotOf(d) + (impTimed(v) ? '（一覧）' : '')}<br>${RESULT_LABEL[v.result]}${extra}</span></li>`;
           // 自分でつけた記録は、左にスワイプすると取り消せる
           return mine2
             ? `<div class="swipe"><div class="swipe-acts"><button class="del" data-vdel="${esc(v.id)}">取り消し</button></div>${row}</div>`
@@ -8100,6 +8107,15 @@ function openAptSeq(hid, startUnit) {
     on('seqBack', () => openBuilding(hid));
   };
   paint();
+  // 外の一覧のシートと結んだ建物（gs）：開いたときに最新の記録を読み、変わっていれば描き直す
+  // （シートを書きかえると、取り込み用プログラムがすぐにサーバーへ送る。ここでは、その結果を受け取るだけ）
+  if (LIVE && h0.gs && !Store.queue.length && !flushing && Date.now() - lastRefresh > 10000) {
+    const cnt = () => (D().visits || []).reduce((n, v) => n + (v.houseId === hid ? 1 : 0), 0), before = cnt();
+    refresh(true).then(() => {
+      if (cnt() === before || !seqLive || seqLive.hid !== hid || $('#sheet').hidden || !document.querySelector('#sheet [data-jump]')) return;
+      sheetKeep = true; seqLive.paint();
+    }).catch(() => { /* 今のデータのまま */ });
+  }
 }
 
 
@@ -13894,7 +13910,7 @@ function exportCsv() {
     rows.push([t ? t.no : '', v.houseId, h ? (h.type === 'apt' ? '集合住宅' : '一戸建て') : '', v.unit ? uName(h, v.unit) : '',
       RESULT_LABEL[v.result], ageName(v.age), intName(v.interest),
       `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` + (noSlotVisit(v) ? '' : ` ${pad(d.getHours())}:${pad(d.getMinutes())}`),
-      dayTypeOf(d), noSlotVisit(v) ? '' : bandOf(d), noSlotVisit(v) ? '取り込み' : recoLabel(v.src)]);
+      dayTypeOf(d), noSlotVisit(v) ? '' : bandOf(d), noSlotVisit(v) ? '取り込み' : impTimed(v) ? '取り込み（一覧に書いた時刻）' : recoLabel(v.src)]);
   }
   const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a');
