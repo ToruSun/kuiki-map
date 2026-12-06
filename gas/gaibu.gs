@@ -974,8 +974,8 @@ function gbPull_(user, req) {
    区域係が確定して結んだ家（gs の付いた家）に、アプリで「会えた」「留守」を入れた・消したとき、
    取り込み用プログラムのウェブアプリ（GB_HOOK_<src>）に { sec, op: 'put', src, items: [{ op: 'put'|'del', k, r: 部屋, d: 日付, res: 'm'|'a' }] } を送り、もとのシートの部屋の行に日付を書いてもらう。
    ・送るのは日付と会えた／留守だけ（だれが・時刻・年代などは送らない）。尊重は書かない
-   ・すぐには送らず、順番待ち（スクリプトのプロパティ GB_OUTQ_…）に入れ、1回きりの時計のきっかけ（gbOutRun）で、数十秒ほどあとに、一覧ごとに1回でまとめて送る
-     （記録を送ってきた人の画面を待たせないため）。届かなかったものは5回まで、2分ほどあとにもう一度
+   ・順番待ち（スクリプトのプロパティ GB_OUTQ_…）に入れ、画面からの送信なら、ロックを外したあとにその場で、一覧ごとに1回でまとめて送る（数秒）。
+     画面は送信の返事を待たずに使えるので、もたつかない。ほかの書きこみ・書けなかったときは、1回きりの時計のきっかけ（gbOutRun）で。届かなかったものは5回まで、2分ほどあとにもう一度
    ・消したとき：取り込み用プログラムは、自分がアプリから書いた日付だけを消す（人が書いた日付は消さない）
    ・取り込みの記録（imp・impt）は書かない（もともと一覧にあるもの） */
 const GB_OUT_KICK = 'GB_OUT_KICK', GB_OUT_PRE = 'GB_OUTQ_', GB_OUT_TRIES = 5;
@@ -999,9 +999,11 @@ function gbOutAdd_(ctx, list) {
     if (a && ok(a)) items.push({ op: 'del', hid: String(a.houseId), u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result) });
     if (b && ok(b)) items.push({ op: 'put', hid: String(b.houseId), u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result) });
   });
-  if (!items.length) return;
+  if (!items.length) return false;
   gbOutQueue_(items);
-  gbOutKick_(1000); // すぐに（Google の時計のきっかけは、ふつう数十秒おくれて動くので、そのあいだに入れた記録も1回にまとまる）
+  // 画面からの送信（sync）は、ロックを外したあとにその場で書く（Code.gs）。ほかの書きこみは、時計のきっかけで
+  if (!ctx.outNow) gbOutKick_(1000);
+  return true;
 }
 function gbOutQueue_(items) {
   const sp = props_();
@@ -1015,18 +1017,25 @@ function gbOutKick_(ms) {
   try { ScriptApp.newTrigger('gbOutRun').timeBased().after(ms || 1000).create(); }
   catch (e) { sp.deleteProperty(GB_OUT_KICK); console.warn('一覧のシートへ書くのを予約できませんでした：' + e); }
 }
-/* 時計のきっかけで呼ばれる（関数の名前を変えない） */
-function gbOutRun() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'gbOutRun') ScriptApp.deleteTrigger(t); });
+/* 時計のきっかけで呼ばれる（関数の名前を変えない）。now：画面からの送信のあと、その場で呼ぶとき（時計のきっかけは消さない） */
+function gbOutRun(now) {
   const sp = props_();
-  sp.deleteProperty(GB_OUT_KICK);
+  if (now !== true) {
+    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'gbOutRun') ScriptApp.deleteTrigger(t); });
+    sp.deleteProperty(GB_OUT_KICK);
+  }
   const all = sp.getProperties();
   let items = [];
   Object.keys(all).filter(function (k) { return k.indexOf(GB_OUT_PRE) === 0; }).sort().forEach(function (k) {
     items = items.concat(parseJson_(all[k], []) || []);
-    sp.deleteProperty(k);
+    sp.deleteProperty(k); // ほかの送信が同じものを同時に書いても、取り込み用プログラムは同じ日付を2回は書かない
   });
   if (!items.length) return;
+  try { gbOutSend_(items); }
+  catch (e) { console.warn('一覧のシートへ書く途中で止まりました：' + e); gbOutQueue_(items); gbOutKick_(120000); }
+}
+function gbOutSend_(items) {
+  const sp = props_();
   // 家 → 結んだ一覧の建物（その部屋がある建物を先に）
   const memo = {}, bySrc = {}, again = [];
   let sent = 0, miss = 0, err = '';
