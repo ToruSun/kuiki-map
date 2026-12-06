@@ -216,11 +216,29 @@
     });
     return arr.sort((a, b) => (a.no ? 0 : 1) - (b.no ? 0 : 1) || cmpNo(a.no, b.no));
   }
-  const reviewList = () => {
-    const out = [];
-    groupsOf(allEntries().filter(isCheck)).forEach(g => g.es.forEach(e => out.push(e.k)));
-    return out;
+  /* 「地図で順に確かめる」の順番
+     ・「とばす」を押した件は、この端末が覚えておき、次から最後に回す（「集」ができるまで待つ印などで、毎回止まらないように）
+     ・near：家の画面から片づけたあとの「次へ」は、その場所から近い順 */
+  const SKIP_KEY = 'kuiki_dnc_rv_skip';
+  const skipped = () => { try { return new Set(JSON.parse(lsGet(SKIP_KEY) || '[]')); } catch (e) { return new Set(); } };
+  const skipSave = st => { const live = [...st].filter(k => { const e = entryOf(k); return e && isCheck(e); }); lsSet(SKIP_KEY, JSON.stringify(live.slice(-500))); };
+  function skipMark(k, on) { const st = skipped(); if (on) st.add(k); else st.delete(k); skipSave(st); }
+  const reviewList = near => {
+    let out = [];
+    groupsOf(allEntries().filter(isCheck)).forEach(g => g.es.forEach(e => out.push(e)));
+    if (near) out = out.map(e => [e, e.lat != null ? distM([e.lat, e.lng], near) : 1e9]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const sk = skipped();
+    return out.filter(e => !sk.has(e.k)).concat(out.filter(e => sk.has(e.k))).map(e => e.k);
   };
+  /* 家の画面などで1件片づけたあと：「次へ」で、その近くから順に確かめる（押さなければ何もしない） */
+  function offerNext(near, done) {
+    setTimeout(() => {
+      if (pick) return; // 順に確かめている途中なら出さない
+      const keys = reviewList(near).filter(k => k !== done);
+      if (!keys.length || skipped().has(keys[0])) return; // 残りが、とばした件だけ
+      toast(`確かめました。要確認の尊重は、あと${keys.length}件です`, null, { label: '次へ', fn: () => startReview(keys, 0) });
+    }, 1900);
+  }
 
   /* =========================================================
      係の画面 ＞ 区域 ＞ 尊重
@@ -666,6 +684,7 @@
   }
   function reviewNext(didOne) {
     if (!pick) return;
+    if (didOne && pick.cur) skipMark(pick.cur, false);
     if (didOne) pick.done++;
     pick.i++;
     reviewShow();
@@ -675,7 +694,7 @@
     if (pick.kind === 'skipimp') { skBar(a); return; }
     if (a === 'end') { dncPickEnd(false); return; }
     if (a === 'stay') { dncPickEnd(true); return; }
-    if (a === 'skip') { reviewNext(false); return; }
+    if (a === 'skip') { if (pick.cur && pick.keys.length > 1) skipMark(pick.cur, true); reviewNext(false); return; } // 次からは最後に回す
     if (a === 'ok' && pick.cur) { confirmAuto(pick.cur); reviewNext(true); }
   }
 
@@ -1749,20 +1768,23 @@
     const b = ev.target.closest && ev.target.closest('[data-dncn]'); if (!b) return;
     const act = b.dataset.dncn, k = b.dataset.k;
     if (act === 'ok') { // 合っている：その場でお知らせを消す
+      const e0 = entryOf(k);
       confirmAuto(k);
       const box = b.closest('[data-dncn-box]'); if (box) box.remove();
+      if (e0 && e0.lat != null) offerNext([e0.lat, e0.lng], k);
       return;
     }
-    if (act === 'pick') { startReview([k], 0); return; }
+    if (act === 'pick') { const e0 = entryOf(k); startReview([k], 0, () => { if (e0 && e0.lat != null) offerNext([e0.lat, e0.lng], k); }); return; }
     if (act === 'pickall') { startReview(k.split('\n'), 0); return; }
     if (act === 'here') { // 家：この家につなぐ。集合住宅：部屋をえらんでつなぐ
       const h = houseById(b.dataset.h); if (!h || !D().dnc[k]) return;
-      if (h.type === 'apt') { startReview([k], 0, () => {}); pick.cur = k; dncPickHouse(h.id); return; }
+      if (h.type === 'apt') { startReview([k], 0, () => offerNext([h.lat, h.lng], k)); pick.cur = k; dncPickHouse(h.id); return; }
       const to = K(h.id, '');
       closeSheet();
       if (dncSkip(to)) { toast('この家は「訪問しない」の家です。尊重の印はつなげません'); return; }
       cmI(`${h.label || 'この家'}を尊重の家にしました`, () => moveTo(k, h, ''));
       renderDncPins();
+      offerNext([h.lat, h.lng], k);
     }
   });
   window.renderDncAdmin = renderDncAdmin;
