@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.352';
+var APP_JS_VER = '2026.13.353';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3075,6 +3075,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.353', items: [
+    ['集', '外の一覧と結んだ集合住宅の画面（建物・続けて入力）を開いているあいだは、15秒ごとと、アプリにもどったときに最新の記録を読むようにしました（一覧のシートに書かれた訪問が、すぐに出るように）']
+  ] },
   { v: '2026.13.352', items: [
     ['係', '外の一覧（集合住宅の訪問の記録のスプレッドシート）と自動で同期できるようにしました。シートに日付を書くと数秒でアプリに入り、アプリで「会えた」「留守」を入れると1分ほどでシートに日付が書かれます（取り込み用プログラムの「自動で同期する」）'],
     ['係', 'シートにその日のうちに書いた日付は、書いた時刻を訪問の時刻として入れ、時間帯の分析に数えるようにしました（記録の一覧では「（一覧）」と出ます）'],
@@ -7855,6 +7858,11 @@ function openBuilding(hid, startSel) {
     });
   };
   paint();
+  gsWatch(h0, () => !!document.querySelector('#sheet:not([hidden]) [data-bt]'), () => {
+    const a = document.activeElement;
+    if (st.ren || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // 入力中は描き直さない（次に押したときに新しい記録で出る）
+    again();
+  });
 }
 
 /* ---------- 部屋をえらんで、まとめて削除する（区域係） ---------- */
@@ -7983,6 +7991,30 @@ document.addEventListener('click', async e => {
       unknown_action: 'サーバーがまだ新しくなっていません' }[code] || '取り込めませんでした。電波のよい所で、もう一度押してください');
   } finally { gsPulling = false; bt.classList.remove('busy'); }
 });
+/* 外の一覧のシートと結んだ建物（gs）の画面を開いているあいだ、最新の記録を読みにいく。
+   シートに書かれた日付は、取り込み用プログラムが数秒でサーバーに送るので、ここで受け取る（ほかの人がその部屋をまた訪ねないように）。
+   開いたとき・15秒ごと・アプリにもどったとき。この建物の記録が変わったときだけ描き直す（repaint）。画面を閉じたら止まる（alive） */
+let gsWatchT = null, gsWatchNow = null;
+function gsWatch(h, alive, repaint) {
+  clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null;
+  if (!LIVE || !h || !h.gs) return;
+  const hid = h.id;
+  const sig = () => (D().visits || []).filter(v => v.houseId === hid).map(v => v.id + v.result).sort().join();
+  let busy = false;
+  const stop = () => { clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null; };
+  const tick = force => {
+    if (!alive()) { stop(); return; }
+    if (busy || document.hidden || Store.queue.length || flushing) return;
+    if (!force && Date.now() - lastRefresh < 8000) return; // ほかの所で読んだばかり
+    busy = true;
+    const before = sig();
+    refresh(true).then(() => { if (alive() && sig() !== before) repaint(); }).catch(() => { /* 次でもう一度 */ }).then(() => { busy = false; });
+  };
+  gsWatchNow = () => tick(true);
+  tick(Date.now() - lastRefresh > 2000);
+  gsWatchT = setInterval(() => tick(false), 15000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && gsWatchNow) gsWatchNow(); });
 function openAptSeq(hid, startUnit) {
   const h0 = houseById(hid); if (!h0 || !h0.units.length) return;
   const t = terrById(h0.terrId);
@@ -8107,15 +8139,10 @@ function openAptSeq(hid, startUnit) {
     on('seqBack', () => openBuilding(hid));
   };
   paint();
-  // 外の一覧のシートと結んだ建物（gs）：開いたときに最新の記録を読み、変わっていれば描き直す
-  // （シートを書きかえると、取り込み用プログラムがすぐにサーバーへ送る。ここでは、その結果を受け取るだけ）
-  if (LIVE && h0.gs && !Store.queue.length && !flushing && Date.now() - lastRefresh > 10000) {
-    const cnt = () => (D().visits || []).reduce((n, v) => n + (v.houseId === hid ? 1 : 0), 0), before = cnt();
-    refresh(true).then(() => {
-      if (cnt() === before || !seqLive || seqLive.hid !== hid || $('#sheet').hidden || !document.querySelector('#sheet [data-jump]')) return;
-      sheetKeep = true; seqLive.paint();
-    }).catch(() => { /* 今のデータのまま */ });
-  }
+  gsWatch(h0, () => !!seqLive && seqLive.hid === hid && !!document.querySelector('#sheet:not([hidden]) [data-jump]'), () => {
+    if (st.step !== 'result') return; // 年代・メモなどを入れている途中は描き直さない
+    sheetKeep = true; seqLive.paint();
+  });
 }
 
 
