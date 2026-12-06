@@ -406,6 +406,7 @@
     setSheet(headHtml(t, '尊重の家', t ? esc(t.name) : e.no ? `区域${esc(e.no)}` : '') + `
       <div class="dnchead"><i class="pin st-dnc${isPinKey(k) ? ' dncpin' : ''}">尊</i><div><b data-notr>${esc(titleOf(e))}</b>${e.v.a && e.h ? `<small data-notr>${esc(placeName(e))}</small>` : ''}</div></div>
       ${note}
+      ${window.dncDateOf ? (() => { const x = window.dncDateOf(k); return `<p class="dncmeta">登録日：${x ? `${esc(window.fmtRegDay(x.d))}${x.from !== 'set' ? `（${{ text: '元の文から', visit: '訪問の記録から', adm: '印を付けた日' }[x.from] || ''}）` : ''}` : 'まだありません'}　<button type="button" class="btn small" id="ddDate">登録日を直す</button></p>`; })() : ''}
       <p class="dncmeta">登録：${esc(srcText(e))}</p>
       ${e.v.o || e.v.m ? `<div class="notice dncmemo"><b>マイマップのピン（元の文）</b><p data-notr>${esc(e.v.o || e.v.m)}</p>
         ${e.v.room ? `<small>この印の部屋：<b data-notr>${esc(roomLab(String(e.v.room)))}</b>（元の文と合っているか確かめてください）</small><br>` : ''}
@@ -434,6 +435,7 @@
     on('ddOk', () => { confirmAuto(k); closeSheet(); });
     on('ddPick', () => startReview([k], 0));
     on('ddMap', () => { closeSheet(); showOnMap(e); });
+    on('ddDate', () => window.openDncDate(k, () => openDetail(k)));
     on('ddCau', async () => {
       if (!await ask('注意（！）に変えますか？', { title: '注意（！）に変えますか？', body: '「尊」が「！」になり、訪ねてよい家になります。注意の文は、その家を訪ねる人みんなが見ます。次の画面で文を確かめてください。', ok: '注意に変える' })) return;
       closeSheet();

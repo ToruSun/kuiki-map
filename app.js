@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.349';
+var APP_JS_VER = '2026.13.350';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -206,6 +206,50 @@ const fmtDay = iso => {
   return `${y}${d.getMonth() + 1}月${d.getDate()}日`;
 };
 const daysSince = iso => Math.floor((Date.now() - Date.parse(iso)) / DAY);
+/* 'YYYY-MM-DD'（'YYYY-MM'）→「2023年1月1日」（年はいつも出す） */
+const fmtRegDay = d => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(d || '')); return m ? `${m[1]}年${+m[2]}月${m[3] ? +m[3] + '日' : ''}` : ''; };
+const todayYmd = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+/* 尊重の登録日：{ d: 'YYYY-MM-DD', from } ／ null
+   from：set（登録日）・text（元の文・メモ・住所の中の日付。マイマップ・PDF から取り込んだ尊重）・visit（訪問で尊重を記録した日）・adm（区域係が印を付けた日）
+   伝道者の画面には、サーバーが日付だけを d として配る（gas/Code.gs の dncMask_） */
+const DNC_FROM = { text: '元の文から', visit: '訪問の記録から', adm: '印を付けた日' };
+function dncDateOf(k) {
+  const v = D().dnc[k];
+  if (v === undefined || isSkipV(v)) return null;
+  const o = v && typeof v === 'object' ? v : {};
+  if (/^\d{4}-\d{2}/.test(o.d || '')) return { d: o.d, from: 'set' };
+  const m = /((?:19|20)\d\d)\s*[年./／-]\s*(\d{1,2})(?:\s*[月./／-]\s*(\d{1,2}))?/.exec(String([o.o, o.m, o.a].filter(Boolean).join(' ')).normalize('NFKC'));
+  if (m && +m[2] >= 1 && +m[2] <= 12) return { d: `${m[1]}-${m[2].padStart(2, '0')}${m[3] ? '-' + m[3].padStart(2, '0') : ''}`, from: 'text' };
+  let at = '';
+  visitsOf(k).forEach(x => { if (x.result === 'refused' && x.at > at) at = x.at; });
+  if (!at && o.s === 'adm' && o.at) return { d: ymdOf(o.at), from: 'adm' };
+  return at ? { d: ymdOf(at), from: 'visit' } : null;
+}
+const ymdOf = iso => { const t = new Date(iso); return isNaN(t) ? '' : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+/* 尊重のお知らせの「登録日：…」。from は区域係・家と尊重の管理の人だけ */
+const dncDateLine = k => { const x = dncDateOf(k); return x ? `<br><small>登録日：${esc(fmtRegDay(x.d))}${isMgr() && DNC_FROM[x.from] ? `（${DNC_FROM[x.from]}）` : ''}</small>` : ''; };
+/* 登録日を直す（区域係・家と尊重の管理の人） */
+function openDncDate(k, after) {
+  const x = dncDateOf(k), [hid] = parseKey(k), h = houseById(hid);
+  setSheet(headHtml(h ? terrById(h.terrId) : null, '尊重の登録日', h ? esc(h.label || (h.type === 'apt' ? '集合住宅' : '家')) : '') + `
+    <label class="field"><span>登録日</span><input type="date" id="ddDate" value="${x && /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? esc(x.d) : ''}" max="${todayYmd()}"></label>
+    ${x && x.from !== 'set' ? `<p class="hint">今は「${esc(DNC_FROM[x.from] || '')}」の日付（${esc(fmtRegDay(x.d))}）を出しています。</p>` : ''}
+    <button type="button" class="btn primary block" id="ddDateOk">保存する</button>
+    <button type="button" class="btn block" data-close>やめる</button>`);
+  $('#ddDateOk').onclick = () => {
+    const d = $('#ddDate').value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('日付をえらんでください'); return; }
+    commitIn(h ? [hid] : [], `登録日を${fmtRegDay(d)}にしました`, () => {
+      const cur = D().dnc[k]; if (cur === undefined || isSkipV(cur)) return;
+      D().dnc[k] = Object.assign({}, cur && typeof cur === 'object' ? cur : {}, { d });
+    });
+    closeSheet();
+    if (after) setTimeout(after, 80);
+  };
+}
+window.openDncDate = openDncDate;
+window.dncDateOf = dncDateOf;
+window.fmtRegDay = fmtRegDay;
 
 /* ---------- 試作データ ---------- */
 function rng(seed) {
@@ -3029,6 +3073,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.350', items: [
+    ['尊', '尊重の家の画面に「登録日」を出すようにしました。マイマップ・PDF から取り込んだ尊重は元の文の日付、訪問で記録した尊重は記録した日が入ります'],
+    ['係', '区域係と家と尊重の管理の人は、尊重の家の画面の「登録日を直す」で、登録日を直せます']
+  ] },
   { v: '2026.13.349', items: [
     ['係', '区域係の地図で、結びつきがまだ確かめていない家・建物（自動でつないだ尊重、取り込みで未確認の外国語・注意、自動で入れた建物、外の一覧と仮に結んだ建物）の印に、オレンジの「？」を付けました。集合住宅の部屋のボタンにも付きます'],
     ['係', '「？」の家・部屋を開くと、外国語・注意の印の「合っている／ちがう家（部屋）をえらぶ／言語を直す／印を外す」を出します。集合住宅では、ほかの確かめていない部屋をまとめて「全部合っている」にできます']
@@ -6233,7 +6281,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     if (dnc && dnc.lg) b += langNoteHtml(unit ? '部屋' : '家', k);
     else if (langV(k) && langV(k).l && !dnc) { const lv = langV(k); b += `<div class="notice langnote"><b>外国語：${esc(langName(lv.l))}</b>　その言語の準備をして訪ねてください。${isAdmin() && lv.s ? `<br><small>取り込み ${esc(lv.s)}${lv.u ? '・<b>未確認</b>（区域係の画面の「外国語」で確かめます）' : ''}${lv.a ? `<br>元の書きこみ：<span data-notr>${esc(lv.a)}</span>` : ''}</small>` : ''}</div>`; }
     else if (dnc && isSkipV(dnc)) b += skipNoteHtml(unit ? '部屋' : '家', isAdmin());
-    else if (dnc) b += `<div class="notice refnote"><b>尊重の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
+    else if (dnc) b += `<div class="notice refnote"><b>尊重の${unit ? '部屋' : '家'}です。</b>訪問しないでください。${dncDateLine(k)}${isAdmin() && dnc.a ? `<br><small>住所：<span data-notr>${esc(dnc.a)}</span>${dnc.auto ? '（住所から自動でつないだ家です）' : ''}</small>` : ''}${isMgr() ? '<span class="actions"><button class="btn small" id="dncDate">登録日を直す</button><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : '<br>まちがいのときは区域係に相談してください。'}</div>`;
     if (window.dncCheckNotice) b += window.dncCheckNotice(h, unit); // 区域係：自動でつないだ尊重・そばの家とつながっていない尊重（kyohi.js）
     if (window.provMarkNotice) b += window.provMarkNotice(h, unit, 'house'); // 区域係：取り込みで自動でつないだ外国語・注意（shirushi.js）
     if (h.ban) b += banNotice(h);
@@ -6328,6 +6376,7 @@ function openTarget(hid, unit, fromBuilding, review) {
     const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
     on('backBld', () => openBuilding(hid, unit));
     on('unDnc', () => { commitIn([hid], dncSkip(k) ? '訪問しない印を外しました' : '尊重マークを外しました', () => { delete D().dnc[k]; }); paint(); });
+    on('dncDate', () => openDncDate(k, () => openTarget(hid, unit, fromBuilding)));
     on('shRelease', async () => { await followAction('release', k); paint(); });
     on('shStop', () => openReleaseSheet(k, false));
     on('shMemo', () => openMemo(k, paint));
@@ -6613,7 +6662,7 @@ function saveVisit(hid, unit, result, extra, keepOpen, onUndo) {
     const f = D().follows[k];
     if (f && f.by === me().id) f.touchedAt = now; // 受け持ち本人の記録で期限を延ばす
     if (follow) startFollow(k, me().id);
-    if (extra.dnc) { D().dnc[k] = D().dnc[k] && !isSkipV(D().dnc[k]) ? D().dnc[k] : true; delete D().follows[k]; delete D().released[k]; } // 係が入れた住所は残す。訪問しないの家で「尊重」と記録したら尊重にする
+    if (extra.dnc) { D().dnc[k] = D().dnc[k] && !isSkipV(D().dnc[k]) ? D().dnc[k] : { d: todayYmd() }; delete D().follows[k]; delete D().released[k]; } // 係が入れた住所は残す。訪問しないの家で「尊重」と記録したら尊重にする。新しい尊重の登録日＝記録した日
     const hp = houseById(hid); if (hp && hp.prov) delete hp.prov; // 尊重・再訪問つきの記録でも、仮の家は「ある家」になる（H8。会えた・留守と同じ）
   }, onUndo);
 }

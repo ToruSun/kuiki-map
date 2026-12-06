@@ -325,7 +325,7 @@
       } else if (dnc && typeof isSkipV === 'function' && isSkipV(dnc)) {
         b += skipNoteHtml(what, isAdmin());
       } else if (dnc) {
-        b += `<div class="notice refnote"><b>尊重の${what}です。訪問しないでください。</b>${isAdmin() ? '<span class="actions"><button class="btn small" id="unDnc">尊重マークを外す</button></span>' : ''}</div>`;
+        b += `<div class="notice refnote"><b>尊重の${what}です。訪問しないでください。</b>${typeof dncDateLine === 'function' ? dncDateLine(k) : ''}${isMgr() ? `<span class="actions">${typeof openDncDate === 'function' ? '<button class="btn small" id="dncDate">登録日を直す</button>' : ''}${isAdmin() ? '<button class="btn small" id="unDnc">尊重マークを外す</button>' : ''}</span>` : ''}</div>`;
       } else if (other) {
         b += `<div class="notice warn"><b>ほかの人が再訪問している${what}です。</b>${blocked ? '訪問は控えてください。<span class="actions"><button class="btn small" id="shOverride">それでも記録する</button></span>' : ''}</div>`;
       }
@@ -365,6 +365,7 @@
       const on = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
       on('backBld', () => openAptSeq(hid, unit));
       on('unDnc', () => { commit(dncSkip(k) ? '訪問しない印を外しました' : '尊重マークを外しました', () => { delete D().dnc[k]; }); paint(); });
+      on('dncDate', () => openDncDate(k, () => openTarget(hid, unit, fromBuilding)));
       on('shOverride', () => { st.override = true; paint(); });
     };
     paint();

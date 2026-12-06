@@ -1574,11 +1574,28 @@ function langRejournal_() {
        o: マイマップのピンの元の文（名前／説明をそのまま。区域係だけが見る） }
    ・伝道者に渡すのは、場所だけの尊重の「住所と場所」だけ。家につながった尊重は true にする（住所や登録元は渡さない）
    ========================================================= */
+/* 尊重の登録日（d：'YYYY-MM-DD'）。区域係・家と尊重の管理の人が直す。
+   d が無いときは、元の文（o）・メモ（m）・住所（a）の中の日付（マイマップ・PDF から取り込んだ尊重）を使う。
+   伝道者には元の文を配らないので、日付だけを d として配る（dncMask_） */
+function dncDateOk_(x) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(x || ''));
+  return !!m && +m[1] >= 1950 && +m[1] <= 2100 && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31;
+}
+function dncDate_(v) {
+  if (!v || typeof v !== 'object') return '';
+  if (dncDateOk_(v.d)) return v.d;
+  const t = String([v.o, v.m, v.a].filter(Boolean).join(' ')).normalize('NFKC');
+  const m = /((?:19|20)\d\d)\s*[年./／-]\s*(\d{1,2})(?:\s*[月./／-]\s*(\d{1,2}))?/.exec(t);
+  if (!m || +m[2] < 1 || +m[2] > 12) return '';
+  return m[1] + '-' + ('0' + m[2]).slice(-2) + (m[3] && +m[3] >= 1 && +m[3] <= 31 ? '-' + ('0' + m[3]).slice(-2) : '');
+}
 function dncMask_(v) {
   if (!v || typeof v !== 'object') return v;
   if (v.q && !v.p) return { q: 1 }; // 訪問しない（区域係が付けた・理由は持たない）：印だけを配る
-  if (!v.p) return true;
+  const d = dncDate_(v);
+  if (!v.p) return d ? { d: d } : true;
   const o = { p: 1 };
+  if (d) o.d = d;
   ['a', 'lat', 'lng', 'appx', 't', 'no', 'room', 'h', 'cid'].forEach(function (k) { if (v[k] !== undefined && v[k] !== '') o[k] = v[k]; });
   return o;
 }
@@ -1604,6 +1621,7 @@ function cleanDnc_(v) {
   if (v.dk) o.dk = str_(v.dk, 60); // 家を消したときに残した尊重の、もとのキー（家id|部屋。H8）
   if (v.m) o.m = str_(v.m, 200); // マイマップのメモ（伝道者には渡さない：dncMask_ に入れない）
   if (v.o) o.o = str_(v.o, 300); // マイマップのピンの元の文（名前／説明。部屋番号を確かめるため。区域係だけ）
+  if (dncDateOk_(v.d)) o.d = String(v.d); // 登録日
   return Object.keys(o).length ? o : true;
 }
 /* 訪問しない（HS-2）：区域係が付ける、理由を記録しない印。尊重と同じように訪問・数の対象から外す。
@@ -1866,10 +1884,19 @@ function ruleCaution_(ctx, old, v) {
 /** 伝道者は、家に尊重の印を付けるだけ（係が入れた住所などは、そのまま残す）。区域係は住所・場所も保存できる */
 function ruleDnc_(ctx, old, v) {
   if (!ctx.admin) {
-    if (old != null && old !== false) return old;
+    if (old != null && old !== false) {
+      // 家と尊重の管理の人：登録日（d）だけを直せる（ほかは今のまま）。訪問しないの印・場所だけの印は直さない
+      if (ctx.mgr && v && typeof v === 'object' && 'd' in v && !(old && typeof old === 'object' && (old.q || old.p))) {
+        const o = old && typeof old === 'object' ? JSON.parse(JSON.stringify(old)) : {};
+        if (dncDateOk_(v.d)) o.d = String(v.d); else delete o.d;
+        return Object.keys(o).length ? o : true;
+      }
+      return old;
+    }
     // 新しい尊重の印は、ある家だけ（電波のない所でつけた印が、家が消されたあとに届いたときに残らないように・点検②V6）
     const hid = String(ctx.curId || '').split('|')[0];
-    return hid && houseData_(ctx, hid) ? true : null;
+    if (!(hid && houseData_(ctx, hid))) return null;
+    return v && typeof v === 'object' && dncDateOk_(v.d) ? { d: String(v.d) } : true; // 訪問で尊重を記録した日（登録日）
   }
   if (v && typeof v === 'object' && v.q) {
     // 場所だけの印（pin:）に「訪問しない」は置かない。古い区域係の画面（13.121 まで）は、家・部屋を消すとき訪問しない印も
