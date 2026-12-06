@@ -578,12 +578,13 @@
   }
   function dncPickEnd(silent) {
     if (!pick) return;
+    const onEnd = pick.onEnd; // 取り込んだ印の一覧（shirushi.js）から始めたときは、そこへもどる
     pick = null;
     if (bar) bar.hidden = true;
     if (ring && map) { map.removeLayer(ring); ring = null; }
     if (mode === 'normal') { document.body.classList.remove('focusmode'); $('#mapTools').hidden = false; }
     if (map) { setTimeout(() => map.invalidateSize(), 30); renderDncPins(); }
-    if (!silent) { showView('admin'); setAdPane('dnc'); renderAdmin(); }
+    if (!silent) { if (onEnd) { showView('map'); onEnd(); } else { showView('admin'); setAdPane('dnc'); renderAdmin(); } }
   }
 
   /* 追加：家をタップ → 尊重。家の印がない所は、その場所に印を置く */
@@ -611,9 +612,9 @@
   }
 
   /* 順に確かめる：自動でつないだ家・場所だけの印・場所が分からないものを、1件ずつ */
-  function startReview(keys, i) {
+  function startReview(keys, i, onEnd) {
     closeSheet();
-    pick = { kind: 'review', keys: keys.slice(), i: i || 0, done: 0, cur: null };
+    pick = { kind: 'review', keys: keys.slice(), i: i || 0, done: 0, cur: null, onEnd: onEnd || null };
     showView('map');
     pickOn();
     setTimeout(reviewShow, 120);
@@ -1689,7 +1690,9 @@
   window.kyohiApi = { houseGrid, placeOne, unitMatch: (h, u) => unitMatch(h, u), looksAddr: t => looksAddr(xlNorm(t)), readXl: (f, o) => readXl(f, o), pdfRowsFromItems, skCutRaw,
     // 印の取り込み（shirushi.js）：列をえらんだあとの行を、今までの尊重・訪問しないの画面にそのまま渡す
     parseAddr: (raw, muni) => parseAddr(raw, muni), defMuni: list => defMuni(list), xlConfirm: (rows, fn, mu, mode) => xlConfirm(rows, fn, mu, mode),
-    skConfirm: (rows, fn, mu) => skConfirm(rows, fn, mu), kmlPlan: (pins, fn, mode) => kmlPlan(pins, fn, mode), getMode: () => getMode() }; // kml-koushin.js・torikomi.js・shirushi.js で使う
+    skConfirm: (rows, fn, mu) => skConfirm(rows, fn, mu), kmlPlan: (pins, fn, mode) => kmlPlan(pins, fn, mode), getMode: () => getMode(),
+    // 取り込んだ印の一覧（shirushi.js）の尊重：家とつながっていない・自動でつないだ尊重を、地図で直す／くわしい画面を開く
+    dncState: k => { const e = entryOf(k); return e ? e.state : ''; }, dncReview: (keys, onEnd) => startReview(keys, 0, onEnd), dncDetail: k => openDetail(k) }; // kml-koushin.js・torikomi.js・shirushi.js で使う
   window.chibanSrc = () => cbSrc(); // apt-import.js の出典の表示に使う
   /* 建物の画面に出す「尊重の部屋」（備考から取り込んだ、部屋ごとの尊重）。index.html の banNotice から呼ぶ */
   function dncRoomNote(h) {
@@ -1705,6 +1708,58 @@
     return `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。</div>`;
   }
   window.dncRoomNote = dncRoomNote;
+  /* 家・建物の画面に出す「要確認の尊重」（区域係だけ）。app.js の家の画面・建物の画面から呼ぶ
+     ・この家（部屋）の尊重が「自動でつないだ」まま → 合っている／ちがう家をえらぶ
+     ・この家のそば（DNC_NEAR_M m 以内）に、まだ家の印とつながっていない尊重（場所だけの印）がある → この家につなぐ／地図で家をえらぶ */
+  const DNC_NEAR_M = 30;
+  function nearPins(h) {
+    const out = [], m = D().dnc || {};
+    for (const k in m) {
+      if (!isPinKey(k)) continue;
+      const e = entryOf(k);
+      if (e && e.state === 'pin' && distM([e.lat, e.lng], [h.lat, h.lng]) <= DNC_NEAR_M) out.push(e);
+    }
+    return out.sort((a, b) => distM([a.lat, a.lng], [h.lat, h.lng]) - distM([b.lat, b.lng], [h.lat, h.lng]));
+  }
+  function dncCheckNotice(h, unit) {
+    if (!h || typeof isAdmin !== 'function' || !isAdmin()) return '';
+    let out = '';
+    const k = K(h.id, unit || ''), v = D().dnc[k];
+    if (v && typeof v === 'object' && v.auto && !isSkipV(v)) {
+      out += `<div class="notice warn" data-dncn-box="auto"><b>住所から、近くの家に自動でつなぎました。</b><br>地図で、この${unit ? '部屋' : '家'}で合っているか確かめてください。
+        <div class="actions"><button type="button" class="btn small primary" data-dncn="ok" data-k="${esc(k)}">合っている</button><button type="button" class="btn small" data-dncn="pick" data-k="${esc(k)}">ちがう家をえらぶ</button></div></div>`;
+    }
+    if (!unit) {
+      const ps = nearPins(h);
+      if (ps.length) {
+        const one = ps.length === 1;
+        out += `<div class="notice warn" data-dncn-box="pin"><b>${one ? 'そばに、' : `そばに ${ps.length}件、`}まだ家の印とつながっていない尊重があります。</b><br>地図の赤い点線の尊重の印です（この${h.type === 'apt' ? '建物' : '家'}から ${Math.round(distM([ps[0].lat, ps[0].lng], [h.lat, h.lng]))}m${one ? '' : ' ほか'}）。${ps[0].v.a ? `<br><small>住所：<span data-notr>${esc(ps[0].v.a)}</span></small>` : ''}
+          <div class="actions">${one && !D().dnc[k] ? `<button type="button" class="btn small primary" data-dncn="here" data-k="${esc(ps[0].k)}" data-h="${esc(h.id)}">この${h.type === 'apt' ? '建物の部屋' : '家'}につなぐ</button>` : ''}<button type="button" class="btn small" data-dncn="pickall" data-k="${esc(ps.map(e => e.k).join('\n'))}">地図で家をえらぶ</button></div></div>`;
+      }
+    }
+    return out;
+  }
+  window.dncCheckNotice = dncCheckNotice;
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest && ev.target.closest('[data-dncn]'); if (!b) return;
+    const act = b.dataset.dncn, k = b.dataset.k;
+    if (act === 'ok') { // 合っている：その場でお知らせを消す
+      confirmAuto(k);
+      const box = b.closest('[data-dncn-box]'); if (box) box.remove();
+      return;
+    }
+    if (act === 'pick') { startReview([k], 0); return; }
+    if (act === 'pickall') { startReview(k.split('\n'), 0); return; }
+    if (act === 'here') { // 家：この家につなぐ。集合住宅：部屋をえらんでつなぐ
+      const h = houseById(b.dataset.h); if (!h || !D().dnc[k]) return;
+      if (h.type === 'apt') { startReview([k], 0, () => {}); pick.cur = k; dncPickHouse(h.id); return; }
+      const to = K(h.id, '');
+      closeSheet();
+      if (dncSkip(to)) { toast('この家は「訪問しない」の家です。尊重の印はつなげません'); return; }
+      cmI(`${h.label || 'この家'}を尊重の家にしました`, () => moveTo(k, h, ''));
+      renderDncPins();
+    }
+  });
   window.renderDncAdmin = renderDncAdmin;
   window.renderDncPins = renderDncPins;
   window.dncPickHouse = dncPickHouse;

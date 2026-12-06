@@ -329,6 +329,7 @@
       } else if (other) {
         b += `<div class="notice warn"><b>ほかの人が再訪問している${what}です。</b>${blocked ? '訪問は控えてください。<span class="actions"><button class="btn small" id="shOverride">それでも記録する</button></span>' : ''}</div>`;
       }
+      if (window.dncCheckNotice) b += window.dncCheckNotice(h, unit); // 区域係：自動でつないだ尊重・そばの家とつながっていない尊重（kyohi.js）
       if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）
       if (!blocked && st.step === 'result') b += recentOtherHtml(k);
       if (!dnc && recentMet(k)) {
