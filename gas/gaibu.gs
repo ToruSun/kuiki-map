@@ -975,10 +975,10 @@ function gbPull_(user, req) {
    取り込み用プログラムのウェブアプリ（GB_HOOK_<src>）に { sec, op: 'put', src, items: [{ op: 'put'|'del', k, r: 部屋, d: 日付, res: 'm'|'a' }] } を送り、もとのシートの部屋の行に日付を書いてもらう。
    ・送るのは日付と会えた／留守だけ（だれが・時刻・年代などは送らない）。尊重は書かない
    ・順番待ち（スクリプトのプロパティ GB_OUTQ_…）に入れ、画面からの送信なら、ロックを外したあとにその場で、一覧ごとに1回でまとめて送る（数秒）。
-     画面は送信の返事を待たずに使えるので、もたつかない。ほかの書きこみ・書けなかったときは、1回きりの時計のきっかけ（gbOutRun）で。届かなかったものは5回まで、2分ほどあとにもう一度
+     画面は送信の返事を待たずに使えるので、もたつかない。ほかの書きこみ・書けなかったときは、1回きりの時計のきっかけ（gbOutRun）で。届かなかったもの（ウェブアプリが古い・問い合わせ先がまだ無い も）は10回まで、2分ほどあとにもう一度
    ・消したとき：取り込み用プログラムは、自分がアプリから書いた日付だけを消す（人が書いた日付は消さない）
    ・取り込みの記録（imp・impt）は書かない（もともと一覧にあるもの） */
-const GB_OUT_KICK = 'GB_OUT_KICK', GB_OUT_PRE = 'GB_OUTQ_', GB_OUT_TRIES = 5;
+const GB_OUT_KICK = 'GB_OUT_KICK', GB_OUT_PRE = 'GB_OUTQ_', GB_OUT_TRIES = 10;
 function gbOutRes_(r) { return r === 'met' ? 'm' : r === 'away' ? 'a' : ''; }
 function gbOutKey_(v) { return v ? [String(v.houseId), String(v.unit || ''), gbDay_(v.at), gbOutRes_(v.result)].join('|') : ''; }
 function gbOutAdd_(ctx, list) {
@@ -1045,19 +1045,20 @@ function gbOutSend_(items) {
     if (!d) return; // もう結んでいない
     (bySrc[d.src] || (bySrc[d.src] = [])).push({ it: it, x: { op: it.op, k: d.k, r: it.u, d: it.d, res: it.res } });
   });
+  const retry = function (list) { list.forEach(function (y) { if ((y.it.n || 0) + 1 < GB_OUT_TRIES) again.push(Object.assign({}, y.it, { n: (y.it.n || 0) + 1 })); }); };
   Object.keys(bySrc).forEach(function (src) {
     const list = bySrc[src];
     const hk = parseJson_(sp.getProperty('GB_HOOK_' + src), null);
-    if (!hk || !hk.url || !hk.sec) { err = 'nohook'; return; } // 問い合わせ先がない一覧には書けない
+    if (!hk || !hk.url || !hk.sec) { err = 'nohook'; retry(list); return; } // 問い合わせ先がまだ届いていない：届くまで（取り込み用プログラムの「今すぐ取り込む」）もう一度
     let j = null;
     try {
       const r = UrlFetchApp.fetch(hk.url, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ sec: hk.sec, op: 'put', src: src, items: list.map(function (y) { return y.x; }) }), muteHttpExceptions: true, followRedirects: true });
       j = parseJson_(r.getContentText(), null);
     } catch (e) { console.warn('一覧のシートへ書く問い合わせが届きませんでした：' + e); }
     if (j && j.ok) { sent += Number(j.done) || 0; miss += Number(j.miss) || 0; return; }
-    if (j && (j.error === 'unknown' || j.error === 'auth')) { err = j.error === 'auth' ? 'hookauth' : 'oldhook'; return; } // 古い取り込み用プログラム・合言葉ちがい：くり返しても書けない
-    err = 'hookfail';
-    list.forEach(function (y) { if ((y.it.n || 0) + 1 < GB_OUT_TRIES) again.push(Object.assign({}, y.it, { n: (y.it.n || 0) + 1 })); });
+    // 古い取り込み用プログラム（ウェブアプリの新バージョンのデプロイがまだ）・合言葉ちがいも、直されたあとに書けるように、もう一度
+    err = j && j.error === 'auth' ? 'hookauth' : j && j.error === 'unknown' ? 'oldhook' : 'hookfail';
+    retry(list);
   });
   sp.setProperty('GB_OUT_LAST', JSON.stringify({ at: nowIso_(), n: items.length, done: sent, miss: miss, err: err, again: again.length }));
   if (err) console.warn('一覧のシートへ書けなかったもの：' + err + '（もう一度送る ' + again.length + '件）');
