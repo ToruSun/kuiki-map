@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.353';
+var APP_JS_VER = '2026.13.354';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3075,6 +3075,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.354', items: [
+    ['集', '外の一覧と結んだ集合住宅の画面を開いているあいだに、一覧やほかの人のアプリから新しい記録が入ったら、画面の上のお知らせと短いメッセージで知らせるようにしました（今入力しようとしている部屋に入ったときは、強めに知らせます）']
+  ] },
   { v: '2026.13.353', items: [
     ['集', '外の一覧と結んだ集合住宅の画面（建物・続けて入力）を開いているあいだは、15秒ごとと、アプリにもどったときに最新の記録を読むようにしました（一覧のシートに書かれた訪問が、すぐに出るように）']
   ] },
@@ -4264,6 +4267,7 @@ function setSheet(html) {
   if (html.indexOf('class="grab"') < 0) html = '<span class="grab" aria-hidden="true"></span>' + html; // 上のつまみ（下にスワイプで閉じる印）
   s.style.transform = '';
   $('#sheetBody').innerHTML = html;
+  gsNewsKeep(); // 外の一覧と結んだ建物：受け取った新しい記録のお知らせを、描き直しても少しのあいだ残す
   s.hidden = false; $('#backdrop').hidden = false;
   $$('[data-close]', s).forEach(b => { b.onclick = closeSheet; });
   if (keep) {
@@ -7862,7 +7866,7 @@ function openBuilding(hid, startSel) {
     const a = document.activeElement;
     if (st.ren || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // 入力中は描き直さない（次に押したときに新しい記録で出る）
     again();
-  });
+  }, () => st.sel);
 }
 
 /* ---------- 部屋をえらんで、まとめて削除する（区域係） ---------- */
@@ -7993,13 +7997,16 @@ document.addEventListener('click', async e => {
 });
 /* 外の一覧のシートと結んだ建物（gs）の画面を開いているあいだ、最新の記録を読みにいく。
    シートに書かれた日付は、取り込み用プログラムが数秒でサーバーに送るので、ここで受け取る（ほかの人がその部屋をまた訪ねないように）。
-   開いたとき・15秒ごと・アプリにもどったとき。この建物の記録が変わったときだけ描き直す（repaint）。画面を閉じたら止まる（alive） */
+   開いたとき・15秒ごと・アプリにもどったとき。この建物の記録が変わったときだけ描き直す（repaint）。画面を閉じたら止まる（alive）。
+   ほかの人（一覧・ほかの人のアプリ）の新しい記録を受け取ったら、画面の上のお知らせと短いメッセージで知らせる（gsNews）。
+   cur()：今入力しようとしている部屋（その部屋に記録が入ったときは、強めに知らせる） */
 let gsWatchT = null, gsWatchNow = null;
-function gsWatch(h, alive, repaint) {
+function gsWatch(h, alive, repaint, cur) {
   clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null;
+  if (gsNewsSt && (!h || gsNewsSt.hid !== h.id)) gsNewsSt = null;
   if (!LIVE || !h || !h.gs) return;
   const hid = h.id;
-  const sig = () => (D().visits || []).filter(v => v.houseId === hid).map(v => v.id + v.result).sort().join();
+  const snap = () => { const m = new Map(); for (const v of D().visits || []) if (v.houseId === hid) m.set(v.id, v.result); return m; };
   let busy = false;
   const stop = () => { clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null; };
   const tick = force => {
@@ -8007,12 +8014,50 @@ function gsWatch(h, alive, repaint) {
     if (busy || document.hidden || Store.queue.length || flushing) return;
     if (!force && Date.now() - lastRefresh < 8000) return; // ほかの所で読んだばかり
     busy = true;
-    const before = sig();
-    refresh(true).then(() => { if (alive() && sig() !== before) repaint(); }).catch(() => { /* 次でもう一度 */ }).then(() => { busy = false; });
+    const before = snap(), curU = cur ? cur() : null;
+    refresh(true).then(() => {
+      if (!alive()) return;
+      const after = snap();
+      const same = before.size === after.size && [...after].every(([id, r]) => before.get(id) === r);
+      if (same) return;
+      repaint();
+      const myId = me().id;
+      const added = (D().visits || []).filter(v => v.houseId === hid && !before.has(v.id) && v.by !== myId);
+      if (added.length) gsNews(hid, added, curU, alive);
+    }).catch(() => { /* 次でもう一度 */ }).then(() => { busy = false; });
   };
   gsWatchNow = () => tick(true);
   tick(Date.now() - lastRefresh > 2000);
   gsWatchT = setInterval(() => tick(false), 15000);
+}
+/* 新しい記録のお知らせ。画面の見出しのすぐ下に出し、3分のあいだは描き直しても残す（×で消せる）。だれが入れたかは出さない */
+var gsNewsSt = null; // { hid, text, warn, at, alive }（setSheet が起動のすぐあとにも呼ぶので var）
+var GS_NEWS_MS = 3 * 60000;
+function gsNews(hid, added, curU, alive) {
+  const h = houseById(hid); if (!h) return;
+  const rooms = [...new Set(added.map(v => String(v.unit || '')))];
+  const imp = added.some(isImpVisit), app = added.some(v => !isImpVisit(v));
+  const from = imp && app ? '一覧とほかの人のアプリから' : imp ? '一覧から' : 'ほかの人のアプリから';
+  const names = rooms.map(u => u ? uName(h, u) : '建物').join('・');
+  const d = new Date(), hm = `${d.getHours()}:${pad(d.getMinutes())}`;
+  const hit = curU != null && rooms.includes(String(curU));
+  gsNewsSt = { hid, text: `${hm} ${from}新しい記録が入りました：${names}`, warn: hit, at: Date.now(), alive };
+  gsNewsKeep();
+  toast(hit ? `今の部屋（${uName(h, curU)}）に、${from}記録が入りました。訪ねる前に確かめてください` : `${from}新しい記録が入りました：${names}`);
+  if (navigator.vibrate) { try { navigator.vibrate(hit ? [80, 60, 80] : 60); } catch (e) { /* 震えない端末 */ } }
+}
+function gsNewsKeep() {
+  const st = gsNewsSt, body = $('#sheetBody');
+  if (!st || !body) return;
+  if (Date.now() - st.at > GS_NEWS_MS || !st.alive()) { if (Date.now() - st.at > GS_NEWS_MS) gsNewsSt = null; return; }
+  const old = body.querySelector('.gsnews'); if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'notice gsnews' + (st.warn ? ' warn' : '');
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<b>${esc(st.text)}</b>${st.warn ? '<br>今入力しようとしている部屋にも入っています。訪ねる前に確かめてください' : ''} <button type="button" class="btn small" aria-label="このお知らせを消す">×</button>`;
+  el.querySelector('button').onclick = () => { gsNewsSt = null; el.remove(); };
+  const head = body.querySelector('.sheet-head');
+  if (head) head.after(el); else body.prepend(el);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && gsWatchNow) gsWatchNow(); });
 function openAptSeq(hid, startUnit) {
@@ -8142,7 +8187,7 @@ function openAptSeq(hid, startUnit) {
   gsWatch(h0, () => !!seqLive && seqLive.hid === hid && !!document.querySelector('#sheet:not([hidden]) [data-jump]'), () => {
     if (st.step !== 'result') return; // 年代・メモなどを入れている途中は描き直さない
     sheetKeep = true; seqLive.paint();
-  });
+  }, () => (st.finished ? null : ((houseById(hid) || h0).units[idx] || null)));
 }
 
 
