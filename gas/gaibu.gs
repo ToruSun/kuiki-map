@@ -44,6 +44,9 @@ function gbImpSrc_(s) { s = String(s || ''); return s === GB_SRC || s === GB_SRC
 const GB_KEY_PROP = 'GB_KEY_HASH', GB_KEY_AT = 'GB_KEY_AT';
 const GB_SRC_RE = /^[A-Za-z0-9_\-]{1,12}$/;
 const GB_K_RE = /^[\w.\-]{1,40}$/;
+// 一覧から消えた日付のうち、訪問日がこの日数より前のものは「整理」とみて、アプリの記録を残す（一覧の整理は2か月より前の日付だけを消す）。
+// これより新しい日付が消えたときは「書きまちがいの直し」とみて、アプリからも消す（一覧が正）
+const GB_KEEP_DAYS = 30;
 const GB_MAX_BLD = 200, GB_MAX_ROOMS = 300, GB_MAX_VIS = 60;
 const GB_FRAME_RE = /^(\d{1,2}階|\?|？)$/;   // 階の枠（apt-import.js が作る）
 const GB_BK_MS = 3600000;              // まとめて直す前のバックアップ：この時間以内にあれば、作らない
@@ -267,7 +270,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     const gone = {};
     const row = gm.get(src + '~' + b.k), aw0 = row && row.data && Array.isArray(row.data.aw) ? row.data.aw : [];
     if (aw0.length) {
-      const inDay = {}, inCell = {}, hasX = {}, old = gbDay_(new Date(Date.now() - 800 * DAY_MS).toISOString());
+      const inDay = {}, inCell = {}, hasX = {}, old = gbDay_(new Date(Date.now() - 800 * DAY_MS).toISOString()), keep0 = gbDay_(new Date(Date.now() - GB_KEEP_DAYS * DAY_MS).toISOString());
       b.rooms.forEach(function (rm) {
         rm.v.forEach(function (p) { inDay[rm.r + '|' + p[0]] = true; });
         if (rm.x) { hasX[rm.r] = true; rm.x.forEach(function (c) { inCell[rm.r + '|' + c] = true; }); }
@@ -278,6 +281,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
         const ps = String(k).split('|'), room = ps[0], day = ps[1], res = ps[2] || ''; // res の無い印（前の版）は、記録の結果で見る
         const list = (appVis[hid + '|' + room + '|' + day] || []).filter(function (a) { return code(a.result) && (!res || code(a.result) === res); });
         let keep = false;
+        if (day < keep0 && !inSheet(room, day, res || 'm') && !inSheet(room, day, res || 'a')) return false; // 整理で消えた古い日付：アプリの記録は残し、印だけ外す
         list.forEach(function (a) {
           if (inSheet(room, day, code(a.result))) { keep = true; return; }
           o.adel++; vdels.push(a.id); gone[hid + '|' + room + '|' + day + '|' + code(a.result)] = true;
@@ -305,7 +309,12 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
       if (String(c.houseId) === w.houseId && String(c.unit || '') === w.unit && c.result === w.result && c.at === w.at && String(c.src || '') === w.src && String(c.t || '') === String(w.t || '') && !c.oc) { same++; return; }
       o.upd++; vups.push(w);
     });
-    Object.keys(mine).forEach(function (id) { if (id.indexOf(bp) === 0 && !want[id]) { o.del++; vdels.push(id); } });
+    const keepDay = gbDay_(new Date(Date.now() - GB_KEEP_DAYS * DAY_MS).toISOString());
+    Object.keys(mine).forEach(function (id) {
+      if (id.indexOf(bp) !== 0 || want[id]) return;
+      if (gbDay_(String(mine[id].at || '')) < keepDay) return; // 整理で一覧から消えた古い日付：アプリには訪問の記録として残す（GB_KEEP_DAYS）
+      o.del++; vdels.push(id);
+    });
     // 家：部屋・オートロック・アパートにする
     const units = gbUnits_(hd.units, b.rooms.map(function (rm) { return rm.r; }), recUnits[hid] || {});
     const nh = Object.assign({}, hd, { type: 'apt', units: units });
