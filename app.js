@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.355';
+var APP_JS_VER = '2026.13.356';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3075,6 +3075,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.356', items: [
+    ['集', '外の一覧と結んだ集合住宅で、一覧から取り込んだ記録もアプリで直せるようにしました（だれでも・30日以内。一覧のシートの日付も直ります）。同じ日に同じ部屋で同じ結果を2回押しても、記録は1つにしました。一覧のシートに書けなかった記録には「一覧のシートに書けていません」と出ます']
+  ] },
   { v: '2026.13.355', items: [
     ['集', '外の一覧と結んだ集合住宅で、同じ日に「会えた」と「留守」の両方が一覧にあるとき、アプリにも両方出るようにしました。一覧から取り込んだ記録は、一覧のシートで直すようにしました（アプリでは直せないと出ます）']
   ] },
@@ -6347,7 +6350,7 @@ function openTarget(hid, unit, fromBuilding, review) {
             ? (v.result === 'met' ? `（${esc(ageName(v.age))}・${esc(intName(v.interest))}）` : (v.result === 'refused' && v.age ? `（${esc(ageName(v.age))}）` : ''))
             : (featFollow() && v.result === 'met' && INTERESTED.has(v.interest) ? ' ★' : '');
           const mine2 = window.canFixVisit ? window.canFixVisit(v) : (v.by === me().id || isAdmin()); // 直せる記録だけスワイプで取り消せる（naoshi.js）
-          const row = `<li class="vrow${mine2 ? ' swipe-body' : ''}"><i class="pin st-${v.result}">${ST_CHAR[v.result]}</i><span>${fmtDate(v.at)}　${noSlotVisit(v) ? '（取り込み）' : slotOf(d) + (impTimed(v) ? '（一覧）' : '')}<br>${RESULT_LABEL[v.result]}${extra}</span></li>`;
+          const row = `<li class="vrow${mine2 ? ' swipe-body' : ''}"><i class="pin st-${v.result}">${ST_CHAR[v.result]}</i><span>${fmtDate(v.at)}　${noSlotVisit(v) ? '（取り込み）' : slotOf(d) + (impTimed(v) ? '（一覧）' : '')}<br>${RESULT_LABEL[v.result]}${extra}${v.nw ? '<br><small style="color:var(--danger)">一覧のシートに書けていません（区域係に知らせてください）</small>' : ''}</span></li>`;
           // 自分でつけた記録は、左にスワイプすると取り消せる
           return mine2
             ? `<div class="swipe"><div class="swipe-acts"><button class="del" data-vdel="${esc(v.id)}">取り消し</button></div>${row}</div>`
@@ -6482,6 +6485,13 @@ function visitSrc(hid, unit) {
 }
 /* 記録をすぐ画面に出して、送信はうしろで行う（続けて記録しても、印がすぐ変わる） */
 function quickVisit(hid, unit, result, extra, msg, onUndo, keepOpen) {
+  // 外の一覧と結んだ建物（gs）：一覧には同じ日・同じ欄の日付は1つなので、同じ日の同じ結果の記録があれば足さない（会えたは年代・関心を入れたときは足す）
+  const gh = houseById(hid);
+  if (gh && gh.gs && (result === 'away' || (result === 'met' && !extra.age && !extra.interest))
+    && visitsOf(K(hid, unit)).some(x => x.result === result && new Date(x.at).toDateString() === new Date().toDateString())) {
+    toast(`今日の「${RESULT_LABEL[result]}」は、もう入っています`);
+    return;
+  }
   const now = new Date().toISOString();
   const v = { id: uid(), houseId: hid, unit, result, at: now, by: me().id }; { const sr = visitSrc(hid, unit); if (sr) v.src = sr; } // おすすめ（reco）の印が先・そのあとにカードの印（card／area）
   if (result === 'met' || result === 'refused') { if (extra.age) v.age = extra.age; }

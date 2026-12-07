@@ -1049,6 +1049,15 @@ function gbPull_(user, req) {
    ・消したとき：取り込み用プログラムは、自分がアプリから書いた日付だけを消す（人が書いた日付は消さない）
    ・取り込みの記録（imp・impt）は書かない（もともと一覧にあるもの） */
 const GB_OUT_KICK = 'GB_OUT_KICK', GB_OUT_PRE = 'GB_OUTQ_', GB_OUT_TRIES = 10;
+/* 取り込みの記録を、画面の「直す」で取り消してよいか：結んだ家（gs）の、GB_KEEP_DAYS 以内の記録ならだれでも（区域係はいつでも）。
+   一覧のシートの日付は、gbOutAdd_ が消す（人が書いた日付でも：f） */
+function gbImpCanFix_(ctx, v) {
+  const hd = houseData_(ctx, String(v.houseId || ''));
+  if (!hd || !hd.gs) return !!ctx.admin;
+  if (!ctx.admin && gbDay_(String(v.at || '')) < gbDay_(new Date(Date.now() - GB_KEEP_DAYS * DAY_MS).toISOString())) return false;
+  if (typeof fixLogAdd_ === 'function') fixLogAdd_(ctx, v); // だれが・いつ直したか（直しの記録）
+  return true;
+}
 function gbOutRes_(r) { return r === 'met' ? 'm' : r === 'away' ? 'a' : ''; }
 function gbOutKey_(v) { return v ? [String(v.houseId), String(v.unit || ''), gbDay_(v.at), gbOutRes_(v.result)].join('|') : ''; }
 function gbOutAdd_(ctx, list) {
@@ -1059,17 +1068,19 @@ function gbOutAdd_(ctx, list) {
     prefetchHouses_(ctx, Object.keys(ids));
   }
   // 確定して結んだ家だけ（仮のあいだは書かない）。家の gs（'一覧のID:シートの番号'）を一緒に入れる（書く先のシートは、これで決まる）
-  const gsOf = function (v) {
-    if (!v || gbImpSrc_(v.src) || v.by === GB_USER || !gbOutRes_(v.result) || !v.unit) return '';
+  const isImp = function (v) { return !!v && (gbImpSrc_(v.src) || v.by === GB_USER); };
+  // imp：取り込みの記録も（画面の「直す」で消したとき。一覧のシートの、人が書いた日付も消す）
+  const gsOf = function (v, imp) {
+    if (!v || (!imp && isImp(v)) || !gbOutRes_(v.result) || !v.unit) return '';
     const hd = houseData_(ctx, String(v.houseId || ''));
     return hd && /^[A-Za-z0-9_-]{25,80}:\d+$/.test(String(hd.gs || '')) ? String(hd.gs) : '';
   };
   list.forEach(function (x) {
     const a = x.old, b = x.now;
     if (a && b && gbOutKey_(a) === gbOutKey_(b)) return; // 年代・関心などを直しただけ
-    const ga = gsOf(a), gb = gsOf(b);
-    if (ga) items.push({ op: 'del', hid: String(a.houseId), gs: ga, u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result) });
-    if (gb) items.push({ op: 'put', hid: String(b.houseId), gs: gb, u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result), t: String(b.at || '') });
+    const ga = gsOf(a, !b), gb = gsOf(b);
+    if (ga) items.push(Object.assign({ op: 'del', hid: String(a.houseId), gs: ga, u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result) }, isImp(a) ? { f: 1 } : {}));
+    if (gb) items.push({ op: 'put', hid: String(b.houseId), gs: gb, u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result), t: String(b.at || ''), id: String(b.id || '') });
   });
   if (!items.length) return false;
   gbOutQueue_(items);
@@ -1121,11 +1132,16 @@ function gbOutSend_(items) {
     if (!d && !m) return; // もう結んでいない
     // 書く先：家の gs（一覧のID・シートの番号）。古い順番待ち（gs なし）は、結んだ建物の k
     const x = m ? { op: it.op, b: m[1], k: 'g' + m[2], r: it.u, d: it.d, res: it.res } : { op: it.op, k: d.k, r: it.u, d: it.d, res: it.res };
-    if (it.op === 'put' && it.t) x.t = it.t; // アプリで押した時刻（取り込み用プログラムが時刻の控えに入れる）
+    if (it.op === 'put' && it.t) x.t = it.t;
+    if (it.op === 'del' && it.f) x.f = 1; // 人が書いた日付でも消す（取り込みの記録を画面で取り消したとき） // アプリで押した時刻（取り込み用プログラムが時刻の控えに入れる）
     const src = d && sp.getProperty('GB_HOOK_' + d.src) ? d.src : anyHook;
     (bySrc[src] || (bySrc[src] = [])).push({ it: it, x: x, row: d ? d.src + '~' + d.k : '' }); // row：一覧の建物の行（書けた印 aw を付ける）
   });
-  const retry = function (list) { list.forEach(function (y) { if ((y.it.n || 0) + 1 < GB_OUT_TRIES) again.push(Object.assign({}, y.it, { n: (y.it.n || 0) + 1 })); }); };
+  const nw = []; // 一覧に書けなかったアプリの記録の id（画面に「一覧に書けていません」）
+  const retry = function (list) { list.forEach(function (y) {
+    if ((y.it.n || 0) + 1 < GB_OUT_TRIES) again.push(Object.assign({}, y.it, { n: (y.it.n || 0) + 1 }));
+    else if (y.it.op === 'put' && y.it.id) nw.push(y.it.id);
+  }); };
   Object.keys(bySrc).forEach(function (src) {
     const list = bySrc[src];
     const hk = parseJson_(sp.getProperty('GB_HOOK_' + src), null);
@@ -1148,6 +1164,7 @@ function gbOutSend_(items) {
         // 一覧にもう同じ日付があった（手で書いた分）・消す日付が手で書いた分だった：その建物を読み直し、
         // 取り込みの記録とアプリの記録が二重にならないように・一覧に残った日付がアプリからも消えないように
         if (st === 'have' || st === 'none') again2[y.row] = true;
+        if (Array.isArray(j.st) && st === '' && y.x.op === 'put' && y.it.id) nw.push(y.it.id); // 部屋の行が無いなどで書けなかった
       });
       return;
     }
@@ -1156,10 +1173,27 @@ function gbOutSend_(items) {
     retry(list);
   });
   if (marks.length) gbAwMark_(marks);
+  if (nw.length) { try { gbMarkUnwritten_(nw); } catch (e) { console.warn('書けなかった印を付けられませんでした：' + e); } }
   Object.keys(again2).forEach(function (row) { try { gbRepull_(row); } catch (e) { console.warn('一覧の建物を読み直せませんでした：' + e); } });
   sp.setProperty('GB_OUT_LAST', JSON.stringify({ at: nowIso_(), n: items.length, done: sent, miss: miss, err: err, again: again.length }));
   if (err) console.warn('一覧のシートへ書けなかったもの：' + err + '（もう一度送る ' + again.length + '件）');
   if (again.length) { gbOutQueue_(again); gbOutKick_(120000); }
+}
+
+/* 一覧のシートに書けなかったアプリの記録に、印 nw を付ける（画面の記録の一覧に「一覧に書けていません」） */
+function gbMarkUnwritten_(ids) {
+  const sh = dataSheet_('visits'), n = sh.getLastRow(), ups = [];
+  if (n < 2) return;
+  ids.slice(0, 50).forEach(function (id) {
+    const c = sh.getRange(2, 1, n - 1, 1).createTextFinder(id).matchCase(true).matchEntireCell(true).findNext();
+    if (!c) return;
+    const v = parseJson_(sh.getRange(c.getRow(), 2).getValue(), null);
+    if (v && !v.nw) ups.push(Object.assign({}, v, { nw: 1 }));
+  });
+  if (!ups.length) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try { applyChanges_({ id: GB_USER, role: 'admin', name: '取り込み', active: true }, { visits: { up: ups } }, { re: true, gb: true }); } finally { lock.releaseLock(); }
 }
 
 /* 一覧の建物（row：'src~k'）を、取り込み用プログラムに問い合わせて読み直す（その建物だけの取り込み） */
