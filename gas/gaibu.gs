@@ -268,6 +268,13 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     // 一覧は同じ日の「会えた」と「訪問した」を1件にまとめて送るので、欄ごとの有無は部屋の x（'日|m'・'日|a'）で見る（古い取り込み用プログラムは x を送らない：日だけで見る）。
     // 消したアプリの記録（gone：家|部屋|日|結果）と同じ日・同じ結果の一覧の記録は、この取り込みで入れる
     const gone = {};
+    // 会えた日付は1つだけ残して、新しい日付に書きかえる使い方：その部屋の会えた日付に、消えた日付より新しいものがあれば
+    // 「書きかえ（新しい訪問）」とみて、前の会えたの記録は消さない（アプリが書きかえたときも同じ）
+    const metNew = {};
+    b.rooms.forEach(function (rm) {
+      rm.v.forEach(function (p) { if (p[1] === 'm' && (!metNew[rm.r] || p[0] > metNew[rm.r])) metNew[rm.r] = p[0]; });
+    });
+    const metKept = function (room, day) { return !!metNew[room] && metNew[room] > day; };
     const row = gm.get(src + '~' + b.k), aw0 = row && row.data && Array.isArray(row.data.aw) ? row.data.aw : [];
     if (aw0.length) {
       const inDay = {}, inCell = {}, hasX = {}, old = gbDay_(new Date(Date.now() - 800 * DAY_MS).toISOString()), keep0 = gbDay_(new Date(Date.now() - GB_KEEP_DAYS * DAY_MS).toISOString());
@@ -282,6 +289,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
         const list = (appVis[hid + '|' + room + '|' + day] || []).filter(function (a) { return code(a.result) && (!res || code(a.result) === res); });
         let keep = false;
         if (day < keep0 && !inSheet(room, day, res || 'm') && !inSheet(room, day, res || 'a')) return false; // 整理で消えた古い日付：アプリの記録は残し、印だけ外す
+        if (res === 'm' && !inSheet(room, day, 'm') && metKept(room, day)) return false; // 会えた日付を新しい日付に書きかえた：前の記録は残し、印だけ外す
         list.forEach(function (a) {
           if (inSheet(room, day, code(a.result))) { keep = true; return; }
           o.adel++; vdels.push(a.id); gone[hid + '|' + room + '|' + day + '|' + code(a.result)] = true;
@@ -312,7 +320,8 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     const keepDay = gbDay_(new Date(Date.now() - GB_KEEP_DAYS * DAY_MS).toISOString());
     Object.keys(mine).forEach(function (id) {
       if (id.indexOf(bp) !== 0 || want[id]) return;
-      if (gbDay_(String(mine[id].at || '')) < keepDay) return; // 整理で一覧から消えた古い日付：アプリには訪問の記録として残す（GB_KEEP_DAYS）
+      if (gbDay_(String(mine[id].at || '')) < keepDay) return;
+      if (mine[id].result === 'met' && metKept(String(mine[id].unit), gbDay_(String(mine[id].at || '')))) return; // 会えた日付を書きかえた：前の会えたは残す // 整理で一覧から消えた古い日付：アプリには訪問の記録として残す（GB_KEEP_DAYS）
       o.del++; vdels.push(id);
     });
     // 家：部屋・オートロック・アパートにする
