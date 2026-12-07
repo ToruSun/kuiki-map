@@ -247,7 +247,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
       (recUnits[hid] || (recUnits[hid] = {}))[u] = true;
       if (!gbImpSrc_(v.src)) {
         const ak = hid + '|' + u + '|' + gbDay_(v.at);
-        appDay[ak + '|' + (v.result === 'met' ? 'm' : v.result === 'away' ? 'a' : v.result)] = true; // 家|部屋|日|結果
+        appDay[ak + '|' + (v.result === 'met' ? 'm' : v.result === 'away' ? 'a' : v.result)] = id; // 家|部屋|日|結果 → アプリの記録の id
         (appVis[ak] || (appVis[ak] = [])).push({ id: id, result: v.result });
       }
   };
@@ -303,7 +303,12 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
         // 一覧が正：同じ部屋・同じ日・同じ結果のアプリの記録があるときだけ、一覧の分は入れない（二重にしない）。結果がちがえば一覧の分も入れる
         // 尊重（refused）のアプリの記録がある日は、一覧の分を入れない（尊重は一覧に書かない・区域係が別に扱う）
         const dk = hid + '|' + rm.r + '|' + p[0];
-        if ((appDay[dk + '|' + p[1]] && !gone[dk + '|' + p[1]]) || appDay[dk + '|refused']) { o.dup++; return; }
+        if ((appDay[dk + '|' + p[1]] && !gone[dk + '|' + p[1]]) || appDay[dk + '|refused']) {
+          o.dup++;
+          // どの部屋が重なったか（取り込み用プログラムが「最後の結果」に出す。アプリに見えない記録が重なっていないか確かめるため）
+          if ((o.dupr || (o.dupr = [])).length < 10) o.dupr.push(rm.r + (p[1] === 'm' ? '会えた' : '留守') + (appDay[dk + '|refused'] ? '・尊重' : '') + '（' + String(appDay[dk + '|refused'] || appDay[dk + '|' + p[1]]).slice(-6) + '）');
+          return;
+        }
         // 記録の id：その日の1件め（会えたがあれば会えた）は日だけで（前からの id）、同じ日の2つめ（留守）は日と結果で
         const id = p[1] === 'a' && rm.v.some(function (q) { return q[0] === p[0] && q[1] === 'm'; }) ? gbVid_(src, b.k, rm.r, p[0] + '|a') : gbVid_(src, b.k, rm.r, p[0]);
         // 時刻が分かる（一覧に書いた時刻）ときはその時刻で、分からないときは今までどおり正午（画面は時間帯に数えない）
