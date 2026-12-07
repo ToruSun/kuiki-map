@@ -1084,7 +1084,7 @@ function gbOutAdd_(ctx, list) {
     const a = x.old, b = x.now;
     if (a && b && gbOutKey_(a) === gbOutKey_(b)) return; // 年代・関心などを直しただけ
     const ga = gsOf(a, !b), gb = gsOf(b);
-    if (ga) items.push(Object.assign({ op: 'del', hid: String(a.houseId), gs: ga, u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result) }, isImp(a) ? { f: 1 } : {}));
+    if (ga) items.push(Object.assign({ op: 'del', hid: String(a.houseId), gs: ga, u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result), id: String(a.id || '') }, isImp(a) ? { f: 1 } : {}));
     if (gb) items.push({ op: 'put', hid: String(b.houseId), gs: gb, u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result), t: String(b.at || ''), id: String(b.id || '') });
   });
   if (!items.length) return false;
@@ -1124,6 +1124,8 @@ function gbOutRun(now) {
 }
 function gbOutSend_(items) {
   const sp = props_();
+  items = gbOutFresh_(items);
+  if (!items.length) return;
   // 家 → 結んだ一覧の建物（その部屋がある建物を先に）
   const memo = {}, bySrc = {}, again = [], marks = [], again2 = {};
   let sent = 0, miss = 0, err = '';
@@ -1183,6 +1185,34 @@ function gbOutSend_(items) {
   sp.setProperty('GB_OUT_LAST', JSON.stringify({ at: nowIso_(), n: items.length, done: sent, miss: miss, err: err, again: again.length }));
   if (err) console.warn('一覧のシートへ書けなかったもの：' + err + '（もう一度送る ' + again.length + '件）');
   if (again.length) { gbOutQueue_(again); gbOutKick_(120000); }
+}
+
+/* 順番待ちの古い項目を落とす（やり直しのあいだに、記録が消された・直された）：
+   put は、その記録がまだあって同じ部屋・日・結果のときだけ。del は、同じ id の記録がまた入っていないときだけ。
+   同じ記録の put と del が両方あれば、あとのほうだけ（順番待ちの並び） */
+function gbOutFresh_(items) {
+  const ids = {};
+  items.forEach(function (it) { if (it && it.id) ids[it.id] = true; });
+  const list = Object.keys(ids);
+  if (!list.length) return items;
+  const cur = {};
+  try {
+    const sh = dataSheet_('visits'), n = sh.getLastRow();
+    if (n >= 2) list.slice(0, 100).forEach(function (id) {
+      const c = sh.getRange(2, 1, n - 1, 1).createTextFinder(id).matchCase(true).matchEntireCell(true).findNext();
+      cur[id] = c ? parseJson_(sh.getRange(c.getRow(), 2).getValue(), null) : null;
+    });
+    else list.forEach(function (id) { cur[id] = null; });
+  } catch (e) { console.warn('順番待ちの記録を確かめられませんでした（そのまま送ります）：' + e); return items; }
+  const lastOf = {};
+  items.forEach(function (it, i) { if (it && it.id) lastOf[it.id] = i; });
+  return items.filter(function (it, i) {
+    if (!it || !it.id || !(it.id in cur)) return true; // 前の版の順番待ち（id なし）・確かめていないもの
+    if (lastOf[it.id] !== i && it.op === 'put') return false; // あとで消した
+    const v = cur[it.id];
+    if (it.op === 'put') return !!v && String(v.unit || '') === String(it.u) && gbDay_(v.at) === it.d && gbOutRes_(v.result) === it.res;
+    return !v; // del：もう一度入っていたら消さない
+  });
 }
 
 /* 一覧のシートに書けなかったアプリの記録に、印 nw を付ける（画面の記録の一覧に「一覧に書けていません」） */
