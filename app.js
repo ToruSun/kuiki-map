@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.357';
+var APP_JS_VER = '2026.13.358';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1826,6 +1826,7 @@ function applyInbox() {
   updateTabs();
   // 家・区域だけが変わったときは、家・区域の索引だけを作り直す（記録の分け直しはしない・改善案B1）
   renderAll(full ? false : idxOk ? true : visOk ? 'houses' : false);
+  if (gsWatchCheck) { try { gsWatchCheck(); } catch (e) { console.error(e); } } // 外の一覧と結んだ建物の画面：届いた記録をすぐ出す
   checkPermGain();
   notifyNewPart();
 }
@@ -3077,6 +3078,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.358', items: [
+    ['集', '外の一覧と結んだ集合住宅の画面を開いているとき、一覧のシートに書かれた記録が画面に出ないことがあったのを直しました（ふだんの読み込みで先に届いた記録で、画面を描き直していなかった）。開いている建物の画面は5秒ごとに最新を読みます']
+  ] },
   { v: '2026.13.357', items: [
     ['集', '「一覧のシートに書けていません」の印が、はじめの読み込みのあとにも出るようにしました']
   ] },
@@ -7882,7 +7886,7 @@ function openBuilding(hid, startSel) {
   paint();
   gsWatch(h0, () => !!document.querySelector('#sheet:not([hidden]) [data-bt]'), () => {
     const a = document.activeElement;
-    if (st.ren || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // 入力中は描き直さない（次に押したときに新しい記録で出る）
+    if (st.ren || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return false; // 入力中は描き直さない（入力が終わったあとの確かめで出る）
     again();
   }, () => st.sel);
 }
@@ -8015,38 +8019,44 @@ document.addEventListener('click', async e => {
 });
 /* 外の一覧のシートと結んだ建物（gs）の画面を開いているあいだ、最新の記録を読みにいく。
    シートに書かれた日付は、取り込み用プログラムが数秒でサーバーに送るので、ここで受け取る（ほかの人がその部屋をまた訪ねないように）。
-   開いたとき・15秒ごと・アプリにもどったとき。この建物の記録が変わったときだけ描き直す（repaint）。画面を閉じたら止まる（alive）。
+   開いたとき・5秒ごと・ほかの読み込みで記録が届いたとき・アプリにもどったとき。この建物の記録が変わったときだけ描き直す（repaint）。画面を閉じたら止まる（alive）。
    ほかの人（一覧・ほかの人のアプリ）の新しい記録を受け取ったら、画面の上のお知らせと短いメッセージで知らせる（gsNews）。
    cur()：今入力しようとしている部屋（その部屋に記録が入ったときは、強めに知らせる） */
 let gsWatchT = null, gsWatchNow = null;
+var gsWatchCheck = null; // （var：起動の途中の applyInbox からも読むので）gsWatchCheck：受け取った変更を反映したあと、開いている建物の画面を描き直すか確かめる
 function gsWatch(h, alive, repaint, cur) {
-  clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null;
+  clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null; gsWatchCheck = null;
   if (gsNewsSt && (!h || gsNewsSt.hid !== h.id)) gsNewsSt = null;
   if (!LIVE || !h || !h.gs) return;
   const hid = h.id;
   const snap = () => { const m = new Map(); for (const v of D().visits || []) if (v.houseId === hid) m.set(v.id, v.result); return m; };
   let busy = false;
-  const stop = () => { clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null; };
+  // shown：画面に出している記録（描き直したときのもの）。ほかの所の読み込み（ふだんの問い合わせ）で先に変わっていても、ここと比べるので描き直しもらさない
+  let shown = snap();
+  const stop = () => { clearInterval(gsWatchT); gsWatchT = null; gsWatchNow = null; gsWatchCheck = null; };
+  const check = () => {
+    if (!alive()) { stop(); return; }
+    const after = snap();
+    if (shown.size === after.size && [...after].every(([id, r]) => shown.get(id) === r)) return;
+    const curU = cur ? cur() : null;
+    if (repaint() === false) return; // 入力中で描き直さなかった：次にもう一度
+    const myId = me().id;
+    const added = (D().visits || []).filter(v => v.houseId === hid && !shown.has(v.id) && v.by !== myId);
+    shown = after;
+    if (added.length) gsNews(hid, added, curU, alive);
+  };
   const tick = force => {
     if (!alive()) { stop(); return; }
+    check(); // 届いているのに出していない変更があれば、先に出す
     if (busy || document.hidden || Store.queue.length || flushing) return;
-    if (!force && Date.now() - lastRefresh < 8000) return; // ほかの所で読んだばかり
+    if (!force && Date.now() - lastRefresh < 4000) return; // ほかの所で読んだばかり
     busy = true;
-    const before = snap(), curU = cur ? cur() : null;
-    refresh(true).then(() => {
-      if (!alive()) return;
-      const after = snap();
-      const same = before.size === after.size && [...after].every(([id, r]) => before.get(id) === r);
-      if (same) return;
-      repaint();
-      const myId = me().id;
-      const added = (D().visits || []).filter(v => v.houseId === hid && !before.has(v.id) && v.by !== myId);
-      if (added.length) gsNews(hid, added, curU, alive);
-    }).catch(() => { /* 次でもう一度 */ }).then(() => { busy = false; });
+    refresh(true).then(() => { if (alive()) check(); }).catch(() => { /* 次でもう一度 */ }).then(() => { busy = false; });
   };
   gsWatchNow = () => tick(true);
+  gsWatchCheck = check;
   tick(Date.now() - lastRefresh > 2000);
-  gsWatchT = setInterval(() => tick(false), 15000);
+  gsWatchT = setInterval(() => tick(false), 5000); // 開いている建物の画面だけ、5秒ごとに最新を読む
 }
 /* 新しい記録のお知らせ。画面の見出しのすぐ下に出し、3分のあいだは描き直しても残す（×で消せる）。だれが入れたかは出さない */
 var gsNewsSt = null; // { hid, text, warn, at, alive }（setSheet が起動のすぐあとにも呼ぶので var）
@@ -8203,7 +8213,7 @@ function openAptSeq(hid, startUnit) {
   };
   paint();
   gsWatch(h0, () => !!seqLive && seqLive.hid === hid && !!document.querySelector('#sheet:not([hidden]) [data-jump]'), () => {
-    if (st.step !== 'result') return; // 年代・メモなどを入れている途中は描き直さない
+    if (st.step !== 'result') return false; // 年代・メモなどを入れている途中は描き直さない（もどったあとの確かめで出る）
     sheetKeep = true; seqLive.paint();
   }, () => (st.finished ? null : ((houseById(hid) || h0).units[idx] || null)));
 }
