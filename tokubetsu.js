@@ -556,6 +556,59 @@
       back();
     };
   }
+  /* 集める種別・タグを変える（カードに分けたもの・分けていないもの・だれでも回れる区域で共通）。
+     一覧（special.ids）を持つ区域は、一覧はそのまま：合わなくなった家は区域に出なくなり、新しく合う家は区域の画面の「入っていない家」から入れる */
+  const PICK_KEYS = ['kinds', 'apt', 'lock', 'ev', 'unmet', 'tags'];
+  const condInfo = (t, data, open) => {
+    const s = Object.assign({}, spOf(t)); PICK_KEYS.forEach(k => delete s[k]); Object.assign(s, data);
+    if (open) delete s.unmet;
+    return Object.assign({}, t, { special: s });
+  };
+  const countIn = t => { const ids = spIds(t); return (ids ? [...ids].map(id => houseById(id)).filter(Boolean) : D().houses).filter(h => inSpecial(h, t)).length; };
+  function openCond(tids, back, st) {
+    const cards = tids.map(terrById).filter(Boolean); if (!cards.length || !isAdmin()) return;
+    const t0 = cards[0], sp0 = spOf(t0), open = !!(window.DS && window.DS.isOpen(t0));
+    if (!st) {
+      st = { kinds: (sp0.kinds || []).slice(), apt: !!sp0.apt, lock: !!sp0.lock, ev: sp0.ev || '', unmet: !!sp0.unmet, tags: (sp0.tags || []).slice() };
+      if ((sp0.ev === 'y' || sp0.ev === 'n') && !sp0.apt && !sp0.lock && !st.kinds.length) st.apt = true; // エレベーターだけの古い形
+    }
+    const ok = spPickOk(st), data = spPickData(st);
+    const next = cards.map(t => condInfo(t, data, open));
+    const before = cards.reduce((a, t) => a + countIn(t), 0), after = ok ? next.reduce((a, t) => a + countIn(t), 0) : 0;
+    const named = cards.some(t => spIds(t));
+    const inIds = new Set(cards.flatMap(t => (spIds(t) ? [...spIds(t)] : [])));
+    const own = new Set(cards.map(t => t.id)), others = otherSp().filter(t => !own.has(t.id));
+    const sp1 = Object.assign({}, next[0].special); delete sp1.ids;
+    const fresh = ok && named ? matchHouses(sp1).filter(h => !inIds.has(h.id) && !banNo(h) && !others.some(t => inSpecial(h, t))).length : 0;
+    const lent = cards.filter(t => t.holder);
+    setSheet(headHtml(null, '集める種別・タグを変える', `${open ? 'だれでも回れる区域' : '特別区域'} ${esc(open || cards.length === 1 ? t0.no : prefixOf(cards))}：${esc(open ? t0.name : grpName(t0))}`) + `
+      ${spPickHtml(st)}
+      ${open && st.unmet ? '<p class="hint">だれでも回れる区域では「一度も会えていない家だけ」は使いません（保存しても入りません）。</p>' : ''}
+      ${!open && st.unmet && !sp0.unmet ? '<p class="hint">「一度も会えていない家だけ」にすると、この家はふつうの区域カードからは外しません。</p>' : ''}
+      ${!open && !st.unmet && sp0.unmet ? '<p class="hint">この家を、ふつうの区域カードから外します（2回訪ねないように）。あとで「外さない」にもできます。</p>' : ''}
+      <div class="tk-count">${ok ? `<b>${cards.length > 1 ? `${cards.length}枚で ` : ''}今 ${before}件 → ${after}件</b>` : '種別かタグを1つ以上えらんでください'}</div>
+      ${ok && named ? `<p class="hint">${open ? '建物の一覧' : 'カードの一覧'}はそのままです。合わなくなった家は、区域に出なくなります。${fresh ? `新しく合う家が ${fresh}件あります。保存したあと、前の画面の「入っていない家」から入れられます。` : ''}</p>` : ''}
+      ${lent.length ? `<p class="hint">貸出中のカード（${lent.map(t => esc(t.no)).join('・')}）にも、すぐ反映されます。</p>` : ''}
+      <p class="hint">名前は変わりません。変えるときは「名前と番号」から。直したあとの「取り消す」で戻せます。</p>
+      <button class="btn primary block" id="spcSave"${ok ? '' : ' disabled'}>保存する</button>
+      <button class="btn block" id="spcBack">やめる</button>`);
+    const S = $('#sheet');
+    spPickBind(S, st, () => { sheetKeep = true; openCond(tids, back, st); });
+    $('#spcBack', S).onclick = back;
+    $('#spcSave', S).onclick = () => {
+      if (!spPickOk(st)) { toast('集める種別かタグを1つ以上えらんでください'); return; }
+      const d = spPickData(st);
+      commit(`${open ? 'だれでも回れる区域' : '特別区域'}「${open ? t0.name : grpName(t0)}」の集める種別・タグを変えました`, () => cards.forEach(t => {
+        const x = terrById(t.id); if (!x) return;
+        const was = !!spOf(x).unmet, s = condInfo(x, d, open).special;
+        if (!open && s.unmet) s.excl = false;
+        else if (!open && was && !s.unmet) s.excl = true;
+        x.special = s;
+      }));
+      back();
+    };
+  }
+  window.spCond = { open: openCond };
   function openGroup(tid) {
     const t0 = terrById(tid); if (!t0 || !isAdmin()) return;
     if (window.DS && window.DS.isOpen(t0)) { window.DS.openAdmin(tid); return; } // だれでも回れる区域（daredemo.js）
@@ -564,7 +617,7 @@
     const inCards = new Set(cards.flatMap(t => (spIds(t) ? [...spIds(t)] : [])));
     const own = new Set(cards.map(t => t.id)), others = otherSp().filter(t => !own.has(t.id));
     const notOther = h => !others.some(t => inSpecial(h, t)); // ほかの特別区域の家は、この組に入れない
-    const orphan = g ? matchHouses(sp).filter(h => !inCards.has(h.id) && notOther(h)) : [];
+    const orphan = g || spIds(t0) ? matchHouses(sp).filter(h => !inCards.has(h.id) && notOther(h)) : [];
     const stale = cards.map(t => ({ t, ids: spStaleIds(t) })).filter(x => x.ids.length), nStale = stale.reduce((a, x) => a + x.ids.length, 0);
     const excl = spExcludes(t0) || (sp.excl !== false && !sp.unmet);
     const allStop = cards.every(t => lendMode(t) === 'stop');
@@ -573,6 +626,8 @@
       ${sp.unmet ? '<p class="hint">「一度も会えていない家」の特別区域は、ふつうの区域カードから外しません。</p>' : `<div class="seg" role="group" aria-label="ふつうの区域カードから外すか">
         <button type="button" data-tgx="1" aria-pressed="${excl}">外す（2回訪ねない）</button><button type="button" data-tgx="0" aria-pressed="${!excl}">外さない</button></div>
         <p class="hint">「外す」にすると、この家は、ふつうの区域カードの地図に「特」の印で薄く出て、訪ねる家に数えません。貸出中止にしたカードの家は、ふつうの区域カードにもどります。</p>`}
+      <p class="q">集める種別・タグ</p>
+      <div class="tkrow spx"><span>${esc(specialKindsText(t0))}</span><button type="button" class="btn small" id="tgCond">変える</button></div>
       <p class="q">回る範囲</p>
       <div class="tkrow spx"><span>${esc(rangeText(rngOf(sp)))}</span><button type="button" class="btn small" id="tgRng">変える</button></div>
       ${typeof spMarkRow === 'function' ? spMarkRow(t0, 'tgMark') : ''}
@@ -585,7 +640,6 @@
       ${orphan.length ? `<div class="notice warn">どのカードにも入っていない家が ${orphan.length}件あります（あとから登録した店など）。<div class="actions"><button type="button" class="btn small primary" id="tgOrphan">近いカードに入れる</button></div></div>` : ''}
       ${nStale ? `<div class="notice warn">カードの一覧に入っているのに、条件に合わなくなった家が ${nStale}件あります（種別やタグが変わった家など。カードには出ていません）。<div class="actions"><button type="button" class="btn small primary" id="tgStaleDel">全部外す</button></div></div>` : ''}
       ${g ? `<button class="btn block primary" id="tgSplit">地図で分け直す（件数を変える・家を移す）</button>` : `<button class="btn block primary" id="tgSplit">件数で分ける（地図で分け方を見る）</button>`}
-      ${g ? '' : '<button class="btn block" id="tgCond">条件を変える</button>'}
       <details class="tk-more"><summary>止める・消す</summary>
         ${allStop ? `<p class="hint">今は貸出中止です。家は、ふつうの区域カードで回っています。</p><button class="btn block primary" id="tgLend" data-v="auto">貸出を再開する</button>`
           : `<p class="hint"><b>しばらく使わないだけなら、消さずに「貸出中止」にしてください。</b>家はふつうの区域カードにもどり、カードとS-13の記録は残ります。あとで再開できます。</p><button class="btn block" id="tgLend" data-v="stop">貸出中止にする（あとで再開できる）</button>`}
@@ -612,7 +666,7 @@
       }));
       back();
     };
-    if ($('#tgCond')) $('#tgCond').onclick = () => _openSpecialSheet(tid);
+    $('#tgCond', S).onclick = () => openCond(cards.map(t => t.id), back);
     $('#tgSplit').onclick = () => {
       const lentIds = new Set(cards.filter(t => t.holder).flatMap(t => housesOf(t.id).map(h => h.id)));
       const hs = matchHouses(sp).filter(h => !lentIds.has(h.id) && (inCards.has(h.id) || notOther(h))).map(h => h.id);
