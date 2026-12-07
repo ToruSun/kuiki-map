@@ -97,7 +97,8 @@ function gbClean_(b) {
     if (!r || UNIT_BAD_RE.test(r) || seenR[r]) return;
     seenR[r] = true;
     const byDay = {};
-    (Array.isArray(x.v) ? x.v : []).slice(0, GB_MAX_VIS).forEach(function (p) {
+    // 多すぎるときは新しいほうを残す（古い日付から落とす）
+    (Array.isArray(x.v) ? x.v : []).slice(-GB_MAX_VIS * 4).forEach(function (p) {
       if (!Array.isArray(p)) return;
       const d = String(p[0] || ''), res = p[1] === 'm' ? 'm' : p[1] === 'a' ? 'a' : '';
       if (!res || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
@@ -115,14 +116,14 @@ function gbClean_(b) {
     const room = { r: r };
     // x：一覧にある日付を欄ごとに（'日|m'・'日|a'。同じ日に両方あっても両方）。一覧が正の確かめに使う（gbSyncCore_ の aw）
     if (Array.isArray(x.x)) {
-      room.x = x.x.map(String).filter(function (c) { return /^\d{4}-\d{2}-\d{2}\|[ma]$/.test(c); }).slice(0, GB_MAX_VIS * 2);
+      room.x = x.x.map(String).filter(function (c) { return /^\d{4}-\d{2}-\d{2}\|[ma]$/.test(c); }).sort().slice(-GB_MAX_VIS * 2);
       // 前の版の取り込み用プログラムは、同じ日の2つめの欄を v に入れない：x から足す（時刻は分からない）
       room.x.forEach(function (c) {
         const ps = c.split('|');
         if (!byDay[c] && (byDay[ps[0] + '|m'] || byDay[ps[0] + '|a'])) byDay[c] = { d: ps[0], res: ps[1], tm: '' };
       });
     }
-    room.v = Object.keys(byDay).sort().map(function (k) { const y = byDay[k]; return y.tm ? [y.d, y.res, y.tm] : [y.d, y.res]; });
+    room.v = Object.keys(byDay).sort().slice(-GB_MAX_VIS).map(function (k) { const y = byDay[k]; return y.tm ? [y.d, y.res, y.tm] : [y.d, y.res]; });
     rooms.push(room);
   });
   return {
