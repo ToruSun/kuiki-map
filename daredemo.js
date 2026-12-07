@@ -532,6 +532,8 @@
       ${typeof spMarkRow === 'function' ? spMarkRow(t, 'dsMark') : ''}
       <p class="q">名前と番号</p>
       <div class="tkrow spx"><span>${esc(t.no)}・${esc(t.name)}</span><button type="button" class="btn small" id="dsName">変える</button></div>
+      ${window.spCond ? `<p class="q">集める種別・タグ</p>
+      <div class="tkrow spx"><span>${esc(specialKindsText(t))}</span><button type="button" class="btn small" id="dsCond">変える</button></div>` : ''}
       ${window.spRange ? `<p class="q">回る範囲</p>
       <div class="tkrow spx"><span>${esc(window.spRangeText(spOf(t)))}</span><button type="button" class="btn small" id="dsRng">変える</button></div>` : ''}
       <p class="q">建物</p>
@@ -586,6 +588,7 @@
     };
     $('#dsMapEdit').onclick = () => startEdit(tid);
     $('#dsName', S).onclick = () => openName(tid, back);
+    if ($('#dsCond', S)) $('#dsCond', S).onclick = () => window.spCond.open([tid], back);
     if ($('#dsMark', S)) $('#dsMark', S).onclick = () => spMarkEdit([tid], back);
     if ($('#dsRng', S)) $('#dsRng', S).onclick = () => window.spRange.open(window.spRange.of(spOf(t)), `だれでも回れる区域 ${t.no}`, r => window.spRange.apply([terrById(tid)], r, back), back);
     $('#dsLend').onclick = () => {
