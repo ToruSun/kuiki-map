@@ -32,7 +32,7 @@
   function usedBy(id) {
     const seen = new Set(), out = [];
     D().territories.forEach(t => {
-      if (!isSpecial(t) || !(spOf(t).tags || []).includes(id)) return;
+      if (!isSpecial(t) || !spLines(spOf(t)).some(L => (L.tags || []).includes(id))) return; // 2行目からの条件（special.alt）も
       const g = spOf(t).grp, key = g || t.id;
       if (seen.has(key)) return;
       seen.add(key);
