@@ -199,15 +199,17 @@ function gbPush_(req) {
   const t1 = Date.now();
   gbHookSave_(src, req.hook);
   let res;
-  try { res = gbSyncCore_(src, label, [b], false, bid, true); } finally { lock.releaseLock(); }
+  try { res = gbSyncCore_(src, label, [b], false, bid, 'push'); } finally { lock.releaseLock(); }
   if (res && res.ok) res.ms = { wait: t1 - t0, run: Date.now() - t1 }; // かかった時間（取り込み用プログラムが「最後の結果」に出す。速くするための目安）
   return res;
 }
 
 /* part：その建物だけの取り込み（gbPull_）。送られなかった建物に「一覧にない」を付けず、届いた一覧の数も変えない */
 function gbSyncCore_(src, label, blds, dry, bid, part) {
+  const T = { t: Date.now() }, lap = function (k) { const n = Date.now(); T[k] = (T[k] || 0) + n - T.t; T.t = n; }; // かかった時間（返事の ms.p）
   const sbid = bid || (parseJson_(props_().getProperty('GB_SRC_' + src), null) || {}).bid || ''; // 一覧の ID（今回送られなければ、前に届いた値）
   const gm = gbRead_();
+  lap('gb');
   const nowIso = nowIso_();
   const ctx = { cols: {}, hcache: new Map() };
   // 結びついた家（多いときは家のシートを1回で読む。1軒ずつ探すと、建物の多い一覧で何十秒もかかる）
@@ -256,6 +258,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
         (appVis[ak] || (appVis[ak] = [])).push({ id: id, result: v.result });
       }
   };
+  lap('house');
   if (vn >= 2) {
     // その建物だけの取り込み（part）：会衆全体の記録は読まず、この建物の取り込みの記録と、結んだ家の記録の行だけを探して読む
     const few = part ? gbVisitRows_(vsh, vn, blds.map(function (b) { return gbPre_(src, b.k); }), Object.keys(hids)) : null;
@@ -263,6 +266,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     else vsh.getRange(2, 1, vn - 1, 2).getValues().forEach(scan);
   }
 
+  lap('vis');
   const vups = [], vdels = [], hups = [], awNew = {}; // awNew：建物（k）→ 一覧に載っているアプリの記録の印（変わったものだけ）
   let same = 0;
   linked.forEach(function (x) {
@@ -349,6 +353,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     Object.keys(skipKs).forEach(function (p) { if (id.indexOf(p) === 0) { skipKs[p].del++; vdels.push(id); } });
   });
 
+  lap('plan');
   let rej = 0, why = {};
   if (!dry && (vups.length || vdels.length || hups.length)) {
     // 直す記録：サーバーは、少し前に書いた記録を「送り直し」として飛ばすので、その覚えを消してから送る
@@ -362,6 +367,7 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     if (rej) console.warn('外の一覧の取り込みで、入れられなかったもの：' + rej + '件 ' + JSON.stringify(why));
   }
 
+  lap('apply');
   // 建物の一覧を書く（結びつき・取り込まない は残す）
   if (!dry) {
     const ups = [], here = {};
@@ -392,10 +398,12 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
     if (o.st === 'linked') n.linked++; else if (o.st === 'skip') n.skip++; else n.wait++;
     n.add += o.add; n.upd += o.upd; n.del += o.del; n.dup += o.dup; n.adel += o.adel;
   });
-  const ret = { ok: true, dry: dry, n: n, blds: out };
+  lap('write');
+  const ret = { ok: true, dry: dry, n: n, blds: out, p: { gb: T.gb, house: T.house, vis: T.vis, plan: T.plan, apply: T.apply, write: T.write } };
   if (rej) ret.why = why;
-  // その建物だけの取り込み（gb_pull）：書いたあと、この建物の取り込みの記録がシートに何件あるかを数えて返す（記録が画面に出ないときに調べるため）
-  if (part && !dry) {
+  // その建物だけの取り込み（gb_pull）：書いたあと、この建物の取り込みの記録がシートに何件あるかを数えて返す（記録が画面に出ないときに調べるため）。
+  // シートを書いたときの送信（push）は数えない（ロックの中で記録のシートをもう一度探すので、数秒かかる）
+  if (part && part !== 'push' && !dry) {
     try {
       const vn2 = vsh.getLastRow(), hidOf = {};
       linked.forEach(function (x) { hidOf[gbPre_(src, x.b.k)] = x.hid; });
