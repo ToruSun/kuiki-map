@@ -84,12 +84,14 @@
   /* 直せる記録か（サーバーの visitCanDelete_ と同じ決まり） */
   function canFixVisit(v) {
     if (!v) return false;
+    if (v.src === 'imp' || v.src === 'impt' || v.by === 'imp') return false; // 外の一覧から取り込んだ記録は、一覧のシートが正（シートで直す）
     if (isAdmin()) return true;
     if (!isToday(v.at)) return false;
     if (v.by === me().id) return !returnedSince(terrOfVisit(v), v.at);
     return groupHolds(v);
   }
   function denyMsg(v) {
+    if (v.src === 'imp' || v.src === 'impt' || v.by === 'imp') return '一覧から取り込んだ記録は、一覧のシートで直してください（すぐにアプリにも出ます）';
     if (!isToday(v.at)) return '前の日の記録は、区域係が直します。区域係に頼んでください';
     if (v.by === me().id) return '区域を返したあとの記録は、区域係が直します';
     return 'ほかの人の記録は、区域係に頼んでください';
@@ -160,7 +162,7 @@
       ? (() => { const h = houseById(v.houseId); return h && h.terrId === scope.tid; })()
       : v.by === me().id)).sort((a, b) => (a.at < b.at ? 1 : -1));
     const rows = list.map(v => `<div class="fixrow"><div class="ft"><b>${hhmm(v.at)}　${RESULT_LABEL[v.result]}</b><small>${placeOf(v)}</small></div>
-      ${canFixVisit(v) ? `<button class="btn small" data-fxv="${esc(v.id)}">直す</button>` : '<small class="muted">係が直します</small>'}</div>`).join('');
+      ${canFixVisit(v) ? `<button class="btn small" data-fxv="${esc(v.id)}">直す</button>` : (v.src === 'imp' || v.src === 'impt' || v.by === 'imp' ? '<small class="muted">一覧のシートで直す</small>' : '<small class="muted">係が直します</small>')}</div>`).join('');
     setSheet(headHtml(t, scope.tid ? '今日の記録を直す' : '今日の記録', scope.tid ? `区域${t ? esc(t.no) : ''}　${list.length}件（名前は出ません）` : `${list.length}件`) +
       (rows || '<p class="muted">今日の記録はまだありません。</p>') +
       '<p class="hint-must">直せるのは、その日のうちです。次の日からは、区域係が直します。</p><button class="btn block" data-close>閉じる</button>');

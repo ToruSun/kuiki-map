@@ -107,13 +107,22 @@ function gbClean_(b) {
       let tm = '';
       const ti = Date.parse(String(p[2] || ''));
       if (p[2] && isFinite(ti) && ti <= Date.now() + 10 * 60000 && gbDay_(new Date(ti).toISOString()) === d) tm = new Date(ti).toISOString();
-      const o = byDay[d];
-      if (!o || (res === 'm' && o.res !== 'm')) byDay[d] = { res: res, tm: tm || (o ? o.tm : '') }; // 同じ日は「会えた」を先に
+      // 同じ日の「会えた」と「留守」は両方入れる（欄ごとに1件。時刻も欄ごと）
+      const o = byDay[d + '|' + res];
+      if (!o) byDay[d + '|' + res] = { d: d, res: res, tm: tm };
       else if (!o.tm && tm) o.tm = tm;
     });
-    const room = { r: r, v: Object.keys(byDay).sort().map(function (d) { return byDay[d].tm ? [d, byDay[d].res, byDay[d].tm] : [d, byDay[d].res]; }) };
+    const room = { r: r };
     // x：一覧にある日付を欄ごとに（'日|m'・'日|a'。同じ日に両方あっても両方）。一覧が正の確かめに使う（gbSyncCore_ の aw）
-    if (Array.isArray(x.x)) room.x = x.x.map(String).filter(function (c) { return /^\d{4}-\d{2}-\d{2}\|[ma]$/.test(c); }).slice(0, GB_MAX_VIS * 2);
+    if (Array.isArray(x.x)) {
+      room.x = x.x.map(String).filter(function (c) { return /^\d{4}-\d{2}-\d{2}\|[ma]$/.test(c); }).slice(0, GB_MAX_VIS * 2);
+      // 前の版の取り込み用プログラムは、同じ日の2つめの欄を v に入れない：x から足す（時刻は分からない）
+      room.x.forEach(function (c) {
+        const ps = c.split('|');
+        if (!byDay[c] && (byDay[ps[0] + '|m'] || byDay[ps[0] + '|a'])) byDay[c] = { d: ps[0], res: ps[1], tm: '' };
+      });
+    }
+    room.v = Object.keys(byDay).sort().map(function (k) { const y = byDay[k]; return y.tm ? [y.d, y.res, y.tm] : [y.d, y.res]; });
     rooms.push(room);
   });
   return {
@@ -282,7 +291,8 @@ function gbSyncCore_(src, label, blds, dry, bid, part) {
         // 尊重（refused）のアプリの記録がある日は、一覧の分を入れない（尊重は一覧に書かない・区域係が別に扱う）
         const dk = hid + '|' + rm.r + '|' + p[0];
         if ((appDay[dk + '|' + p[1]] && !gone[dk + '|' + p[1]]) || appDay[dk + '|refused']) { o.dup++; return; }
-        const id = gbVid_(src, b.k, rm.r, p[0]);
+        // 記録の id：その日の1件め（会えたがあれば会えた）は日だけで（前からの id）、同じ日の2つめ（留守）は日と結果で
+        const id = p[1] === 'a' && rm.v.some(function (q) { return q[0] === p[0] && q[1] === 'm'; }) ? gbVid_(src, b.k, rm.r, p[0] + '|a') : gbVid_(src, b.k, rm.r, p[0]);
         // 時刻が分かる（一覧に書いた時刻）ときはその時刻で、分からないときは今までどおり正午（画面は時間帯に数えない）
         want[id] = { id: id, houseId: hid, unit: rm.r, result: p[1] === 'm' ? 'met' : 'away', at: p[2] ? p[2] : p[0] + 'T03:00:00.000Z', by: GB_USER, src: p[2] ? GB_SRC_T : GB_SRC };
       });
@@ -1040,7 +1050,7 @@ function gbOutAdd_(ctx, list) {
     if (a && b && gbOutKey_(a) === gbOutKey_(b)) return; // 年代・関心などを直しただけ
     const ga = gsOf(a), gb = gsOf(b);
     if (ga) items.push({ op: 'del', hid: String(a.houseId), gs: ga, u: String(a.unit), d: gbDay_(a.at), res: gbOutRes_(a.result) });
-    if (gb) items.push({ op: 'put', hid: String(b.houseId), gs: gb, u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result) });
+    if (gb) items.push({ op: 'put', hid: String(b.houseId), gs: gb, u: String(b.unit), d: gbDay_(b.at), res: gbOutRes_(b.result), t: String(b.at || '') });
   });
   if (!items.length) return false;
   gbOutQueue_(items);
@@ -1080,7 +1090,7 @@ function gbOutRun(now) {
 function gbOutSend_(items) {
   const sp = props_();
   // 家 → 結んだ一覧の建物（その部屋がある建物を先に）
-  const memo = {}, bySrc = {}, again = [], marks = [];
+  const memo = {}, bySrc = {}, again = [], marks = [], again2 = {};
   let sent = 0, miss = 0, err = '';
   // 問い合わせ先（取り込み用プログラムのウェブアプリ）：結んだ一覧の建物の元（src）のもの。無ければ、届いているどれか（同じプログラムなら同じ）
   let anyHook = '';
@@ -1092,6 +1102,7 @@ function gbOutSend_(items) {
     if (!d && !m) return; // もう結んでいない
     // 書く先：家の gs（一覧のID・シートの番号）。古い順番待ち（gs なし）は、結んだ建物の k
     const x = m ? { op: it.op, b: m[1], k: 'g' + m[2], r: it.u, d: it.d, res: it.res } : { op: it.op, k: d.k, r: it.u, d: it.d, res: it.res };
+    if (it.op === 'put' && it.t) x.t = it.t; // アプリで押した時刻（取り込み用プログラムが時刻の控えに入れる）
     const src = d && sp.getProperty('GB_HOOK_' + d.src) ? d.src : anyHook;
     (bySrc[src] || (bySrc[src] = [])).push({ it: it, x: x, row: d ? d.src + '~' + d.k : '' }); // row：一覧の建物の行（書けた印 aw を付ける）
   });
@@ -1115,6 +1126,9 @@ function gbOutSend_(items) {
         const key = y.x.r + '|' + y.x.d + '|' + y.x.res;
         if (y.x.op === 'del') marks.push({ row: y.row, key: key, on: false });
         else if (st === 'w' || st === 'have') marks.push({ row: y.row, key: key, on: true });
+        // 一覧にもう同じ日付があった（手で書いた分）・消す日付が手で書いた分だった：その建物を読み直し、
+        // 取り込みの記録とアプリの記録が二重にならないように・一覧に残った日付がアプリからも消えないように
+        if (st === 'have' || st === 'none') again2[y.row] = true;
       });
       return;
     }
@@ -1123,9 +1137,26 @@ function gbOutSend_(items) {
     retry(list);
   });
   if (marks.length) gbAwMark_(marks);
+  Object.keys(again2).forEach(function (row) { try { gbRepull_(row); } catch (e) { console.warn('一覧の建物を読み直せませんでした：' + e); } });
   sp.setProperty('GB_OUT_LAST', JSON.stringify({ at: nowIso_(), n: items.length, done: sent, miss: miss, err: err, again: again.length }));
   if (err) console.warn('一覧のシートへ書けなかったもの：' + err + '（もう一度送る ' + again.length + '件）');
   if (again.length) { gbOutQueue_(again); gbOutKick_(120000); }
+}
+
+/* 一覧の建物（row：'src~k'）を、取り込み用プログラムに問い合わせて読み直す（その建物だけの取り込み） */
+function gbRepull_(row) {
+  const i = row.indexOf('~'), src = row.slice(0, i), k = row.slice(i + 1);
+  const hk = parseJson_(props_().getProperty('GB_HOOK_' + src), null);
+  if (!hk || !hk.url || !hk.sec) return;
+  const cur = gbRead_().get(row);
+  const r = UrlFetchApp.fetch(hk.url, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify({ sec: hk.sec, src: src, k: k }), muteHttpExceptions: true, followRedirects: true });
+  const j = parseJson_(r.getContentText(), null);
+  if (!j || !j.ok || !j.bld) return;
+  const b = gbClean_(j.bld);
+  if (!b || b.k !== k) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try { gbSyncCore_(src, String((cur && cur.data && cur.data.label) || ''), [b], false, '', true); } finally { lock.releaseLock(); }
 }
 
 /* アプリの記録のうち、一覧に載ったもの（aw：'部屋|日|m または a'。前の版は '部屋|日'）を、一覧の建物の行に付け外しする。
