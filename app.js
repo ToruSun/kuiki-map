@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.361';
+var APP_JS_VER = '2026.13.362';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2751,7 +2751,12 @@ const polyTerrs = () => D().territories.filter(t => okPoly(t.polygon) && !isSpec
    ids：件数で分けたカード（tokubetsu.js）。この家だけを集める（線ではなく家で決める。となりのカードと重ならないように）
    grp：同じ条件から分けたカードの組の印。gn：組の名前 */
 const spOf = t => (t && t.special) || {};
-const isSpecial = t => { const sp = spOf(t); return !!(t && t.special && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n' || (Array.isArray(sp.tags) && sp.tags.length))); };
+/* 条件の行：1行目は special のいちばん上（kinds・apt・lock・ev・tags）、2行目からは special.alt（同じ形の配列）。どれか1行に合う家を集める
+   （例：「オートロック」または「集合住宅＋タグ」）。unmet・ids・rng などは行ではなく区域全体にかかる。サーバーの spCover_ と同じ決まり */
+const spLineEmpty = L => !(L && ((Array.isArray(L.kinds) && L.kinds.length) || L.apt || L.lock || L.ev === 'y' || L.ev === 'n' || (Array.isArray(L.tags) && L.tags.length)));
+const spAlt = sp => (Array.isArray(sp.alt) ? sp.alt.filter(L => L && typeof L === 'object' && !spLineEmpty(L)) : []);
+const spLines = sp => { const a = spAlt(sp); if (!a.length) return [sp]; return spLineEmpty(sp) ? a : [sp].concat(a); };
+const isSpecial = t => { const sp = spOf(t); return !!(t && t.special && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n' || (Array.isArray(sp.tags) && sp.tags.length) || spAlt(sp).length)); };
 /* ---------- 建物のタグ ----------
    区域係が決める名前（D().settings.htags：[{ id, name }]。作る・名前を変える・消すのは区域係だけ・tags.js）。
    家に付ける（h.tg：id の配列）のは、区域係と「家と尊重の管理」の人。伝道者には見せない（サーバーも htags を渡さない）。
@@ -2798,19 +2803,26 @@ function unmetAsOf(k, at) {
   }
   return away;
 }
-function spMatch(h, u, t) {
-  const sp = spOf(t), ks = Array.isArray(sp.kinds) ? sp.kinds : [], ev = sp.ev === 'y' || sp.ev === 'n' ? sp.ev : '';
+/* 1行の条件に合うか（L：kinds・apt・lock・ev・tags） */
+function spLineMatch(h, u, L) {
+  const ks = Array.isArray(L.kinds) ? L.kinds : [], ev = L.ev === 'y' || L.ev === 'n' ? L.ev : '';
   // 種別（集合住宅・オートロック・コンビニなど）は「どれかに当たる」家を集める（以前は条件と種別の両方に合う家）
-  const apt = !!sp.apt || (!!ev && !sp.lock && !ks.length); // エレベーターだけの古い形は、集合住宅とみなす
-  const tg = Array.isArray(sp.tags) ? sp.tags : [];
-  if (ks.length || apt || sp.lock) {
+  const apt = !!L.apt || (!!ev && !L.lock && !ks.length); // エレベーターだけの古い形は、集合住宅とみなす
+  const tg = Array.isArray(L.tags) ? L.tags : [];
+  if (ks.length || apt || L.lock) {
     const isA = h.type === 'apt' && h.ban !== 'no', k = targetKind(h, u);
-    if (!(ks.includes(k) || (apt && isA && k === 'home') || (sp.lock && isA && h.lock))) return false;
+    if (!(ks.includes(k) || (apt && isA && k === 'home') || (L.lock && isA && h.lock))) return false;
   } else if (tg.length && h.type === 'apt' && !(h.ban !== 'no' && targetKind(h, u) === 'home')) return false; // タグだけ：集合住宅は住居の部屋だけ（立入禁止の建物は入れない）
   // タグは「かつ」：えらんだタグが全部付いている建物だけ（サーバーの spCover_ と同じ）
   if (tg.length) { const htg = tagsOf(h); if (!tg.every(x => htg.includes(x))) return false; }
   // エレベーターは集合住宅の建物だけにかける（店などの家には関係しない）
   if (ev && h.type === 'apt' && (ev === 'y' ? h.ac !== 'ev' : h.ac === 'ev')) return false;
+  return true;
+}
+function spMatch(h, u, t) {
+  const sp = spOf(t);
+  if (Array.isArray(sp.alt) && sp.alt.length) { if (!spLines(sp).some(L => spLineMatch(h, u, L))) return false; }
+  else if (!spLineMatch(h, u, sp)) return false;
   // 受け取った人が回っている間は、受け取った日の時点で決める（会えた家が、とちゅうで消えないように）
   if (sp.unmet && !unmetAsOf(K(h.id, u), t.lentAt || '')) return false;
   return true;
@@ -2945,58 +2957,101 @@ function spMarkRow(t, id) {
 /* 区域の「回る家・部屋」：特別区域はその条件に合う部屋、ふつうの区域は特別区域で回る部屋をのぞく */
 const unitsIn = (h, t) => (isSpecial(t) ? specialTargets(h, t) : targets(h).filter(u => !coveredBySpecial(h, u)));
 const houseInTerr = (h, tid) => { const t = terrById(tid); return isSpecial(t) ? inSpecial(h, t) : h.terrId === tid; };
-const specialKindsText = t => {
-  if (!isSpecial(t)) return '';
-  const sp = spOf(t), a = [];
+const spLineText = sp => {
+  const a = [];
   const evOnly = (sp.ev === 'y' || sp.ev === 'n') && !sp.apt && !sp.lock && !(sp.kinds || []).length;
   if (sp.apt || evOnly) a.push('集合住宅');
   if (sp.lock) a.push('オートロック');
   (sp.kinds || []).forEach(k => a.push(kindName(k)));
   if (sp.ev === 'y') a.push('エレベーターあり');
   if (sp.ev === 'n') a.push('エレベーターなし・未確認');
-  if (sp.unmet) a.push('一度も会えていない家');
   const tgs = Array.isArray(sp.tags) ? sp.tags.filter(id => isMgr() || tagList().some(x => x.id === id)) : []; // 伝道者には、出すタグの名前だけ
   if (tgs.length) a.push('タグ「' + tgs.map(tagName).join('」「') + '」');
   return a.join('・');
+};
+/* 名前のはじめの案（つくる画面）：条件が何行もあるときは「／」でつなぐ */
+const spNameText = sp => spLines(sp).map(spLineText).filter(Boolean).join('／') || (sp.unmet ? '一度も会えていない家' : '');
+const specialKindsText = t => {
+  if (!isSpecial(t)) return '';
+  const sp = spOf(t), a = spLines(sp).map(spLineText).filter(Boolean);
+  let s = a.length > 1 ? a.map(x => `（${x}）`).join('または') : (a[0] || '');
+  if (sp.unmet) s = s ? s + '・一度も会えていない家' : '一度も会えていない家';
+  return s;
 };
 /* 特別区域の「集める種別」をえらぶ部分（つくる画面・条件を変える画面で共通）。st：{ kinds, apt, lock, ev, unmet }
    ・集合住宅・オートロックも種別のボタンにならべる。どれかに当たる家を集める
    ・エレベーターは、集合住宅かオートロックをえらんだときだけ出す。「一度も会えていない家だけ」は下の1行 */
 const aptSvg = () => SVG('<path d="M5 21V4h14v17"/><path d="M3 21h18"/><path d="M8.5 7.5h2M13.5 7.5h2M8.5 11h2M13.5 11h2M8.5 14.5h2M13.5 14.5h2"/><path d="M10.5 21v-3h3v3"/>');
+/* 条件の行は st.alt に入れる（1行目は st のいちばん上。spPickData で special の形にする） */
+const SP_MAX_LINES = 5;
+const spLineState = L => ({ kinds: (L.kinds || []).slice(), apt: !!L.apt, lock: !!L.lock, ev: L.ev || '', tags: (L.tags || []).slice() });
+/* 保存した special から、えらぶ画面の st を作る（つくる画面・条件を変える画面で共通） */
+function spPickState(sp) {
+  const fix = (L, o) => { if ((L.ev === 'y' || L.ev === 'n') && !L.apt && !L.lock && !(L.kinds || []).length) o.apt = true; return o; }; // エレベーターだけの古い形
+  const st = fix(sp, spLineState(sp));
+  st.unmet = !!sp.unmet;
+  st.alt = spAlt(sp).map(L => fix(L, spLineState(L)));
+  if (spLineEmpty(sp) && st.alt.length) Object.assign(st, st.alt.shift());
+  return st;
+}
+const spStLines = st => [st].concat(Array.isArray(st.alt) ? st.alt : []);
 function spPickHtml(st) {
-  const ks = Object.keys(KINDS).filter(k => k !== 'home' && k !== 'lang'), kk = st.kinds || []; // 外国語は特別区域の種別にしない（GK-7）
+  const ks = Object.keys(KINDS).filter(k => k !== 'home' && k !== 'lang'); // 外国語は特別区域の種別にしない（GK-7）
   const chip = (key, icon, name, on) => `<button type="button" class="kchip" data-sppick="${key}" aria-pressed="${!!on}">${icon}<span>${name}</span></button>`;
-  const ap = st.apt || st.lock;
-  return `<p class="q">集める種別（いくつでも。どれかに当たる家を集めます）</p>
-    <div class="kindpick">${chip('apt', aptSvg(), '集合住宅', st.apt)}${chip('lock', LOCK_SVG, 'オートロック', st.lock)}${ks.map(k => chip('k:' + k, KINDS[k][1], KINDS[k][0], kk.includes(k))).join('')}</div>
-    <p class="hint">集合住宅はアパート・マンションの住まいの部屋、オートロックはオートロックの建物です（どちらも立入禁止の建物は入りません）。どれに当たるか迷う建物は「その他」にします。</p>
+  const lines = spStLines(st), many = lines.length > 1;
+  const one = (L, i) => {
+    const kk = L.kinds || [], ap = L.apt || L.lock;
+    return `<div class="spline${many ? ' many' : ''}" data-spl="${i}">
+    ${many ? `<div class="splhead"><b>条件${i + 1}</b><button type="button" class="btn small" data-spdel="${i}">この条件を消す</button></div>` : ''}
+    <p class="q">集める種別（いくつでも。どれかに当たる家を集めます）</p>
+    <div class="kindpick">${chip('apt', aptSvg(), '集合住宅', L.apt)}${chip('lock', LOCK_SVG, 'オートロック', L.lock)}${ks.map(k => chip('k:' + k, KINDS[k][1], KINDS[k][0], kk.includes(k))).join('')}</div>
+    ${i ? '' : '<p class="hint">集合住宅はアパート・マンションの住まいの部屋、オートロックはオートロックの建物です（どちらも立入禁止の建物は入りません）。どれに当たるか迷う建物は「その他」にします。</p>'}
     ${ap ? `<p class="q">エレベーター</p>
-    <div class="seg" role="group" aria-label="エレベーター">${[['', 'どちらでも'], ['y', 'あり'], ['n', 'なし・未確認']].map(([v, l]) => `<button type="button" data-spev="${v}" aria-pressed="${(st.ev || '') === v}">${l}</button>`).join('')}</div>
-    <p class="hint">「あり」と「なし・未確認」で2つの特別区域をつくると、高齢の方は「エレベーターあり」のカードをえらべます。</p>` : ''}
-    ${tagList().length || (st.tags || []).length ? `<p class="q">タグ</p>
-    ${tagChips(st.tags, 'data-sptg', (st.tags || []).filter(id => !tagList().some(x => x.id === id)).map(id => `<button type="button" class="tgchip" data-sptg="${esc(id)}" aria-pressed="true">${tagSvg()}<span>（消したタグ）</span></button>`).join(''))}
-    <p class="hint">えらんだタグが全部付いている建物だけを集めます。上の種別もえらぶと、その両方に当たる建物です。</p>` : ''}
+    <div class="seg" role="group" aria-label="エレベーター">${[['', 'どちらでも'], ['y', 'あり'], ['n', 'なし・未確認']].map(([v, l]) => `<button type="button" data-spev="${v}" aria-pressed="${(L.ev || '') === v}">${l}</button>`).join('')}</div>
+    ${i ? '' : '<p class="hint">「あり」と「なし・未確認」で2つの特別区域をつくると、高齢の方は「エレベーターあり」のカードをえらべます。</p>'}` : ''}
+    ${tagList().length || (L.tags || []).length ? `<p class="q">タグ</p>
+    ${tagChips(L.tags, 'data-sptg', (L.tags || []).filter(id => !tagList().some(x => x.id === id)).map(id => `<button type="button" class="tgchip" data-sptg="${esc(id)}" aria-pressed="true">${tagSvg()}<span>（消したタグ）</span></button>`).join(''))}
+    <p class="hint">えらんだタグが全部付いている建物だけを集めます。${many ? 'この条件の' : '上の'}種別もえらぶと、その両方に当たる建物です。</p>` : ''}
+    </div>`;
+  };
+  return `${many ? '<p class="hint"><b>どれか1つの条件に合う家を集めます。</b>条件ごとに、種別とタグをえらべます。</p>' : ''}
+    ${lines.map(one).join('')}
+    ${lines.length < SP_MAX_LINES ? `<button type="button" class="btn small block" data-spadd>＋ 条件を足す（別の種別・タグの家も集める）</button>` : ''}
     <label class="check"><input type="checkbox" id="spUnmet"${st.unmet ? ' checked' : ''}>一度も会えていない家だけにする</label>`;
 }
 function spPickBind(S, st, redraw) {
+  const lineOf = el => { const b = el.closest('[data-spl]'), i = b ? Number(b.dataset.spl) : 0; return i ? (st.alt || [])[i - 1] || st : st; };
   $$('[data-sppick]', S).forEach(b => b.onclick = () => {
-    const k = b.dataset.sppick;
-    if (k.startsWith('k:')) { const v = k.slice(2), a = st.kinds || []; st.kinds = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); }
-    else st[k] = !st[k];
-    if (!st.apt && !st.lock) st.ev = '';
+    const k = b.dataset.sppick, L = lineOf(b);
+    if (k.startsWith('k:')) { const v = k.slice(2), a = L.kinds || []; L.kinds = a.includes(v) ? a.filter(x => x !== v) : a.concat(v); }
+    else L[k] = !L[k];
+    if (!L.apt && !L.lock) L.ev = '';
     redraw(k);
   });
-  $$('[data-spev]', S).forEach(b => b.onclick = () => { st.ev = b.dataset.spev; redraw('ev'); });
-  $$('[data-sptg]', S).forEach(b => b.onclick = () => { st.tags = tagToggle(st.tags || [], b.dataset.sptg); redraw('tags'); });
+  $$('[data-spev]', S).forEach(b => b.onclick = () => { lineOf(b).ev = b.dataset.spev; redraw('ev'); });
+  $$('[data-sptg]', S).forEach(b => b.onclick = () => { const L = lineOf(b); L.tags = tagToggle(L.tags || [], b.dataset.sptg); redraw('tags'); });
+  $$('[data-spadd]', S).forEach(b => b.onclick = () => { st.alt = (st.alt || []).concat(spLineState({})); redraw('add'); });
+  $$('[data-spdel]', S).forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.spdel), alt = (st.alt || []).slice();
+    if (i === 0) { if (alt.length) Object.assign(st, alt.shift()); } else alt.splice(i - 1, 1);
+    st.alt = alt; redraw('del');
+  });
   const u = $('#spUnmet', S); if (u) u.onchange = () => { st.unmet = u.checked; redraw('unmet'); };
 }
-const spPickOk = st => !!((st.kinds || []).length || st.apt || st.lock || st.unmet || (st.tags || []).length);
-/* えらんだ内容を、保存する形（special）にする */
+const spLineOk = L => !!((L.kinds || []).length || L.apt || L.lock || (L.tags || []).length);
+const spPickOk = st => !!(spStLines(st).some(spLineOk) || st.unmet);
+/* えらんだ内容を、保存する形（special）にする。空の行・同じ行はのぞく。2行目からは alt */
 function spPickData(st) {
-  const sp = { kinds: (st.kinds || []).slice(), lock: !!st.lock, unmet: !!st.unmet };
-  if (st.apt) sp.apt = true;
-  if (st.ev && (st.apt || st.lock)) sp.ev = st.ev;
-  if ((st.tags || []).length) sp.tags = st.tags.slice();
+  const one = L => {
+    const sp = { kinds: (L.kinds || []).slice(), lock: !!L.lock };
+    if (L.apt) sp.apt = true;
+    if (L.ev && (L.apt || L.lock)) sp.ev = L.ev;
+    if ((L.tags || []).length) sp.tags = L.tags.slice();
+    return sp;
+  };
+  const seen = new Set(), lines = spStLines(st).filter(spLineOk).map(one).filter(L => { const k = JSON.stringify(L); if (seen.has(k)) return false; seen.add(k); return true; });
+  const sp = Object.assign(lines[0] || { kinds: [], lock: false }, { unmet: !!st.unmet });
+  if (lines.length > 1) sp.alt = lines.slice(1);
   return sp;
 }
 function center(poly) {
@@ -3078,6 +3133,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.362', role: 'admin', items: [
+    ['特', '特別区域の集める条件を、いくつも持てるようにしました（例：「オートロック」または「集合住宅でタグが付いた建物」）。つくる画面と「集める種別・タグを変える」の「＋ 条件を足す」から']
+  ] },
   { v: '2026.13.361', role: 'admin', items: [
     ['特', '特別区域の画面で、集める種別とタグを変えられるようにしました（カードに分けたもの・だれでも回れる区域も）']
   ] },
@@ -4968,7 +5026,7 @@ function aptCardRank(t) {
   if (!t) return 2;
   if (isSpecial(t)) {
     const sp = spOf(t);
-    if (sp.apt || sp.lock || sp.ev === 'y' || sp.ev === 'n') return sp.ev === 'y' || evSummary(t) === 'エレベーターあり' ? 0 : 1;
+    if (spLines(sp).some(L => L.apt || L.lock || L.ev === 'y' || L.ev === 'n')) return spLines(sp).every(L => !(L.apt || L.lock || L.ev) || L.ev === 'y') || evSummary(t) === 'エレベーターあり' ? 0 : 1;
     // 種別だけの特別区域（コンビニなど）は、ふつうの区域と同じに数える
   }
   if (Date.now() - aptrAt > 60000 || aptrN !== D().houses.length) { APTR.clear(); aptrAt = Date.now(); aptrN = D().houses.length; }
@@ -9715,8 +9773,7 @@ document.addEventListener('change', e => {
 function openSpecialSheet(tid, keep) {
   const t = tid ? terrById(tid) : null;
   const sp = t && isSpecial(t) ? spOf(t) : {};
-  const st = keep || { kinds: (sp.kinds || []).slice(), apt: !!sp.apt, lock: !!sp.lock, ev: sp.ev || '', unmet: !!sp.unmet, tags: (sp.tags || []).slice(), excl: sp.excl !== false, no: '', name: '' };
-  if (!keep && (sp.ev === 'y' || sp.ev === 'n') && !sp.apt && !sp.lock && !st.kinds.length) st.apt = true; // 古い形
+  const st = keep || Object.assign(spPickState(sp), { excl: sp.excl !== false, no: '', name: '' });
   const nextNo = (() => { for (let i = 1; i < 100; i++) { if (!D().territories.some(x => x.no === 'S' + i)) return 'S' + i; } return 'S'; })();
   setSheet(headHtml(t, t ? `特別区域 ${esc(t.no)} の条件` : '特別区域をつくる', '') + `
     <p class="hint">えらんだ種別の家だけを集めた区域です。受け取った人の地図には、その家だけが出ます。はじめは全域が対象です。あとから「線を直す」で範囲をしぼれます。</p>

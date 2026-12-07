@@ -2662,12 +2662,10 @@ function spCover_(ctx) {
   ctx.col('territories').forEach(function (x) {
     const t = x && x.data, sp = t && t.special;
     if (!sp || typeof sp !== 'object' || sp.excl === false || sp.unmet || lendMode_(t) === 'stop') return;
-    const kinds = Array.isArray(sp.kinds) ? sp.kinds.map(String) : [];
-    const ev = sp.ev === 'y' || sp.ev === 'n' ? sp.ev : '';
-    const tags = cleanTg_(sp.tags);
-    if (!kinds.length && !sp.lock && !sp.apt && !ev && !tags.length) return;
-    const apt = !!sp.apt || (!!ev && !sp.lock && !kinds.length); // エレベーターだけの古い形は、集合住宅とみなす
-    const o = { kinds: kinds, lock: !!sp.lock, apt: apt, ev: ev, tags: tags, ids: null, poly: null };
+    // 条件の行：1行目は special のいちばん上、2行目からは special.alt。どれか1行に合う家（画面の spLines と同じ）
+    const lines = [sp].concat(Array.isArray(sp.alt) ? sp.alt : []).map(spCoverLine_).filter(function (L) { return L; });
+    if (!lines.length) return;
+    const o = { lines: lines, ids: null, poly: null };
     if (Array.isArray(sp.ids) && sp.ids.length) { o.ids = {}; sp.ids.forEach(function (id) { o.ids[String(id)] = true; }); }
     else if (Array.isArray(t.polygon) && t.polygon.length >= 3) {
       const poly = t.polygon.map(function (v) { return [Number(v[0]), Number(v[1])]; }).filter(function (v) { return isFinite(v[0]) && isFinite(v[1]); });
@@ -2690,18 +2688,32 @@ function spCover_(ctx) {
       if (o.ids ? !o.ids[String(h.id)] : (o.poly && !reassignFind_(o.poly, Number(h.lat), Number(h.lng)))) continue;
       // 種別（コンビニなど・集合住宅・オートロック）は「どれかに当たる」家（画面の spMatch と同じ）
       const k = kindOfU(h, String(u || '')), isA = h.type === 'apt' && h.ban !== 'no';
-      if (o.kinds.length || o.apt || o.lock) {
-        if (!(o.kinds.indexOf(k) >= 0 || (o.apt && isA && k === 'home') || (o.lock && isA && h.lock))) continue;
-      } else if (h.type === 'apt' && !(isA && k === 'home')) continue; // タグだけの区域：集合住宅は住居の部屋だけ（立入禁止の建物は入れない）
-      // タグは「かつ」：えらんだタグが全部付いている建物だけ
-      if (o.tags.length) { const htg = Array.isArray(h.tg) ? h.tg : []; if (!o.tags.every(function (x) { return htg.indexOf(x) >= 0; })) continue; }
-      // エレベーターは集合住宅の建物だけにかける
-      if (o.ev && h.type === 'apt' && (o.ev === 'y' ? h.ac !== 'ev' : h.ac === 'ev')) continue;
-      return true;
+      if (o.lines.some(function (L) { return spCoverLineOk_(L, h, k, isA); })) return true;
     }
     return false;
   };
   return ctx.spCover;
+}
+/* 特別区域の条件の1行（kinds・lock・apt・ev・tags）を、くらべやすい形にする。空の行は null */
+function spCoverLine_(L) {
+  if (!L || typeof L !== 'object') return null;
+  const kinds = Array.isArray(L.kinds) ? L.kinds.map(String) : [];
+  const ev = L.ev === 'y' || L.ev === 'n' ? L.ev : '';
+  const tags = cleanTg_(L.tags);
+  if (!kinds.length && !L.lock && !L.apt && !ev && !tags.length) return null;
+  const apt = !!L.apt || (!!ev && !L.lock && !kinds.length); // エレベーターだけの古い形は、集合住宅とみなす
+  return { kinds: kinds, lock: !!L.lock, apt: apt, ev: ev, tags: tags };
+}
+/* 家（の部屋）が、条件の1行に合うか。k：部屋の種別・isA：立入禁止でない集合住宅 */
+function spCoverLineOk_(o, h, k, isA) {
+  if (o.kinds.length || o.apt || o.lock) {
+    if (!(o.kinds.indexOf(k) >= 0 || (o.apt && isA && k === 'home') || (o.lock && isA && h.lock))) return false;
+  } else if (h.type === 'apt' && !(isA && k === 'home')) return false; // タグだけの行：集合住宅は住居の部屋だけ（立入禁止の建物は入れない）
+  // タグは「かつ」：えらんだタグが全部付いている建物だけ
+  if (o.tags.length) { const htg = Array.isArray(h.tg) ? h.tg : []; if (!o.tags.every(function (x) { return htg.indexOf(x) >= 0; })) return false; }
+  // エレベーターは集合住宅の建物だけにかける
+  if (o.ev && h.type === 'apt' && (o.ev === 'y' ? h.ac !== 'ev' : h.ac === 'ev')) return false;
+  return true;
 }
 
 /* 見つけたセル（同じ列・TextFinder の findAll の結果）の中身を、近い行をまとめて読む（点検③P8）。
@@ -2864,7 +2876,8 @@ function poolRevisitPct_(ctx, t, since, first) {
 /* 特別区域か（画面の isSpecial と同じ：種別・オートロック・会えていない家・集合住宅・エレベーターのどれかがある） */
 function isSpecialTerr_(t) {
   const sp = t && t.special;
-  return !!(sp && typeof sp === 'object' && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n' || (Array.isArray(sp.tags) && sp.tags.length)));
+  return !!(sp && typeof sp === 'object' && ((Array.isArray(sp.kinds) && sp.kinds.length) || sp.lock || sp.unmet || sp.apt || sp.ev === 'y' || sp.ev === 'n' || (Array.isArray(sp.tags) && sp.tags.length) ||
+    (Array.isArray(sp.alt) && sp.alt.some(function (L) { return !!spCoverLine_(L); }))));
 }
 
 /* 途中で返された区域（schedule.js の isPartial と同じ）が、いま「続きから」受け取れるか */

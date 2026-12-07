@@ -413,11 +413,11 @@
   /* ほかの特別区域にも入っている家（例：集合住宅をえらぶと、オートロックの特別区域の建物も入る）。同じ家を2つのカードで訪ねないように */
   const otherSp = () => D().territories.filter(t => isSpecial(t) && lendMode(t) !== 'stop'); // 止めている（貸出中止の）特別区域の家は、重なりに数えない
   const overlapOf = hs => { const os = otherSp(); return os.length ? hs.filter(h => os.some(t => inSpecial(h, t))) : []; };
-  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], tags: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] };
+  const F = { noDup: true, name: '', autoName: '', prefix: '', kinds: [], tags: [], alt: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] };
   const spFromF = () => { const sp = spPickData(F); sp.by = F.by || defBy(sp); if (F.rng && F.rng.length) sp.rng = F.rng.slice(); return sp; };
   function openCreate(reset) {
     if (!isAdmin()) return;
-    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], tags: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] });
+    if (reset) Object.assign(F, { noDup: true, name: '', autoName: '', prefix: nextPrefix(), kinds: [], tags: [], alt: [], lock: false, unmet: false, apt: false, ev: '', by: '', excl: true, size: 10, sizeSet: false, open: false, rng: [] });
     const OPEN = !!window.DS && F.open; // だれでも回れる区域（daredemo.js）：カードに分けない・受け取らない
     const sp = spFromF();
     const ok = spPickOk(F);
@@ -455,7 +455,7 @@
       keep();
       if (!F.apt && !F.lock) F.by = ''; // 集合住宅がなくなったら、分け方もはじめにもどす
       if (!F.by) F.sizeSet = false;     // 分け方を自分でえらんでいなければ、種別に合う大きさにもどす
-      const auto = specialKindsText({ special: spPickData(F) });
+      const auto = spNameText(spPickData(F));
       if (!F.name || F.name === F.autoName) { F.name = auto.slice(0, 20); F.autoName = F.name; }
       sheetKeep = true; openCreate();
     });
@@ -558,7 +558,7 @@
   }
   /* 集める種別・タグを変える（カードに分けたもの・分けていないもの・だれでも回れる区域で共通）。
      一覧（special.ids）を持つ区域は、一覧はそのまま：合わなくなった家は区域に出なくなり、新しく合う家は区域の画面の「入っていない家」から入れる */
-  const PICK_KEYS = ['kinds', 'apt', 'lock', 'ev', 'unmet', 'tags'];
+  const PICK_KEYS = ['kinds', 'apt', 'lock', 'ev', 'unmet', 'tags', 'alt'];
   const condInfo = (t, data, open) => {
     const s = Object.assign({}, spOf(t)); PICK_KEYS.forEach(k => delete s[k]); Object.assign(s, data);
     if (open) delete s.unmet;
@@ -568,10 +568,7 @@
   function openCond(tids, back, st) {
     const cards = tids.map(terrById).filter(Boolean); if (!cards.length || !isAdmin()) return;
     const t0 = cards[0], sp0 = spOf(t0), open = !!(window.DS && window.DS.isOpen(t0));
-    if (!st) {
-      st = { kinds: (sp0.kinds || []).slice(), apt: !!sp0.apt, lock: !!sp0.lock, ev: sp0.ev || '', unmet: !!sp0.unmet, tags: (sp0.tags || []).slice() };
-      if ((sp0.ev === 'y' || sp0.ev === 'n') && !sp0.apt && !sp0.lock && !st.kinds.length) st.apt = true; // エレベーターだけの古い形
-    }
+    if (!st) st = spPickState(sp0);
     const ok = spPickOk(st), data = spPickData(st);
     const next = cards.map(t => condInfo(t, data, open));
     const before = cards.reduce((a, t) => a + countIn(t), 0), after = ok ? next.reduce((a, t) => a + countIn(t), 0) : 0;
