@@ -186,6 +186,7 @@ function gbHookSave_(src, hk) {
    取り込み用プログラムが、シートの編集のたびに { key, src, label, bid, bld: 送る形の1棟, hook } を送る。
    その建物だけを取り込む（gbSyncCore_ の part。ほかの建物に「一覧にない」を付けない） */
 function gbPush_(req) {
+  const t0 = Date.now();
   if (!gbKeyOk_(req.key)) return { ok: false, error: 'auth' };
   const src = String(req.src || '');
   if (!GB_SRC_RE.test(src) || src === GB_TE) return { ok: false, error: 'bad_request' };
@@ -195,8 +196,12 @@ function gbPush_(req) {
   const bid = /^[A-Za-z0-9_-]{25,80}$/.test(String(req.bid || '')) ? String(req.bid) : '';
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return { ok: false, error: 'busy' };
+  const t1 = Date.now();
   gbHookSave_(src, req.hook);
-  try { return gbSyncCore_(src, label, [b], false, bid, true); } finally { lock.releaseLock(); }
+  let res;
+  try { res = gbSyncCore_(src, label, [b], false, bid, true); } finally { lock.releaseLock(); }
+  if (res && res.ok) res.ms = { wait: t1 - t0, run: Date.now() - t1 }; // かかった時間（取り込み用プログラムが「最後の結果」に出す。速くするための目安）
+  return res;
 }
 
 /* part：その建物だけの取り込み（gbPull_）。送られなかった建物に「一覧にない」を付けず、届いた一覧の数も変えない */
