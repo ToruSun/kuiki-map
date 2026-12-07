@@ -1935,7 +1935,7 @@ function usersFor_(user) {
 const RES_CODE = { met: 'm', away: 'a', refused: 'r' };
 const visitRow_ = function (v) {
   return [v.id, v.houseId, v.unit || '', RES_CODE[v.result] || 'a',
-    Math.floor(Date.parse(v.at) / 1000), v.by || '', v.age || '', v.interest || '', v.src || '', v.oc ? 1 : ''];
+    Math.floor(Date.parse(v.at) / 1000), v.by || '', v.age || '', v.interest || '', v.src || '', v.oc ? 1 : '', v.nw ? 1 : '']; // 11番目：外の一覧のシートに書けていない（gaibu.gs。古い画面は読まない）
 };
 
 function houseRow_(d) {

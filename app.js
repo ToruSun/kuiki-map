@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.356';
+var APP_JS_VER = '2026.13.357';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -496,6 +496,7 @@ function mergeVisitRows(rows) {
     if (a[7]) v.interest = a[7];
     if (a[8]) v.src = a[8];
     if (a[9]) v.oc = 1; // カードを持っていない人の記録（サーバーが付ける）
+    if (a[10]) v.nw = 1; // 外の一覧のシートに書けていない記録
     const cur = byId.get(v.id);
     if (cur) { delete cur.age; delete cur.interest; if (v.age) cur.age = v.age; if (v.interest) cur.interest = v.interest; if (v.oc) cur.oc = 1; return; }
     d.visits.push(v); byId.set(v.id, v);
@@ -852,6 +853,7 @@ const Store = {
         if (a[7]) v.interest = a[7];
         if (a[8]) v.src = a[8];
     if (a[9]) v.oc = 1; // カードを持っていない人の記録（サーバーが付ける）
+    if (a[10]) v.nw = 1; // 外の一覧のシートに書けていない記録
         return v;
       });
       delete st.visitsC;
@@ -3075,6 +3077,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.357', items: [
+    ['集', '「一覧のシートに書けていません」の印が、はじめの読み込みのあとにも出るようにしました']
+  ] },
   { v: '2026.13.356', items: [
     ['集', '外の一覧と結んだ集合住宅で、一覧から取り込んだ記録もアプリで直せるようにしました（だれでも・30日以内。一覧のシートの日付も直ります）。同じ日に同じ部屋で同じ結果を2回押しても、記録は1つにしました。一覧のシートに書けなかった記録には「一覧のシートに書けていません」と出ます']
   ] },
