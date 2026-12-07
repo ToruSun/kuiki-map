@@ -2150,7 +2150,8 @@ function applyChanges_(user, ch, opt) {
     if (ctx.houseStop && c.data && ctx.houseStop[String(c.data.houseId || '')]) return false; // 消さなかった家の記録（点検M-1）
     // 外の一覧から取り込んだ記録は、取り込み（gaibu.gs）だけが消す。id は一覧の建物・部屋・日から決まり、結び直すとサーバーで
     // 新しい家に移るので、画面が前の家を消すときに同じ id を消すと、新しい家の記録が消えていた
-    if (!ctx.gb && c.data && (c.data.src === 'imp' || c.data.src === 'impt' || c.data.by === 'imp')) return false;
+    // ただし、外の一覧と結んだ家の最近の記録は、画面の「直す」で、だれでも取り消せる（一覧のシートの日付も消す。gbImpCanFix_）
+    if (!ctx.gb && c.data && (c.data.src === 'imp' || c.data.src === 'impt' || c.data.by === 'imp')) return typeof gbImpCanFix_ === 'function' && gbImpCanFix_(ctx, c.data);
     return visitCanDelete_(ctx, c);
   }, reject);
   // アプリで入れた・消した記録のうち、外の一覧のシートと結んだ家の分を、シートへ書く順番待ちに入れる（gaibu.gs。1分ほどで書く）
