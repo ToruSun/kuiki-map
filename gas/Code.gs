@@ -4101,6 +4101,8 @@ function onOpen() {
     .addItem(T_('国土地理院の取り込みの進み具合', 'Progreso de la importación del GSI'), 'importGsiStatus')
     .addItem(T_('OpenStreetMap から「仮の家」を取り込む', 'Importar casas provisionales (OpenStreetMap)'), 'importProvHouses')
     .addItem(T_('OpenStreetMap の取り込みの進み具合', 'Progreso de la importación de OpenStreetMap'), 'importStatus')
+    .addItem(T_('PLATEAU から「仮の家」を取り込む（仮の印の種類も直す）', 'Importar casas provisionales (PLATEAU) y corregir su tipo'), 'importPlateau')
+    .addItem(T_('PLATEAU の取り込みの進み具合', 'Progreso de la importación de PLATEAU'), 'importPlateauStatus')
     .addItem(T_('確かめていない仮の家を消す', 'Borrar casas provisionales sin confirmar'), 'wipeProvHouses')
     .addItem(T_('地番参考図から土地の区切りを作る（毎年の入れかえ）', 'Crear límites de parcelas del mapa catastral (anual)'), 'sanBuildMenu')
     .addItem(T_('地番参考図の作成の進み具合', 'Progreso del mapa catastral'), 'sanBuildStatus')
