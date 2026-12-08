@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.367';
+var APP_JS_VER = '2026.13.368';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3134,6 +3134,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.368', items: [
+    ['区', '地図の「区域をえらぶ」で、だれでも回れる区域の名前のあとの「（だれでも回れる）」を出さないようにしました']
+  ] },
   { v: '2026.13.367', items: [
     ['地', 'OpenStreetMap で直したところが、アプリの地図になかなか出ないときのために、歯車の設定の「地図の見た目」（OSM を選んでいるとき）に「OSM の地図を読み直す」を足しました。今見えているところの地図を、保存したものを使わずに取り直します']
   ] },
@@ -6007,7 +6010,7 @@ function fillTerrJump() {
   const head = ts.length ? '区域をえらぶ' : '受け取っている区域はありません';
   // 枝番の区域は、親の番号ごとにまとめる（例：区域5 の中に 5-1・5-2…）
   // 区域の名前を出す（名前が無い区域は番号）
-  const opt = t => `<option value="${esc(t.id)}">${String(t.name || '').trim() ? esc(String(t.name).trim()) : `区域 ${esc(t.no)}`}${t.rest ? '（枝番の外）' : ''}${!isAdmin() && !myTerr(t) && freeT(t) ? '（自由に受け取れる）' : ''}${window.DS && DS.isOpen(t) ? '（だれでも回れる）' : ''}</option>`;
+  const opt = t => `<option value="${esc(t.id)}">${String(t.name || '').trim() ? esc(String(t.name).trim()) : `区域 ${esc(t.no)}`}${t.rest ? '（枝番の外）' : ''}${!isAdmin() && !myTerr(t) && freeT(t) ? '（自由に受け取れる）' : ''}</option>`;
   // 特別区域（だれでも回れる区域が先）は、いちばん上にまとめる
   const spT = ts.filter(t => isSpecial(t)).sort((a, b) => ((window.DS && DS.isOpen(b) ? 1 : 0) - (window.DS && DS.isOpen(a) ? 1 : 0)) || byNo(a, b));
   let html = spT.length ? `<optgroup label="特別区域">${spT.map(opt).join('')}</optgroup>` : '', gp = null;
