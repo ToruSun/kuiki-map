@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.363';
+var APP_JS_VER = '2026.13.364';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3133,6 +3133,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.364', items: [
+    ['タ', '地図のタグで、区域をえらんでいるときは、その区域の建物に付いているタグだけを出すようにしました。タグの横に、付いている建物の数も出します']
+  ] },
   { v: '2026.13.363', items: [
     ['尊', 'だれでも回れる区域をえらんだとき、縮めた地図に尊重の印がたくさん出ていたのを直しました。区域をえらんでいないときと同じく、近づくと出ます']
   ] },
@@ -5706,6 +5709,16 @@ let mapTagSel = [];
 const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : pubTags()); // 区域係・「家と尊重の管理」の人も、出すタグだけ（出さないタグは編集・管理の画面だけ）
 const mapTagOn = () => { if (!mapTagSel.length) return false; const ok = mapTagList(); mapTagSel = mapTagSel.filter(id => ok.some(x => x.id === id)); return mapTagSel.length > 0; };
 const mapTagOk = (h, sel) => { const a = tagsOf(h); return (sel || mapTagSel).every(id => a.includes(id)); };
+/* 選ぶ画面に出すタグ：区域をえらんでいれば、その区域の建物に付いているタグだけ（今えらんでいるタグは、外せるように残す）。
+   えらんでいなければ出すタグの全部。n は、その区域（えらんでいなければ全体）でそのタグが付いている建物の数 */
+function mapTagAvail() {
+  const tid = mode === 'normal' ? selTerrId() : null, cnt = new Map();
+  D().houses.forEach(h => {
+    const a = tagsOf(h); if (!a.length || (tid && !houseInTerr(h, tid))) return;
+    a.forEach(id => cnt.set(id, (cnt.get(id) || 0) + 1));
+  });
+  return mapTagList().filter(x => !tid || cnt.has(x.id) || mapTagSel.includes(x.id)).map(x => Object.assign({}, x, { n: cnt.get(x.id) || 0 }));
+}
 function mapTagCount(sel) {
   const tid = mode === 'normal' ? selTerrId() : null;
   return D().houses.filter(h => (!tid || houseInTerr(h, tid)) && mapTagOk(h, sel)).length;
@@ -5720,7 +5733,7 @@ function mapTagPaint() {
     bar = document.createElement('div'); bar.id = 'mapTagBar'; bar.className = 'maptagbar'; bar.hidden = true;
     tools.appendChild(bar);
   }
-  const has = mapTagList().length > 0, on = has && mapTagOn();
+  const has = mapTagAvail().length > 0, on = mapTagList().length > 0 && mapTagOn(); // 区域の建物にタグが無ければ、アイコンも出さない
   btn.hidden = !has;
   btn.classList.toggle('on', on);
   btn.innerHTML = tagSvg() + (on ? `<b>${mapTagSel.length}</b>` : '');
@@ -5731,13 +5744,13 @@ function mapTagPaint() {
   }
 }
 function openMapTag() {
-  const all = mapTagList(); if (!all.length) return;
+  const all = mapTagAvail(); if (!all.length) return;
   let sel = mapTagSel.slice();
   const paint = () => {
     setSheet(headHtml(null, 'タグでしぼる', '') + `
       <p class="hint">選んだタグが全部付いている建物だけを、地図に出します。いくつでも選べます。もう一度押すと外れます。</p>
-      <div class="tgpick">${all.map(x => `<button type="button" class="tgchip" data-mtg="${esc(x.id)}" aria-pressed="${sel.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}</div>
-      ${selTerrId() ? '<p class="hint">選んでいる区域の中でしぼります。</p>' : ''}
+      <div class="tgpick">${all.map(x => `<button type="button" class="tgchip" data-mtg="${esc(x.id)}" aria-pressed="${sel.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${x.n}</small></button>`).join('')}</div>
+      ${selTerrId() ? '<p class="hint">選んでいる区域の建物に付いているタグだけを出しています。数は、その区域でタグが付いている建物の数です。</p>' : '<p class="hint">数は、そのタグが付いている建物の数です。</p>'}
       <button type="button" class="btn primary block" id="mtgGo"${sel.length ? '' : ' disabled'}>この地図に出す${sel.length ? `（${mapTagCount(sel)}件）` : ''}</button>
       ${mapTagSel.length ? '<button type="button" class="btn block" id="mtgOff">しぼるのをやめる</button>' : ''}
       <button type="button" class="btn block" data-close>閉じる</button>`);
