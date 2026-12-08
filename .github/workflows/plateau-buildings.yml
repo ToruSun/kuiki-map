@@ -1,0 +1,28 @@
+# 区域マップ：PLATEAU（国土交通省の3D都市モデル）の建物を、会衆の範囲の分だけ plateau/buildings.json にする
+# ・「Actions」→「PLATEAU の建物」→「Run workflow」で作り直せます。毎月3日にも自動で作り直します（新しい年度が出たら入れかわる）
+# ・できたファイルは main に入り、スプレッドシートのメニュー「PLATEAU から『仮の家』を取り込む」が読みます
+name: PLATEAU の建物
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 18 2 * *'   # 毎月3日 3:43（日本時間）
+  push:
+    branches: [main]
+    paths: [tools/plateau-buildings.py, .github/workflows/plateau-buildings.yml]
+permissions:
+  contents: write
+concurrency: { group: plateau-buildings, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: 建物を取り出す
+        run: python3 tools/plateau-buildings.py
+      - name: main に入れる
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add plateau/buildings.json
+          if git diff --cached --quiet; then echo "変わりなし"; exit 0; fi
+          git commit -qm "PLATEAU の建物を作り直す（出典：国土交通省 Project PLATEAU / CC BY 4.0）"
+          git pull -q --rebase origin main && git push -q origin HEAD:main
