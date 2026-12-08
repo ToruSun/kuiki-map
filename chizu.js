@@ -171,6 +171,8 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
     baseLayers.std = mk(TILE_STD, 18, { crossOrigin: 'anonymous', errorTileUrl: BLANK, attribution: GSI_ATTR });
     baseLayers.photo = mk(TILE_PHOTO, 18, { attribution: GSI_ATTR });
     baseLayers.osm = mk(TILE_OSM, 19, { errorTileUrl: BLANK, attribution: OSM_ATTR });
+    const osmUrl = baseLayers.osm.getTileUrl;
+    baseLayers.osm.getTileUrl = function (c) { const u = osmUrl.call(this, c); return OSMF.blobs.get(u) || u; }; // 読み直した画像は、読み直したほうを出す
     baseLayers.paleLow = mk(TILE_PALE, 16, { maxZoom: 20, crossOrigin: 'anonymous', errorTileUrl: BLANK });  // 圏外で、くわしい画像がないとき見える「ぼやけた代わり」
     baseLayers.stdLow = mk(TILE_STD, 16, { maxZoom: 20, crossOrigin: 'anonymous', errorTileUrl: BLANK }); // 引きのばしすぎると画像が大きくなりすぎるので20まで
     try { new MutationObserver(syncPaneOpacity).observe(map.getPane('tilePane'), { attributes: true, attributeFilter: ['style'] }); } catch (e) { /* 線引きの濃さだけ連動しない */ }
@@ -224,6 +226,50 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
     };
   }
 
+  /* ---- OSM の地図を読み直す（歯車の設定のボタン） ----
+     アプリはブラウザの「強制再読み込み」ができず、一度見た OSM の画像を数日のあいだ使いつづける。
+     今見えている画像だけを、控えを使わずに取り直して入れかえる（強制再読み込みと同じ取り方）。
+     同じ画面のあいだは、同じ住所の画像を前の画像のまま出すことがあるので、取り直した画像は blob で持って出す。
+     配信の決まりのため、本人が押したときだけ・今の画面の分だけ（多くて80枚）・30秒に1回まで */
+  const OSMF = { blobs: new Map(), busy: false, last: 0 };
+  async function refreshOsm() {
+    const l = baseLayers.osm;
+    if (!map || !l || !map.hasLayer(l)) { toast('OSM の地図を出しているときに使えます'); return; }
+    if (offline()) { toast('電波のあるときに使えます'); return; }
+    if (OSMF.busy) return;
+    if (Date.now() - OSMF.last < 30000) { toast('少し待ってから、もう一度押してください'); return; }
+    const tiles = Object.values(l._tiles || {}).filter(t => t && t.current && t.el && t.coords).slice(0, 80);
+    if (!tiles.length) return;
+    OSMF.busy = true; OSMF.last = Date.now();
+    toast('OSM の地図を読み直しています…');
+    let ok = 0;
+    const one = async t => {
+      const c = t.coords, url = TILE_OSM.replace('{z}', c.z).replace('{x}', c.x).replace('{y}', c.y);
+      try {
+        const res = await fetch(url, { cache: 'reload', mode: 'cors', credentials: 'omit' });
+        if (!res.ok) return;
+        const bu = URL.createObjectURL(await res.blob());
+        const old = OSMF.blobs.get(url);
+        OSMF.blobs.delete(url); OSMF.blobs.set(url, bu);
+        if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
+        t.el.src = bu;
+        ok++;
+      } catch (e) { /* 取れなかった画像は前のまま */ }
+    };
+    try {
+      for (let i = 0; i < tiles.length; i += 6) await Promise.all(tiles.slice(i, i + 6).map(one));
+      while (OSMF.blobs.size > 400) { const [k, v] = OSMF.blobs.entries().next().value; OSMF.blobs.delete(k); URL.revokeObjectURL(v); }
+    } finally { OSMF.busy = false; }
+    toast(ok ? 'OSM の地図を読み直しました。まだ古いときは、OSM の側で地図ができるまで待ってから、もう一度押してください' : 'OSM の地図を読み直せませんでした。電波のよいところで、もう一度押してください');
+  }
+  window.refreshOsm = refreshOsm;
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-osmfresh]');
+    if (!b) return;
+    e.preventDefault();
+    refreshOsm();
+  });
+
   /* ---- 歯車の設定（地図の画面から開いたとき）：「地図／写真」を3つにする ---- */
   function patchBasePick() {
     const pale = document.querySelector('#sheet [data-ui="base"][data-v="pale"]');
@@ -244,6 +290,10 @@ body.simple .lmnear,body.simple .topen .tname small.lmnear{font-size:16px}
     osm.innerHTML = '<i class="bprev osm"></i>OSM<small>建物や店の名前がくわしい</small>';
     std.after(osm);
     // 4つは2列×2段（.two のまま）
+    if (K.want === 'osm' && !document.querySelector('#sheet [data-osmfresh]')) {
+      const box = pale.closest('.basepick') || pale.parentNode;
+      box.insertAdjacentHTML('afterend', '<button type="button" class="btn block wrap" data-osmfresh style="margin-top:8px">OSM の地図を読み直す<small style="display:block;font-weight:normal">OSM で直したところが地図に出ないとき</small></button>');
+    }
   }
   /* ---- S-12 の印刷の画面：地図の種類と、目印を入れるかをえらぶ ---- */
   const S12X = { kind: null, lm: true, cur: { kind: 'pale', lm: true } };
