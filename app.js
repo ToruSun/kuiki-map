@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.365';
+var APP_JS_VER = '2026.13.366';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2772,6 +2772,7 @@ const tagLine = h => { if (typeof isSimple === 'function' && isSimple()) return 
 const tagsOf = h => (h && Array.isArray(h.tg) ? h.tg : []);
 const canTag = () => isMgr() && tagList().length > 0;
 const tagSvg = () => SVG('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>'); // SVG は下で決まるので、使うときに作る
+const bldSvg = () => SVG('<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/>'); // 建物のようす（地図でしぼる）
 /* タグをえらぶボタンの列。sel：付いている（えらんでいる）id。attr：ボタンの data 属性の名前 */
 const tagChips = (sel, attr, extra) => `<div class="tgpick">${tagList().map(x => `<button type="button" class="tgchip" ${attr}="${esc(x.id)}" aria-pressed="${(sel || []).includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}${extra || ''}</div>`;
 const tagBadges = ids => (ids || []).length ? `<span class="tgbadges">${ids.map(id => `<span class="tgbadge">${esc(tagName(id))}</span>`).join('')}</span>` : '';
@@ -3133,6 +3134,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.366', items: [
+    ['タ', '地図の「タグでしぼる」に「建物のようす」（オートロック・オートロックなし）を足しました。建物の情報から自動で決まるので、タグを付けなくてもしぼれます。区域にどちらの建物もあるときだけ出します']
+  ] },
   { v: '2026.13.365', items: [
     ['タ', '地図のタグと、だれでも回れる建物をさがす画面のタグで、今選んでいるタグと一緒に付いている建物の数を出し、0 のタグは押せないようにしました（例：「ファミリー」を選ぶと「単身」は選べない）']
   ] },
@@ -5710,8 +5714,25 @@ function iconFade() {
    えらんだのはこの端末のこのあいだだけ（アプリを開き直すとやめる） */
 let mapTagSel = [];
 const mapTagList = () => (typeof isSimple === 'function' && isSimple() ? [] : pubTags()); // 区域係・「家と尊重の管理」の人も、出すタグだけ（出さないタグは編集・管理の画面だけ）
-const mapTagOn = () => { if (!mapTagSel.length) return false; const ok = mapTagList(); mapTagSel = mapTagSel.filter(id => ok.some(x => x.id === id)); return mapTagSel.length > 0; };
-const mapTagOk = (h, sel) => { const a = tagsOf(h); return (sel || mapTagSel).every(id => a.includes(id)); };
+/* 「建物のようす」：建物の情報から自動で決まる、しぼるためのもの（区域係がタグを付けなくてよい）。id は「f:」で始める。
+   オートロック・オートロックなし（どちらも集合住宅。一戸建てはどちらにも入らない）。
+   えらんだ区域（えらんでいなければ全体）に両方があるときだけ出す（分ける意味が無ければ出さない） */
+const MAP_FACETS = [
+  { id: 'f:lock', name: 'オートロック', ok: h => h.type === 'apt' && !!h.lock },
+  { id: 'f:nolock', name: 'オートロックなし', ok: h => h.type === 'apt' && !h.lock }
+];
+const isFacet = id => String(id).startsWith('f:');
+const facetOf = id => MAP_FACETS.find(x => x.id === id);
+const mapSelName = id => (isFacet(id) ? (facetOf(id) || {}).name || '' : tagName(id));
+const mapTagOn = () => {
+  if (!mapTagSel.length) return false;
+  if (typeof isSimple === 'function' && isSimple()) return false;
+  const ok = mapTagList();
+  mapTagSel = mapTagSel.filter(id => (isFacet(id) ? !!facetOf(id) : ok.some(x => x.id === id)));
+  return mapTagSel.length > 0;
+};
+const mapTagOk = (h, sel) => { const a = tagsOf(h); return (sel || mapTagSel).every(id => (isFacet(id) ? (facetOf(id) || { ok: () => false }).ok(h) : a.includes(id))); };
+const mapScope = () => { const tid = mode === 'normal' ? selTerrId() : null; return tid ? D().houses.filter(h => houseInTerr(h, tid)) : D().houses; };
 /* 選ぶ画面に出すタグ：区域をえらんでいれば、その区域の建物に付いているタグだけ（今えらんでいるタグは、外せるように残す）。
    えらんでいなければ出すタグの全部。n は、その区域（えらんでいなければ全体）でそのタグが付いている建物の数 */
 function mapTagAvail() {
@@ -5722,9 +5743,15 @@ function mapTagAvail() {
   });
   return mapTagList().filter(x => !tid || cnt.has(x.id) || mapTagSel.includes(x.id)).map(x => Object.assign({}, x, { n: cnt.get(x.id) || 0 }));
 }
+/* 出す「建物のようす」：区域（全体）に、どの「ようす」の建物もあるときだけ（えらんでいるものは外せるように残す） */
+function mapFacetAvail() {
+  if (typeof isSimple === 'function' && isSimple()) return [];
+  const sc = mapScope(), n = MAP_FACETS.map(x => sc.filter(x.ok).length);
+  if (n.every(v => v > 0)) return MAP_FACETS.slice();
+  return MAP_FACETS.filter(x => mapTagSel.includes(x.id));
+}
 function mapTagCount(sel) {
-  const tid = mode === 'normal' ? selTerrId() : null;
-  return D().houses.filter(h => (!tid || houseInTerr(h, tid)) && mapTagOk(h, sel)).length;
+  return mapScope().filter(h => mapTagOk(h, sel)).length;
 }
 function mapTagPaint() {
   const tools = $('#mapTools'); if (!tools) return;
@@ -5736,28 +5763,29 @@ function mapTagPaint() {
     bar = document.createElement('div'); bar.id = 'mapTagBar'; bar.className = 'maptagbar'; bar.hidden = true;
     tools.appendChild(bar);
   }
-  const has = mapTagAvail().length > 0, on = mapTagList().length > 0 && mapTagOn(); // 区域の建物にタグが無ければ、アイコンも出さない
-  btn.hidden = !has;
+  const has = mapTagAvail().length > 0 || mapFacetAvail().length > 0, on = mapTagOn(); // しぼれるものが無ければ、アイコンも出さない
+  btn.hidden = !has && !on;
   btn.classList.toggle('on', on);
   btn.innerHTML = tagSvg() + (on ? `<b>${mapTagSel.length}</b>` : '');
   bar.hidden = !on;
   if (on) {
-    bar.innerHTML = `<span>タグでしぼっています：<b>${mapTagSel.map(id => esc(tagName(id))).join('・')}</b>（${mapTagCount()}件）</span><button type="button" class="btn small" id="mapTagOff">やめる</button>`;
+    bar.innerHTML = `<span>タグでしぼっています：<b>${mapTagSel.map(id => esc(mapSelName(id))).join('・')}</b>（${mapTagCount()}件）</span><button type="button" class="btn small" id="mapTagOff">やめる</button>`;
     $('#mapTagOff', bar).onclick = () => { mapTagSel = []; renderHouses(); };
   }
 }
 function openMapTag() {
-  const all = mapTagAvail(); if (!all.length) return;
+  const all = mapTagAvail(), fcs = mapFacetAvail(); if (!all.length && !fcs.length) return;
   let sel = mapTagSel.slice();
-  // 数は「今えらんでいるタグと一緒に付いている建物の数」。0 になるタグは押せない（相反するタグをえらんで何も出なくならないように）
-  const tid = mode === 'normal' ? selTerrId() : null;
-  const scope = D().houses.filter(h => tagsOf(h).length && (!tid || houseInTerr(h, tid)));
+  // 数は「今えらんでいるものと一緒に当てはまる建物の数」。0 になるものは押せない（相反するものをえらんで何も出なくならないように）
+  const scope = mapScope();
   const nWith = x => scope.filter(h => mapTagOk(h, sel.includes(x) ? sel : sel.concat(x))).length;
+  const chip = (x, fc) => { const on = sel.includes(x.id), n = nWith(x.id); return `<button type="button" class="tgchip${fc ? ' fc' : ''}" data-mtg="${esc(x.id)}" aria-pressed="${on}"${!on && !n ? ' disabled' : ''}>${fc ? bldSvg() : tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${n}</small></button>`; };
   const paint = () => {
     setSheet(headHtml(null, 'タグでしぼる', '') + `
-      <p class="hint">選んだタグが全部付いている建物だけを、地図に出します。いくつでも選べます。もう一度押すと外れます。</p>
-      <div class="tgpick">${all.map(x => { const on = sel.includes(x.id), n = nWith(x.id); return `<button type="button" class="tgchip" data-mtg="${esc(x.id)}" aria-pressed="${on}"${!on && !n ? ' disabled' : ''}>${tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${n}</small></button>`; }).join('')}</div>
-      <p class="hint">${selTerrId() ? '選んでいる区域の建物に付いているタグだけを出しています。' : ''}${sel.length ? '数は、今選んでいるタグと一緒に付いている建物の数です。0 のタグは一緒に選べません。' : '数は、そのタグが付いている建物の数です。'}</p>
+      <p class="hint">選んだものが全部当てはまる建物だけを、地図に出します。いくつでも選べます。もう一度押すと外れます。</p>
+      ${fcs.length ? `<p class="tggrp">${bldSvg()}建物のようす</p><div class="tgpick">${fcs.map(x => chip(x, true)).join('')}</div>` : ''}
+      ${all.length ? `${fcs.length ? `<p class="tggrp">${tagSvg()}タグ</p>` : ''}<div class="tgpick">${all.map(x => chip(x, false)).join('')}</div>` : ''}
+      ${sel.length ? '<p class="hint">数は、今選んでいるものと一緒に当てはまる建物の数です。0 のものは一緒に選べません。</p>' : ''}
       <button type="button" class="btn primary block" id="mtgGo"${sel.length ? '' : ' disabled'}>この地図に出す${sel.length ? `（${mapTagCount(sel)}件）` : ''}</button>
       ${mapTagSel.length ? '<button type="button" class="btn block" id="mtgOff">しぼるのをやめる</button>' : ''}
       <button type="button" class="btn block" data-close>閉じる</button>`);

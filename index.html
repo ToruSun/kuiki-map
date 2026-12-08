@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.365"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.366"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -138,6 +138,11 @@ details.more[open]>summary::after{transform:rotate(90deg)}
 .tgchip .tgn{font-size:13px;font-weight:700;color:#4A5F73;background:#EEF3F8;border-radius:9px;padding:0 7px;margin-left:2px}
 .tgchip[aria-pressed=true] .tgn{background:#fff;color:#00626B}
 .tgchip:disabled{opacity:.4;cursor:default;border-style:dashed}
+.tgchip.fc{border-color:#7986CB}
+.tgchip.fc[aria-pressed=true]{border-color:#3949AB;background:#E8EAF6}
+.tgchip.fc[aria-pressed=true] .tgn{color:#283593}
+.tggrp{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;margin:12px 0 6px}
+.tggrp svg{width:16px;height:16px}
 .tgcl b{font-size:17px}.tgcl small{font-size:11px;margin-top:1px}
 .maptools .maptag{position:relative;width:52px;min-height:52px;border:none;background:transparent;box-shadow:none;color:var(--ink);display:grid;place-items:center;padding:0;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff);cursor:pointer}
 .maptools .maptag svg{width:30px;height:30px}
