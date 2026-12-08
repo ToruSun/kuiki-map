@@ -502,7 +502,7 @@
        ・1つの区域が画面に入る少し手前（区域 DNC_FAR〜DNC_NEAR 個ぶん）は、小さな赤い点
        ・1つの区域が画面に収まるくらい（DNC_NEAR 個ぶん以下）からは、小さめの「尊」の印。アパートの部屋の尊重は建物の「集」の横の小さな尊 */
     const DNC_NEAR = 3, DNC_FAR = 8;
-    const n = pick ? 0 : typeof terrsOnScreen === 'function' ? terrsOnScreen() : (map.getZoom() >= 17 ? 0 : map.getZoom() >= 16 ? 5 : 99);
+    const n = pick ? 0 : typeof terrsOnScreen === 'function' ? terrsOnScreen({ noOpen: true }) : (map.getZoom() >= 17 ? 0 : map.getZoom() >= 16 ? 5 : 99);
     if (n > DNC_FAR) return;
     if (n > DNC_NEAR) {
       const rd = (typeof dotRenderer !== 'undefined' && dotRenderer) || L.canvas({ padding: 0.3 });

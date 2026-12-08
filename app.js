@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.362';
+var APP_JS_VER = '2026.13.363';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3133,6 +3133,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.363', items: [
+    ['尊', 'だれでも回れる区域をえらんだとき、縮めた地図に尊重の印がたくさん出ていたのを直しました。区域をえらんでいないときと同じく、近づくと出ます']
+  ] },
   { v: '2026.13.362', role: 'admin', items: [
     ['特', '特別区域の集める条件を、いくつも持てるようにしました（例：「オートロック」または「集合住宅でタグが付いた建物」）。つくる画面と「集める種別・タグを変える」の「＋ 条件を足す」から']
   ] },
@@ -5659,9 +5662,13 @@ function terrScreenArea(t) {
 const FADE_FULL = 3, FADE_NONE = 12;          // 区域をえらんでいないとき
 const FADE_FULL_SEL = 6, FADE_NONE_SEL = 24; // えらんだ区域があるとき（少し早めに出す）
 /* 画面に区域が何個ぶん入っているかの目安（尊重の印を出すかどうかにも使う。2026.13.29） */
-function terrsOnScreen() {
+/* noOpen：だれでも回れる区域をえらんでいるときは、えらんでいないときと同じに数える（場所だけの尊重の印・kyohi.js）。
+   この区域の線は建物を全部囲んだ形で、会衆の全体くらいに広いので、えらんだ区域を目安にすると、縮めていても「近い」と見てしまう */
+function terrsOnScreen(opt) {
   const size = map.getSize(), b = map.getBounds();
-  const sel = selTerrId(), st = sel && terrById(sel);
+  const sel = selTerrId();
+  let st = sel && terrById(sel);
+  if (st && opt && opt.noOpen && window.DS && DS.isOpen(st)) st = null;
   let ref;
   if (st) ref = terrScreenArea(st);
   else {
