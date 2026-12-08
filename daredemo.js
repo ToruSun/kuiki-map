@@ -332,7 +332,11 @@
     setSheet(headHtml(null, 'だれでも回れる建物', `カードを受け取らずに回れます（${all.length}件）`) + `
       <label class="field">建物の名前・区域番号でさがす <input type="search" id="dsQ" value="${esc(q)}" placeholder="例：コーポ・53" autocomplete="off"></label>
       <div class="chips dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" class="chip" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
-      ${tgs.length ? `<div class="dstags"><b>タグ</b><div class="tgpick">${tgs.map(x => `<button type="button" class="tgchip" data-dstg="${esc(x.id)}" aria-pressed="${ts.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}</div>${ts.length ? `<p class="hint">選んだタグが全部付いている建物だけ出しています（${all.filter(b => matchQ(b) && matchTag(b)).length}件）。もう一度押すと外れます。</p>` : ''}</div>` : ''}
+      ${tgs.length ? `<div class="dstags"><b>タグ</b><div class="tgpick">${tgs.map(x => {
+        // 数は「今えらんでいるタグと一緒に付いている建物の数」。0 になるタグは押せない（相反するタグをえらんで何も出なくならないように）
+        const on = ts.includes(x.id), want = on ? ts : ts.concat(x.id), n = all.filter(b => want.every(id => tagsOf(b.h).includes(id))).length;
+        return `<button type="button" class="tgchip" data-dstg="${esc(x.id)}" aria-pressed="${on}"${!on && !n ? ' disabled' : ''}>${tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${n}</small></button>`;
+      }).join('')}</div>${ts.length ? `<p class="hint">選んだタグが全部付いている建物だけ出しています（${all.filter(b => matchQ(b) && matchTag(b)).length}件）。もう一度押すと外れます。数は一緒に付いている建物の数で、0 のタグは一緒に選べません。</p>` : ''}</div>` : ''}
       <div class="dsctl"><label>いつ <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label></div>
       ${s === 'reco' ? `<p class="hint">この時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。${sugOn() ? '開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。' : ''}</p>` : ''}
       ${s === 'near' && !myPos ? '<p class="hint">今いる場所が分からないので、近い順にできません。位置の使用を許してください。</p>' : ''}

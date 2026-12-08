@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.364';
+var APP_JS_VER = '2026.13.365';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3133,6 +3133,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.365', items: [
+    ['タ', '地図のタグと、だれでも回れる建物をさがす画面のタグで、今選んでいるタグと一緒に付いている建物の数を出し、0 のタグは押せないようにしました（例：「ファミリー」を選ぶと「単身」は選べない）']
+  ] },
   { v: '2026.13.364', items: [
     ['タ', '地図のタグで、区域をえらんでいるときは、その区域の建物に付いているタグだけを出すようにしました。タグの横に、付いている建物の数も出します']
   ] },
@@ -5746,11 +5749,15 @@ function mapTagPaint() {
 function openMapTag() {
   const all = mapTagAvail(); if (!all.length) return;
   let sel = mapTagSel.slice();
+  // 数は「今えらんでいるタグと一緒に付いている建物の数」。0 になるタグは押せない（相反するタグをえらんで何も出なくならないように）
+  const tid = mode === 'normal' ? selTerrId() : null;
+  const scope = D().houses.filter(h => tagsOf(h).length && (!tid || houseInTerr(h, tid)));
+  const nWith = x => scope.filter(h => mapTagOk(h, sel.includes(x) ? sel : sel.concat(x))).length;
   const paint = () => {
     setSheet(headHtml(null, 'タグでしぼる', '') + `
       <p class="hint">選んだタグが全部付いている建物だけを、地図に出します。いくつでも選べます。もう一度押すと外れます。</p>
-      <div class="tgpick">${all.map(x => `<button type="button" class="tgchip" data-mtg="${esc(x.id)}" aria-pressed="${sel.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${x.n}</small></button>`).join('')}</div>
-      ${selTerrId() ? '<p class="hint">選んでいる区域の建物に付いているタグだけを出しています。数は、その区域でタグが付いている建物の数です。</p>' : '<p class="hint">数は、そのタグが付いている建物の数です。</p>'}
+      <div class="tgpick">${all.map(x => { const on = sel.includes(x.id), n = nWith(x.id); return `<button type="button" class="tgchip" data-mtg="${esc(x.id)}" aria-pressed="${on}"${!on && !n ? ' disabled' : ''}>${tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${n}</small></button>`; }).join('')}</div>
+      <p class="hint">${selTerrId() ? '選んでいる区域の建物に付いているタグだけを出しています。' : ''}${sel.length ? '数は、今選んでいるタグと一緒に付いている建物の数です。0 のタグは一緒に選べません。' : '数は、そのタグが付いている建物の数です。'}</p>
       <button type="button" class="btn primary block" id="mtgGo"${sel.length ? '' : ' disabled'}>この地図に出す${sel.length ? `（${mapTagCount(sel)}件）` : ''}</button>
       ${mapTagSel.length ? '<button type="button" class="btn block" id="mtgOff">しぼるのをやめる</button>' : ''}
       <button type="button" class="btn block" data-close>閉じる</button>`);
