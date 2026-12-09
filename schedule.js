@@ -1095,8 +1095,8 @@ button.ktag{cursor:pointer}
     });
     const cssAw = document.createElement('style');
     cssAw.textContent = `.awbtns{display:flex;flex-direction:column;gap:8px;align-items:stretch}
-.awmap{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 10px;border:2px solid var(--draw);border-radius:12px;background:#FFF1E8;color:var(--draw);font:inherit;font-weight:700;font-size:15px;white-space:nowrap}
-.awmap svg{width:20px;height:20px;flex:none}
+.awmap{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 10px;border:2px solid var(--terr);border-radius:14px;background:var(--terr-soft);color:var(--terr);font:inherit;font-weight:700;font-size:15px;white-space:nowrap}
+.awmap svg{width:22px;height:22px;flex:none}
 .pick.kpick .pickbtns .awmap{width:100%}
 .awback{position:fixed;z-index:2050;display:flex;align-items:stretch;border-radius:24px;overflow:hidden;box-shadow:0 4px 14px #0005;background:var(--brand);zoom:var(--z,1)}
 .awback button{min-height:48px;border:0;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
