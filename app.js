@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.378';
+var APP_JS_VER = '2026.13.379';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3134,6 +3134,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.379', items: [
+    ['係', '区域係の画面：区域の一覧の「返却の目安」に、紙の記録（S-13）で貸出中の区域の日付も出すようにしました（割り当てた日から数えます。前は「—」でした）']
+  ] },
   { v: '2026.13.378', items: [
     ['係', '区域係の画面：区域割り当ての記録（S-13）を、会衆の区域記録の表から取り込めるようにしました（取り込みの鍵で送ります）。取り込んだ記録は S-13 の表で「表から取り込み」と出て、次の取り込みで表の内容に置きかわります']
   ] },
@@ -11551,6 +11554,8 @@ const dueTxt = t => (dueOf(t) ? fmtDay(dueOf(t)) : 'なし'); // 区域カード
 const paperDaysFrom = s => Math.floor((Date.now() - new Date(String(s).slice(0, 10) + 'T00:00:00').getTime()) / 864e5);
 const paperOver = t => { const ph = paperHoldOf(t); return !!ph && paperDaysFrom(ph.a) > lendDays(); };
 const overDue = t => pastDue(t) || paperOver(t);
+/* 紙の記録（S-13）で貸出中の区域の返却の目安（paperOver と同じ数え方：割り当てた日から lendDays 日目まではまだ過ぎていない） */
+const paperDueOf = t => { const ph = paperHoldOf(t); return ph ? new Date(new Date(String(ph.a).slice(0, 10) + 'T00:00:00').getTime() + lendDays() * DAY).toISOString() : ''; };
 const pastDue = t => !!(t && t.holder && t.lentAt && dueOf(t) && Date.parse(dueOf(t)) < Date.now());
 /* 留守宅を回る段階：1回目に留守だった時間帯と、まだ訪ねていない時間帯（違う曜日・時間に訪ねると会えやすい） */
 function awayAdvice(r) {
@@ -13913,8 +13918,8 @@ function renderTerrList(ts) {
     return ph + rowOf(t);
   }).join('') + '</div>';
   function rowOf(t) {
-    const pp = paperHoldOf(t), pool = !t.holder && !pp && t.awayPoolAt, due = t.holder && t.lentAt ? dueOf(t) : '';
-    const over = !!due && Date.parse(due) < Date.now();
+    const pp = paperHoldOf(t), pool = !t.holder && !pp && t.awayPoolAt, due = t.holder && t.lentAt ? dueOf(t) : pp ? paperDueOf(t) : '';
+    const over = t.holder ? !!due && Date.parse(due) < Date.now() : !!pp && paperOver(t); // 紙の記録は「返却の目安を過ぎた」のしぼり込みと同じ判定
     const retAt = t.holder || pp || t.awayPoolAt ? '' : (t.completedAt && (!t.returnedAt || t.completedAt >= t.returnedAt) ? t.completedAt : '');
     const di = dueOfT(t), late = di && (di.st === 'over' || di.st === 'warn');
     const lateTag = late ? `<span class="tag-warn">${di.st === 'over' ? '年1回の期限を過ぎています' : `年1回の期限まで${di.left}日`}</span>` : '';
