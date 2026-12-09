@@ -6,7 +6,8 @@
    ・鍵は、外の一覧（gaibu.gs）と同じ「取り込みの鍵」（gbKeyOk_）。鍵でできるのは取り込みだけ
    ・届いた記録は、そのまま S-13 の紙の記録（s13 の kind:'a'）として入れる。区域係の画面での確かめはしない
      （区域係のスマホが、いつもの紙の記録と同じように、前回回り終えた日・紙の記録で貸出中を区域に書く）
-   ・区域番号：その番号を親番号（t.pno）に持つ枝番があれば、枝番すべてに入れる。なければ同じ番号の区域に入れる
+   ・区域番号：その番号を親番号（t.pno。無ければ番号の「-」より前）に持つ枝番があれば、枝番すべてに入れる。
+     なければ同じ番号の区域に入れる。番号は全角・横棒の種類・頭の0をそろえてくらべる
      だれでも回れる区域（S-13 に出ない）と、仮の区域（dummy）には入れない
    ・同じ元（src）から前に入れた記録のうち、今回届かなかったものは消す（表が正）
    ・今回の記録が入る区域の、手で転記した紙の記録（kind:'a'。取り込みでないもの）は消す（表で上書き）。
@@ -22,7 +23,11 @@
    ========================================================= */
 const S13IN_MAX_ROWS = 4000;
 
-function s13InNo_(v) { return String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, '').slice(0, 20); }
+/* 区域番号をそろえる：全角→半角・いろいろな横棒→「-」・空白なし・数字の頭の0なし（「０１－２」→「1-2」） */
+function s13InNo_(v) {
+  return String(v == null ? '' : v).normalize('NFKC').replace(/[ー―‐−–—－]/g, '-').replace(/\s+/g, '')
+    .replace(/\d+/g, function (d) { return String(Number(d)); }).slice(0, 20);
+}
 function s13InDay_(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''; }
 function s13InPre_(src) { return 'x' + src + '.'; } // 取り込んだ記録の id の頭（手の転記は 's'＋番号）
 
@@ -41,7 +46,8 @@ function s13Sync_(req) {
     readCol_('territories').forEach(function (x) {
       const t = x.data;
       if (!t || !t.id || t.dummy || (t.special && t.special.open)) return;
-      const no = s13InNo_(t.no), p = s13InNo_(t.pno);
+      // 親番号：t.pno。無い枝番の区域（取り込み方によって付かない）は、番号の「-」より前
+      const no = s13InNo_(t.no), p = s13InNo_(t.pno) || (no.indexOf('-') > 0 ? no.slice(0, no.indexOf('-')) : '');
       if (no) (byNo[no] = byNo[no] || []).push(t);
       if (p) (byP[p] = byP[p] || []).push(t);
     });
