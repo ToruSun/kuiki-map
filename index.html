@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.368"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.369"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -555,6 +555,11 @@ body.focusmode header.top,body.focusmode nav.tabs{display:none}
 @media (prefers-reduced-motion:reduce){.updbtn,.updbtn.busy svg{animation:none}}
 .uiseg{display:flex;flex-wrap:wrap;width:100%;margin:4px 0 6px}
 .uiseg button{flex:1;min-width:84px}
+.sorttray{background:var(--bg);border-radius:14px;padding:8px 10px 10px;margin:8px 0 10px} /* 並び順（留守宅カードをえらぶ）：つながったボタンだと数が多くて折れるので、灰色の箱に丸いボタン（chip）をまとめる。下の「行ける時間…」などのボタンと見分けられるように、細い枠 */
+.sorttray .lab{margin:0 0 6px 2px;font-size:13px;font-weight:700;color:var(--ink2)}
+.sorttray .chips{gap:6px;margin:0}
+.sorttray .chip{min-height:40px;padding:0 12px;font-size:15px;border-width:1px;border-color:var(--line);white-space:nowrap}
+.sorttray .chip[aria-pressed="true"]{border-color:var(--brand)}
 .uiseg.sizeseg button{flex:1 1 auto;min-width:0;padding:0 10px;white-space:nowrap} /* 文字の大きさ：「とても大きく」を2行に折らない（文字を「とても大きく」にした幅360pxのスマホでも1行・点検④U11） */
 .swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .swatch{min-height:56px;border-radius:12px;border:3px solid var(--line);background:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;padding:0 10px}
