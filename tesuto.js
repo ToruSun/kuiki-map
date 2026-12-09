@@ -16,7 +16,8 @@
 
   const fresh = () => ({ kinds: Object.fromEntries(KINDS.map(x => [x.k, x.on])), pub: false, mode: 'all', pick: new Set(), text: '' });
   const nf = n => Number(n || 0).toLocaleString('ja-JP');
-  const pubs = () => D().users.filter(u => u.role !== 'admin' && u.id !== me().id);
+  // 消せる人：伝道者と、「使うのをやめる」にした人（区域係だった人も）。使っている区域係と自分は消さない（サーバーの wipeTest_ と同じ）
+  const pubs = () => D().users.filter(u => (u.role !== 'admin' || u.inactive) && u.id !== me().id);
   function counts() {
     const d = D();
     const len = a => (Array.isArray(a) ? a.length : 0);
@@ -51,11 +52,12 @@
       <span><b>${x.title}</b><br><small class="hint" style="margin-top:2px">${x.sub ? x.sub + '。' : ''}${kindCount(x.k, c)}</small></span></label>`;
     const vc = new Map();
     D().visits.forEach(v => vc.set(v.by, (vc.get(v.by) || 0) + 1));
-    const ps = pubs().slice().sort((a, b) => String(a.yomi || a.name).localeCompare(String(b.yomi || b.name), 'ja'));
+    const nInact = pubs().filter(u => u.inactive).length;
+    const ps = pubs().slice().sort((a, b) => (a.inactive ? 1 : 0) - (b.inactive ? 1 : 0) || String(a.yomi || a.name).localeCompare(String(b.yomi || b.name), 'ja'));
     const people = W.pub ? `<div class="setrow" style="display:block;border-color:var(--danger)">
-        <label class="check"><input type="radio" name="wpm" data-wm="all"${W.mode === 'all' ? ' checked' : ''}><span>区域係のほかは全員<br><small class="hint" style="margin-top:2px">区域係（あなたも）は残ります。伝道者 ${nf(ps.length)}人</small></span></label>
+        <label class="check"><input type="radio" name="wpm" data-wm="all"${W.mode === 'all' ? ' checked' : ''}><span>区域係のほかは全員<br><small class="hint" style="margin-top:2px">使っている区域係（あなたも）は残ります。${nf(ps.length)}人${nInact ? `（うち、使うのをやめた人 ${nf(nInact)}人）` : ''}</small></span></label>
         <label class="check"><input type="radio" name="wpm" data-wm="pick"${W.mode === 'pick' ? ' checked' : ''}>えらんだ人だけ</label>
-        ${W.mode === 'pick' ? `<div style="padding-left:36px">${ps.length ? ps.map(u => `<label class="check" style="min-height:44px"><input type="checkbox" data-wu="${esc(u.id)}"${W.pick.has(u.id) ? ' checked' : ''}><span>${esc(u.name)} <small class="muted">記録 ${nf(vc.get(u.id))}件</small></span></label>`).join('') : '<p class="muted">消せる伝道者はいません</p>'}</div>` : ''}
+        ${W.mode === 'pick' ? `<div style="padding-left:36px">${ps.length ? ps.map(u => `<label class="check" style="min-height:44px"><input type="checkbox" data-wu="${esc(u.id)}"${W.pick.has(u.id) ? ' checked' : ''}><span>${esc(u.name)} <small class="muted">${u.inactive ? '使うのをやめた人・' : ''}記録 ${nf(vc.get(u.id))}件</small></span></label>`).join('') : '<p class="muted">消せる伝道者はいません</p>'}</div>` : ''}
         <p class="hint">グループ・奉仕の曜日もいっしょに消えます。この人のスマホは、次に開いたときに使えなくなり、招待からやり直しです。</p>
       </div>` : '';
     const any = KINDS.some(x => W.kinds[x.k]) || targets().length;
@@ -67,7 +69,7 @@
       <p class="hint" style="background:var(--terr-soft);border-radius:12px;padding:10px 12px"><b>残るもの</b>：区域の線・家と集合住宅・尊重／注意／外国語の印・建物のタグ・区域の決まり・地図の設定・書き出しの履歴</p>
       <h3 class="sub">ほかにも消す（ふだんは消さない）</h3>
       <label class="check" style="align-items:flex-start;min-height:0;padding:8px 0"><input type="checkbox" data-wpub${W.pub ? ' checked' : ''} style="flex:none;margin-top:2px">
-        <span><b>伝道者を削除する</b><br><small class="hint" style="margin-top:2px">テストで登録した人を、スプレッドシートの users からも消します</small></span></label>
+        <span><b>伝道者を削除する</b><br><small class="hint" style="margin-top:2px">テストで登録した人や、「使うのをやめる」にした人を、スプレッドシートの users からも消します</small></span></label>
       ${people}
       <button class="btn block danger" id="wpNext"${any ? '' : ' disabled'}>次へ（まだ消えません）</button>
       <button class="btn block" data-close>やめる</button>`);
