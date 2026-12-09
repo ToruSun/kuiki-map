@@ -183,6 +183,13 @@ function doPost(e) {
     try { return json_(mkSync_(req)); } catch (err) { console.error(err && err.stack ? err.stack : err); return json_({ ok: false, error: 'server' }); }
   }
 
+  // 区域割り当ての記録（S-13）の表からの取り込み（s13-in.gs）：外の一覧と同じ取り込みの鍵で受け付ける
+  if (req.action === 's13_sync') {
+    if (typeof s13Sync_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
+    if (!rateOk_(req.action)) return json_({ ok: false, error: 'slow' });
+    try { return json_(s13Sync_(req)); } catch (err) { console.error(err && err.stack ? err.stack : err); return json_({ ok: false, error: 'server' }); }
+  }
+
   const user = findUser_(req.token);
   if (!user) return json_({ ok: false, error: 'auth' });
   if (typeof robotBlocked_ === 'function' && robotBlocked_(user, req)) return json_({ ok: false, error: 'robot' });
@@ -971,7 +978,7 @@ function deviceLabel_(v) {
    数えるのは一時保存（CacheService）。ロックを使わないので、同時に来たときは少しずれるが、連打を止めるには十分。
    join_scan（共通リンクの申し込み）は、説明会で十数人が一斉に QR を読んでも断らないよう30回（点検③P7）。
    申し込み中の端末の数は、別に PENDING_MAX（30台）で止めている */
-const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, gb_push: 60, mk_sync: 30, gb_pull: 20, gb_near: 120, gb_tmp_link: 30 };
+const RATE_PER_MIN = { join_scan: 30, join_hint: 30, join_status: 900, home_claim: 20, gb_sync: 30, gb_push: 60, mk_sync: 30, s13_sync: 30, gb_pull: 20, gb_near: 120, gb_tmp_link: 30 };
 function rateOk_(action) {
   const max = RATE_PER_MIN[action];
   if (!max) return true;
