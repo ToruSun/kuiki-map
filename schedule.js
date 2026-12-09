@@ -1051,6 +1051,56 @@ button.ktag{cursor:pointer}
   }
 
   /* 留守宅カードの一覧：地域のようすと、「この時間帯にまだ訪ねていない家」の数を出す */
+  /* 留守宅カードの「地図」：受け取る前に、その区域がどこかを地図で確かめる。
+     一覧（下から出た画面）から開いたときは、地図の上に「← 留守宅カードの一覧」を出して、すぐもどれるようにする（一覧を開き直すと消える） */
+  const awayMapBtn = t => `<button type="button" class="awmap" data-awaymap="${esc(t.id)}" aria-label="区域${esc(t.no)}の場所を地図で見る">${typeof MAP_ICON === 'string' ? MAP_ICON : ''}<span>地図 ›</span></button>`;
+  let awayBack = null, awayBackEl = null; // awayBack：もどる先（{ grp }）。null なら出さない
+  function paintAwayBack() {
+    const S = document.getElementById('sheet');
+    const show = awayBack && typeof currentView !== 'undefined' && currentView === 'map' && !(S && !S.hidden);
+    if (!show) { if (awayBackEl) awayBackEl.hidden = true; return; }
+    if (!awayBackEl) {
+      awayBackEl = document.createElement('div');
+      awayBackEl.className = 'awback';
+      awayBackEl.innerHTML = '<button type="button" data-awb="go">← 留守宅カードの一覧</button><button type="button" data-awb="x" aria-label="このボタンを消す">×</button>';
+      awayBackEl.onclick = e => {
+        const b = e.target.closest('[data-awb]'); if (!b) return;
+        const to = awayBack; awayBack = null; paintAwayBack();
+        if (b.dataset.awb === 'go' && to) window.openAwayPick(to.grp);
+      };
+      document.body.appendChild(awayBackEl);
+    }
+    const m = document.getElementById('map'), r = m ? m.getBoundingClientRect() : null;
+    awayBackEl.style.top = Math.round((r ? r.top : 60) + 64) + 'px';
+    awayBackEl.style.left = Math.round(r ? Math.max(10, r.left + 10) : 10) + 'px';
+    awayBackEl.hidden = false;
+  }
+  const paintAwayBackSoon = () => setTimeout(() => { try { paintAwayBack(); } catch (e) { /* 見た目だけ */ } }, 0);
+  {
+    const s0 = window.setSheet, c0 = window.closeSheet, v0 = window.showView;
+    window.setSheet = function () { const r = s0.apply(this, arguments); paintAwayBackSoon(); return r; };
+    window.closeSheet = function () { const r = c0.apply(this, arguments); paintAwayBackSoon(); return r; };
+    if (typeof v0 === 'function') window.showView = function () { const r = v0.apply(this, arguments); paintAwayBackSoon(); return r; };
+    window.addEventListener('resize', paintAwayBackSoon);
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-awaymap]'); if (!b) return;
+      const S = document.getElementById('sheet'), fromSheet = !!(S && !S.hidden && S.contains(b));
+      awayBack = fromSheet ? { grp: awayG } : null;
+      if (fromSheet) closeSheet();
+      openTerr(b.dataset.awaymap);
+      paintAwayBackSoon();
+    });
+    const cssAw = document.createElement('style');
+    cssAw.textContent = `.awbtns{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.awmap{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 10px;border:2px solid var(--draw);border-radius:12px;background:#FFF1E8;color:var(--draw);font:inherit;font-weight:700;font-size:15px;white-space:nowrap}
+.awmap svg{width:20px;height:20px;flex:none}
+.pick.kpick .pickbtns .awmap{width:100%}
+.awback{position:fixed;z-index:2050;display:flex;align-items:stretch;border-radius:24px;overflow:hidden;box-shadow:0 4px 14px #0005;background:var(--brand);zoom:var(--z,1)}
+.awback button{min-height:48px;border:0;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.awback [data-awb="go"]{padding:0 6px 0 16px}
+.awback [data-awb="x"]{min-width:44px;font-size:20px}`;
+    document.head.appendChild(cssAw);
+  }
   const awayItem = (x, cur, full, attr) => `<article class="ritem k-away"><div>
       <p class="rt"><span class="stamp xs${noCls(x.t.no)}">${esc(x.t.no)}</span> ${slotText(x.slot)}${x.slot === cur ? ' <span class="nowtag">今</span>' : ''}${x.focus ? ' <span class="focustag">区域係のおすすめ</span>' : ''}${dayOnlyN(x.keys.length) ? ' <span class="daytag">今日だけ</span>' : ''}</p>
       ${x.chance != null ? `<p class="metline">会える見込み 約${pctTxt(x.chance)}<small class="muted">（目安）</small></p>` : ''}
@@ -1059,7 +1109,7 @@ button.ktag{cursor:pointer}
       ${x.dist != null || x.t.holder ? `<p class="muted">${[x.dist != null ? `ここから約${fmtDist(x.dist)}` : '', x.t.holder ? 'あなたの区域' : ''].filter(Boolean).join('　')}</p>` : ''}
       ${x.tc != null && !isSimple() ? `<p class="muted">試した時間帯 ${x.tc}/${SLOTS.length}</p>` : ''}
       ${x.ext && !isSimple() ? '<p class="muted">区域は回り終えています（残りの留守宅）</p>' : ''}
-    </div><button class="btn small primary" ${attr}="${x.t.id}" data-slot="${x.slot}"${full ? ' disabled' : ''}>受け取る</button></article>`;
+    </div><div class="awbtns">${awayMapBtn(x.t)}<button class="btn small primary" ${attr}="${x.t.id}" data-slot="${x.slot}"${full ? ' disabled' : ''}>受け取る</button></div></article>`;
   const withAway = (list, idx) => list.map(x => {
     const items = idx.get(x.t.id) || [], ks = new Set(x.keys);
     const oldest = items.reduce((a, i) => (ks.has(i.k) && (!a || i.first < a) ? i.first : a), '');
@@ -1085,6 +1135,7 @@ button.ktag{cursor:pointer}
   }
   if (typeof openAwayPick === 'function') {
     window.openAwayPick = function (grp) {
+      awayBack = null;
       const G = !!grp && canGroupTerr();
       awayG = G;
       const u = me(), reg = !!(u.slots && u.slots.length), cur = slotOf(new Date());
@@ -1117,7 +1168,7 @@ button.ktag{cursor:pointer}
         // 簡単モードの1行：区域番号・時間帯・○軒・受け取る（区域をもらうの簡単な形と同じ見た目）
         const kAway = x => `<article class="pick kpick"><div class="kp-head"><b>区域${esc(x.t.no)}</b><span class="kp-n">${x.keys.length}軒</span></div>
             <p class="kp-st">${slotText(x.slot)}</p>
-            <div class="pickbtns"><button class="btn small primary" data-awaytake2="${esc(x.t.id)}" data-slot="${esc(x.slot)}"${full ? ' disabled' : ''}>受け取る</button></div></article>`;
+            <div class="pickbtns"><button class="btn small primary" data-awaytake2="${esc(x.t.id)}" data-slot="${esc(x.slot)}"${full ? ' disabled' : ''}>受け取る</button>${awayMapBtn(x.t)}</div></article>`;
         const shown = SIMPLE && !more ? 3 : 20;
         setSheet(headHtml(null, G ? (ALL ? '全体の集まりで回る留守宅カード' : `${esc(myGroup())}グループで回る留守宅カード`) : '留守宅カードをえらぶ',
             G ? `持てるのは${D().settings.awayMax}枚まで（今 ${myAwayCount(true)}枚）` : reg ? `行ける時間：${slots.map(slotShort).join('、')}` : `今の時間帯：${slotShort(cur)}`) + `
