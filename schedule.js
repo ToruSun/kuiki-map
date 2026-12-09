@@ -1054,7 +1054,10 @@ button.ktag{cursor:pointer}
   /* 留守宅カードの「地図」：受け取る前に、その区域がどこかを地図で確かめる。
      一覧（下から出た画面）から開いたときは、地図の上に「← 留守宅カードの一覧」を出して、すぐもどれるようにする（一覧を開き直すと消える） */
   const awayMapBtn = t => `<button type="button" class="awmap" data-awaymap="${esc(t.id)}" aria-label="区域${esc(t.no)}の場所を地図で見る">${typeof MAP_ICON === 'string' ? MAP_ICON : ''}<span>地図 ›</span></button>`;
-  let awayBack = null, awayBackEl = null; // awayBack：もどる先（{ grp, view }）。null なら出さない。view は一覧を開いていた画面（ホーム・区域カードなど）
+  /* 地図の上の「← ○○の一覧」：一覧から「地図」で地図に来たとき、すぐ一覧にもどれるようにする。
+     留守宅カードの一覧と、だれでも回れる建物（daredemo.js から window.setMapBack）で使う。一覧を開き直すと消える */
+  let awayBack = null, awayBackEl = null; // awayBack：もどる先（{ label, go }）。null なら出さない
+  window.setMapBack = (label, go) => { awayBack = label && go ? { label, go } : null; paintAwayBackSoon(); };
   function paintAwayBack() {
     const S = document.getElementById('sheet');
     const show = awayBack && typeof currentView !== 'undefined' && currentView === 'map' && !(S && !S.hidden);
@@ -1062,17 +1065,15 @@ button.ktag{cursor:pointer}
     if (!awayBackEl) {
       awayBackEl = document.createElement('div');
       awayBackEl.className = 'awback';
-      awayBackEl.innerHTML = '<button type="button" data-awb="go">← 留守宅カードの一覧</button><button type="button" data-awb="x" aria-label="このボタンを消す">×</button>';
+      awayBackEl.innerHTML = '<button type="button" data-awb="go"></button><button type="button" data-awb="x" aria-label="このボタンを消す">×</button>';
       awayBackEl.onclick = e => {
         const b = e.target.closest('[data-awb]'); if (!b) return;
         const to = awayBack; awayBack = null; paintAwayBack();
-        if (b.dataset.awb === 'go' && to) {
-          if (to.view && to.view !== currentView) showView(to.view); // 一覧を開いていた画面にもどしてから、一覧を開く
-          window.openAwayPick(to.grp);
-        }
+        if (b.dataset.awb === 'go' && to) to.go();
       };
       document.body.appendChild(awayBackEl);
     }
+    awayBackEl.querySelector('[data-awb="go"]').textContent = '← ' + awayBack.label;
     const m = document.getElementById('map'), r = m ? m.getBoundingClientRect() : null;
     awayBackEl.style.top = Math.round((r ? r.top : 60) + 64) + 'px';
     awayBackEl.style.left = Math.round(r ? Math.max(10, r.left + 10) : 10) + 'px';
@@ -1088,7 +1089,11 @@ button.ktag{cursor:pointer}
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-awaymap]'); if (!b) return;
       const S = document.getElementById('sheet'), fromSheet = !!(S && !S.hidden && S.contains(b));
-      awayBack = fromSheet ? { grp: awayG, view: typeof currentView !== 'undefined' ? currentView : null } : null;
+      const grp = awayG, view = typeof currentView !== 'undefined' ? currentView : null; // view：一覧を開いていた画面（ホーム・区域カードなど）
+      awayBack = fromSheet ? { label: '留守宅カードの一覧', go: () => {
+        if (view && view !== currentView) showView(view); // 一覧を開いていた画面にもどしてから、一覧を開く
+        window.openAwayPick(grp);
+      } } : null;
       if (fromSheet) closeSheet();
       openTerr(b.dataset.awaymap);
       paintAwayBackSoon();
