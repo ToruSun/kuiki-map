@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.379';
+var APP_JS_VER = '2026.13.380';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1998,6 +1998,7 @@ async function flush(force) {
       try { big = changeCount(body.changes) > SEND_BATCH * 2 || JSON.stringify(body).length > 100000; } catch (e) { big = false; }
       const j = await api('sync', body, { keepalive, timeout: big ? 300000 : 60000 });
       sendRetry = false;
+      if (j.wiped) toast('区域係がテストの記録を消したので、送れていなかった記録は送らずに、最新の情報を読み直します'); // tesuto.js・サーバーの wipeSeq_
       flushFail = 0; headFail = 0; flushNextAt = 0;
       if (take >= 1) lsDel(HF_KEY); // 先頭が届いた
       if (j.skew && !skewWarned) { skewWarned = true; setTimeout(() => toast('スマホの時刻がずれています。スマホの設定で、日付と時刻を「自動」にしてください'), 1500); }
@@ -2210,7 +2211,7 @@ const houseById = id => HID.get(id) || D().houses.find(h => h.id === id);
 const userById = id => D().users.find(u => u.id === id);
 /* 名前を隠す（係の画面の「名前をかくす」）：schedule.js が unameMask を入れる。入っていないときは、ふつうの名前 */
 let unameMask = null;
-const uname = id => (unameMask && unameMask(id)) || (userById(id) || { name: id === 'imp' ? '取り込み' : '不明' }).name; // imp：外の一覧から取り込んだ記録（gaibu.js）
+const uname = id => (unameMask && unameMask(id)) || (userById(id) || { name: id === 'imp' ? '取り込み' : id ? '（削除された人）' : '不明' }).name; // 削除された人：係が「テストの記録を消す」で消した人（tesuto.js） // imp：外の一覧から取り込んだ記録（gaibu.js）
 /* スペイン語などの画面で、文の中の人の名前・グループ名を訳さずに残すため、登録されている名前を i18n.js にわたす（改善案C4）。
    人は名簿の名前と S-13 の紙の記録の名前（「グループ奉仕（山田）」のような紙の名前は、かっこの中の名前）。日本語の画面では使われない */
 if (window.KI && KI.nameSource) KI.nameSource(() => {
@@ -3134,6 +3135,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.380', items: [
+    ['係', '区域係の画面：設定の「保守」に「テストの記録をまとめて消す」を足しました。使い始める前に、ためしに入れた訪問記録・貸し出しと返却の記録・留守宅カード・再訪問などを全部消せます（区域の線・家・尊重などの印・決まりは残ります）。えらんだときだけ、テストで登録した伝道者も消せます（スプレッドシートの users からも消えます）。消す前にスプレッドシートを自動でバックアップします']
+  ] },
   { v: '2026.13.379', items: [
     ['係', '区域係の画面：区域の一覧の「返却の目安」に、紙の記録（S-13）で貸出中の区域の日付も出すようにしました（割り当てた日から数えます。前は「—」でした）']
   ] },
@@ -13871,7 +13875,7 @@ function renderAdmin() {
   renderInbox(); // 承認待ちの数（タブの数字）は、いつも数える
   if (adPane === 'inbox') renderDevices();
   if (adPane === 'people') renderPeople();
-  if (adPane === 'set') { renderDataSet(); renderAwayRules(); } // 区域の決まりは設定タブだけに出す（kimari.js）
+  if (adPane === 'set') { renderDataSet(); renderAwayRules(); if (window.renderWipe) window.renderWipe(); } // 区域の決まりは設定タブだけに出す（kimari.js）
   if (adPane === 'status') { renderAwayAdmin(); renderMeetAdmin(); }
   if (adPane === 'dnc') { if (window.renderDncAdmin) window.renderDncAdmin(); return; } // 尊重の一覧（kyohi.js）
   if (adPane !== 'status' && adPane !== 'terr') return;

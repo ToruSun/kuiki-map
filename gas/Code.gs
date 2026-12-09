@@ -252,6 +252,12 @@ function doPost(e) {
       if (!lock.tryLock(25000)) return json_({ ok: false, error: 'busy' });
       try { return json_(Object.assign({ ok: true }, reassignCore_(false))); } finally { lock.releaseLock(); }
     }
+    // 区域係：テストの記録をまとめて消す（kuiki-maintenance.gs）
+    if (req.action === 'wipe_test') {
+      if (user.role !== 'admin') return json_({ ok: false, error: 'admin' });
+      if (typeof wipeTest_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
+      return json_(wipeTest_(user, req));
+    }
     if (req.action === 'devices' || req.action === 'device_decide' || req.action === 'join_reset') {
       if (user.role !== 'admin') return json_({ ok: false, error: 'admin' });
       return json_(deviceAdminApi_(user, req));
@@ -278,6 +284,9 @@ function doPost(e) {
       return json_(ld);
     }
     if (req.action === 'sync') {
+      // テストの記録をまとめて消す前に作って、送れていなかった変更は受け付けない（消した記録がもどらないように）。
+      // 画面は届いたものとして手元から外し、全部を読み直す（wiped：新しい画面はお知らせを出す）
+      if (since !== null && typeof wipeSeq_ === 'function' && since < wipeSeq_()) return json_({ ok: true, rejected: [], wiped: 1, mode: 'stale', seq: seqInfo_().seq });
       const lock = LockService.getScriptLock();
       if (!lock.tryLock(25000)) return json_({ ok: false, error: 'busy' });
       let res;

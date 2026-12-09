@@ -295,3 +295,176 @@ function clearVisitHistory_() {
   console.log('訪問の記録を消しました：会えた ' + res.met + '・留守 ' + res.away + '・留守宅カード ' + res.cards + '（尊重 ' + res.keep + ' は残す）');
   return res;
 }
+
+/* =========================================================
+   テストの記録をまとめて消す（区域係の画面の「設定 › 保守」から。action: wipe_test）
+   ・使い始める前に、ためしに入れた記録を消す。区域の線・家・尊重などの印・決まりは残す
+   ・えらんだものだけを消す：visits（訪問記録）・lend（貸し出しと返却の記録・回り終えた日）・
+     cards（留守宅カード・申し込み・押さえ・予定）・follows（再訪問の受け持ちと印）・s13（S-13 の紙の記録）
+   ・users：伝道者を削除する（'all'＝区域係のほかは全員／id の一覧＝えらんだ人だけ）。区域係と、消す本人は消さない。
+     users の行・その人のスマホの登録・再訪問のメモの鍵・S21 のつなぎも消す。記録を残すときは、その人が持っている
+     区域・申し込み・押さえ・受け持ち・使っている留守宅カードだけを外す（記録の「だれが」は画面で「削除された人」と出る）
+   ・消す前にスプレッドシートを丸ごとバックアップする（できなければ何も消さない）
+   ・消したあと、みんなのスマホは全部を読み直す。消す前の番号のまま送ってきた変更（送れていなかった記録）は受け付けない（wipeSeq_）
+   ========================================================= */
+const WIPE_KINDS = ['visits', 'lend', 'cards', 'follows', 's13'];
+// 区域の貸し出し・巡回の項目（区域の線・番号・名前・貸し出しのしかた・字などの決まりは残す）
+const WIPE_LEND_KEYS = ['group', 'use', 'lead', 'leadOff', 'firstDoneAt', 'firstDonePct', 'recLess', 'poolRetId', 'awayPoolAt',
+  'completedAt', 'completedPct', 'returnedAt', 'roundFrom', 'lastRoundFrom', 'lastLentAt', 'lastFirstAt', 'selfTakenAt', 'selfSeen',
+  'selfSeenBy', 'selfSeenAt', 'firstLow', 'paperHand', 'unLend', 'extStop'];
+const WIPE_PAPER_KEYS = ['paperLentAt', 'paperDone']; // S-13 の紙の記録から作る印（S-13 を消すときだけ消す）
+
+function wipeSeq_() {
+  try { const c = CacheService.getScriptCache().get('wipe_seq'); if (c !== null) return Number(c) || 0; } catch (e) { /* 読み直す */ }
+  const v = Number(props_().getProperty('WIPE_SEQ') || 0) || 0;
+  try { CacheService.getScriptCache().put('wipe_seq', String(v), 600); } catch (e) { /* 何もしない */ }
+  return v;
+}
+/* 区域を「だれも持っていない・まだ回っていない」にもどす */
+function wipeTerrLend_(d, paper) {
+  WIPE_LEND_KEYS.forEach(function (k) { delete d[k]; });
+  if (paper) WIPE_PAPER_KEYS.forEach(function (k) { delete d[k]; });
+  d.holder = null; d.lentAt = null; d.helpers = []; d.parts = [];
+}
+/* シートの中身を全部空にする（見出しは残す）。消した行の数を返す */
+function wipeSheet_(name) {
+  const sh = book_().getSheetByName(name);
+  if (!sh) return 0;
+  const n = sh.getLastRow();
+  if (n < 2) return 0;
+  let cnt = 0;
+  sh.getRange(2, 1, n - 1, 1).getValues().forEach(function (r) { if (r[0] !== '') cnt++; });
+  sh.getRange(2, 1, n - 1, Math.max(4, sh.getLastColumn())).clearContent();
+  return cnt;
+}
+/* 決まった行を消した map で、シートを書き直す */
+function wipeRewrite_(name, map, n0) {
+  rewriteCol_(name, map);
+  const sh = dataSheet_(name), last = sh.getLastRow(), keep = map.size + 1;
+  if (last > keep) sh.getRange(keep + 1, 1, last - keep, 4).clearContent();
+  return n0 - map.size;
+}
+
+function wipeTest_(user, req) {
+  if (!user || user.role !== 'admin') return { ok: false, error: 'admin' };
+  if (String(req.confirm || '') !== '消す') return { ok: false, error: 'confirm' };
+  const kinds = {};
+  (Array.isArray(req.kinds) ? req.kinds : []).forEach(function (k) { if (WIPE_KINDS.indexOf(String(k)) >= 0) kinds[String(k)] = true; });
+  // 消す人：区域係と本人は、どちらの方法でも消さない
+  const pubs = usersAll_().filter(function (u) { return u.role !== 'admin' && u.id !== user.id; });
+  let del = [];
+  if (req.users === 'all') del = pubs;
+  else if (Array.isArray(req.users)) {
+    const want = {};
+    req.users.slice(0, 2000).forEach(function (id) { want[String(id)] = true; });
+    del = pubs.filter(function (u) { return want[u.id]; });
+  }
+  if (!Object.keys(kinds).length && !del.length) return { ok: false, error: 'nothing' };
+
+  let backup;
+  try { backup = makeBackup_('テストの記録を消す前').getName(); } // 失敗したら、何も消さない
+  catch (e) { return { ok: false, error: 'backup', msg: str_((e && e.message) || e, 120) }; }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) return { ok: false, error: 'busy', backup: backup };
+  const res = { ok: true, backup: backup, n: {} };
+  const N = res.n;
+  let touched = false;
+  try {
+    if (kinds.visits) { N.visits = wipeSheet_('visits'); touched = true; }
+    if (kinds.lend) {
+      N.returns = wipeSheet_('returns');
+      const ts = readCol_('territories');
+      N.lent = 0;
+      ts.forEach(function (x) { if (x.data && x.data.holder) N.lent++; if (x.data && typeof x.data === 'object') wipeTerrLend_(x.data, !!kinds.s13); });
+      if (ts.size) rewriteCol_('territories', ts);
+      touched = true;
+    }
+    if (kinds.cards) {
+      N.cards = 0;
+      ['awayCards', 'requests', 'holds', 'schedules'].forEach(function (c) { N.cards += wipeSheet_(c); });
+      touched = true;
+    }
+    if (kinds.follows) { N.follows = wipeSheet_('follows') + wipeSheet_('released'); touched = true; }
+    if (kinds.s13) {
+      N.s13 = wipeSheet_('s13');
+      if (!kinds.lend) { // 紙の記録から作った印も外す
+        const ts = readCol_('territories');
+        let ch = false;
+        ts.forEach(function (x) { if (x.data && typeof x.data === 'object' && WIPE_PAPER_KEYS.some(function (k) { return x.data[k] !== undefined; })) { WIPE_PAPER_KEYS.forEach(function (k) { delete x.data[k]; }); ch = true; } });
+        if (ch) rewriteCol_('territories', ts);
+      }
+      touched = true;
+    }
+    if (del.length) {
+      // 行の番号は、ロックの中で読み直す（ロックを待つあいだに、人やスマホが増えていても、ちがう行を消さないように）
+      cacheDrop_();
+      const want = {};
+      del.forEach(function (u) { want[u.id] = true; });
+      del = usersAll_().filter(function (u) { return want[u.id] && u.role !== 'admin' && u.id !== user.id; });
+    }
+    if (del.length) {
+      const gone = {};
+      del.forEach(function (u) { gone[u.id] = true; });
+      // 記録を残すときは、消す人が今持っているものだけを外す（持ち主のいない区域・カードが残らないように）
+      if (!kinds.lend) {
+        const ts = readCol_('territories');
+        let ch = false;
+        ts.forEach(function (x) { if (x.data && gone[x.data.holder]) { wipeTerrLend_(x.data, false); ch = true; } });
+        if (ch) { rewriteCol_('territories', ts); touched = true; }
+      }
+      if (!kinds.cards) {
+        ['requests', 'holds'].forEach(function (c) {
+          const m = readCol_(c), n0 = m.size;
+          m.forEach(function (x, id) { if (x.data && gone[x.data.by]) m.delete(id); });
+          if (m.size !== n0) { wipeRewrite_(c, m, n0); touched = true; }
+        });
+        const cards = readCol_('awayCards');
+        let ch = false;
+        cards.forEach(function (x) { if (x.data && gone[x.data.by] && !x.data.endedAt) { x.data.endedAt = nowIso_(); ch = true; } });
+        if (ch) { rewriteCol_('awayCards', cards); touched = true; }
+      }
+      if (!kinds.follows) {
+        const m = readCol_('follows'), n0 = m.size;
+        m.forEach(function (x, id) { if (x.data && gone[x.data.by]) m.delete(id); });
+        if (m.size !== n0) { wipeRewrite_('follows', m, n0); touched = true; }
+      }
+      // その人のスマホの登録
+      const ds = devicesAll_().filter(function (d) { return gone[d.uid]; }).map(function (d) { return d.row; });
+      if (ds.length) deleteRowsFast_(devicesSheet_(), ds);
+      // users の行（下から消す）
+      deleteRowsFast_(usersSheet_(), del.map(function (u) { return u.row; }));
+      del.forEach(function (u) {
+        if (typeof memoWipeUser_ === 'function') { try { memoWipeUser_(u.id); } catch (e) { console.warn(e); } }
+        if (typeof S21_LINK_PRE !== 'undefined') { try { props_().deleteProperty(S21_LINK_PRE + u.id); } catch (e) { /* 何もしない */ } }
+      });
+      cacheDrop_();
+      N.users = del.length;
+      touched = true;
+    }
+    if (touched) {
+      resetJournal_(); // みんなのスマホに、全部を読み直してもらう
+      const seq = seqInfoFresh_().seq;
+      props_().setProperty('WIPE_SEQ', String(seq));
+      try { CacheService.getScriptCache().put('wipe_seq', String(seq), 600); } catch (e) { /* 何もしない */ }
+    }
+    try { shrinkSheets_(); } catch (e) { console.warn(e); }
+    // 設定の変更履歴に、だれがいつ消したかだけを残す（中身は残さない）
+    try {
+      const at = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm');
+      const what = Object.keys(N).map(function (k) { return k + ' ' + N[k]; }).join('・');
+      const sh = opsSheet_();
+      const first = Math.max(2, sh.getLastRow() + 1);
+      if (first + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 50);
+      sh.getRange(first, 1, 1, 5).setValues([[at, str_(user.name, 30), 'テストの記録をまとめて消す', '', str_(what, 200)]]);
+    } catch (e) { console.warn(e); }
+  } finally {
+    lock.releaseLock();
+  }
+  if (kinds.visits && typeof visitSnapBuild_ === 'function') {
+    try { if (!visitSnapBuild_()) visitSnapSoon_(); } catch (e) { console.warn(e); try { visitSnapSoon_(); } catch (e2) { /* 1時間ごとの見直しで作られる */ } }
+  }
+  console.log('テストの記録を消しました：' + JSON.stringify(N));
+  res.seq = seqInfo_().seq;
+  return res;
+}
