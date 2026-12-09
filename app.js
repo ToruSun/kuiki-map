@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.368';
+var APP_JS_VER = '2026.13.369';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3134,6 +3134,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.369', items: [
+    ['留', '「留守宅カードをえらぶ」の並び順のボタンを、スマホでも字が途中で折れないよう、2列に並べました']
+  ] },
   { v: '2026.13.368', items: [
     ['区', '地図の「区域をえらぶ」で、だれでも回れる区域の名前のあとの「（だれでも回れる）」を出さないようにしました']
   ] },
@@ -11811,7 +11814,7 @@ function openAwayPick(grp) {
         <p class="q">回り方</p>
         <div class="seg" role="group" aria-label="回り方（分ける・シェア）"><button type="button" data-gmode="share" aria-pressed="${awayGroupMode !== 'split'}">シェア</button><button type="button" data-gmode="split" aria-pressed="${awayGroupMode === 'split'}">分ける</button></div>
         <p class="hint">${awayGroupMode === 'split' ? '分ける：受け取ったあと、地図に線を引いて人ごとに範囲を分けます。各自の画面には、わたされた範囲の家だけが出ます。' : 'シェア：全員が同じ家の一覧を見ます。だれかが記録した家は、みんなの画面で薄くなります。'}</p>` : ''}
-      <div class="seg uiseg" role="group" aria-label="並び順">
+      <div class="seg uiseg sortseg" role="group" aria-label="並び順">
         ${[['easy', '会いやすい順'], ['near', '近い順'], ['long', '長く会えていない順'], ['many', '家が多い順'], ['now', '今の時間帯']].filter(([v]) => !G || v !== 'now').map(([v, l]) =>
           `<button type="button" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
       </div>
