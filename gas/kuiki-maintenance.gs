@@ -301,7 +301,8 @@ function clearVisitHistory_() {
    ・使い始める前に、ためしに入れた記録を消す。区域の線・家・尊重などの印・決まりは残す
    ・えらんだものだけを消す：visits（訪問記録）・lend（貸し出しと返却の記録・回り終えた日）・
      cards（留守宅カード・申し込み・押さえ・予定）・follows（再訪問の受け持ちと印）・s13（S-13 の紙の記録）
-   ・users：伝道者を削除する（'all'＝区域係のほかは全員／id の一覧＝えらんだ人だけ）。区域係と、消す本人は消さない。
+   ・users：伝道者を削除する（'all'＝区域係のほかは全員／id の一覧＝えらんだ人だけ）。「使うのをやめる」にした人もふくむ
+     （区域係だった人も）。使っている区域係と、消す本人は消さない。
      users の行・その人のスマホの登録・再訪問のメモの鍵・S21 のつなぎも消す。記録を残すときは、その人が持っている
      区域・申し込み・押さえ・受け持ち・使っている留守宅カードだけを外す（記録の「だれが」は画面で「削除された人」と出る）
    ・消す前にスプレッドシートを丸ごとバックアップする（できなければ何も消さない）
@@ -350,8 +351,9 @@ function wipeTest_(user, req) {
   if (String(req.confirm || '') !== '消す') return { ok: false, error: 'confirm' };
   const kinds = {};
   (Array.isArray(req.kinds) ? req.kinds : []).forEach(function (k) { if (WIPE_KINDS.indexOf(String(k)) >= 0) kinds[String(k)] = true; });
-  // 消す人：区域係と本人は、どちらの方法でも消さない
-  const pubs = usersAll_().filter(function (u) { return u.role !== 'admin' && u.id !== user.id; });
+  // 消す人：使っている区域係と本人は、どちらの方法でも消さない（「使うのをやめる」にした人は、区域係だった人も消せる）
+  const canDel = function (u) { return (u.role !== 'admin' || !u.active) && u.id !== user.id; };
+  const pubs = usersAll_().filter(canDel);
   let del = [];
   if (req.users === 'all') del = pubs;
   else if (Array.isArray(req.users)) {
@@ -401,7 +403,7 @@ function wipeTest_(user, req) {
       cacheDrop_();
       const want = {};
       del.forEach(function (u) { want[u.id] = true; });
-      del = usersAll_().filter(function (u) { return want[u.id] && u.role !== 'admin' && u.id !== user.id; });
+      del = usersAll_().filter(function (u) { return want[u.id] && canDel(u); });
     }
     if (del.length) {
       const gone = {};
