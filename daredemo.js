@@ -331,7 +331,7 @@
     const opts = Array.from({ length: 15 }, (_, i) => `<option value="${i}"${slotSel === i ? ' selected' : ''}>${slotName(i)}</option>`).join('');
     setSheet(headHtml(null, 'だれでも回れる建物', `カードを受け取らずに回れます（${all.length}件）`) + `
       <label class="field">建物の名前・区域番号でさがす <input type="search" id="dsQ" value="${esc(q)}" placeholder="例：コーポ・53" autocomplete="off"></label>
-      <div class="chips dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" class="chip" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div>
+      <div class="sorttray"><p class="lab" aria-hidden="true">並べ方</p><div class="chips dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" class="chip" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div></div>
       ${tgs.length ? `<div class="dstags"><b>タグ</b><div class="tgpick">${tgs.map(x => {
         // 数は「今えらんでいるタグと一緒に付いている建物の数」。0 になるタグは押せない（相反するタグをえらんで何も出なくならないように）
         const on = ts.includes(x.id), want = on ? ts : ts.concat(x.id), n = all.filter(b => want.every(id => tagsOf(b.h).includes(id))).length;
@@ -393,12 +393,10 @@
 .dsibtn{display:flex;flex-direction:column;gap:6px}
 .dsctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .dsctl select{min-height:46px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:16px}
-.chips.dssort{margin:8px 0 4px}
 .dstags{border:2px solid var(--line);border-radius:12px;padding:6px 10px 8px;margin:8px 0}
 .dstags > b{display:block;font-size:15px;margin:0 0 4px}
 .dstags .tgchip{min-height:40px}
 .dsitxt .tgline{display:flex}
-.chips.dssort .chip{min-height:44px;padding:0 14px}
 .dsentry{margin:14px 0}
 .btn.block.wideadd.dsfind{margin:2px 0 14px;white-space:normal}
 .dsfind svg{flex:none;width:20px;height:20px}
