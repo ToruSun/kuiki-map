@@ -701,7 +701,7 @@ button.ktag{cursor:pointer}
     const btnsHtml = x => { const t = x.t; return `<div class="pickbtns">${canGet(x)
           ? `<button class="btn small primary" data-take="${esc(t.id)}">受け取る</button>`
           : askOk ? `<button class="btn small" data-ask="${esc(t.id)}">係に頼む</button>` : ''}
-          ${window.nozoku ? `<button class="btn small" data-peek="${esc(t.id)}" aria-label="区域${esc(t.no)}の場所を地図で見る">地図</button>` : ''}</div>`; };
+          ${window.nozoku ? `<button type="button" class="awmap" data-peek="${esc(t.id)}" aria-label="区域${esc(t.no)}の場所を地図で見る">${typeof MAP_ICON === 'string' ? MAP_ICON : ''}<span>地図 ›</span></button>` : ''}</div>`; };
     const rowHtml = x => { const t = x.t; return SIMPLE ? kRow(x) : `<article class="pick">
         <span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
         <div><b>${esc(t.name)}</b>${typeof evTag === 'function' ? evTag(t) : ''}
