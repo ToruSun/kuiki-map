@@ -320,7 +320,7 @@
     return `<article class="dsitem">
       <span class="dspin${h.type === 'apt' ? '' : ' r'}" style="${styleOf(c)}">${h.type === 'apt' ? '集' : ''}${b.today ? '<b class="dsok">✓</b>' : ''}</span>
       <div class="dsitxt"><b>${esc(name)}</b>${nt ? ` <span class="muted">区域${esc(nt.no)}</span>` : ''}<p class="muted">${esc(sub.join('・'))}</p>${typeof pubTagsOf === 'function' && pubTagsOf(h).length ? `<span class="tgline" style="margin:4px 0 0">${pubTagsOf(h).map(tagLabel).join('')}</span>` : ''}</div>
-      <div class="dsibtn"><button type="button" class="btn small primary" data-dsgo="${esc(h.id)}">開く</button><button type="button" class="btn small" data-dsmap="${esc(h.id)}">地図</button></div></article>`;
+      <div class="dsibtn"><button type="button" class="btn small primary" data-dsgo="${esc(h.id)}">開く</button><button type="button" class="awmap" data-dsmap="${esc(h.id)}" aria-label="${esc(name)}の場所を地図で見る">${typeof MAP_ICON === 'string' ? MAP_ICON : ''}<span>地図 ›</span></button></div></article>`;
   }
   function listHtml(all) {
     const list = all.filter(b => matchQ(b) && matchTag(b)).sort(SORTS[sortNow()]);
