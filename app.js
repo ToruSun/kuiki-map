@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.377';
+var APP_JS_VER = '2026.13.378';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3134,6 +3134,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.378', items: [
+    ['係', '区域係の画面：区域割り当ての記録（S-13）を、会衆の区域記録の表から取り込めるようにしました（取り込みの鍵で送ります）。取り込んだ記録は S-13 の表で「表から取り込み」と出て、次の取り込みで表の内容に置きかわります']
+  ] },
   { v: '2026.13.377', items: [
     ['区', '「区域をもらう」の「地図」ボタンも、区域カードと同じ緑の「地図 ›」にしました']
   ] },
@@ -16416,6 +16419,8 @@ let s13Pick = null; // えらんで消すときの、えらんだ記録（返却
 /* S-13 の名前：グループ奉仕の区域は「グループ奉仕（監督・司会者の名前）」（紙の S-13 と同じ書き方）、全体の集まりの区域は「全体の集まり（司会者の名前）」 */
 const s13Who = (uid, g, all) => (g && all ? `全体の集まり（${uname(uid)}）` : g ? `グループ奉仕（${uname(uid)}）` : uname(uid));
 /* 「グループ奉仕（名前）」と書いた名前から、その監督・司会者をさがす。null＝その書き方ではない／{ name } だけ＝渡せる人がいない */
+/* 区域記録の表から取り込んだ紙の記録（サーバーの s13-in.gs が入れる。id が x＋元＋.…）。次の取り込みで表の内容に置きかわる */
+const s13Imp = x => !!x && (!!x.src || /^x[A-Za-z0-9_-]{1,12}\./.test(String(x.id || '')));
 const s13Norm = v => String(v || '').replace(/[\s　]/g, '');
 function s13GroupOf(name) {
   const m = String(name || '').trim().match(/^(グループ奉仕|Predicaci[oó]n en grupo|全体の集まり|Reuni[oó]n general|Predicaci[oó]n general)\s*[（(]\s*(.+?)\s*[）)]$/i);
@@ -16438,7 +16443,7 @@ function s13Rows(y) {
         pool: !r.completed && !t.holder && !!t.awayPoolAt && r.id === t.poolRetId })); // 留守宅カードにして返し、まだ完了していない（留守宅を回っている）
     if (t.holder && t.lentAt) list.push({ name: s13Who(t.holder, t.group, isAllUse(t)), a: dstr(t.lentAt), c: '', ret: '', cur: true, src: 'app' });
     paper.filter(x => x.kind === 'a' && x.terrId === t.id).forEach(x =>
-      list.push({ name: x.name, a: x.a, c: x.c || '', ret: '', src: 'paper', id: x.id, cur: !x.c && paperLent(t) && x.a === t.paperLentAt }));
+      list.push({ name: x.name, a: x.a, c: x.c || '', ret: '', src: 'paper', id: x.id, imp: s13Imp(x), cur: !x.c && paperLent(t) && x.a === t.paperLentAt }));
     // この年度に割り当てた記録と、前の年度から続いていた記録
     const inYear = x => (x.a >= S && x.a < E) || (x.a < S && (x.c || (x.pool ? today : x.ret) || (x.cur ? today : '')) >= S); // 留守宅カードで回っている区域は、終わるまで続いている割り当て
     const rows = list.filter(inYear).sort((p, q) => (p.a < q.a ? -1 : p.a > q.a ? 1 : 0));
@@ -16483,14 +16488,14 @@ function openS13(y) {
   if (!isAdmin()) return;
   s13Y = y || s13Y || svcYearOf(new Date());
   const el = $('#s13View'), data = s13Rows(s13Y);
-  const nPaper = (D().s13 || []).filter(x => x.kind === 'a').length;
+  const nPaper = (D().s13 || []).filter(x => x.kind === 'a').length, nImp = (D().s13 || []).filter(x => x.kind === 'a' && s13Imp(x)).length;
   el.innerHTML = `<div class="s13bar">
       <button class="btn small" id="s13Close">← もどる</button>
       <div class="s13yr"><button class="btn small" data-s13y="-1" aria-label="前の年度">‹</button><b>${s13Y}奉仕年度</b><button class="btn small" data-s13y="1" aria-label="次の年度">›</button></div>
       <button class="btn small primary" id="s13Print">印刷</button></div>
     <div class="s13body"><div class="wrap" style="max-width:none">
       <h2 class="sec" style="margin-top:6px">区域割り当ての記録（S-13）</h2>
-      <p class="hint">${s13Y - 1}年9月1日〜${s13Y}年8月31日。アプリの貸し出し・返却の記録と、紙から転記した記録（${nPaper}件）を合わせて表示しています。<br>
+      <p class="hint">${s13Y - 1}年9月1日〜${s13Y}年8月31日。アプリの貸し出し・返却の記録と、紙から転記した記録（${nPaper}件${nImp ? `。うち区域記録の表から取り込み ${nImp}件` : ''}）を合わせて表示しています。<br>
         <b>区域の行を押すと</b>、紙の記録を転記したり、前回完了した日付を入れたりできます。</p>
       <p class="s13keys"><span class="k s13-app">アプリの記録</span><span class="k s13-paper">紙から転記</span><span class="k s13-cur">いま貸出中</span></p>
       ${s13Pick ? '<p class="hint s13pickhint"><b>名前のマスを押して、記録をえらんでください。</b>もう一度押すと外れます。えらんだあと、下の「返却する」か「削除する」を押します。</p>'
@@ -16891,7 +16896,7 @@ function openS13Edit(tid, editId) {
   setSheet(headHtml(t, `区域${esc(t.no)}の記録`, `${y}奉仕年度（${y - 1}年9月〜${y}年8月）`) + `
     <h3 class="sub">この年度の割り当て</h3>
     ${r.rows.length ? r.rows.map(x => `<div class="setrow"><span><b>${esc(x.name)}</b>　${s13Fmt(x.a)} 〜 ${x.c ? s13Fmt(x.c) + ' 完了' : x.cur ? '貸出中' : x.pool ? '留守宅カードで回っています' : x.ret ? '返却 ' + s13Fmt(x.ret) : '（完了日なし）'}
-        <br><small class="hint">${x.src === 'paper' ? '紙から転記' : 'アプリの記録'}</small></span>
+        <br><small class="hint">${x.src === 'paper' ? (x.imp ? '区域記録の表から取り込み（次の取り込みで表の内容になります）' : '紙から転記') : 'アプリの記録'}</small></span>
         ${x.src === 'paper' ? `<span class="actions" style="margin:0"><button class="btn small" data-s13ed="${esc(x.id)}">直す</button><button class="btn small danger" data-s13del="${esc(x.id)}">消す</button></span>`
           : `<span class="actions" style="margin:0">${(x.cur && t.holder) || x.pool ? '<button class="btn small" data-s13fin>完了にする</button>' : ''}${isAdmin() && !x.pool ? `<button class="btn small danger" data-s13dapp="${esc(x.cur ? 'cur' : x.rid || '')}">消す</button>` : ''}</span>`}</div>`).join('')
       : '<p class="muted">この年度の記録はありません。</p>'}
