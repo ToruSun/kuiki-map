@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.369';
+var APP_JS_VER = '2026.13.370';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3134,6 +3134,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.370', items: [
+    ['タ', '「しぼる」を地図とだれでも回れる建物の画面でそろえました。建物のようす（オートロック・オートロックなし）とタグを、見出しなしで同じ並びに出します（建物のようすは建物の絵と青紫の枠）。だれでも回れる建物の画面の「いつ」は「いつ回りますか」に。かんたんモードでは、だれでも回れる建物の画面にも「しぼる」を出しません']
+  ] },
   { v: '2026.13.369', items: [
     ['留', '「留守宅カードをえらぶ」の並び順のボタンを、灰色の箱にまとめた丸いボタンにしました。スマホでも字が途中で折れません'],
     ['特', '「だれでも回れる建物」の並べ方も、同じ灰色の箱にまとめた丸いボタンにしました']
@@ -5767,7 +5770,7 @@ function mapTagPaint() {
   const tools = $('#mapTools'); if (!tools) return;
   let btn = $('#btnMapTag'), bar = $('#mapTagBar');
   if (!btn) {
-    btn = document.createElement('button'); btn.type = 'button'; btn.id = 'btnMapTag'; btn.className = 'maptag'; btn.setAttribute('aria-label', 'タグでしぼる');
+    btn = document.createElement('button'); btn.type = 'button'; btn.id = 'btnMapTag'; btn.className = 'maptag'; btn.setAttribute('aria-label', 'しぼる');
     const j = $('#terrJump'); if (j && j.nextSibling) tools.insertBefore(btn, j.nextSibling); else tools.appendChild(btn);
     btn.onclick = openMapTag;
     bar = document.createElement('div'); bar.id = 'mapTagBar'; bar.className = 'maptagbar'; bar.hidden = true;
@@ -5779,7 +5782,7 @@ function mapTagPaint() {
   btn.innerHTML = tagSvg() + (on ? `<b>${mapTagSel.length}</b>` : '');
   bar.hidden = !on;
   if (on) {
-    bar.innerHTML = `<span>タグでしぼっています：<b>${mapTagSel.map(id => esc(mapSelName(id))).join('・')}</b>（${mapTagCount()}件）</span><button type="button" class="btn small" id="mapTagOff">やめる</button>`;
+    bar.innerHTML = `<span>しぼっています：<b>${mapTagSel.map(id => esc(mapSelName(id))).join('・')}</b>（${mapTagCount()}件）</span><button type="button" class="btn small" id="mapTagOff">やめる</button>`;
     $('#mapTagOff', bar).onclick = () => { mapTagSel = []; renderHouses(); };
   }
 }
@@ -5791,11 +5794,9 @@ function openMapTag() {
   const nWith = x => scope.filter(h => mapTagOk(h, sel.includes(x) ? sel : sel.concat(x))).length;
   const chip = (x, fc) => { const on = sel.includes(x.id), n = nWith(x.id); return `<button type="button" class="tgchip${fc ? ' fc' : ''}" data-mtg="${esc(x.id)}" aria-pressed="${on}"${!on && !n ? ' disabled' : ''}>${fc ? bldSvg() : tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${n}</small></button>`; };
   const paint = () => {
-    setSheet(headHtml(null, 'タグでしぼる', '') + `
-      <p class="hint">選んだものが全部当てはまる建物だけを、地図に出します。いくつでも選べます。もう一度押すと外れます。</p>
-      ${fcs.length ? `<p class="tggrp">${bldSvg()}建物のようす</p><div class="tgpick">${fcs.map(x => chip(x, true)).join('')}</div>` : ''}
-      ${all.length ? `${fcs.length ? `<p class="tggrp">${tagSvg()}タグ</p>` : ''}<div class="tgpick">${all.map(x => chip(x, false)).join('')}</div>` : ''}
-      ${sel.length ? '<p class="hint">数は、今選んでいるものと一緒に当てはまる建物の数です。0 のものは一緒に選べません。</p>' : ''}
+    // 建物のようす（建物の絵・青紫の枠）とタグを、見出しなしで1つの並びに。説明の文は出さない
+    setSheet(headHtml(null, 'しぼる', '') + `
+      <div class="tgpick">${fcs.map(x => chip(x, true)).join('')}${all.map(x => chip(x, false)).join('')}</div>
       <button type="button" class="btn primary block" id="mtgGo"${sel.length ? '' : ' disabled'}>この地図に出す${sel.length ? `（${mapTagCount(sel)}件）` : ''}</button>
       ${mapTagSel.length ? '<button type="button" class="btn block" id="mtgOff">しぼるのをやめる</button>' : ''}
       <button type="button" class="btn block" data-close>閉じる</button>`);

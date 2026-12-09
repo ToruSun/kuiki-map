@@ -289,12 +289,23 @@
   const SORT_LABEL = [['reco', 'おすすめ順'], ['long', '前回から長い順'], ['near', '近い順'], ['name', '名前順']];
   const sortNow = () => (SORTS[lsGet(SORT_KEY)] ? lsGet(SORT_KEY) : 'reco');
   const normQ = s => normNo(String(s || '')).toLowerCase();
-  /* タグでしぼる：「建物の画面に出す」タグのうち、だれでも回れる建物に付いているものだけ出す。いくつでも選べて「かつ」。
-     もう一度押すと外れる。選んだのは次に開いたときも同じ（使われなくなったタグは外す） */
+  /* しぼる：建物のようす（オートロック・オートロックなし。app.js の MAP_FACETS・地図と同じ）と、「建物の画面に出す」タグのうち、
+     だれでも回れる建物に付いているもの。いくつでも選べて「かつ」。もう一度押すと外れる。選んだのは次に開いたときも同じ（使われなくなったものは外す）。
+     建物のようすは、だれでも回れる建物にどの「ようす」もあるときだけ出す（地図と同じ。えらんでいるものは外せるように残す）。
+     かんたんモードでは出さず、えらんだものも使わない（消さずに残す。詳しいモードに戻すと元どおり） */
+  const filtOn = () => !(typeof isSimple === 'function' && isSimple());
+  const isFc = id => String(id).startsWith('f:');
+  const fcOf = id => (typeof MAP_FACETS !== 'undefined' ? MAP_FACETS.find(x => x.id === id) : null);
   const dsTags = all => { if (typeof pubTags !== 'function') return []; const used = new Set(); all.forEach(b => tagsOf(b.h).forEach(id => used.add(id))); return pubTags().filter(x => used.has(x.id)); };
+  const dsFacets = (all, sel) => {
+    if (typeof MAP_FACETS === 'undefined') return [];
+    if (MAP_FACETS.every(x => all.some(b => x.ok(b.h)))) return MAP_FACETS.slice();
+    return MAP_FACETS.filter(x => (sel || []).includes(x.id));
+  };
   let tagSel = null;
   const tagSelNow = avail => { if (!tagSel) tagSel = String(lsGet(TAG_KEY) || '').split(',').filter(Boolean); tagSel = tagSel.filter(id => avail.some(x => x.id === id)); return tagSel; };
-  const matchTag = b => !tagSel || !tagSel.length || tagSel.every(id => tagsOf(b.h).includes(id));
+  const selOk = (h, sel) => sel.every(id => (isFc(id) ? !!fcOf(id) && fcOf(id).ok(h) : tagsOf(h).includes(id)));
+  const matchTag = b => !filtOn() || !tagSel || !tagSel.length || selOk(b.h, tagSel);
   function matchQ(b) {
     if (!q) return true;
     const nq = normQ(q), nt = b.h.terrId ? terrById(b.h.terrId) : null;
@@ -323,7 +334,10 @@
   }
   function openList(sort) {
     if (sort && SORTS[sort]) lsSet(SORT_KEY, sort);
-    const all = listAll(), t0 = areas()[0], s = sortNow(), tgs = dsTags(all), ts = tagSelNow(tgs);
+    const all = listAll(), t0 = areas()[0], s = sortNow(), fo = filtOn();
+    // かんたんモードでは、しぼるを出さない（tagSelNow も呼ばない：保存しているえらんだものを消さないため）
+    const pre = fo ? (tagSel || String(lsGet(TAG_KEY) || '').split(',').filter(Boolean)) : [];
+    const fcs = fo ? dsFacets(all, pre) : [], tgs = fo ? dsTags(all) : [], ts = fo ? tagSelNow(fcs.concat(tgs)) : [];
     if (!all.length) {
       setSheet(headHtml(null, 'だれでも回れる建物', '') + '<p class="notice">今は、だれでも回れる建物がありません。</p><button class="btn block" data-close>閉じる</button>');
       return;
@@ -332,12 +346,12 @@
     setSheet(headHtml(null, 'だれでも回れる建物', `カードを受け取らずに回れます（${all.length}件）`) + `
       <label class="field">建物の名前・区域番号でさがす <input type="search" id="dsQ" value="${esc(q)}" placeholder="例：コーポ・53" autocomplete="off"></label>
       <div class="sorttray"><p class="lab" aria-hidden="true">並べ方</p><div class="chips dssort" role="group" aria-label="並べ方">${SORT_LABEL.map(([k, l]) => `<button type="button" class="chip" data-dssort="${k}" aria-pressed="${s === k}">${l}</button>`).join('')}</div></div>
-      ${tgs.length ? `<div class="dstags"><b>タグ</b><div class="tgpick">${tgs.map(x => {
-        // 数は「今えらんでいるタグと一緒に付いている建物の数」。0 になるタグは押せない（相反するタグをえらんで何も出なくならないように）
-        const on = ts.includes(x.id), want = on ? ts : ts.concat(x.id), n = all.filter(b => want.every(id => tagsOf(b.h).includes(id))).length;
-        return `<button type="button" class="tgchip" data-dstg="${esc(x.id)}" aria-pressed="${on}"${!on && !n ? ' disabled' : ''}>${tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${n}</small></button>`;
-      }).join('')}</div>${ts.length ? `<p class="hint">選んだタグが全部付いている建物だけ出しています（${all.filter(b => matchQ(b) && matchTag(b)).length}件）。もう一度押すと外れます。数は一緒に付いている建物の数で、0 のタグは一緒に選べません。</p>` : ''}</div>` : ''}
-      <div class="dsctl"><label>いつ <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label></div>
+      ${fcs.length || tgs.length ? `<div class="dstags"><b>しぼる</b><div class="tgpick">${fcs.map(x => [x, true]).concat(tgs.map(x => [x, false])).map(([x, fc]) => {
+        // 数は「今えらんでいるものと一緒に当てはまる建物の数」。0 になるものは押せない（相反するものをえらんで何も出なくならないように）
+        const on = ts.includes(x.id), want = on ? ts : ts.concat(x.id), n = all.filter(b => selOk(b.h, want)).length;
+        return `<button type="button" class="tgchip${fc ? ' fc' : ''}" data-dstg="${esc(x.id)}" aria-pressed="${on}"${!on && !n ? ' disabled' : ''}>${fc && typeof bldSvg === 'function' ? bldSvg() : tagSvg()}<span>${esc(x.name)}</span><small class="tgn">${n}</small></button>`;
+      }).join('')}</div></div>` : ''}
+      <div class="dsctl"><label>いつ回りますか <select id="dsSlot"><option value="-1"${slotSel < 0 ? ' selected' : ''}>今（${slotName(slot15(new Date()))}）</option>${opts}</select></label></div>
       ${s === 'reco' ? `<p class="hint">この時間帯にまだ訪ねていない部屋と、久しぶりの部屋が多い建物を先に出しています。${sugOn() ? '開くと、おすすめの部屋に太い枠が付きます（えらぶだけです。ほかの人も回れます）。' : ''}</p>` : ''}
       ${s === 'near' && !myPos ? '<p class="hint">今いる場所が分からないので、近い順にできません。位置の使用を許してください。</p>' : ''}
       ${t0 ? legendHtml(t0) : ''}
