@@ -330,9 +330,18 @@
   function bindRows(S, again) {
     if ($('#dsMore', S)) $('#dsMore', S).onclick = () => { shown += 20; again(); };
     $$('[data-dsgo]', S).forEach(x => x.onclick = () => openHouse(x.dataset.dsgo));
-    $$('[data-dsmap]', S).forEach(x => x.onclick = () => { closeSheet(); goTo(x.dataset.dsmap); });
+    // 地図で場所を見たあと、地図の上の「← だれでも回れる建物」で、この画面（さがす言葉・並べ方・見ていた所）にもどれる（schedule.js の setMapBack）
+    $$('[data-dsmap]', S).forEach(x => x.onclick = () => {
+      const sh = $('#sheet'), y = sh ? sh.scrollTop : 0, view = typeof currentView !== 'undefined' ? currentView : null;
+      closeSheet(); goTo(x.dataset.dsmap);
+      if (typeof window.setMapBack === 'function') window.setMapBack('だれでも回れる建物', () => {
+        if (view && view !== currentView) showView(view); // 一覧を開いていた画面（区域カードなど）にもどしてから開く
+        openList(); const s2 = $('#sheet'); if (s2) s2.scrollTop = y;
+      });
+    });
   }
   function openList(sort) {
+    if (typeof window.setMapBack === 'function') window.setMapBack(null); // 一覧を開き直したら、地図の上の「← だれでも回れる建物」は消す
     if (sort && SORTS[sort]) lsSet(SORT_KEY, sort);
     const all = listAll(), t0 = areas()[0], s = sortNow(), fo = filtOn();
     // かんたんモードでは、しぼるを出さない（tagSelNow も呼ばない：保存しているえらんだものを消さないため）
