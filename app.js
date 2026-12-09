@@ -3135,7 +3135,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.369', items: [
-    ['留', '「留守宅カードをえらぶ」の並び順のボタンを、スマホでも字が途中で折れないよう、2列に並べました']
+    ['留', '「留守宅カードをえらぶ」の並び順のボタンを、灰色の箱にまとめた丸いボタンにしました。スマホでも字が途中で折れません']
   ] },
   { v: '2026.13.368', items: [
     ['区', '地図の「区域をえらぶ」で、だれでも回れる区域の名前のあとの「（だれでも回れる）」を出さないようにしました']
@@ -11814,10 +11814,10 @@ function openAwayPick(grp) {
         <p class="q">回り方</p>
         <div class="seg" role="group" aria-label="回り方（分ける・シェア）"><button type="button" data-gmode="share" aria-pressed="${awayGroupMode !== 'split'}">シェア</button><button type="button" data-gmode="split" aria-pressed="${awayGroupMode === 'split'}">分ける</button></div>
         <p class="hint">${awayGroupMode === 'split' ? '分ける：受け取ったあと、地図に線を引いて人ごとに範囲を分けます。各自の画面には、わたされた範囲の家だけが出ます。' : 'シェア：全員が同じ家の一覧を見ます。だれかが記録した家は、みんなの画面で薄くなります。'}</p>` : ''}
-      <div class="seg uiseg sortseg" role="group" aria-label="並び順">
+      <div class="sorttray"><p class="lab" aria-hidden="true">並び順</p><div class="chips" role="group" aria-label="並び順">
         ${[['easy', '会いやすい順'], ['near', '近い順'], ['long', '長く会えていない順'], ['many', '家が多い順'], ['now', '今の時間帯']].filter(([v]) => !G || v !== 'now').map(([v, l]) =>
-          `<button type="button" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
-      </div>
+          `<button type="button" class="chip" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
+      </div></div>
       ${G ? '' : `<div class="row"><button class="btn small" id="apSlots">${reg ? '行ける時間を変える' : '行ける時間を登録する'}</button></div>`}
       ${full ? `<div class="notice warn">${G ? 'グループの' : ''}留守宅カードは${D().settings.awayMax}枚まで持てます。受け取り中のカードを終えると、受け取れます。</div>` : ''}
       ${list.length ? list.slice(0, 20).map(x => `<article class="ritem k-away"><div>

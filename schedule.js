@@ -1126,9 +1126,9 @@ button.ktag{cursor:pointer}
             <div class="seg" role="group" aria-label="使う集まり"><button type="button" data-ause="grp" aria-pressed="${!ALL}">${esc(myGroup())}グループ奉仕</button><button type="button" data-ause="all" aria-pressed="${ALL}">全体の集まり</button></div>
             <div class="seg" role="group" aria-label="もらうカード"><button type="button" data-gterr aria-pressed="false">区域カード</button><button type="button" aria-pressed="true">留守宅カード</button></div>
             <label class="field"><span>集まりの時間帯</span><select id="apGSlot">${SLOTS.map(x => `<option value="${x}"${x === awayGroupSlot ? ' selected' : ''}>${slotText(x)}</option>`).join('')}</select></label>` : ''}
-          ${SIMPLE ? '' : `<div class="seg uiseg sortseg" role="group" aria-label="並び順">
-            ${sorts.map(([v, l]) => `<button type="button" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
-          </div>`}
+          ${SIMPLE ? '' : `<div class="sorttray"><p class="lab" aria-hidden="true">並び順</p><div class="chips" role="group" aria-label="並び順">
+            ${sorts.map(([v, l]) => `<button type="button" class="chip" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
+          </div></div>`}
           ${G ? '' : `<div class="row"><button class="btn small" id="apSlots">${reg ? '行ける時間を変える' : '行ける時間を登録する'}</button></div>`}
           ${full ? `<div class="notice warn">${G ? 'グループの' : ''}留守宅カードは${D().settings.awayMax}枚まで持てます。受け取り中のカードを終えると、受け取れます。</div>` : ''}
           ${list.length ? list.slice(0, shown).map(x => (SIMPLE ? kAway(x) : awayItem(x, cur, full, 'data-awaytake2'))).join('') +

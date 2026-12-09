@@ -555,8 +555,11 @@ body.focusmode header.top,body.focusmode nav.tabs{display:none}
 @media (prefers-reduced-motion:reduce){.updbtn,.updbtn.busy svg{animation:none}}
 .uiseg{display:flex;flex-wrap:wrap;width:100%;margin:4px 0 6px}
 .uiseg button{flex:1;min-width:84px}
-.sortseg{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.6em,1fr));gap:6px;border:0;border-radius:0;overflow:visible} /* 並び順（留守宅カードをえらぶ）：つながった帯だと狭い画面で折れて字が切れるので、1つずつの枠を2列に */
-.sortseg button,.sortseg button+button{flex:none;min-width:0;min-height:44px;padding:0 8px;border:2px solid var(--ink);border-radius:10px;font-size:15px;white-space:nowrap}
+.sorttray{background:var(--bg);border-radius:14px;padding:8px 10px 10px;margin:8px 0 10px} /* 並び順（留守宅カードをえらぶ）：つながったボタンだと数が多くて折れるので、灰色の箱に丸いボタン（chip）をまとめる。下の「行ける時間…」などのボタンと見分けられるように、細い枠 */
+.sorttray .lab{margin:0 0 6px 2px;font-size:13px;font-weight:700;color:var(--ink2)}
+.sorttray .chips{gap:6px;margin:0}
+.sorttray .chip{min-height:40px;padding:0 12px;font-size:15px;border-width:1px;border-color:var(--line);white-space:nowrap}
+.sorttray .chip[aria-pressed="true"]{border-color:var(--brand)}
 .uiseg.sizeseg button{flex:1 1 auto;min-width:0;padding:0 10px;white-space:nowrap} /* 文字の大きさ：「とても大きく」を2行に折らない（文字を「とても大きく」にした幅360pxのスマホでも1行・点検④U11） */
 .swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .swatch{min-height:56px;border-radius:12px;border:3px solid var(--line);background:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;padding:0 10px}
