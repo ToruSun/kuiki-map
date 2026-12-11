@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.384';
+var APP_JS_VER = '2026.13.385';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3171,6 +3171,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.385', items: [
+    ['地', '「回る範囲を分ける」で範囲をわたされた人が区域カードの「印刷」を押すと、わたされた範囲だけの地図になるようにしました。地図は範囲に合わせて拡大し、範囲の線を青で、範囲の家だけをふだんの印で出します（区域のほかの家は薄い点）。集合住宅の部屋の一覧も範囲の部屋だけです。「区域全体」にも切りかえられます']
+  ] },
   { v: '2026.13.384', items: [
     ['地', '回る範囲を分けるとき・地図で範囲をえらんだとき、その範囲に入る家の印にオレンジの輪を付けるようにしました。範囲をえらんだときは区域のほかの家を薄く、分けているときは、もうほかの人にわたした家をとても薄く出します（まだだれにもわたしていない家が分かります）']
   ] },
@@ -17316,27 +17319,47 @@ function s12Tile(url) {
   return p;
 }
 /* 1区域ぶんの材料 */
-function s12Prep(t, S0, byT) {
+function s12Prep(t, S0, byT, part) {
   let S = S0, o = '';
   // 特別区域は、その条件に合う家。ふつうの区域は、特別区域で回る家（全部の部屋が特別区域）を地図に出さない（2回訪ねないように）
   // ただし、だれでも回れる区域の建物は、地図に目印を付けて出し、裏面にも名前を出す（部屋の記録はアプリで。ds：家の id → その区域）
   let hs = isSpecial(t) ? housesOf(t.id) : (byT.get(t.id) || []), spOut = 0;
   const ds = new Map();
-  if (!isSpecial(t)) hs = hs.filter(h => {
+  const spKeep = h => {
+    if (isSpecial(t)) return true;
     const all = targets(h).length && targets(h).every(u => coveredBySpecial(h, u));
     if (!all) return true;
     const a = window.DS ? DS.areaOfHouse(h) : null;
     if (a) { ds.set(h.id, a); return true; }
-    spOut++; return false;
-  });
-  const poly = okPoly(t.polygon) ? t.polygon : null;
-  const pts = poly || hs.map(h => [h.lat, h.lng]);
+    return false;
+  };
+  /* 回る範囲を分けてわたされた人の印刷（part：parts の1件）。地図は範囲に合わせて拡大し、
+     範囲の家だけをふだんの印で出す（区域のほかの家は薄い点）。集合住宅は、範囲の部屋だけを裏面に出す */
+  let hsOut = [];
+  if (part) {
+    const allP = partsOf(t), inP = [];
+    hs.forEach(h => {
+      const us = targets(h).filter(u => partHas(part, h, u, allP));
+      if (!us.length) { hsOut.push(h); return; }
+      inP.push(h.type === 'apt' && us.length < h.units.length ? Object.assign({}, h, { units: us }) : h); // 範囲の部屋だけの写し（元の家は変えない）
+    });
+    hs = inP;
+  }
+  hs = hs.filter(h => { if (spKeep(h)) return true; spOut++; return false; });
+  if (part) hsOut = hsOut.filter(spKeep);
+  const tpoly = okPoly(t.polygon) ? t.polygon : null;
+  const ppoly = part && !part.ro && okPoly(part.poly) ? part.poly : null;
+  const poly = part ? ppoly : tpoly;
+  const pts = poly || (part && !hs.length && okPoly(part.poly) ? part.poly : hs.map(h => [h.lat, h.lng]));
   if (S0.auto) { o = s12A4Orient(pts); S = Object.assign({}, S0, S12_A4[o]); }
   const v = pts.length ? s12View(pts, S.mapW, S.mapH, S.kMin) : null;
   const apts = hs.filter(h => h.type === 'apt').sort((a, b) => b.lat - a.lat || a.lng - b.lng); // 北から順に番号
   const latC = pts.length ? pts.reduce((s, p) => s + p[0], 0) / pts.length : 26;
-  return { t, hs, poly, v, apts, latC, spOut, ds, gbn: new Map(), S, o, tiles: v ? s12Tiles(v) : [], nav: s12NavUrl(t, poly, hs), qrMm: S.mapW > 150 ? 17 : 14 };
+  return { t, hs, poly, v, apts, latC, spOut, ds, gbn: new Map(), S, o, tiles: v ? s12Tiles(v) : [], nav: s12NavUrl(t, poly, hs), qrMm: S.mapW > 150 ? 17 : 14,
+    part: part || null, tpoly, hsOut };
 }
+/* 場所だけの尊重のうち、この紙に出すもの（分けた範囲の紙では、範囲の囲みの中だけ） */
+const s12PinIn = (c, d) => dncTerrOf(d) === c.t.id && (!c.part || (!!c.poly && inPoly(d.lat, d.lng, c.poly)));
 /* QRで開く道順：区域の線があれば、区域の中で線からいちばん遠い点（区域の札と同じ点。L字の区域でも外に出ない）。
    線のないふつうの区域は、家の平均にいちばん近い家。家が散らばる特別区域（線なし）は、1つの行き先に決められないので出さない */
 function s12NavUrl(t, poly, hs) {
@@ -17413,7 +17436,7 @@ function s12Labeled() {
 function s12RefCount(c) {
   const dnc = s12Dnc();
   return c.hs.reduce((n, h) => n + (h.type === 'apt' ? h.units.filter(u => s12Ref(dnc, K(h.id, u))).length : (s12Ref(dnc, K(h.id, '')) ? 1 : 0)), 0) +
-    dncPins().filter(([, d]) => dncTerrOf(d) === c.t.id).length;
+    dncPins().filter(([, d]) => s12PinIn(c, d)).length;
 }
 const s12HasSkip = c => { const dnc = s12Dnc(); return c.hs.some(h => targets(h).concat(h.type === 'apt' ? [] : ['']).some(u => isSkipV(dnc[K(h.id, u)]))); };
 /* 凡例の小さな印 */
@@ -17423,7 +17446,8 @@ const S12_ICO = {
   apt: '<svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.5" fill="#263238"/><text x="5" y="5.3" font-size="7" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">1</text></svg>',
   skip: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.4" fill="#6B7280"/><path d="M2.6 5h4.8" stroke="#fff" stroke-width="1.4"/></svg>',
   ref: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.4" fill="#D32F2F"/><path d="M3.2 3.2l3.6 3.6M6.8 3.2l-3.6 3.6" stroke="#fff" stroke-width="1.3"/></svg>',
-  line: '<svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#C62828" stroke-width="2.4"/></svg>'
+  line: '<svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#C62828" stroke-width="2.4"/></svg>',
+  part: '<svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#1565C0" stroke-width="3.4"/></svg>'
 };
 /* 表の地図（すべて SVG で描くので、線や印は印刷してもくっきり出る） */
 function s12MapSvg(c, tileUrl) {
@@ -17435,8 +17459,9 @@ function s12MapSvg(c, tileUrl) {
   const halo = `stroke="#fff" stroke-width="${mm(0.7)}" paint-order="stroke" stroke-linejoin="round"`;
   let s = `<svg class="s12svg" viewBox="0 0 ${f(v.w)} ${f(v.h)}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`;
   s += c.tiles.map(ti => { const u = tileUrl(ti.url); return u ? `<image href="${esc(u)}" x="${f(ti.x)}" y="${f(ti.y)}" width="256.8" height="256.8" preserveAspectRatio="none"/>` : ''; }).join('');
-  // 区域の外を少し白くして、区域を目立たせる（まわりの建物は見えるまま）
-  if (poly) s += `<path d="M-20,-20 H${f(v.w + 20)} V${f(v.h + 20)} H-20 Z M${pts(poly).replace(/ /g, ' L')} Z" fill="#fff" fill-opacity=".42" fill-rule="evenodd"/>`;
+  // 区域の外を少し白くして、区域を目立たせる（まわりの建物は見えるまま）。分けた範囲の紙は、範囲の外をもう少し白く
+  const tpoly = c.part ? c.tpoly : poly, mpoly = poly || tpoly;
+  if (mpoly) s += `<path d="M-20,-20 H${f(v.w + 20)} V${f(v.h + 20)} H-20 Z M${pts(mpoly).replace(/ /g, ' L')} Z" fill="#fff" fill-opacity="${c.part && poly ? '.58' : '.42'}" fill-rule="evenodd"/>`;
   // となりの区域の線と番号（うすい点線）
   polyTerrs().forEach(o => {
     if (o.id === t.id) return;
@@ -17451,9 +17476,14 @@ function s12MapSvg(c, tileUrl) {
     }
   });
   // この区域の線（白いふちの上に赤い線。白黒で印刷しても濃い線になる）
-  if (poly) {
-    s += `<polygon points="${pts(poly)}" fill="none" stroke="#fff" stroke-width="${mm(1.5)}" stroke-linejoin="round"/>`;
-    s += `<polygon points="${pts(poly)}" fill="none" stroke="#C62828" stroke-width="${mm(0.7)}" stroke-linejoin="round"/>`;
+  if (tpoly) {
+    s += `<polygon points="${pts(tpoly)}" fill="none" stroke="#fff" stroke-width="${mm(1.5)}" stroke-linejoin="round"/>`;
+    s += `<polygon points="${pts(tpoly)}" fill="none" stroke="#C62828" stroke-width="${mm(0.7)}" stroke-linejoin="round"/>`;
+  }
+  // 分けた範囲の線（白いふちの上に太い青の線）
+  if (c.part && poly) {
+    s += `<polygon points="${pts(poly)}" fill="none" stroke="#fff" stroke-width="${mm(2)}" stroke-linejoin="round"/>`;
+    s += `<polygon points="${pts(poly)}" fill="none" stroke="#1565C0" stroke-width="${mm(1)}" stroke-linejoin="round"/>`;
   }
   // 家：ふつうの家 → 住居以外 → 集合住宅 → 尊重 の順に重ねる（尊重がいちばん上）
   const dnc = s12Dnc(), inView = (x, y) => x > -mm(3) && y > -mm(3) && x < v.w + mm(3) && y < v.h + mm(3);
@@ -17494,7 +17524,9 @@ function s12MapSvg(c, tileUrl) {
       L1.push(`<circle cx="${x}" cy="${y}" r="${mm(0.8)}" fill="#fff" stroke="${h.prov ? '#888' : '#222'}" stroke-width="${mm(0.22)}"/>`);
     }
   });
-  s += L1.join('') + L2.join('') + L3.join('');
+  // 分けた範囲の紙：区域のほかの家は、薄い点だけ（範囲の家と見分けられるように）
+  const L0 = (c.hsOut || []).map(h => { const [x, y] = P(h.lat, h.lng).map(f); return inView(x, y) ? `<circle cx="${x}" cy="${y}" r="${mm(0.55)}" fill="#bbb" fill-opacity=".7"/>` : ''; });
+  s += L0.join('') + L1.join('') + L2.join('') + L3.join('');
   // 建物の名前：その人の設定（設定 → 地図の「マンション・アパートの名前」「学校・役所・お店などの名前」「名前を出す範囲」）と同じにする
   const showApt = UI.aptName === 'on', showFc = UI.fcName === 'on';
   if (showApt || showFc) {
@@ -17513,7 +17545,7 @@ function s12MapSvg(c, tileUrl) {
   }
   // 場所だけの尊重（家の印とまだつながっていない尊重）も、同じ赤い印で出す
   dncPins().forEach(([, d]) => {
-    if (dncTerrOf(d) !== t.id) return;
+    if (!s12PinIn(c, d)) return;
     const [x, y] = P(d.lat, d.lng).map(f);
     if (!inView(x, y)) return;
     const r = mm(1.25), a = mm(0.55);
@@ -17543,9 +17575,9 @@ function s12FrontHtml(c, tileUrl, stamp, note) {
   const t = c.t, nH = c.hs.filter(h => h.type !== 'apt').length;
   return `<div class="s12card">
     <p class="s12ttl">区域地図のカード</p>
-    <div class="s12row"><span>場所</span><span class="ln">${esc(t.name || '')}</span><span>区域番号</span><span class="ln no">${esc(t.no)}</span></div>
+    <div class="s12row"><span>場所</span><span class="ln">${esc(t.name || '')}${c.part ? '（分けた範囲）' : ''}</span><span>区域番号</span><span class="ln no">${esc(t.no)}</span></div>
     <div class="s12map">${s12MapSvg(c, tileUrl)}</div>
-    <div class="s12ft"><span class="lg">${S12_ICO.line}区域の線 ${S12_ICO.house}家 ${S12_ICO.kind}住居以外 ${S12_ICO.apt}集合住宅（番号は裏面） ${s12HasSkip(c) ? `${S12_ICO.ref}尊重 ${S12_ICO.skip}訪問しない家` : `${S12_ICO.ref}尊重（訪問しない）`}${c.ds.size ? ` ${s12DsMarks(c).map(s12DsIco).join('')}だれでも回れる（記録はアプリで）` : ''}</span>
+    <div class="s12ft"><span class="lg">${S12_ICO.line}区域の線 ${c.part && c.poly ? `${S12_ICO.part}分けた範囲 ` : ''}${S12_ICO.house}家 ${S12_ICO.kind}住居以外 ${S12_ICO.apt}集合住宅（番号は裏面） ${s12HasSkip(c) ? `${S12_ICO.ref}尊重 ${S12_ICO.skip}訪問しない家` : `${S12_ICO.ref}尊重（訪問しない）`}${c.ds.size ? ` ${s12DsMarks(c).map(s12DsIco).join('')}だれでも回れる（記録はアプリで）` : ''}</span>
       <span class="dt">家${nH}・集合住宅${c.apts.length}・尊重${s12RefCount(c)}${langSumOf(c.hs) ? `・外国語 ${esc(langSumOf(c.hs))}` : ''}${c.ds.size ? `・うちだれでも回れる${c.ds.size}` : ''}${c.spOut ? `・特別区域で回る${c.spOut}（地図に出さない）` : ''}／${stamp}時点</span></div>
     <p class="s12note">${note || '封筒に入れて持ち歩き、汚さないようにしてください。回り終えたら区域係に知らせてください。'}</p>
   </div>`;
@@ -17569,7 +17601,7 @@ function s12BackHtml(c, S, fs) {
     return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}</p>${rows}</div>`;
   }).join('');
   return `<div class="s12card back">
-    <p class="s12bh"><b>区域番号 ${esc(t.no)}</b>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}<span class="r">集合住宅（番号は表の地図）</span></p>
+    <p class="s12bh"><b>区域番号 ${esc(t.no)}</b>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}${c.part ? '<span class="nm">分けた範囲の部屋だけ</span>' : ''}<span class="r">集合住宅（番号は表の地図）</span></p>
     <div class="s12apts" data-s12fit="${esc(t.id)}" style="column-count:${S.backCols};font-size:${fs}pt">${c.ds.size ? '<p class="s12dsn">色の付いた番号は、だれでも回れる区域の建物です。紙では記録しません。訪問の記録はアプリで入力してください。</p>' : ''}${body}</div>
     ${c.apts.length ? `<p class="s12ft"><span class="lg">例：<span class="rm x">101</span> ${s12HasSkip(c) ? '尊重の部屋　<span class="rm k">ー102</span> 訪問しない部屋' : '尊重の部屋（訪問しない）'}${c.apts.some(h => h.units.some(u => unitKind(h, u) !== 'home')) ? '　社・店など：住居以外の部屋' : ''}</span></p>` : ''}
   </div>`;

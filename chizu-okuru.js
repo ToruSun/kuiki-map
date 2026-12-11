@@ -25,8 +25,8 @@
   const setNum = (k, n) => { const v = Number(((Store.data && D().settings) || {})[k]); return Number.isInteger(v) && v >= 0 && v < n ? v : 0; };
   const paperNo = () => setNum('msPaper', PAPERS.length);
   const mapKind = () => ['pale', 'std', 'osm'][setNum('msMap', 3)];
-  const hasApts = t => housesOf(t.id).some(h => h.type === 'apt');
-  const pagesText = t => { const p = paperNo(), n = p && hasApts(t) ? 2 : 1; return `${PAPERS[p].name}・${n}ページ`; };
+  const hasApts = (t, p) => housesOf(t.id).some(h => h.type === 'apt' && (!p || h.units.some(u => partHas(p, h, u, partsOf(t)))));
+  const pagesText = (t, pt) => { const p = paperNo(), n = p && hasApts(t, pt) ? 2 : 1; return `${PAPERS[p].name}・${n}ページ`; };
 
   /* その区域を印刷・送ってよい人：担当・今日一緒に回る人・今日の司会・区域係 */
   function canSend(t) {
@@ -35,7 +35,7 @@
     const uid = me().id;
     return t.holder === uid || helpersOf(t).some(h => h.uid === uid) || isLead(t);
   }
-  const fileName = (t, ext, n) => `区域${String(t.no).replace(/[\\/:*?"<>|\s]/g, '')}_地図${n ? '_' + n : ''}.${ext}`;
+  const fileName = (t, ext, n, p) => `区域${String(t.no).replace(/[\\/:*?"<>|\s]/g, '')}_${p ? '範囲の' : ''}地図${n ? '_' + n : ''}.${ext}`;
   /* スマホでは、紙面を「画像」にして共有の画面に出す（区域係の印刷と同じ）。
      PDF だと iPhone の共有の画面に LINE が出ないことがあるため。画像なら LINE も「プリント」も出る（2026.13.126） */
   const canShareImg = () => isMobile() && typeof File !== 'undefined' && !!navigator.canShare &&
@@ -45,30 +45,43 @@
   /* 作った画像は、この画面を開いているあいだ10分だけ取っておく（同じ日のうち）。
      2回目からは、押したその場で共有の画面を出せる（作り直す待ちがない） */
   const IMG = new Map(), KEEP = 10 * 60 * 1000;
-  const cachedImg = t => { const c = IMG.get(t.id); return c && c.day === ymd(new Date()) && Date.now() - c.at < KEEP && c.key === paperNo() + ':' + mapKind() ? c.file : null; }; // 設定を変えたら作り直す
+  const imgKey = (t, p) => t.id + (p ? '|' + p.id : '');
+  const cachedImg = (t, p) => { const c = IMG.get(imgKey(t, p)); return c && c.day === ymd(new Date()) && Date.now() - c.at < KEEP && c.key === paperNo() + ':' + mapKind() ? c.file : null; }; // 設定を変えたら作り直す
 
   function openMapSend(id) {
     const t = terrById(id);
     if (!canSend(t)) { toast('この区域の地図は、印刷・送ることができません'); return; }
     const share = canShareImg();
-    // スマホ：間の画面を出さずに、すぐ共有の画面へ（2026.13.127）
-    if (share) { const f = cachedImg(t); if (f) shareNow(t, f); else run(t, 'img'); return; }
-    setSheet(`<h2>区域${esc(t.no)}の地図</h2>
+    /* 回る範囲を分けてわたされた人：はじめは「わたされた範囲だけ」の紙。区域全体にも切りかえられる */
+    const mp = typeof myPart === 'function' ? myPart(t) : null;
+    // スマホ：間の画面を出さずに、すぐ共有の画面へ（2026.13.127）。範囲があるときは、範囲か全体かをえらぶ画面を出す
+    if (share && !mp) { const f = cachedImg(t); if (f) shareNow(t, f); else run(t, 'img'); return; }
+    let usePart = !!mp;
+    const draw = () => {
+      const p = usePart ? mp : null;
+      setSheet(`<h2>区域${esc(t.no)}の地図</h2>
       <p class="muted">${esc(t.name || '')}</p>
-      <p>区域の線・家・尊重の印が入った地図を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t) ? '2枚' : '1枚'}にします。</p>
-      ${hasApts(t) ? (paperNo() ? '<p>2枚目に、集合住宅の部屋の一覧が入ります。</p>' : '<p>下半分に、集合住宅の部屋の一覧が入ります。</p>') : ''}
+      ${mp ? `<div class="seg" role="group" style="display:flex;gap:6px;margin:8px 0">
+        <button type="button" class="btn${usePart ? ' primary' : ''}" style="flex:1" id="msPart" aria-pressed="${usePart}">わたされた範囲だけ</button>
+        <button type="button" class="btn${usePart ? '' : ' primary'}" style="flex:1" id="msWhole" aria-pressed="${!usePart}">区域全体</button></div>` : ''}
+      <p>${p ? 'わたされた範囲に合わせて拡大し、範囲の家だけを出した地図（区域のほかの家は薄い点）' : '区域の線・家・尊重の印が入った地図'}を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t, p) ? '2枚' : '1枚'}にします。</p>
+      ${hasApts(t, p) ? (paperNo() ? `<p>2枚目に、${p ? '範囲の' : ''}集合住宅の部屋の一覧が入ります。</p>` : `<p>下半分に、${p ? '範囲の' : ''}集合住宅の部屋の一覧が入ります。</p>`) : ''}
       ${share ? '<button type="button" class="btn primary block" id="msImg">共有する（LINE・印刷など）</button>' : '<button type="button" class="btn primary block" id="msPdf">PDFを保存する</button>'}
       ${!share || isAndroid() ? '<button type="button" class="btn block" id="msPrint" style="margin-top:10px">印刷する</button>' : ''}
       <p class="hint">${NOTE}</p>
       <button type="button" class="btn block" data-close>閉じる</button>`);
-    if ($('#msImg')) $('#msImg').onclick = () => run(t, 'img');
-    if ($('#msPdf')) $('#msPdf').onclick = () => run(t, 'pdf');
-    if ($('#msPrint')) $('#msPrint').onclick = () => run(t, 'print');
+      if ($('#msPart')) $('#msPart').onclick = () => { usePart = true; draw(); };
+      if ($('#msWhole')) $('#msWhole').onclick = () => { usePart = false; draw(); };
+      if ($('#msImg')) $('#msImg').onclick = () => { const f = cachedImg(t, p); if (f) shareNow(t, f, p); else run(t, 'img', p); };
+      if ($('#msPdf')) $('#msPdf').onclick = () => run(t, 'pdf', p);
+      if ($('#msPrint')) $('#msPrint').onclick = () => run(t, 'print', p);
+    };
+    draw();
   }
 
   /* 1区域の紙面（A4たて1枚）を作る。上半分に地図、下半分に集合住宅の部屋の一覧（2026.13.128）。
      真ん中で折って使えるように、いつもちょうど半分ずつ（係の S-12 の A5 と同じ大きさ）。真ん中の左右に折り目の印 */
-  async function pageHtml(t) {
+  async function pageHtml(t, part) {
     const byT = new Map([[t.id, housesOf(t.id)]]); // 家の索引を使う（3万件を全部は見ない）
     const pn = paperNo(), paper = PAPERS[pn];
     let kind = mapKind();
@@ -78,7 +91,7 @@
     const now = new Date(), stamp = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`;
     if (pn === 0) { // A4 1枚：上に地図（A5の表）、下に集合住宅（A5の裏）
       const S = S12_SIZE.a5;
-      const c = s12Prep(t, S, byT);
+      const c = s12Prep(t, S, byT, part);
       if (typeof s12Names === 'function') await s12Names([c]);
       const { tileUrl, bad } = await s12Load([c]);
       // A4 1枚では、部屋の一覧は同じ面の下にある（S-12 の「裏面」「表の地図」を言いかえる）
@@ -90,7 +103,7 @@
     }
     // A4 地図を大きく（縦横は区域の形で決める）・A5 地図だけ：集合住宅があれば2枚目に部屋の一覧
     const S = pn === 1 ? S12_SIZE.a4 : S12_SIZE.a5;
-    const c = s12Prep(t, S, byT);
+    const c = s12Prep(t, S, byT, part);
     if (typeof s12Names === 'function') await s12Names([c]);
     const { tileUrl, bad } = await s12Load([c]);
     const cls = pn === 1 ? 'a4 a4' + (c.o || 'P') : 'a5';
@@ -108,11 +121,11 @@
   }
 
 
-  async function run(t, how) {
+  async function run(t, how, part) {
     if (busy) return;
     busy = true;
     try {
-      const p = await pageHtml(t);
+      const p = await pageHtml(t, part);
       const warn = [];
       if (p.bad) warn.push(`地図の画像${p.bad}枚を受け取れませんでした。電波のよい所で、もう一度ためしてください`);
       if (p.over) warn.push('集合住宅の部屋が多く、全部は入りきりませんでした');
@@ -124,10 +137,10 @@
         let jpgs;
         try { jpgs = await Promise.race([jpegFromHtml(p.html), wait(45000).then(() => { throw new Error('timeout'); })]); } finally { hideBlocking(); } // 画像にする処理が止まっても、待つ画面が消えるように
         if (img) {
-          const fs = jpgs.map((jpg, i) => new File([jpg], fileName(t, 'jpg', jpgs.length > 1 ? i + 1 : 0), { type: 'image/jpeg' }));
-          if (!p.bad) IMG.set(t.id, { file: fs, at: Date.now(), day: ymd(new Date()), key: p.key }); // 地図が欠けた画像は取っておかない
-          shareNow(t, fs);
-        } else ready(t, [new File([pdfOfJpegs(jpgs, p.paper)], fileName(t, 'pdf'), { type: 'application/pdf' })]);
+          const fs = jpgs.map((jpg, i) => new File([jpg], fileName(t, 'jpg', jpgs.length > 1 ? i + 1 : 0, part), { type: 'image/jpeg' }));
+          if (!p.bad) IMG.set(imgKey(t, part), { file: fs, at: Date.now(), day: ymd(new Date()), key: p.key }); // 地図が欠けた画像は取っておかない
+          shareNow(t, fs, part);
+        } else ready(t, [new File([pdfOfJpegs(jpgs, p.paper)], fileName(t, 'pdf', 0, part), { type: 'application/pdf' })], part);
       }
       if (warn.length) setTimeout(() => toast(warn.join('。')), how === 'print' ? 3800 : 600);
     } catch (e) {
@@ -138,23 +151,23 @@
 
   /* すぐ共有の画面を出す。画像を作るのに時間がかかり、ブラウザに「押したその場ではない」と止められたときだけ、
      「共有する」ボタンの画面を出す。共有の画面を閉じただけのときは何もしない（Android は「印刷する」を選べる画面を出す） */
-  function shareNow(t, files) {
+  function shareNow(t, files, part) {
     let p;
-    try { p = navigator.share({ files }); } catch (e) { ready(t, files); return; }
+    try { p = navigator.share({ files }); } catch (e) { ready(t, files, part); return; }
     p.then(() => {}, e => {
-      if (e && e.name === 'AbortError') { if (isAndroid()) ready(t, files); return; }
-      ready(t, files);
+      if (e && e.name === 'AbortError') { if (isAndroid()) ready(t, files, part); return; }
+      ready(t, files, part);
     });
   }
 
   /* できた画像・PDFを共有する・保存する。共有の画面は、押したその場で出す必要があるので、ボタンを1つはさむ */
-  function ready(t, files) {
+  function ready(t, files, part) {
     const img = files[0].type === 'image/jpeg';
     const share = img && navigator.canShare && navigator.canShare({ files });
     let el = $('#printReady');
     if (!el) { el = document.createElement('div'); el.id = 'printReady'; document.body.appendChild(el); }
     el.innerHTML = `<div class="blockbox" role="dialog" aria-modal="true" aria-labelledby="msTitle"><h2 id="msTitle">準備ができました</h2>
-      <p>区域${esc(t.no)}の地図（${esc(pagesText(t))}）</p>
+      <p>区域${esc(t.no)}の${part ? '範囲の' : ''}地図（${esc(pagesText(t, part))}）</p>
       <p>${share ? '「共有する」を押すと、共有の画面が出ます。LINE で送るときは「LINE」、印刷するときは「プリント」をえらんでください。' : '「保存する」を押すと、PDFが保存されます。'}</p>
       <button type="button" class="btn primary block" id="msGo">${share ? '共有する' : '保存する'}</button>
       ${share && isAndroid() ? '<button type="button" class="btn block" id="msPr">印刷する</button>' : ''}
@@ -162,7 +175,7 @@
     el.hidden = false;
     const close = () => { el.hidden = true; };
     $('#msNo').onclick = close;
-    if ($('#msPr')) $('#msPr').onclick = () => { close(); run(t, 'print'); };
+    if ($('#msPr')) $('#msPr').onclick = () => { close(); run(t, 'print', part); };
     $('#msGo').onclick = () => {
       if (share) {
         // 共有の画面を閉じただけ（AbortError）のときは、この画面を残して、もう一度押せるようにする
