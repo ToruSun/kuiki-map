@@ -1,0 +1,146 @@
+# INDEX.md — どこに何があるか（索引）
+
+全部のファイルを読まなくても、直す場所を見つけるための索引です。決まりは `CLAUDE.md`、全体の説明は `README.md`。
+ファイルを足す・役割が変わったときは、ここも1行直す（`node tools/index-check.mjs` で、載っていないファイルが分かる）。
+
+## 探し方のこつ
+- 大きいファイル（`app.js`・`gas/Code.gs`・`schedule.js`・`i18n-es.js`・`gaibu.js`）は全部読まず、下の「中の区切り」の見出しを `grep -n` でさがして、その前後だけ読む
+- 画面の文から探すとき：日本語の文で `grep -rn '文' *.js index.html`。スペイン語の訳は `i18n-es*.js`
+- サーバーの受け口から探すとき：下の「サーバーの action」の表 → そのファイルで `grep -n "'action名'"`
+- データの項目（`D().dnc` など）から探すとき：`grep -n 'D()\.dnc' *.js`
+
+## 画面（いちばん上・GitHub Pages）
+
+### 土台
+| ファイル | 役割 |
+|---|---|
+| `index.html` | 画面の骨組み（HTML・CSS）と `<script>` の読み込み順。版 `app-version` |
+| `app-head.js` | 骨組みの前に動かすもの（ほかのサイトに埋め込まれたら出さない） |
+| `app.js` | アプリの本体（約1.8万行）：データ・通信・地図・家と記録・区域カード・係の画面など。版 `APP_JS_VER` と `CHANGELOG` |
+| `config.js` | 会衆ごとの設定（サーバーの URL・会衆の範囲・市町村など）。会衆ごとの違いはここだけ |
+| `sw.js` | 圏外でも開けるしくみ（Service Worker）。版 `APP_CACHE`、ファイル名の一覧 `APP_NAMES` |
+| `i18n.js` | 言語の切りかえ（画面の日本語を辞書で置きかえる） |
+| `i18n-es.js` | スペイン語の辞書（本体） |
+| `i18n-es-*.js` | スペイン語の辞書の足し分（ファイル名が、どの機能の文か：chizu・guruchu・houkoku・joukyou・kaizen・kyoukai・meibo・osusume・shikai・shinai・tenken・tokubetsu） |
+
+### 機能ごと（だれでも使う）
+| ファイル | 役割 |
+|---|---|
+| `schedule.js` | 追加機能（第1〜6弾）：期限の見張り・区域をもらうのおすすめ順・集まりの予定・使い方の説明 など |
+| `kantan.js` | 簡単モード（シニア向けの大きい文字・ボタン） |
+| `tsuzuki.js` | 途中で返された区域を、次の人が「続きから」回る |
+| `kangaeru.js` | おすすめタブ（完了のあとの留守宅・近くの数軒）と「自分で考える奉仕」 |
+| `chizu.js` | 標準地図・目印（会館・学校など。登録は区域係） |
+| `tochi-kugiri.js` | 土地の区切り（法務省の筆の線）を地図と S-12 に出す。地番の数字は出さない |
+| `chizu-okuru.js` | 区域カードの地図を印刷する・PDF や画像で送る |
+| `heya-wake.js` | 回る範囲を集合住宅の部屋ごとに分ける |
+| `nozoku.js` | 受け取る前に、地図で場所を見る |
+| `naoshi.js` | まちがえた記録の直し方・二世帯住宅 |
+| `chui.js` | 注意（！）の印（`D().caution`） |
+| `daredemo.js` | だれでも回れる特別区域（`special.open`） |
+| `apt-wizard.js` | 「アパートだった」→ 候補えらびと階・部屋の入力 |
+| `houkoku.js` | 奉仕報告を S21 に送る（サーバーは `gas/s21.gs`） |
+| `iken.js` | こまったこと・提案を送る（サーバーは `gas/iken.gs`） |
+| `douga.js` | 使い方の動画の一覧（動画は `douga/`） |
+
+### 区域係の画面
+| ファイル | 役割 |
+|---|---|
+| `torikomi.js` | 入口「区域の線・取り込み・書き出し」（`openMake`・ボタン `#adMake`） |
+| `kyoukai.js` | 区域の線を直す（形・となりに合わせる・分ける など） |
+| `michi.js` | 道で囲む（道の真ん中に線を引く。データは `osm/roads.json`） |
+| `kml-koushin.js` | マイマップ（KML）で区域と尊重・注意を新しくする（全部置きかえ） |
+| `kml-kakidashi.js` | 区域の線を KMZ・KML に書き出す |
+| `shirushi.js` | 印だけの取り込み（尊重・注意・訪問しない・外国語）。サーバーは `gas/marks-in.gs` |
+| `kyohi.js` | 係の画面の「尊重」（一覧・取り込み・住所しらべ） |
+| `gaikokugo.js` | 外国語の家（`D().langs`）の一覧 |
+| `gaibu.js` | 集合住宅の一覧と外の一覧の取り込み（サーバーは `gas/gaibu.gs`） |
+| `apt-import.js` | アパートの登録（リセット・③ CSV/KML の取り込み） |
+| `apt-heya.js` | ④ 旧区域カードの部屋を入れる |
+| `tokubetsu.js` | 特別区域を決めた件数ずつのカードに分ける |
+| `tags.js` | 建物のタグ（作る・名前を変える・消す。`D().settings.htags`） |
+| `guruchu.js` | グループの中心（地図に置く点） |
+| `meibo.js` | 名簿（PDF）から人とグループを更新（サーバーは `gas/meibo.gs`） |
+| `joukyou-graph.js` | 状況の「区域カードと留守宅カード」の数え方 |
+| `kimari.js` | 設定タブの「区域の決まり」の整理 |
+| `help.js` | 設定の「？」の説明の文（日本語・スペイン語） |
+| `tesuto.js` | テストの記録をまとめて消す（サーバーは `gas/kuiki-maintenance.gs` の `wipeTest_`） |
+
+### app.js の中の区切り
+`/* ---------- 見出し ---------- */` の形。`grep -n '^/\* -----* 見出し' app.js` で行が分かる。主なもの（ほぼ上から順）：
+- 時間帯・試作データ・保存・本番：通信・共通リンク・はじめての読み込み
+- 記録の索引・尊重の印（`D().dnc`）・集まりの分担・区域の判定・建物のタグ・特別区域の目印
+- 更新のお知らせ・新しい版があるか・確認の画面・下から出る画面
+- 地図・地図の回転・向いている方角・確かめていない結びつき・一緒に回る人・地図をタグでしぼる
+- 回る範囲を分ける・えんぴつ・家・部屋の記録・記録のあと・家の削除の申請
+- 再訪問のメモ・メモの端末どうしの同期・メモを外に残す・再訪問の受け持ち
+- 集合住宅：建物の編集・部屋のまとめて削除・続けて入力・部屋の名前を直す・家を追加
+- 区域の線引き・PDF のカード・マイマップから区域を取り込む・エクセルから区域と家を取り込む・家の場所を直す・特別区域
+- 区域カード画面・申し込み・受け取り・今日の司会・区域の返却・記録の少ない正式返却
+- 留守宅カード・留守宅訪問のルール・返却後の留守宅カード・留守宅カードの地図
+- おすすめ画面・再訪問を地図で見る・現在地の青い点・表示の設定・検証用のダミーデータ・QR コード
+- 係の画面（スマホの承認と共通リンク・係の画面・CSV を読む・世代の割合・年齢データ・動作の速さ）
+- 奉仕タイマー・今日の奉仕時間・日本の祝日・目標と計画・奉仕報告・毎日のひと言・カレンダー
+- 再訪問の約束・ホームのおすすめ・今日やること・集まりの予定・人とグループ・引き継ぎを待つ家・再訪問の印の掃除
+- 画面の切りかえ・ボタンの動き・2つ以上のタブを開いたとき
+
+## サーバー（`gas/`・Apps Script）
+| ファイル | 役割 |
+|---|---|
+| `Code.gs` | 本体（約4400行）：`doPost` の受け付け・読み込み（load）・同期（sync）・変更の記録・招待コード・人の追加など。いちばん先に入れる |
+| `gaibu.gs` | 外の一覧の取り込みと集合住宅の一覧（`gb_*`） |
+| `marks-in.gs` | 印の一覧のスプレッドシートからの取り込み（`mk_*`） |
+| `s13-in.gs` | S-13（区域割り当ての記録）を外の表から取り込む（`s13_sync`） |
+| `house-snap.gs` | 家と記録の「まとめた一覧」（はじめての読み込みを速く） |
+| `memo.gs` | 再訪問メモの端末どうしの同期 |
+| `landmarks.gs` | 地図の目印 |
+| `meibo.gs` | 名簿から人とグループをまとめて更新（`user_bulk`） |
+| `iken.gs` | こまったこと・提案（`iken_*`） |
+| `s21.gs` | 奉仕報告を S21 に送る（`s21_*`） |
+| `kuiki-maintenance.gs` | スプレッドシートの大きさの点検と整理・テストの記録を消す（`wipeTest_`） |
+| `backup.gs` | 毎週の自動バックアップ |
+| `pdf-backup.gs` | 紙の予備（S-12・S-13 の PDF）をドライブに保存 |
+| `import.gs` | 家の一括削除・地図データから仮の家 |
+| `gsi.gs` | 国土地理院の建築物から仮の家 |
+| `plateau.gs` | PLATEAU の建物から仮の家・仮の印の種類を直す |
+| `aza.gs` | 区域と字（あざ）の対応を調べる（年齢データ用） |
+| `AgeAuto.gs` | 年齢データの自動取り込み（BODIK） |
+| `sankouzu.gs` | 市町村の地番参考図の線（`tks`）と住所の位置（`tks_find`） |
+| `sankouzu-build.gs` | 地番参考図（SHP）から線のデータを作る（メニュー） |
+| `weather.gs` | 雨の日を知らせる（load・sync の返事に `wx`） |
+| `appsscript.json` | Apps Script の設定 |
+
+### サーバーの action（`Code.gs` の `doPost` から）
+| action | 書いてある所 | だれが |
+|---|---|---|
+| `load`・`sync` | `Code.gs` | ログインした人 |
+| `join_status`・`join_scan`・`join_hint`・`home_claim`・`home_code` | `Code.gs` | 登録の前後 |
+| `user_set`・`user_add`・`user_link`・`user_yomi` | `Code.gs` | 区域係 |
+| `user_bulk` | `meibo.gs` | 区域係 |
+| `devices`・`device_decide`・`join_reset`・`reassign`・`geocode`・`ops*` | `Code.gs` | 区域係など |
+| `gb_sync`・`gb_push` | `gaibu.gs` | 取り込みの鍵 |
+| `gb_list`・`gb_link`・`gb_tmp_link`・`gb_pos`・`gb_edit`・`gb_same`・`gb_add`・`gb_del`・`gb_bk`・`gb_src_del`・`gb_key`・`gb_key_del`・`gb_near`・`gb_pull`・`gb_tag` | `gaibu.gs` | 区域係（`gb_near`・`gb_tmp_link`・`gb_pull` はだれでも） |
+| `mk_sync` | `marks-in.gs` | 取り込みの鍵 |
+| `mk_list`・`mk_src_del` | `marks-in.gs` | 区域係 |
+| `s13_sync` | `s13-in.gs` | 取り込みの鍵 |
+| `memo_key`・`memo_sync` | `memo.gs` | ログインした人 |
+| `tks`・`tks_find` | `sankouzu.gs` | ログインした人・区域係 |
+| `lm_pull`・`lm_save`・`lm_del` | `landmarks.gs` | ログインした人・区域係 |
+| `iken_*` | `iken.gs` | 決まりによる |
+| `s21_*` | `s21.gs` | 奉仕時間を使う人・区域係 |
+| `wipe_test` | `kuiki-maintenance.gs` | 区域係 |
+| PDF の受け取り | `pdf-backup.gs`（`pdfBackupPost_`） | ロボット |
+
+## データ・道具・自動実行
+| 場所 | 中身 |
+|---|---|
+| `chiban/` | 地番の地図（法務省・AIGID・CC BY）。市町村コードのフォルダごと。作り方は `tools/chiban-build.py`・`tools/chiban-sources.txt` |
+| `osm/buildings.json`・`osm/roads.json` | OpenStreetMap の建物・道（ODbL）。`tools/osm-buildings.py`・`tools/osm-roads.py` |
+| `plateau/buildings.json` | PLATEAU の建物。`tools/plateau-buildings.py` |
+| `douga/` | 使い方の動画（mp4・表紙） |
+| `vendor/` | 外の部品（Leaflet・JSZip・pdf.js・polygon-clipping・SheetJS） |
+| `tools/moj-chiban.py` | 法務省の地図 XML から地番の表を作る |
+| `tools/sankouzu-build.py` | 地番参考図（SHP）から線のデータ（手元版） |
+| `tools/kami-yobi.mjs` | 紙の予備（S-12・S-13 の PDF）を作るロボット |
+| `tools/index-check.mjs` | この索引に載っていないファイルを出す |
+| `.github/workflows/` | 自動実行：`gas-deploy.yml`（サーバーを入れる）・`chiban.yml`・`osm-buildings.yml`・`osm-roads.yml`・`plateau-buildings.yml`・`kami-yobi.yml` |
