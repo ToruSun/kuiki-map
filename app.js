@@ -3172,7 +3172,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.386', items: [
-    ['地', '分けた範囲の印刷：範囲の外の地図を白くするのをやめ、範囲の家の印に青い輪を付けるようにしました（範囲の線が建物の中を通るときも、どの家が範囲に入るかは印で分かります）']
+    ['地', '分けた範囲の印刷：範囲の外の地図を白くするのをやめ、範囲の家の印に濃い青の輪を付けるようにしました（範囲の線が建物の中を通るときも、どの家が範囲に入るかは印で分かります）。範囲の線は破線にして、白黒で印刷しても区域の線と見分けられるようにしました']
   ] },
   { v: '2026.13.385', items: [
     ['地', '「回る範囲を分ける」で範囲をわたされた人が区域カードの「印刷」を押すと、わたされた範囲だけの地図になるようにしました。地図は範囲に合わせて拡大し、範囲の線を青で、範囲の家だけをふだんの印で出します（区域のほかの家は薄い点）。集合住宅の部屋の一覧も範囲の部屋だけです。「区域全体」にも切りかえられます']
@@ -17450,8 +17450,8 @@ const S12_ICO = {
   skip: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.4" fill="#6B7280"/><path d="M2.6 5h4.8" stroke="#fff" stroke-width="1.4"/></svg>',
   ref: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.4" fill="#D32F2F"/><path d="M3.2 3.2l3.6 3.6M6.8 3.2l-3.6 3.6" stroke="#fff" stroke-width="1.3"/></svg>',
   line: '<svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#C62828" stroke-width="2.4"/></svg>',
-  part: '<svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#1565C0" stroke-width="3.4"/></svg>',
-  inp: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.3" fill="#1565C0" fill-opacity=".18" stroke="#1565C0" stroke-width="1.1"/><circle cx="5" cy="5" r="1.9" fill="#fff" stroke="#222" stroke-width=".8"/></svg>',
+  part: '<svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="#0D47A1" stroke-width="3.4" stroke-dasharray="3.4 1.6"/></svg>',
+  inp: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.2" fill="#fff" stroke="#0D47A1" stroke-width="1.2"/><circle cx="5" cy="5" r="1.9" fill="#fff" stroke="#222" stroke-width=".8"/></svg>',
   outp: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="1.6" fill="#bbb"/></svg>'
 };
 /* 表の地図（すべて SVG で描くので、線や印は印刷してもくっきり出る） */
@@ -17486,10 +17486,10 @@ function s12MapSvg(c, tileUrl) {
     s += `<polygon points="${pts(tpoly)}" fill="none" stroke="#fff" stroke-width="${mm(1.5)}" stroke-linejoin="round"/>`;
     s += `<polygon points="${pts(tpoly)}" fill="none" stroke="#C62828" stroke-width="${mm(0.7)}" stroke-linejoin="round"/>`;
   }
-  // 分けた範囲の線（白いふちの上に太い青の線）
+  // 分けた範囲の線（白いふちの上に、濃い青の太い破線。白黒で印刷しても、区域の線（実線）と見分けられる）
   if (c.part && poly) {
     s += `<polygon points="${pts(poly)}" fill="none" stroke="#fff" stroke-width="${mm(2)}" stroke-linejoin="round"/>`;
-    s += `<polygon points="${pts(poly)}" fill="none" stroke="#1565C0" stroke-width="${mm(1)}" stroke-linejoin="round"/>`;
+    s += `<polygon points="${pts(poly)}" fill="none" stroke="#0D47A1" stroke-width="${mm(1)}" stroke-linejoin="round" stroke-dasharray="${mm(2.4)} ${mm(1.2)}"/>`;
   }
   // 家：ふつうの家 → 住居以外 → 集合住宅 → 尊重 の順に重ねる（尊重がいちばん上）
   const dnc = s12Dnc(), inView = (x, y) => x > -mm(3) && y > -mm(3) && x < v.w + mm(3) && y < v.h + mm(3);
@@ -17530,14 +17530,14 @@ function s12MapSvg(c, tileUrl) {
       L1.push(`<circle cx="${x}" cy="${y}" r="${mm(0.8)}" fill="#fff" stroke="${h.prov ? '#888' : '#222'}" stroke-width="${mm(0.22)}"/>`);
     }
   });
-  // 分けた範囲の紙：範囲の家の印のうしろに青い輪（範囲の線と同じ色）。区域のほかの家は、薄い点だけ
+  // 分けた範囲の紙：範囲の家の印のうしろに濃い青の輪（範囲の線と同じ色）。区域のほかの家は、薄い点だけ（白黒でも、濃い輪と薄い点で分かる）
   // 範囲に入るかは、建物の形ではなく印の場所（家の位置）で決まるので、印で見分けられるようにする
   const L0 = (c.hsOut || []).map(h => { const [x, y] = P(h.lat, h.lng).map(f); return inView(x, y) ? `<circle cx="${x}" cy="${y}" r="${mm(0.55)}" fill="#bbb" fill-opacity=".7"/>` : ''; });
   const LR = c.part ? c.hs.map(h => {
     const [x, y] = P(h.lat, h.lng).map(f);
     if (!inView(x, y)) return '';
     const r = mm(h.type === 'apt' ? 3.2 : 1.9);
-    return `<circle cx="${x}" cy="${y}" r="${r}" fill="#1565C0" fill-opacity=".18" stroke="#1565C0" stroke-width="${mm(0.45)}"/>`;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" fill-opacity=".85" stroke="#0D47A1" stroke-width="${mm(0.5)}"/>`; // 白黒でも濃い輪になる色
   }) : [];
   s += L0.join('') + LR.join('') + L1.join('') + L2.join('') + L3.join('');
   // 建物の名前：その人の設定（設定 → 地図の「マンション・アパートの名前」「学校・役所・お店などの名前」「名前を出す範囲」）と同じにする
