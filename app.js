@@ -18099,7 +18099,7 @@ function renshuShow() {
 }
 function renshuExit() { renshuClear(); location.href = location.pathname; } // 練習の保存場所を消して、本番にもどる
 /* 名札（?u=2〜9）がまだ空のとき：この名札で使う人の招待リンクを貼りつけてもらう（nafuda.js の「新しい名札」から来る）。
-   読みこみは今までの招待リンクと同じ（readToken）。リンクの合いことばは画面のアドレスからすぐ消える */
+   合いことばはこの名札の保存場所に直接入れ、アドレス（履歴）には出さない */
 function slotEmpty() {
   showBlocking(`名札${SLOT}は、まだ空です`, 'この名札で使う人（テストの人など）の招待リンクを、下に貼りつけてください。');
   const box = $('#blocker .blockbox'); if (!box || $('#slotLink')) return;
@@ -18116,7 +18116,9 @@ function slotEmpty() {
     if (!u || (!t && !j)) why = '招待リンク（区域係が送るリンク）を、そのまま貼りつけてください。';
     else if (u.origin + u.pathname.replace(/index\.html$/, '') !== location.origin + location.pathname.replace(/index\.html$/, '')) why = 'この区域マップのリンクではありません。';
     if (why) { $('#blockMsg').textContent = why; return; }
-    location.replace(location.pathname + '?u=' + SLOT + (t ? '&t=' + encodeURIComponent(t) : '&j=' + encodeURIComponent(j)));
+    // 合いことばはアドレスに入れず、この名札の保存場所に直接入れる（ブラウザの履歴や、履歴の同期に残らないように）
+    if (t) lsSet(TOKEN_KEY, t); else lsSet(JOIN_KEY, j);
+    location.replace(location.pathname + '?u=' + SLOT);
   };
 }
 async function init() {
