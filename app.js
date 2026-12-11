@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.382';
+var APP_JS_VER = '2026.13.383';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2639,6 +2639,9 @@ const partsOf = t => ((t && Array.isArray(t.parts) ? t.parts : []).filter(p => p
 const myPart = t => partsOf(t).filter(p => (p.uids || []).includes(me().id)).sort((a, b) => (a.at < b.at ? 1 : -1))[0] || null;
 const partMates = p => (p.uids || []).filter(u => u !== me().id);
 const partName = p => (p.uids || []).map(u => uname(u) + 'さん').join('・');
+// 地図から範囲を直す：押せる範囲（担当者・今日の司会・カードを持つ人に見えている範囲）と、下の帯に出している範囲
+let partPeek = null, partHits = [];
+const PEN_SVG = '<svg class="ic-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 /* 集合住宅の部屋ごとの分け方（heya-wake.js）
    parts の1件に rooms: { 建物のid: [部屋, ...] } を持たせると、その建物は「えらんだ部屋だけ」がその範囲になる。
    ro: 1 は「部屋だけの範囲」（囲みなし。poly は建物のまわりの小さな四角で、地図の札と道案内のためだけに使う）。
@@ -2677,13 +2680,30 @@ function roomsText(h, us) {
   return `${txt}（${us.length}部屋）`;
 }
 /* 部屋だけの範囲を地図に出す：建物ごとに輪と札（「あなたの範囲 12部屋」／「○○さん 12部屋」） */
-function partRoomMarks(p, own) {
+function partRoomMarks(p, own, edit, hi) {
   Object.keys(p.rooms || {}).forEach(hid => {
     const h = houseById(hid); if (!h) return;
     const col = own ? '#00796B' : '#C2410C';
-    L.circleMarker([h.lat, h.lng], { radius: 24, color: col, weight: 4, dashArray: own ? null : '6 5', fillColor: col, fillOpacity: own ? 0.1 : 0.05, interactive: false }).addTo(terrLayer);
-    L.marker([h.lat, h.lng], { icon: L.divIcon({ className: 'part-label', html: `<span>${esc((own ? 'あなたの範囲' : partName(p)) + ' ' + p.rooms[hid].length + '部屋')}</span>`, iconSize: [0, 0], iconAnchor: [0, -30] }), interactive: false, keyboard: false, pane: 'labelPane' }).addTo(terrLayer);
+    L.circleMarker([h.lat, h.lng], { radius: 24, color: col, weight: hi ? 6 : 4, dashArray: own ? null : '6 5', fillColor: col, fillOpacity: hi ? 0.2 : own ? 0.1 : 0.05, interactive: false }).addTo(terrLayer);
+    partLabel([h.lat, h.lng], (own ? 'あなたの範囲' : partName(p)) + ' ' + p.rooms[hid].length + '部屋', edit, [0, -30]);
   });
+}
+/* 範囲の名前の札。edit があれば（直せる人）えんぴつの印を付け、押すと範囲の画面（openPartEdit） */
+function partLabel(ll, text, edit, anchor) {
+  const m = L.marker(ll, { icon: L.divIcon({ className: 'part-label' + (edit ? ' edit' : ''), html: `<span>${esc(text)}${edit ? PEN_SVG : ''}</span>`, iconSize: [0, 0], iconAnchor: anchor || [0, 0] }),
+    interactive: !!edit, keyboard: !!edit, title: edit ? text + 'の範囲を直す' : '', pane: 'labelPane' }).addTo(terrLayer);
+  if (edit) m.on('click', ev => { if (ev.originalEvent) L.DomEvent.stop(ev.originalEvent); edit(); });
+}
+/* 地図に、今日わたした範囲を1つ描く。hold＝直せる人（担当者・今日の司会・カードを持つ人） */
+function drawPartOnMap(p, own, hold, tid, cid) {
+  if (hold) partHits.push({ tid, cid, p });
+  if (hold && partDraw && partDraw.edit === p.id) return; // 囲み直している範囲は、うすい線だけ（renderPartDraw）
+  const hi = !!(partPeek && partPeek.pid === p.id);
+  const edit = hold && mode === 'normal' ? () => openPartEdit(tid, cid, p.id) : null;
+  if (p.ro) { partRoomMarks(p, own, edit, hi); return; } // 部屋だけの範囲：建物に輪と「部屋」の札（四角は出さない）
+  L.polygon(p.poly, { color: own ? '#00796B' : '#C2410C', weight: hi ? 6 : 4, dashArray: own ? null : '8 6',
+    fillColor: own ? '#00796B' : '#C2410C', fillOpacity: hi ? 0.2 : own ? 0.08 : 0.05, interactive: false }).addTo(terrLayer);
+  partLabel(labelPoint(p.poly), own ? 'あなたの範囲' : partName(p), edit);
 }
 /* わたされた人向け：その範囲の部屋の説明（「県営上田団地1号棟の 301〜504」）。なければ '' */
 function partRoomsNote(p) {
@@ -3151,6 +3171,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.383', items: [
+    ['地', '「回る範囲を分ける」でわたした範囲を、地図から直せるようにしました（区域の担当者・今日の司会）。範囲の名前の札（えんぴつの印）を押すと、囲み直す・わたす人を変える・取り消すができます。範囲の中の何もない所を押すと、下に小さな帯が出て、「直す」から同じことができます（家の印を押したときは、今まで通り家の画面です）']
+  ] },
   { v: '2026.13.382', role: 'admin', items: [
     ['係', '同じパソコンの同じブラウザで、使う人を切りかえられるようにしました（名札）。上の名前を押すと「使う人を切りかえる」が開きます。新しい名札にテストの人の招待リンクを貼りつけておけば、あとは押すだけで、その人の画面と区域係の画面を行き来できます。名札ごとに送っていない記録やメモを別々に持つので、切りかえても消えません。名札の番号はこのブラウザの中だけのもので、ほかの人が知っても使えません']
   ] },
@@ -4409,6 +4432,7 @@ document.addEventListener('click', e => {
 let sheetGuard = null; // 外側（#backdrop）を押して閉じる前に確かめる画面だけが入れる（setSheet・closeSheet で外れる）
 function setSheet(html) {
   sheetGuard = null;
+  if (partPeek) hidePartPeek(partPeek.sheet); // 範囲の帯は、画面を出したら消す（範囲の画面のあいだは、範囲を濃くしたまま）
   const s = $('#sheet');
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
@@ -4443,6 +4467,7 @@ function setSheet(html) {
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
 function closeSheet() {
   sheetGuard = null;
+  if (partPeek) hidePartPeek();
   hideWheel();
   qrWatching = false;
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
@@ -4978,7 +5003,7 @@ function initMap() {
     else if (mode === 'part') partTap(e.latlng);
     else if (mode === 'sen' && window.kyoukai) window.kyoukai.click(e.latlng);
     else if (mode === 'tok' && window.tokubetsu) window.tokubetsu.click(e.latlng); // 特別区域の分け方（tokubetsu.js）
-    else if (mode === 'normal' && e.sourceTarget === map) terrTapAt(e); // 家の印などに当たらなかったタップは、区域のタップ（terrTapAt）
+    else if (mode === 'normal' && e.sourceTarget === map) { if (!terrTapAt(e)) hidePartPeek(); } // 家の印などに当たらなかったタップは、区域のタップ（terrTapAt）。区域の外なら範囲の帯を消す
   });
   map.on('moveend', renderHouses);
   bindLongPress(); // 長押し（パソコンは右クリック）した場所への道順を、Googleマップで開けるようにする
@@ -5631,6 +5656,9 @@ function onTerrTap(t, e, keep) {
   if (moveTap(e)) return;
   // 地図で場所をえらんでいるとき（集まりの場所・目印・グループの中心など）は、区域の中をタップしても、その場所をえらぶ
   if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; }
+  // 今日わたした範囲の中（家の印に当たらなかったタップ）：下の帯にその範囲を出す（直せる人だけ）
+  const ph = partHitAt(e); if (ph) { showPartPeek(ph); return; }
+  if (partPeek) hidePartPeek();
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
   if (t.id === cur && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
@@ -5655,7 +5683,7 @@ function terrTapAt(e) {
 }
 function renderTerrs() {
   terrLayer.clearLayers();
-  terrTaps = [];
+  terrTaps = []; partHits = [];
   const cur = selTerrId();
   const tapOk = mode === 'normal'; // 線引き・家の追加のときは、地図のタップを区域の選択に使わない
   const lock = lockOn(), okT = lock ? openTerrIds() : null;
@@ -5679,11 +5707,7 @@ function renderTerrs() {
     partsOf(t).forEach(p => {
       if (!hold && (!mp || p.id !== mp.id)) return;
       if (!okPoly(p.poly)) return;
-      const own = mp && p.id === mp.id;
-      if (p.ro) { partRoomMarks(p, own); return; } // 部屋だけの範囲：建物に輪と「部屋」の札（四角は出さない）
-      L.polygon(p.poly, { color: own ? '#00796B' : '#C2410C', weight: 4, dashArray: own ? null : '8 6',
-        fillColor: own ? '#00796B' : '#C2410C', fillOpacity: own ? 0.08 : 0.05, interactive: false }).addTo(terrLayer);
-      L.marker(labelPoint(p.poly), { icon: L.divIcon({ className: 'part-label', html: `<span>${esc(own ? 'あなたの範囲' : partName(p))}</span>`, iconSize: [0, 0] }), interactive: false, keyboard: false, pane: 'labelPane' }).addTo(terrLayer);
+      drawPartOnMap(p, mp && p.id === mp.id, hold, t.id, null);
     });
   }
   renderParents(cur); // 親番号の線
@@ -5693,11 +5717,7 @@ function renderTerrs() {
     const mp = myPart(fc), hold = fc.by === me().id;
     partsOf(fc).forEach(p => {
       if ((!hold && (!mp || p.id !== mp.id)) || !okPoly(p.poly)) return;
-      const own = mp && p.id === mp.id;
-      if (p.ro) { partRoomMarks(p, own); return; } // 部屋だけの範囲：建物に輪と「部屋」の札（四角は出さない）
-      L.polygon(p.poly, { color: own ? '#00796B' : '#C2410C', weight: 4, dashArray: own ? null : '8 6',
-        fillColor: own ? '#00796B' : '#C2410C', fillOpacity: own ? 0.08 : 0.05, interactive: false }).addTo(terrLayer);
-      L.marker(labelPoint(p.poly), { icon: L.divIcon({ className: 'part-label', html: `<span>${esc(own ? 'あなたの範囲' : partName(p))}</span>`, iconSize: [0, 0] }), interactive: false, keyboard: false, pane: 'labelPane' }).addTo(terrLayer);
+      drawPartOnMap(p, mp && p.id === mp.id, hold && !fc.endedAt, fc.terrId, fc.id);
     });
   }
 }
@@ -6208,6 +6228,7 @@ async function onHouseTap(id) {
 function setMode(m) {
   if (m !== 'normal' && typeof hideNextPanel === 'function') hideNextPanel();
   if (m !== 'part' && typeof penOff === 'function') penOff(); // えんぴつで囲むのをやめたら、地図をまた動かせるようにする
+  if (m !== 'normal' && partPeek) hidePartPeek();
   mode = m;
   if (m !== 'normal') clearTarget();
   $('#addBar').hidden = m !== 'add';
@@ -6229,6 +6250,7 @@ function setMode(m) {
   if (m !== 'normal') compassStop(false);
   posWatchSync();
   if (map) {
+    renderTerrs(); // 範囲の札（直す人だけ押せる）は、ふだんの地図のときだけ押せるようにする
     if (m === 'normal') zoomCtl.remove(); else zoomCtl.addTo(map); // ふだんは指で拡大・縮小。作業中だけ＋−を出す
     map.options.zoomDelta = m === 'draw' ? 0.25 : 1;
     renderHouses();
@@ -6281,6 +6303,9 @@ function endPartSplit() {
   setMode('normal');
   renderPartDraw();
 }
+const partObjOf = (tid, cid) => (cid ? D().awayCards.find(x => x.id === cid) : terrById(tid));
+// 囲み直している範囲を除いた、今日の範囲（件数・部屋の持ち主を見るため）
+const partsBut = po => partsOf(po).filter(q => !partDraw || !partDraw.edit || q.id !== partDraw.edit);
 function partTap(ll) {
   if (!partDraw || partDraw.tool === 'pen') return;
   partDraw.pts.push([ll.lat, ll.lng]);
@@ -6363,6 +6388,10 @@ function renderPartDraw() {
   partLayer.clearLayers();
   if (!partDraw) { updatePartBar(); return; }
   const pts = partDraw.pts;
+  if (partDraw.edit) { // 囲み直している範囲：今の範囲を、うすい点線で出す
+    const old = partsOf(partObj(partDraw)).find(x => x.id === partDraw.edit);
+    if (old && !old.ro && okPoly(old.poly)) L.polygon(old.poly, { color: '#C2410C', weight: 3, opacity: 0.5, dashArray: '4 6', fill: false, interactive: false }).addTo(partLayer);
+  }
   draftRooms(partDraw).forEach(hid => { // 部屋をえらんだ建物：オレンジの輪と「8部屋」の札
     const h = houseById(hid);
     L.circleMarker([h.lat, h.lng], { radius: 24, color: '#C2410C', weight: 4, fillColor: '#C2410C', fillOpacity: 0.15, interactive: false }).addTo(partLayer);
@@ -6387,37 +6416,80 @@ function updatePartBar() {
       : `${n}か所で囲んでいます。「この範囲をわたす」を押してください`;
   const po = partDraw ? partObj(partDraw) : null, dp = partDraw && draftPart(partDraw);
   if (po && dp) { // 囲んだ中の件数をその場で出す（どれくらいの量か分かるように）
-    const t = terrById(partDraw.tid), c = t && partContents(t, dp, partDraw.cid ? po.keys : null, partsOf(po));
+    const t = terrById(partDraw.tid), c = t && partContents(t, dp, partDraw.cid ? po.keys : null, partsBut(po));
     if (c) el.textContent += `\n${n >= 3 ? '囲んだ中' : 'えらんだ部屋'}：${c.total ? `${c.total}か所（${partContentsText(c)}）` : '家の印がありません'}`;
   }
-  const ps = po ? partsOf(po) : [];
+  // 地図から「囲み直す」のとき：見出し・ボタンを「この範囲にする」に（人はそのまま）
+  const old = partDraw && partDraw.edit && po ? partsOf(po).find(x => x.id === partDraw.edit) : null;
+  if (old) el.textContent = el.textContent.replace(/「この範囲をわたす」/g, '「この範囲にする」');
+  const bt = $('#partBar > p > b'), want = old ? `${partName(old)}の範囲を囲み直す：` : '回る範囲を分ける：';
+  if (bt && bt.dataset.jp !== want) { bt.dataset.jp = want; bt.textContent = want; }
+  const db = $('#partDone'), dw = old ? 'この範囲にする' : 'この範囲をわたす';
+  if (db && db.dataset.jp !== dw) { db.dataset.jp = dw; db.textContent = dw; }
+  const ps = po && !old ? partsOf(po) : [];
   $('#partList').textContent = ps.length ? `今日わたした範囲：${ps.map(p => partName(p)).join(' ／ ')}` : '';
   const lb = $('#partListBtn'); if (lb) lb.hidden = !ps.length;
 }
+/* 範囲を区域（またはグループの留守宅カード）に入れる。np.id が今ある範囲なら入れかえる
+   ・同じ人が前の範囲にも入っていたら、そちらからは外す（人がいなくなった範囲は消す）
+   ・えらんだ部屋が前の範囲でもえらばれていたら、前の範囲からは外す（部屋だけの範囲で部屋がなくなったら消す）
+   ・記録できるように「今日回る人」にも入れる */
+function putPart(po, np, isCard) {
+  const uids = np.uids, take = np.rooms || {}, now = new Date().toISOString();
+  const rest = partsOf(po).filter(x => x.id !== np.id)
+    .map(x => {
+      const o = Object.assign({}, x, { uids: (x.uids || []).filter(u => !uids.includes(u)) });
+      if (x.rooms) {
+        const r = {};
+        // 囲みのある範囲は、部屋が全部なくなっても空の一覧を残す（その建物は「部屋なし」のまま。囲みで全部屋にもどらないように）
+        Object.keys(x.rooms).forEach(hid => { const us = x.rooms[hid].filter(u => !(take[hid] || []).includes(u)); if (us.length || !x.ro) r[hid] = us; });
+        if (Object.keys(r).length) o.rooms = r; else delete o.rooms;
+      }
+      return o;
+    })
+    .filter(x => x.uids.length && (!x.ro || (x.rooms && Object.keys(x.rooms).some(k => x.rooms[k].length))));
+  po.parts = rest.concat([np]);
+  const cur = isCard ? cardHelpers(po) : helpersOf(po), have = new Set(cur.map(h => h.uid));
+  po.helpers = cur.concat(uids.filter(u => !have.has(u)).map(u => ({ uid: u, until: np.until, by: me().id, at: now })));
+}
 /* だれにわたすかをえらぶ */
 function openPartAssign() {
+  if (partDraw && partDraw.edit) { savePartRedraw(); return; } // 地図から「囲み直す」：人はそのまま
   const dp = partDraw && draftPart(partDraw);
   if (!dp) { toast(partDraw && partDraw.pts.length ? '地図を3か所以上タップして、範囲を囲んでください' : '範囲を囲むか、集合住宅をタップして部屋をえらんでください'); return; }
   const t = terrById(partDraw.tid), po = partObj(partDraw); if (!t || !po) return;
-  const poly = dp.poly;
+  const cid = partDraw.cid;
+  partPick(t, po, dp, cid, null, uids => {
+    const now = new Date().toISOString(), until = endOfToday();
+    commit(`${uids.map(u => uname(u)).join('・')}さんに範囲をわたしました（今日まで）`, () => {
+      putPart(partObj(partDraw), Object.assign({ id: 'p' + uid(), poly: dp.poly, uids, by: me().id, at: now, until }, dp.rooms ? { rooms: dp.rooms } : {}, dp.ro ? { ro: 1 } : {}), !!cid);
+    });
+    partDraw.pts = []; partDraw.rooms = {};
+    renderPartDraw();
+    renderHouses();
+  });
+}
+/* 範囲をわたす人をえらぶ画面。editP があれば、その範囲の人を変える（囲みはそのまま） */
+function partPick(t, po, dp, cid, editP, done, back) {
   const taken = new Set();
-  partsOf(po).forEach(p => (p.uids || []).forEach(u => taken.add(u)));
+  partsOf(po).forEach(p => { if (!editP || p.id !== editP.id) (p.uids || []).forEach(u => taken.add(u)); });
+  const pre = new Set(editP ? editP.uids || [] : []);
   const allU = isAllUse(po); // 全体の集まり：今日回る人を先に出す
   const gm = allU ? helpersOf(po).map(h => userById(h.uid)).filter(u => u && !u.inactive && u.id !== me().id)
     : po.group ? groupMembers(po.group).filter(u => u.id !== me().id).sort(byKana) : [];
   const others = D().users.filter(u => !u.inactive && u.id !== me().id && !gm.some(g => g.id === u.id)).sort(byKana);
-  const row = u => `<label class="check${taken.has(u.id) ? ' dimmed' : ''}" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" data-pu="${esc(u.id)}">${esc(u.name)}${taken.has(u.id) ? '<span class="muted">（ほかの範囲に入っています）</span>' : ''}</label>`;
-  const pc = partContents(t, dp, partDraw.cid ? po.keys : null, partsOf(po)), n = pc.total;
-  setSheet(headHtml(t, 'この範囲をわたす人', `家・部屋 ${n}か所　今日の終わりまで`) + `
+  const row = u => `<label class="check${taken.has(u.id) ? ' dimmed' : ''}" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" data-pu="${esc(u.id)}"${pre.has(u.id) ? ' checked' : ''}>${esc(u.name)}${taken.has(u.id) ? '<span class="muted">（ほかの範囲に入っています）</span>' : ''}</label>`;
+  const pc = partContents(t, dp, cid ? po.keys : null, partsOf(po)), n = pc.total;
+  setSheet(headHtml(t, editP ? 'わたす人を変える' : 'この範囲をわたす人', `家・部屋 ${n}か所　今日の終わりまで`) + `
     ${partContentsHtml(pc)}
-    <p class="hint">ふつうは2人1組です。えらんだ人の画面に、この範囲が今日だけ出ます。</p>
+    <p class="hint">${editP ? '囲みはそのままです。ほかの範囲に入っている人をえらぶと、そちらの範囲からは外れます。' : 'ふつうは2人1組です。えらんだ人の画面に、この範囲が今日だけ出ます。'}</p>
     <label class="field"><span>名前でさがす</span><input type="text" id="puQ" placeholder="名前の一部を入れる" autocomplete="off"></label>
     <div id="puList">
       ${gm.length ? `<div class="hgrp"><b>${allU ? '今日回る人' : `${esc(po.group)}グループ`}</b></div>${gm.map(row).join('')}` : ''}
       ${others.length ? `<div class="hgrp"><b>ほかの人</b></div>${others.map(row).join('')}` : ''}
     </div>
     <div class="stickfoot"><p class="picked" id="puPicked" aria-live="polite"></p>
-      <div class="row"><button class="btn" data-close>やめる</button><button class="btn primary" id="puSave">この範囲をわたす</button></div></div>`);
+      <div class="row">${back ? '<button class="btn" id="puBack">もどる</button>' : '<button class="btn" data-close>やめる</button>'}<button class="btn primary" id="puSave">${editP ? 'この人たちにする' : 'この範囲をわたす'}</button></div></div>`);
   $('#puQ').oninput = e => {
     const q = e.target.value.trim();
     filterNames($$('#puList [data-name]'), q);
@@ -6430,38 +6502,116 @@ function openPartAssign() {
   };
   $$('#puList input[data-pu]').forEach(x => x.addEventListener('change', picked));
   picked();
+  if (back) $('#puBack').onclick = back;
   $('#puSave').onclick = () => {
     const uids = $$('#puList input:checked').map(x => x.dataset.pu);
     if (!uids.length) { toast('わたす人をえらんでください'); return; }
     if (uids.length > 6) { toast('1つの範囲は6人までです'); return; }
-    const now = new Date().toISOString(), until = endOfToday();
     closeSheet();
-    commit(`${uids.map(u => uname(u)).join('・')}さんに範囲をわたしました（今日まで）`, () => {
-      const t2 = partObj(partDraw);
-      // 同じ人が前の範囲にも入っていたら、そちらからは外す（人がいなくなった範囲は消す）
-      // 今えらんだ部屋が前の範囲でもえらばれていたら、前の範囲からは外す（部屋だけの範囲で部屋がなくなったら消す）
-      const take = dp.rooms || {};
-      const rest = partsOf(t2)
-        .map(x => {
-          const o = Object.assign({}, x, { uids: (x.uids || []).filter(u => !uids.includes(u)) });
-          if (x.rooms) {
-            const r = {};
-            // 囲みのある範囲は、部屋が全部なくなっても空の一覧を残す（その建物は「部屋なし」のまま。囲みで全部屋にもどらないように）
-            Object.keys(x.rooms).forEach(hid => { const us = x.rooms[hid].filter(u => !(take[hid] || []).includes(u)); if (us.length || !x.ro) r[hid] = us; });
-            if (Object.keys(r).length) o.rooms = r; else delete o.rooms;
-          }
-          return o;
-        })
-        .filter(x => x.uids.length && (!x.ro || (x.rooms && Object.keys(x.rooms).some(k => x.rooms[k].length))));
-      t2.parts = rest.concat([Object.assign({ id: 'p' + uid(), poly, uids, by: me().id, at: now, until }, dp.rooms ? { rooms: dp.rooms } : {}, dp.ro ? { ro: 1 } : {})]);
-      // 記録できるように「今日回る人」にも入れる
-      const cur = partDraw.cid ? cardHelpers(t2) : helpersOf(t2), have = new Set(cur.map(h => h.uid));
-      t2.helpers = cur.concat(uids.filter(u => !have.has(u)).map(u => ({ uid: u, until, by: me().id, at: now })));
-    });
-    partDraw.pts = []; partDraw.rooms = {};
-    renderPartDraw();
-    renderHouses();
+    done(uids);
   };
+}
+/* ---------- 地図から範囲を直す（範囲の名前の札・範囲の中の何もない所を押す） ----------
+   ・直せるのは、その区域の担当者・今日の司会（グループの留守宅カードは、カードを持つ人）だけ
+   ・範囲の中の何もない所（家の印に当たらなかったタップ）は、下に小さな帯を出すだけ（家を押しそこねても、じゃまにならないように）
+   ・札、または帯の「直す」で範囲の画面：囲み直す（部屋をえらび直す）・わたす人を変える・取り消す */
+function partCanEdit(tid, cid) {
+  if (cid) { const c = D().awayCards.find(x => x.id === cid); return !!(c && c.group && c.by === me().id && !c.endedAt); }
+  return canLead(terrById(tid));
+}
+/* 押した所の範囲：部屋だけの範囲（建物の輪）を先に、囲んだ範囲は小さいほうを先に */
+function partHitAt(e) {
+  if (mode !== 'normal' || !partHits.length || !map || !e || !e.latlng) return null;
+  const pt = map.latLngToContainerPoint(e.latlng);
+  let best = null, bs = Infinity;
+  partHits.forEach(x => {
+    const p = x.p;
+    if (p.ro) {
+      Object.keys(p.rooms || {}).forEach(hid => {
+        const h = houseById(hid); if (!h || !(p.rooms[hid] || []).length) return;
+        const q = map.latLngToContainerPoint([h.lat, h.lng]);
+        if (Math.hypot(q.x - pt.x, q.y - pt.y) <= 30 && bs > 0) { best = x; bs = 0; }
+      });
+      return;
+    }
+    if (!okPoly(p.poly) || !inPoly(e.latlng.lat, e.latlng.lng, p.poly)) return;
+    const la = p.poly.map(a => a[0]), ln = p.poly.map(a => a[1]);
+    const sz = (Math.max(...la) - Math.min(...la)) * (Math.max(...ln) - Math.min(...ln));
+    if (sz < bs) { best = x; bs = sz; }
+  });
+  return best;
+}
+function showPartPeek(x) {
+  const t0 = terrById(x.tid), po = partObjOf(x.tid, x.cid), el = $('#partPeek'); if (!t0 || !po || !el) return;
+  partPeek = { tid: x.tid, cid: x.cid, pid: x.p.id };
+  const c = partContents(t0, x.p, x.cid ? po.keys : null, partsOf(po));
+  el.innerHTML = `<div class="pp-t"><b>${esc(partName(x.p))}の範囲</b><small>${c.total ? `家・部屋 ${c.total}か所` : '家の印なし'}・今日の終わりまで</small></div>
+    <button type="button" class="btn primary" id="ppEdit">${PEN_SVG}直す</button>`;
+  el.hidden = false;
+  $('#ppEdit').onclick = () => openPartEdit(x.tid, x.cid, x.p.id);
+  renderTerrs();
+}
+/* 範囲の帯を消す。keepHi なら、範囲を濃くしたまま（範囲の画面を出しているあいだ） */
+function hidePartPeek(keepHi) {
+  const el = document.getElementById('partPeek'); if (el) el.hidden = true;
+  if (partPeek && !keepHi) { partPeek = null; if (map) renderTerrs(); }
+}
+function openPartEdit(tid, cid, pid) {
+  if (mode !== 'normal') return;
+  const t0 = terrById(tid), po = partObjOf(tid, cid); if (!t0 || !po) return;
+  const p = partsOf(po).find(x => x.id === pid);
+  if (!p) { hidePartPeek(); toast('この範囲は、もうありません'); return; }
+  if (!partCanEdit(tid, cid)) { toast('この区域の担当者（今日の司会）だけが直せます'); return; }
+  partPeek = { tid, cid, pid, sheet: true };
+  const pc = partContents(t0, p, cid ? po.keys : null, partsOf(po));
+  setSheet(headHtml(t0, `${esc(partName(p))}の範囲`, `家・部屋 ${pc.total}か所　今日の終わりまで`) + `
+    ${partContentsHtml(pc)}
+    <button type="button" class="btn primary block" id="peRedraw">${p.ro ? '部屋をえらび直す' : '囲み直す'}</button>
+    <button type="button" class="btn block" id="pePeople">わたす人を変える</button>
+    <button type="button" class="btn danger block" id="peDel">この範囲を取り消す</button>
+    <button type="button" class="btn block" data-close>閉じる</button>`);
+  renderTerrs(); // 範囲を濃くする
+  $('#peRedraw').onclick = () => { closeSheet(); startPartRedraw(tid, cid, pid); };
+  $('#pePeople').onclick = () => partPick(t0, po, p, cid, p, uids => {
+    commit(`${uids.map(u => uname(u)).join('・')}さんに範囲をわたしました（今日まで）`, () => {
+      const po2 = partObjOf(tid, cid), p2 = po2 && partsOf(po2).find(x => x.id === pid);
+      if (p2) putPart(po2, Object.assign({}, p2, { uids }), !!cid);
+    });
+  }, () => openPartEdit(tid, cid, pid));
+  $('#peDel').onclick = async () => {
+    if (!await ask('', { title: `${partName(p)}の範囲を取り消しますか？`, body: '今日の記録はそのまま残ります。わたした人は「今日回る人」にも残ります。', ok: '取り消す', danger: true })) return;
+    closeSheet();
+    commit('範囲を取り消しました', () => { const po2 = partObjOf(tid, cid); po2.parts = partsOf(po2).filter(x => x.id !== pid); });
+  };
+}
+/* 囲み直す（部屋だけの範囲は、部屋をえらび直す）。人はそのまま */
+function startPartRedraw(tid, cid, pid) {
+  const po = partObjOf(tid, cid), p = po && partsOf(po).find(x => x.id === pid);
+  if (!p || !partCanEdit(tid, cid)) return;
+  hidePartPeek();
+  if (cid) openAwayCard(cid);
+  else { showView('map'); if (selTerrId() !== tid) selectTerr(tid, { fit: true }); }
+  const rooms = {}; Object.keys(p.rooms || {}).forEach(hid => { if ((p.rooms[hid] || []).length) rooms[hid] = p.rooms[hid].slice(); });
+  partDraw = { tid, cid, pts: [], rooms, tool: lsGet('kuiki_parttool') === 'pen' ? 'pen' : 'tap', edit: pid };
+  setMode('part');
+  setPartTool(partDraw.tool);
+  renderPartDraw();
+  const hs = Object.keys(rooms);
+  if (p.ro && hs.length === 1 && window.heyaWake && window.heyaWake.can(houseById(hs[0]))) window.heyaWake.open(hs[0]);
+  else toast(p.ro ? '集合住宅をタップして、部屋をえらび直してください' : '地図で、範囲を囲み直してください（うすい点線が今の範囲です）');
+}
+function savePartRedraw() {
+  const pd = partDraw, po = pd && partObj(pd), old = po && partsOf(po).find(x => x.id === pd.edit);
+  if (!old) { toast('この範囲は、もうありません'); endPartSplit(); return; }
+  if (!old.ro && pd.pts.length < 3) { toast('地図を3か所以上タップするか、指でなぞって、範囲を囲み直してください'); return; }
+  const dp = draftPart(pd);
+  if (!dp) { toast('集合住宅をタップして、部屋をえらんでください'); return; }
+  const np = Object.assign({}, old); delete np.rooms; delete np.ro;
+  Object.assign(np, { poly: dp.poly }, dp.rooms ? { rooms: dp.rooms } : {}, dp.ro ? { ro: 1 } : {});
+  const tid = pd.tid, cid = pd.cid;
+  closeSheet();
+  commit(`${partName(old)}の範囲を直しました（今日まで）`, () => putPart(partObjOf(tid, cid), np, !!cid));
+  endPartSplit();
 }
 /* わたした範囲をやめる */
 function openPartList(tid, cid) {
