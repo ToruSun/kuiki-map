@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.386';
+var APP_JS_VER = '2026.13.387';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3171,6 +3171,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.387', items: [
+    ['簡', '設定で「かんたん」「くわしく」を切りかえたとき、区域カードのボタン（一緒に回る人など）やタブが、ほかのタブにもどらなくてもすぐ切りかわるようにしました']
+  ] },
   { v: '2026.13.386', items: [
     ['地', '分けた範囲の印刷：範囲の外の地図を白くするのをやめ、範囲の家の印に濃い青の輪を付けるようにしました（範囲の線が建物の中を通るときも、どの家が範囲に入るかは印で分かります）。範囲の線は破線にして、白黒で印刷しても区域の線と見分けられるようにしました']
   ] },
@@ -12923,7 +12926,7 @@ function openUiSheet() {
       if (k === 'base') setBase(v);
       if (k === 'senBtn' && window.kyoukai && window.kyoukai.syncMapEntry) window.kyoukai.syncMapEntry(); // 地図の上の「区域の線」
       if (k === 'dueBtn') renderTerrs(); // 地図の上の「期限：入／切」と色分け
-      if (k === 'cProg' || k === 'cReco') renderAll();
+      if (k === 'cProg' || k === 'cReco' || k === 'mode') renderAll(true); // 「かんたん」「くわしく」：区域カードのボタン・タブもすぐ切りかえる
       if (k === 'terrColor' || k === 'terrWidth') renderTerrs();
       if (k === 'mapRot') applyRotSetting();
       if (k === 'aptName' || k === 'fcName' || k === 'pin' || k === 'nameScope') renderHouses();
