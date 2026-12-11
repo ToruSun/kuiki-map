@@ -64,7 +64,7 @@
       ${mp ? `<div class="seg" role="group" style="display:flex;gap:6px;margin:8px 0">
         <button type="button" class="btn${usePart ? ' primary' : ''}" style="flex:1" id="msPart" aria-pressed="${usePart}">わたされた範囲だけ</button>
         <button type="button" class="btn${usePart ? '' : ' primary'}" style="flex:1" id="msWhole" aria-pressed="${!usePart}">区域全体</button></div>` : ''}
-      <p>${p ? 'わたされた範囲に合わせて拡大し、範囲の家だけを出した地図（区域のほかの家は薄い点）' : '区域の線・家・尊重の印が入った地図'}を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t, p) ? '2枚' : '1枚'}にします。</p>
+      <p>${p ? 'わたされた範囲に合わせて拡大し、範囲の家の印に青い輪を付けた地図（区域のほかの家は薄い点）' : '区域の線・家・尊重の印が入った地図'}を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t, p) ? '2枚' : '1枚'}にします。</p>
       ${hasApts(t, p) ? (paperNo() ? `<p>2枚目に、${p ? '範囲の' : ''}集合住宅の部屋の一覧が入ります。</p>` : `<p>下半分に、${p ? '範囲の' : ''}集合住宅の部屋の一覧が入ります。</p>`) : ''}
       ${share ? '<button type="button" class="btn primary block" id="msImg">共有する（LINE・印刷など）</button>' : '<button type="button" class="btn primary block" id="msPdf">PDFを保存する</button>'}
       ${!share || isAndroid() ? '<button type="button" class="btn block" id="msPrint" style="margin-top:10px">印刷する</button>' : ''}
