@@ -3,7 +3,7 @@
    ・「回る範囲を分ける」の最中に集合住宅をタップすると、部屋が建物の形（上の階が上）で並ぶ
    ・部屋をタップ、または指でなぞると、まとめてえらべる（iPhone の写真をえらぶのと同じ。
      えらんだ部屋からなぞりはじめると、はずれる）。階の名前を押すと、その階を全部
-   ・えらんだ部屋は「この範囲をわたす」で、今までどおり人にわたす（囲みと組み合わせてもよい）
+   ・えらんだ部屋は「この範囲をわたす」で、今までどおり人にわたす（囲みと組み合わせてもよい）。地図から直しているとき（partDraw.edit）は「この範囲にする」
    ・データ：parts の1件に rooms: { 建物のid: [部屋…] }（部屋だけなら ro: 1）。決まりは app.js の partHas
    ・app.js のあとに読む（partDraw・partObj・partsOf・partHas・roomsText・unitGroups などを使う）
    ========================================================= */
@@ -51,7 +51,7 @@
     const cur = $('#sheet'); // 指でなぞる道具のタップと、印のタップが重なったとき：同じ建物の画面がもう出ていれば、出し直さない
     if (cur && !cur.hidden && cur.querySelector(`.roomgrid[data-hid="${CSS.escape(hid)}"]`)) return;
     const t = terrById(partDraw.tid), po = partObj(partDraw); if (!t || !po) return;
-    const pool = poolUnits(h), all = partsOf(po);
+    const pool = poolUnits(h), all = partsOf(po).filter(q => q.id !== partDraw.edit); // 地図から囲み直している範囲は、ほかの人の範囲に数えない
     const sel = new Set((partDraw.rooms[hid] || []).filter(u => pool.includes(u)));
     const since = unitDoneSince(h);
     // ほかの範囲に入っている部屋（だれの範囲か）
@@ -76,7 +76,7 @@
       <div class="rlegend muted"><span><b class="lg on"></b>えらんだ部屋</span>${owner.size ? '<span><b class="lg taken"></b>ほかの人の範囲（えらぶと、こちらに移ります）</span>' : ''}<span>済＝訪問済み　尊＝尊重</span></div>
       <div class="row"><button type="button" class="btn small" id="rwAll">全部えらぶ</button><button type="button" class="btn small" id="rwNone">全部はずす</button></div>
       <p class="rcount" id="rwCount" aria-live="polite"></p>
-      <button type="button" class="btn primary block" id="rwGive">この範囲をわたす</button>
+      <button type="button" class="btn primary block" id="rwGive">${partDraw.edit ? 'この範囲にする' : 'この範囲をわたす'}</button>
       <button type="button" class="btn block" id="rwMap">地図にもどって続ける</button>
       <button type="button" class="btn block" data-close>やめる</button>`);
     const S = $('#sheet'), G = $('.roomgrid', S);
