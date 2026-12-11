@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.383';
+var APP_JS_VER = '2026.13.384';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3171,6 +3171,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.384', items: [
+    ['地', '回る範囲を分けるとき・地図で範囲をえらんだとき、その範囲に入る家の印にオレンジの輪を付けるようにしました。範囲をえらんだときは区域のほかの家を薄く、分けているときは、もうほかの人にわたした家をとても薄く出します（まだだれにもわたしていない家が分かります）']
+  ] },
   { v: '2026.13.383', items: [
     ['地', '「回る範囲を分ける」でわたした範囲を、地図から直せるようにしました（区域の担当者・今日の司会）。範囲の名前の札（えんぴつの印）を押すと、囲み直す・わたす人を変える・取り消すができます。範囲の中の何もない所を押すと、下に小さな帯が出て、「直す」から同じことができます（家の印を押したときは、今まで通り家の画面です）']
   ] },
@@ -5959,6 +5962,7 @@ function renderHouses() {
   setZoomHint(!show);
   if (!show) { houseNameLabels(null, false); return; }
   const mine = myPlaces(), dimOthers = !sel && !isAdmin(); // 何も選んでいないときは、自分の区域以外を薄く
+  const pf = partFocus(); // 回る範囲をえらんでいる・囲んでいるとき：中の家に輪、ほかを薄く
   const okT = lockOn() && mode === 'normal' ? openTerrIds() : null;
   // 家が混んでいるとき（印を並べると画面の半分近くをおおうとき）は、小さな点で出す
   const sz = map.getSize(), pinPx = 36 * pinScale();
@@ -5966,7 +5970,9 @@ function renderHouses() {
   const dense = !fkeys && map.getZoom() < (UI.mode !== 'detail' ? 18 : 19) && (list.length > 800 || list.length * pinPx * pinPx > sz.x * sz.y * 0.45);
   for (const h of list) {
     const allowed = !okT || canTapHouse(h, okT, mine);
-    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1); // だれでも回れる区域の家は薄くしない
+    const pIn = !!pf && pf.inH.has(h.id);
+    const op = fade * (allowed && dimOthers && !isMyHouse(h, mine) && !(window.DS && DS.areaOfHouse(h)) ? 0.4 : 1) // だれでも回れる区域の家は薄くしない
+      * (!pf || pIn || !pf.all.has(h.id) ? 1 : pf.taken.has(h.id) ? 0.3 : pf.sel ? 0.35 : 1);
     // 混んでいても大きく出す家：おすすめの番号・「地図で見る」でえらんだ家・留守宅カードの家
     const big = !dense || (roundNums && roundNums.has(h.id)) || (target && target.hid === h.id) ||
       (!!ff && allowed && targets(h).some(u => ff(K(h.id, u)) === 'hl'));
@@ -5975,7 +5981,7 @@ function renderHouses() {
       const d = L.circleMarker([h.lat, h.lng], Object.assign({
         renderer: dotRenderer, interactive: allowed, bubblingMouseEvents: false,
         opacity: op * st.o, fillOpacity: op * st.o, dashArray: h.prov ? '3 3' : null
-      }, st.s));
+      }, st.s, pIn ? { color: '#C2410C', weight: 3 } : {}));
       if (allowed) d.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
       d.addTo(houseLayer);
       continue;
@@ -5988,6 +5994,7 @@ function renderHouses() {
     });
     if (allowed) m.on('click', e => { if (!moveTap(e)) onHouseTap(h.id); });
     m.addTo(houseLayer);
+    if (pIn) { const el = m.getElement(), pin = el && el.querySelector('.pin'); if (pin) pin.classList.add('hl'); }
   }
   houseNameLabels(list, dense);
 }
@@ -6306,6 +6313,27 @@ function endPartSplit() {
 const partObjOf = (tid, cid) => (cid ? D().awayCards.find(x => x.id === cid) : terrById(tid));
 // 囲み直している範囲を除いた、今日の範囲（件数・部屋の持ち主を見るため）
 const partsBut = po => partsOf(po).filter(q => !partDraw || !partDraw.edit || q.id !== partDraw.edit);
+/* 地図の家の印の見せ方（renderHouses）：
+   ・範囲をえらんでいるとき（下の帯・範囲の画面）：その範囲の家に輪、区域のほかの家は薄く
+   ・分けている・囲み直しているとき：囲んでいる形（えらんだ部屋）の中の家に輪、もうほかの人にわたした家はとても薄く（分け残しが分かるように）
+   inH：輪を付ける家、taken：ほかの範囲だけに入っている家、all：区域（カード）の家、sel：えらんでいるとき */
+function partFocus() {
+  let po = null, tid = null, cid = null, p = null, others = null;
+  if (mode === 'part' && partDraw) { po = partObj(partDraw); tid = partDraw.tid; cid = partDraw.cid; p = draftPart(partDraw); others = partsBut(po); }
+  else if (mode === 'normal' && partPeek) { po = partObjOf(partPeek.tid, partPeek.cid); tid = partPeek.tid; cid = partPeek.cid; p = po && partsOf(po).find(x => x.id === partPeek.pid); }
+  if (!po || (!p && !others)) return null;
+  const keys = cid ? new Set(po.keys || []) : null;
+  const all = others ? others.concat(p ? [p] : []) : partsOf(po);
+  const inH = new Set(), taken = new Set(), allH = new Set();
+  housesOf(tid).forEach(h => {
+    const us = targets(h).filter(u => !keys || keys.has(K(h.id, u)));
+    if (!us.length) return;
+    allH.add(h.id);
+    if (p && us.some(u => partHas(p, h, u, all))) inH.add(h.id);
+    else if (others && others.length && us.every(u => others.some(q => partHas(q, h, u, all)))) taken.add(h.id);
+  });
+  return { inH, taken, all: allH, sel: !others };
+}
 function partTap(ll) {
   if (!partDraw || partDraw.tool === 'pen') return;
   partDraw.pts.push([ll.lat, ll.lng]);
@@ -6402,6 +6430,7 @@ function renderPartDraw() {
   }
   if (partDraw.tool !== 'pen') pts.forEach(pt => L.circleMarker(pt, { radius: 6, color: '#C2410C', weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(partLayer));
   updatePartBar();
+  renderHouses(); // 囲んだ中の家に輪（partFocus）
 }
 function updatePartBar() {
   const el = $('#partMsg'); if (!el) return;
@@ -6549,12 +6578,12 @@ function showPartPeek(x) {
     <button type="button" class="btn primary" id="ppEdit">${PEN_SVG}直す</button>`;
   el.hidden = false;
   $('#ppEdit').onclick = () => openPartEdit(x.tid, x.cid, x.p.id);
-  renderTerrs();
+  renderTerrs(); renderHouses();
 }
 /* 範囲の帯を消す。keepHi なら、範囲を濃くしたまま（範囲の画面を出しているあいだ） */
 function hidePartPeek(keepHi) {
   const el = document.getElementById('partPeek'); if (el) el.hidden = true;
-  if (partPeek && !keepHi) { partPeek = null; if (map) renderTerrs(); }
+  if (partPeek && !keepHi) { partPeek = null; if (map) { renderTerrs(); renderHouses(); } }
 }
 function openPartEdit(tid, cid, pid) {
   if (mode !== 'normal') return;
@@ -6570,7 +6599,7 @@ function openPartEdit(tid, cid, pid) {
     <button type="button" class="btn block" id="pePeople">わたす人を変える</button>
     <button type="button" class="btn danger block" id="peDel">この範囲を取り消す</button>
     <button type="button" class="btn block" data-close>閉じる</button>`);
-  renderTerrs(); // 範囲を濃くする
+  renderTerrs(); renderHouses(); // 範囲を濃くし、中の家に輪
   $('#peRedraw').onclick = () => { closeSheet(); startPartRedraw(tid, cid, pid); };
   $('#pePeople').onclick = () => partPick(t0, po, p, cid, p, uids => {
     commit(`${uids.map(u => uname(u)).join('・')}さんに範囲をわたしました（今日まで）`, () => {
