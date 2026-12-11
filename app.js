@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.381';
+var APP_JS_VER = '2026.13.382';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -418,7 +418,23 @@ const NS = (function () {
   if (typeof c === 'string' && c.trim()) return c.replace(/[^\w-]/g, '').slice(0, 20);
   return /test/i.test(location.pathname) ? 'test' : '';
 })();
-const nsKey = k => (NS ? NS + '::' + k : k);
+/* 名札（URL の ?u=2〜9）：同じパソコンの同じ Chrome で、区域係がテストの人などに切りかえて使うため、保存場所をもう1段分ける（nafuda.js）。
+   名札はこのブラウザの中の置き場所の番号だけで、サーバーには送らない（だれとして使うかは、今までどおり招待リンクの合いことばで決まる）。
+   ?u= の無いアドレスに移っても同じタブでは名札を続ける（sessionStorage）。?u=1 か名札の無いときは、今までと同じ保存場所 */
+const SLOT = (function () {
+  if (RENSHU) return '';
+  let s = null;
+  const m = /[?&]u=([^&#]*)/.exec(location.search);
+  if (m) s = m[1];
+  else { try { s = sessionStorage.getItem('kuiki_slot'); } catch (e) { s = null; } }
+  s = /^[2-9]$/.test(String(s || '')) ? String(s) : '';
+  try { if (s) sessionStorage.setItem('kuiki_slot', s); else sessionStorage.removeItem('kuiki_slot'); } catch (e) { /* 何もしない */ }
+  if (s && !m) { try { const u = new URL(location.href); u.searchParams.set('u', s); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* 何もしない */ } }
+  return s;
+})();
+const slotSpace = s => [NS, s ? 'u' + s : ''].filter(Boolean).join('-'); // 名札ごとの保存場所の名前（名札1は NS のまま）
+const SLOT_SP = slotSpace(SLOT);
+const nsKey = k => (SLOT_SP ? SLOT_SP + '::' + k : k);
 const lsGet = k => { try { return localStorage.getItem(nsKey(k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(nsKey(k), v); return true; } catch (e) { return false; } };
 const lsDel = k => { try { localStorage.removeItem(nsKey(k)); } catch (e) { /* 何もしない */ } };
@@ -523,7 +539,7 @@ const IDB = {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
       if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
-      const r = indexedDB.open(NS ? 'kuiki-map-' + NS : 'kuiki-map', 1);
+      const r = indexedDB.open(SLOT_SP ? 'kuiki-map-' + SLOT_SP : 'kuiki-map', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
@@ -2162,7 +2178,7 @@ function showLoadError(e) {
   d.textContent = `続くときは、区域係にこの番号を伝えてください：${(e && (e.code || e.message)) || 'unknown'}` + (e && e.sample ? `（${e.sample}）` : '') +
     `\n［${API_URL ? API_URL.slice(-12) : 'URLなし'}・${APP_VERSION}］`;
   d.style.whiteSpace = 'pre-line';
-  if (NS) d.textContent += `・保存場所「${NS}」`;
+  if (SLOT_SP) d.textContent += `・保存場所「${SLOT_SP}」`;
   d.hidden = false;
   $('#blockRetry').hidden = false;
   $('#blockRetry').onclick = () => location.reload();
@@ -3135,6 +3151,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.382', role: 'admin', items: [
+    ['係', '同じパソコンの同じブラウザで、使う人を切りかえられるようにしました（名札）。上の名前を押すと「使う人を切りかえる」が開きます。新しい名札にテストの人の招待リンクを貼りつけておけば、あとは押すだけで、その人の画面と区域係の画面を行き来できます。名札ごとに送っていない記録やメモを別々に持つので、切りかえても消えません。名札の番号はこのブラウザの中だけのもので、ほかの人が知っても使えません']
+  ] },
   { v: '2026.13.381', items: [
     ['係', '「テストの記録をまとめて消す」の伝道者の削除で、前に「この人が使うのをやめる」にした人も消せるようにしました（区域係だった人も）。えらんだ人だけ消すときは、一覧の下のほうに「使うのをやめた人」と出ます']
   ] },
@@ -7032,7 +7051,7 @@ function clearAllMemos(withMine) {
   IDB.del('bkgens').catch(() => {}); // このスマホの中に残した、再訪問のバックアップ
   try {
     Object.keys(localStorage).forEach(x => {
-      const y = NS ? (x.indexOf(NS + '::') === 0 ? x.slice(NS.length + 2) : null) : (x.indexOf('::') < 0 ? x : null);
+      const y = SLOT_SP ? (x.indexOf(SLOT_SP + '::') === 0 ? x.slice(SLOT_SP.length + 2) : null) : (x.indexOf('::') < 0 ? x : null);
       if (y && pre.some(p => y.indexOf(p) === 0)) localStorage.removeItem(x);
     });
   } catch (e) { /* 何もしない */ }
@@ -18032,7 +18051,7 @@ const TAB_ID = uid();
 function claimTab() {
   if (!LIVE || typeof BroadcastChannel !== 'function') return;
   let ch;
-  try { ch = new BroadcastChannel(NS ? 'kuiki-map-' + NS : 'kuiki-map'); } catch (e) { return; }
+  try { ch = new BroadcastChannel(SLOT_SP ? 'kuiki-map-' + SLOT_SP : 'kuiki-map'); } catch (e) { return; }
   ch.onmessage = e => { if (e.data && e.data.t === 'open' && e.data.id !== TAB_ID) yieldTab(); };
   ch.postMessage({ t: 'open', id: TAB_ID });
 }
@@ -18079,6 +18098,29 @@ function renshuShow() {
   $('#renshuExit').onclick = renshuExit;
 }
 function renshuExit() { renshuClear(); location.href = location.pathname; } // 練習の保存場所を消して、本番にもどる
+/* 名札（?u=2〜9）がまだ空のとき：この名札で使う人の招待リンクを貼りつけてもらう（nafuda.js の「新しい名札」から来る）。
+   合いことばはこの名札の保存場所に直接入れ、アドレス（履歴）には出さない */
+function slotEmpty() {
+  showBlocking(`名札${SLOT}は、まだ空です`, 'この名札で使う人（テストの人など）の招待リンクを、下に貼りつけてください。');
+  const box = $('#blocker .blockbox'); if (!box || $('#slotLink')) return;
+  const w = document.createElement('div');
+  w.innerHTML = '<input type="url" id="slotLink" placeholder="招待リンク" autocomplete="off" style="width:100%;min-height:44px;margin:10px 0;font-size:16px">' +
+    '<button type="button" class="btn primary block" id="slotGo">この名札で開く</button>' +
+    '<a class="btn block" href="?u=1" style="margin-top:8px">名札1（ふだんの自分）にもどる</a>';
+  box.appendChild(w);
+  $('#slotGo').onclick = () => {
+    let u = null;
+    try { u = new URL($('#slotLink').value.trim()); } catch (e) { u = null; }
+    const t = u && u.searchParams.get('t'), j = u && u.searchParams.get('j');
+    let why = '';
+    if (!u || (!t && !j)) why = '招待リンク（区域係が送るリンク）を、そのまま貼りつけてください。';
+    else if (u.origin + u.pathname.replace(/index\.html$/, '') !== location.origin + location.pathname.replace(/index\.html$/, '')) why = 'この区域マップのリンクではありません。';
+    if (why) { $('#blockMsg').textContent = why; return; }
+    // 合いことばはアドレスに入れず、この名札の保存場所に直接入れる（ブラウザの履歴や、履歴の同期に残らないように）
+    if (t) lsSet(TOKEN_KEY, t); else lsSet(JOIN_KEY, j);
+    location.replace(location.pathname + '?u=' + SLOT);
+  };
+}
 async function init() {
   if (!window.L) {
     document.body.innerHTML = '<p style="padding:24px;font-size:20px">地図の部品を読み込めませんでした。インターネットにつながっているか確認して、もう一度開いてください。</p>';
@@ -18096,6 +18138,7 @@ async function init() {
     if (!tk.token) {
       if (lsGet(JOIN_KEY)) { openJoin(); return; }          // 共通リンク：名前をえらぶ
       if (isStandalone()) { openHomeHelp(); return; }       // ホーム画面のアイコンから開いた（コードが引き継がれていない）
+      if (SLOT) { slotEmpty(); return; }                    // 空の名札：招待リンクを貼りつけてもらう（nafuda.js）
       showBlocking('このリンクでは開けません', '区域係からもらったリンクを開いてください。');
       return;
     }
@@ -18151,6 +18194,7 @@ async function init() {
     $('#adReset').hidden = true;
     $('#btnLogout').onclick = logout;
     $('#btnHome').onclick = openHomeGuide;
+    if (window.Nafuda) Nafuda.init(); // 名札の切りかえ（区域係と、名札2〜9で開いているとき）
     // ほかの人の記録を取りに行く間隔：一緒に回っている間は約7秒、区域カード・地図を見ている間は約20秒、そのほかは約45秒
     const again = () => {
       if (document.hidden || Store.inactive || checkExpiry() || Store.authLost) return;
