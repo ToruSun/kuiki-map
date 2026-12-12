@@ -64,7 +64,7 @@
       <div class="qrbox"><canvas id="tgCv" aria-label="一緒に回る人を加えるQRコード"></canvas></div>
       <p class="tgcode">番号 <b>${esc(tg.code)}</b></p>
       <p class="hint tgleft" id="tgLeft"></p>
-      <p class="hint">相手のアプリの［QRで受け取る］で読み取ってもらいます。カメラで読めないときは、この番号を入れてもらいます。<br>読み取った人は、今日の終わりまで${tgWord(t)}になります。続けて何人にも見せられます。</p>
+      <p class="hint">相手の区域マップの［QRで受け取る］を押してから、読み取ってもらいます（カメラのアプリで読み取ると、ブラウザが開いてしまい受け取れないことがあります）。カメラで読めないときは、この番号を入れてもらいます。<br>読み取った人は、今日の終わりまで${tgWord(t)}になります。続けて何人にも見せられます。</p>
       ${tg.demo ? '<div class="notice info">練習モードのQRです（読み取っても加わりません）。</div>' : ''}
       <div id="tgWho"></div>
       <button class="btn block" id="tgPeople">人を変える</button>
