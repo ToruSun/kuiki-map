@@ -33,6 +33,7 @@
 | `chizu.js` | 標準地図・目印（会館・学校など。登録は区域係） |
 | `tochi-kugiri.js` | 土地の区切り（法務省の筆の線）を地図と S-12 に出す。地番の数字は出さない |
 | `chizu-okuru.js` | 区域カードの地図を印刷する・PDF や画像で送る（回る範囲をわたされた人は、その範囲だけの地図も） |
+| `issho.js` | 一緒に回る人：自分の区域の中の家のない所を押すと下の帯（人を変える・QRでわたす）、［QRで受け取る］のカメラ・4けたの番号（サーバーは `gas/issho.gs`。読み取りは `vendor/jsqr-1.4.0`） |
 | `heya-wake.js` | 回る範囲を集合住宅の部屋ごとに分ける |
 | `nozoku.js` | 受け取る前に、地図で場所を見る |
 | `naoshi.js` | まちがえた記録の直し方・二世帯住宅 |
@@ -93,6 +94,7 @@
 | `marks-in.gs` | 印の一覧のスプレッドシートからの取り込み（`mk_*`） |
 | `s13-in.gs` | S-13（区域割り当ての記録）を外の表から取り込む（`s13_sync`） |
 | `house-snap.gs` | 家と記録の「まとめた一覧」（はじめての読み込みを速く） |
+| `issho.gs` | 一緒に回る人を QR・番号でわたす（`tg_issue`・`tg_take`。合いことばはキャッシュに10分だけ） |
 | `memo.gs` | 再訪問メモの端末どうしの同期 |
 | `landmarks.gs` | 地図の目印 |
 | `meibo.gs` | 名簿から人とグループをまとめて更新（`user_bulk`） |
@@ -124,6 +126,7 @@
 | `mk_sync` | `marks-in.gs` | 取り込みの鍵 |
 | `mk_list`・`mk_src_del` | `marks-in.gs` | 区域係 |
 | `s13_sync` | `s13-in.gs` | 取り込みの鍵 |
+| `tg_issue`・`tg_take` | `issho.gs` | 区域の担当者・今日の司会（出す）／ログインした人（受け取る） |
 | `memo_key`・`memo_sync` | `memo.gs` | ログインした人 |
 | `tks`・`tks_find` | `sankouzu.gs` | ログインした人・区域係 |
 | `lm_pull`・`lm_save`・`lm_del` | `landmarks.gs` | ログインした人・区域係 |
@@ -139,7 +142,7 @@
 | `osm/buildings.json`・`osm/roads.json` | OpenStreetMap の建物・道（ODbL）。`tools/osm-buildings.py`・`tools/osm-roads.py` |
 | `plateau/buildings.json` | PLATEAU の建物。`tools/plateau-buildings.py` |
 | `douga/` | 使い方の動画（mp4・表紙） |
-| `vendor/` | 外の部品（Leaflet・JSZip・pdf.js・polygon-clipping・SheetJS） |
+| `vendor/` | 外の部品（Leaflet・JSZip・pdf.js・polygon-clipping・SheetJS・jsQR） |
 | `tools/moj-chiban.py` | 法務省の地図 XML から地番の表を作る |
 | `tools/sankouzu-build.py` | 地番参考図（SHP）から線のデータ（手元版） |
 | `tools/kami-yobi.mjs` | 紙の予備（S-12・S-13 の PDF）を作るロボット |

@@ -272,6 +272,11 @@ function doPost(e) {
       if (typeof s21Api_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
       return json_(s21Api_(user, req));
     }
+    // 一緒に回る人を QR・番号でわたす（issho.gs）
+    if (req.action === 'tg_issue' || req.action === 'tg_take') {
+      if (typeof tgApi_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
+      return json_(tgApi_(user, req));
+    }
     const since = req.since === undefined || req.since === null || req.since === '' ? null : Number(req.since);
     if (req.action === 'load') {
       if (req.part) {
