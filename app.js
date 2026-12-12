@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.387';
+var APP_JS_VER = '2026.13.388';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3171,6 +3171,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.388', items: [
+    ['地', '回る範囲が区域の線の外にはみ出しているとき、はみ出した所を押しても範囲の帯が出るようにしました']
+  ] },
   { v: '2026.13.387', items: [
     ['簡', '設定で「かんたん」「くわしく」を切りかえたとき、区域カードのボタン（一緒に回る人など）やタブが、ほかのタブにもどらなくてもすぐ切りかわるようにしました']
   ] },
@@ -5015,7 +5018,12 @@ function initMap() {
     else if (mode === 'part') partTap(e.latlng);
     else if (mode === 'sen' && window.kyoukai) window.kyoukai.click(e.latlng);
     else if (mode === 'tok' && window.tokubetsu) window.tokubetsu.click(e.latlng); // 特別区域の分け方（tokubetsu.js）
-    else if (mode === 'normal' && e.sourceTarget === map) { if (!terrTapAt(e)) hidePartPeek(); } // 家の印などに当たらなかったタップは、区域のタップ（terrTapAt）。区域の外なら範囲の帯を消す
+    else if (mode === 'normal' && e.sourceTarget === map) { // 家の印などに当たらなかったタップ
+      // 回る範囲の中なら、区域の線の外（範囲が区域からはみ出した所）でも範囲の帯を出す。長押し（道順）のあとのタップは見ない
+      const ph = Date.now() - longPressAt < 800 ? null : partHitAt(e);
+      if (ph) showPartPeek(ph);
+      else if (!terrTapAt(e)) hidePartPeek(); // 区域のタップ（terrTapAt）。区域の外なら範囲の帯を消す
+    }
   });
   map.on('moveend', renderHouses);
   bindLongPress(); // 長押し（パソコンは右クリック）した場所への道順を、Googleマップで開けるようにする
