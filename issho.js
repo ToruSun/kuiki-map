@@ -177,7 +177,7 @@
     if (!cam) return;
     if (text) {
       const token = tokenOf(text);
-      if (token) { stopCam(); take({ token }); return; }
+      if (token) { stopCam(); take({ gt: token }); return; }
       const m = $('#tgMsg'); if (m) m.textContent = 'このQRは、一緒に回る人のQRではありません。担当者の［QRでわたす］のQRを読み取ってください。';
     }
     cam.loop = setTimeout(scan, 180);
@@ -211,6 +211,7 @@
     if (!LIVE) { closeSheet(); toast('練習モードでは受け取れません'); return; }
     setSheet(headHtml(null, 'QRで受け取る', '') + '<p class="muted">受け取っています…</p>');
     let j;
+    // QRの合いことばは gt で送る（token はログインの合いことば。上書きすると、サーバーが「登録なし」と返してしまう）
     try { j = await api('tg_take', arg); }
     catch (e) {
       const c = e.code;
@@ -248,7 +249,7 @@
       tools.appendChild(b);
     }
     const mb = $('#btnTgTake'); if (mb) mb.hidden = D().settings.groupOn === 0;
-    if (tgPending && TG_RE.test(tgPending)) { const g = tgPending; tgPending = ''; setTimeout(() => take({ token: g }), 800); }
+    if (tgPending && TG_RE.test(tgPending)) { const g = tgPending; tgPending = ''; setTimeout(() => take({ gt: g }), 800); }
     tgPending = '';
   };
   // 練習モード（本番のはじめの読み込みを通らない）でも、地図の［QR］を出す

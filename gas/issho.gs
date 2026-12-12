@@ -56,7 +56,7 @@ function tgTake_(user, req) {
   const miss = Number(c.get(mk) || 0);
   if (miss >= TG_MISS_MAX) return { ok: false, error: 'slow' };
   const fail = function (why) { c.put(mk, String(miss + 1), TG_TTL); return { ok: false, error: why }; };
-  let token = /^[0-9a-f]{24}$/.test(String(req.token || '')) ? String(req.token) : '';
+  let token = /^[0-9a-f]{24}$/.test(String(req.gt || '')) ? String(req.gt) : ''; // req.token はログインの合いことば（QRの合いことばは gt）
   if (!token && /^\d{4}$/.test(String(req.code || ''))) token = c.get('tgc_' + req.code) || '';
   if (!token) return fail('expired');
   let g = null;
