@@ -3,7 +3,7 @@
    ・区域の担当者（今日の司会）が、自分の区域の中の家のない所を押す → 下の帯（回る範囲の帯と同じ #partPeek）
      帯：一緒に回る人の名前・［人を変える］（openHelpers）・［QRでわたす］
    ・QRでわたす：サーバーが10分だけ使える合いことば（QR）と4けたの番号を作る。見せているあいだは、早めに最新を取りに行く（tgWatch）
-   ・受け取る人：ホーム・区域カードの［QRで受け取る］、地図の上の［QR］ → アプリの中のカメラで読み取る（または番号）
+   ・受け取る人：区域カードの画面の［QRで受け取る］（かんたんモードでは出さない） → アプリの中のカメラで読み取る（または番号）
      → サーバーが「一緒に回る人」に加える → その区域の地図をすぐ開く
    ・ふつうのカメラで読み取って ?g= のリンクから開いたときも、同じように受け取る（app.js の readToken → tgPending）
    帯の出し入れ（terrPeek）・地図のタップは app.js（onTerrTap・hidePartPeek・partFocus）
@@ -129,7 +129,7 @@
     cam = null;
   }
   window.tgTakeHtml = function () {
-    if (!D().settings || D().settings.groupOn === 0) return '';
+    if (!D().settings || D().settings.groupOn === 0 || isSimple()) return ''; // 区域カードの画面だけに出す。かんたんモードでは出さない
     return `<div class="tgtake"><button type="button" class="btn primary" data-tgtake>QRで受け取る</button><small>一緒に回る人がQRを見せたら、ここを押して読み取ります。</small></div>`;
   };
   async function openTgTake() {
@@ -239,19 +239,9 @@
     if (b) { e.preventDefault(); openTgTake(); }
   });
 
-  /* 地図の上の［QR］と、?g= のリンクから開いたとき（app.js のはじめの読み込みのあとに呼ぶ） */
+  /* ?g= のリンクから開いたとき（app.js のはじめの読み込みのあとに呼ぶ） */
   window.tgBoot = function () {
-    const tools = $('#mapTools');
-    if (tools && !$('#btnTgTake')) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn tgmapbtn'; b.id = 'btnTgTake'; b.dataset.tgtake = '1';
-      b.textContent = 'QR'; b.title = 'QRで受け取る'; b.setAttribute('aria-label', 'QRで受け取る');
-      tools.appendChild(b);
-    }
-    const mb = $('#btnTgTake'); if (mb) mb.hidden = D().settings.groupOn === 0;
     if (tgPending && TG_RE.test(tgPending)) { const g = tgPending; tgPending = ''; setTimeout(() => take({ gt: g }), 800); }
     tgPending = '';
   };
-  // 練習モード（本番のはじめの読み込みを通らない）でも、地図の［QR］を出す
-  setTimeout(() => { try { if (!LIVE && !$('#btnTgTake')) window.tgBoot(); } catch (e) { /* まだ読み込み中 */ } }, 2500);
 })();

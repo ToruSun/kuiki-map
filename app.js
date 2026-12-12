@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.391';
+var APP_JS_VER = '2026.13.392';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1247,7 +1247,7 @@ function deviceLabel() {
 function tgLinkHelp(kept) {
   showBlocking('ここでは受け取れません',
     'カメラのアプリで読み取ったため、ふだん使っている区域マップではなく、ブラウザで開きました。' +
-    'ホーム画面の区域マップのアイコンから開いて、ホーム・区域カード・地図にある［QRで受け取る］を押してから、もう一度QRを読み取ってください。' +
+    'ホーム画面の区域マップのアイコンから開いて、区域カードの画面にある［QRで受け取る］を押してから、もう一度QRを読み取ってください。' +
     (kept ? `（このブラウザに残っていた、まだ送っていない記録${kept}件は、7日のあいだ取っておきます。）` : ''));
 }
 function authLost() {
@@ -3186,6 +3186,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.392', items: [
+    ['人', '自分の区域を押して出る「一緒に回る人」の帯は、もう一度区域を押す・ほかの区域や区域の外を押すと閉じるようにしました。［QRで受け取る］は区域カードの画面だけにしました（ホームと地図の上からは外しました。かんたんモードでは出しません）']
+  ] },
   { v: '2026.13.391', items: [
     ['人', '［QRで受け取る］で読み取ると、「このスマホは使えなくなりました」になってしまうことがあったのを直しました（読み取った合いことばを、送るときにまちがった所に入れていました）']
   ] },
@@ -5704,7 +5707,8 @@ function onTerrTap(t, e, keep) {
   // 今日わたした範囲の中（家の印に当たらなかったタップ）：下の帯にその範囲を出す（直せる人だけ）
   const ph = partHitAt(e); if (ph) { showPartPeek(ph); return; }
   // 自分の区域（担当者・今日の司会）の中：下の帯に「一緒に回る人」を出す（issho.js）。えらんでいなければ、えらんでから
-  if (window.tgPeekOk && tgPeekOk(t)) { if (t.id !== selTerrId()) selectTerr(t.id, { tap: true }); showTerrPeek(t); return; }
+  // 帯を出している区域をもう一度押したら閉じる（Google マップの場所のカードと同じ）
+  if (window.tgPeekOk && tgPeekOk(t)) { if (terrPeek === t.id) { hidePartPeek(); return; } if (t.id !== selTerrId()) selectTerr(t.id, { tap: true }); showTerrPeek(t); return; }
   if (partPeek || terrPeek) hidePartPeek();
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
@@ -5722,7 +5726,7 @@ function terrTapAt(e) {
     if (t && okPoly(t.polygon) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) {
       // 自分の区域を回っている間は、ほかの区域のすき間を押しても回る表示を切りかえない。
       // まだだれも持っていない区域なら、表示はそのままで、くわしい情報の画面だけ出す
-      if (roundTerr && t.id !== roundTerr) { if (!isAdmin() && !t.holder && !myTerr(t) && window.openTerrPick) window.openTerrPick(t.id); return true; }
+      if (roundTerr && t.id !== roundTerr) { if (partPeek || terrPeek) hidePartPeek(); if (!isAdmin() && !t.holder && !myTerr(t) && window.openTerrPick) window.openTerrPick(t.id); return true; }
       onTerrTap(t, e, true); return true;
     }
   }
@@ -15812,7 +15816,7 @@ function renderHome() {
   const todays = schedsOn(ymd(new Date()));
   $('#homeHello').innerHTML = `<div class="homehello"><p>${esc(me().name)}さん、${hi}</p><b>${fmtYmd(ymd(new Date()))}</b>
     ${me().group ? `<span class="gbadge">${esc(me().group)}グループ${isOverseer() ? '・監督' : me().leader ? '・司会者' : ''}</span>` : ''}</div>
-    ${UI.todayOn === 'on' ? todayTodoHtml(todays) : asgNoticeHtml()}${window.tgTakeHtml ? tgTakeHtml() : ''}`;
+    ${UI.todayOn === 'on' ? todayTodoHtml(todays) : asgNoticeHtml()}`;
   clearInterval(timerTick);
   if (!featTime()) { // 奉仕時間を使わない人には、タイマー・目標・まとめを出さない
     $('#homeTimer').innerHTML = ''; $('#homeGoal').innerHTML = ''; $('#homeMonthEnd').innerHTML = '';
