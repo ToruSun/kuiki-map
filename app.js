@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.388';
+var APP_JS_VER = '2026.13.389';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1055,11 +1055,13 @@ const Store = {
 };
 
 /* ---------- 本番：通信 ---------- */
+let tgPending = ''; // ?g=（一緒に回る人のQR）の合いことば。issho.js の tgBoot で受け取る
 /* ?t= … 個別の招待リンク（これまでどおり）
    ?j= … 共通リンク。すでにこのスマホに使う人が決まっていれば、何もしない（名前は変えられない） */
 function readToken() {
-  const u = new URL(location.href), t = u.searchParams.get('t'), j = u.searchParams.get('j'), h = u.searchParams.get('h'), ck = u.searchParams.get('k');
+  const u = new URL(location.href), t = u.searchParams.get('t'), j = u.searchParams.get('j'), h = u.searchParams.get('h'), ck = u.searchParams.get('k'), g = u.searchParams.get('g');
   let changed = false;
+  if (g) { tgPending = g; u.searchParams.delete('g'); } // 一緒に回る人のQRを、ふつうのカメラで読み取って開いた（issho.js が読み込みのあとに受け取る）
   if (t) {
     changed = lsGet(TOKEN_KEY) !== t;
     if (changed) { keepOrphan(); lsDel(QUEUE_KEY); lsDel(PENDING_KEY); } // 別のリンク：まだ送っていない変更は消さずに取っておく（同じ人なら、登録し直したあとに送る・H5・2026.13.102）
@@ -1069,7 +1071,7 @@ function readToken() {
   if (j) { lsSet(JOIN_KEY, j); u.searchParams.delete('j'); }
   if (h) { lsSet(HOME_KEY, h); u.searchParams.delete('h'); } // ホーム画面のアイコンから、はじめて開いたとき
   if (ck) { if (h) lsSet(CARRY_K, ck); u.searchParams.delete('k'); } // 預けた記録を開く鍵（M13）
-  if (t || j || h || ck) history.replaceState(null, '', u.pathname + u.search + u.hash); // 画面のURLからコードを消す
+  if (t || j || h || ck || g) history.replaceState(null, '', u.pathname + u.search + u.hash); // 画面のURLからコードを消す
   return { token: lsGet(TOKEN_KEY) || '', changed };
 }
 async function apiRaw(body) {
@@ -1787,7 +1789,9 @@ let flushing = false, lastRefresh = 0;
    ・みんなが同じ時刻に取りに行かないよう、毎回すこしずらす（集まりで一斉に開いても、サーバーが混まないように）
    ・通信に失敗したら、間隔をのばして様子を見る（最大1分） */
 let nextPollAt = 0, pollFail = 0;
+let tgWatch = false; // 一緒に回る人のQRを見せているあいだ（issho.js）：読み取った人がすぐ分かるように、早めに取りに行く
 function pollGap() {
+  if (tgWatch && !pollFail) return 2500;
   const st = D().settings;
   // 集まりの前後は、範囲の割りふりがすぐ届くように、短い間隔で取りに行く
   const base = (groupActive() || meetingNow()) ? (st.syncGroupSec || 7) * 1000
@@ -1845,6 +1849,7 @@ function applyInbox() {
   if (gsWatchCheck) { try { gsWatchCheck(); } catch (e) { console.error(e); } } // 外の一覧と結んだ建物の画面：届いた記録をすぐ出す
   checkPermGain();
   notifyNewPart();
+  if (window.tgOnInbox) { try { tgOnInbox(); } catch (e) { console.error(e); } } // 一緒に回る人の帯・QRの画面（issho.js）
 }
 /* 自分に範囲がわたされたら、その場で知らせる */
 /* ---------- 今日たのまれた区域（「今日回る人」「回る範囲」）のお知らせ ----------
@@ -2641,6 +2646,7 @@ const partMates = p => (p.uids || []).filter(u => u !== me().id);
 const partName = p => (p.uids || []).map(u => uname(u) + 'さん').join('・');
 // 地図から範囲を直す：押せる範囲（担当者・今日の司会・カードを持つ人に見えている範囲）と、下の帯に出している範囲
 let partPeek = null, partHits = [];
+let terrPeek = null; // 区域の中の家のない所を押して出した「一緒に回る人」の帯の区域（issho.js の showTerrPeek）。帯は #partPeek を使う
 const PEN_SVG = '<svg class="ic-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 /* 集合住宅の部屋ごとの分け方（heya-wake.js）
    parts の1件に rooms: { 建物のid: [部屋, ...] } を持たせると、その建物は「えらんだ部屋だけ」がその範囲になる。
@@ -3171,6 +3177,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.389', items: [
+    ['人', '自分の区域の中の家のない所を押すと、下に帯が出て、一緒に回る人を変えたり、QRで相手にわたしたりできるようにしました。わたされた人は、ホーム・区域カード・地図の［QRで受け取る］で読み取ると、すぐ区域の地図が開きます（4けたの番号でも受け取れます）']
+  ] },
   { v: '2026.13.388', items: [
     ['地', '回る範囲が区域の線の外にはみ出しているとき、はみ出した所を押しても範囲の帯が出るようにしました']
   ] },
@@ -4447,7 +4456,7 @@ document.addEventListener('click', e => {
 let sheetGuard = null; // 外側（#backdrop）を押して閉じる前に確かめる画面だけが入れる（setSheet・closeSheet で外れる）
 function setSheet(html) {
   sheetGuard = null;
-  if (partPeek) hidePartPeek(partPeek.sheet); // 範囲の帯は、画面を出したら消す（範囲の画面のあいだは、範囲を濃くしたまま）
+  if (partPeek || terrPeek) hidePartPeek(partPeek && partPeek.sheet); // 範囲の帯は、画面を出したら消す（範囲の画面のあいだは、範囲を濃くしたまま）
   const s = $('#sheet');
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
@@ -4482,9 +4491,10 @@ function setSheet(html) {
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
 function closeSheet() {
   sheetGuard = null;
-  if (partPeek) hidePartPeek();
+  if (partPeek || terrPeek) hidePartPeek();
   hideWheel();
   qrWatching = false;
+  tgWatch = false; if (window.tgStop) tgStop(); // 一緒に回る人のQR・カメラ（issho.js）
   if (homeUrlDirty) { cleanUrl(); homeUrlDirty = false; } // URLに戻したコードは、画面を閉じたら消す
   $('#sheet').hidden = true; $('#backdrop').hidden = true;
   document.body.classList.remove('sheet-open');
@@ -5678,7 +5688,9 @@ function onTerrTap(t, e, keep) {
   if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; }
   // 今日わたした範囲の中（家の印に当たらなかったタップ）：下の帯にその範囲を出す（直せる人だけ）
   const ph = partHitAt(e); if (ph) { showPartPeek(ph); return; }
-  if (partPeek) hidePartPeek();
+  // 自分の区域（担当者・今日の司会）の中：下の帯に「一緒に回る人」を出す（issho.js）。えらんでいなければ、えらんでから
+  if (window.tgPeekOk && tgPeekOk(t)) { if (t.id !== selTerrId()) selectTerr(t.id, { tap: true }); showTerrPeek(t); return; }
+  if (partPeek || terrPeek) hidePartPeek();
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
   if (t.id === cur && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
@@ -5717,7 +5729,7 @@ function renderTerrs() {
     const col = gray ? '#9AA5A0' : terrLineColor();
     const poly = L.polygon(t.polygon, {
       color: col, weight: terrLineWidth(on), opacity: dim ? 0.3 : 1,
-      fillColor: col, fillOpacity: gray ? 0.12 : on ? 0.07 : 0.02,
+      fillColor: col, fillOpacity: gray ? 0.12 : t.id === terrPeek ? 0.2 : on ? 0.07 : 0.02,
       interactive: tap, bubblingMouseEvents: false
     }).addTo(terrLayer);
     if (tap) { poly.on('click', e => onTerrTap(t, e)); terrTaps.push(t); }
@@ -6252,7 +6264,7 @@ async function onHouseTap(id) {
 function setMode(m) {
   if (m !== 'normal' && typeof hideNextPanel === 'function') hideNextPanel();
   if (m !== 'part' && typeof penOff === 'function') penOff(); // えんぴつで囲むのをやめたら、地図をまた動かせるようにする
-  if (m !== 'normal' && partPeek) hidePartPeek();
+  if (m !== 'normal' && (partPeek || terrPeek)) hidePartPeek();
   mode = m;
   if (m !== 'normal') clearTarget();
   $('#addBar').hidden = m !== 'add';
@@ -6335,6 +6347,10 @@ const partsBut = po => partsOf(po).filter(q => !partDraw || !partDraw.edit || q.
    ・分けている・囲み直しているとき：囲んでいる形（えらんだ部屋）の中の家に輪、もうほかの人にわたした家はとても薄く（分け残しが分かるように）
    inH：輪を付ける家、taken：ほかの範囲だけに入っている家、all：区域（カード）の家、sel：えらんでいるとき */
 function partFocus() {
+  if (mode === 'normal' && terrPeek && !partPeek) { // 一緒に回る人の帯：区域の家みんなに輪
+    const all = new Set(housesOf(terrPeek).map(h => h.id));
+    return { inH: all, taken: new Set(), all, sel: true };
+  }
   let po = null, tid = null, cid = null, p = null, others = null;
   if (mode === 'part' && partDraw) { po = partObj(partDraw); tid = partDraw.tid; cid = partDraw.cid; p = draftPart(partDraw); others = partsBut(po); }
   else if (mode === 'normal' && partPeek) { po = partObjOf(partPeek.tid, partPeek.cid); tid = partPeek.tid; cid = partPeek.cid; p = po && partsOf(po).find(x => x.id === partPeek.pid); }
@@ -6590,6 +6606,7 @@ function partHitAt(e) {
 function showPartPeek(x) {
   const t0 = terrById(x.tid), po = partObjOf(x.tid, x.cid), el = $('#partPeek'); if (!t0 || !po || !el) return;
   partPeek = { tid: x.tid, cid: x.cid, pid: x.p.id };
+  terrPeek = null; el.classList.remove('tp');
   const c = partContents(t0, x.p, x.cid ? po.keys : null, partsOf(po));
   el.innerHTML = `<div class="pp-t"><b>${esc(partName(x.p))}の範囲</b><small>${c.total ? `家・部屋 ${c.total}か所` : '家の印なし'}・今日の終わりまで</small></div>
     <button type="button" class="btn primary" id="ppEdit">${PEN_SVG}直す</button>`;
@@ -6599,8 +6616,10 @@ function showPartPeek(x) {
 }
 /* 範囲の帯を消す。keepHi なら、範囲を濃くしたまま（範囲の画面を出しているあいだ） */
 function hidePartPeek(keepHi) {
-  const el = document.getElementById('partPeek'); if (el) el.hidden = true;
-  if (partPeek && !keepHi) { partPeek = null; if (map) { renderTerrs(); renderHouses(); } }
+  const el = document.getElementById('partPeek'); if (el) { el.hidden = true; el.classList.remove('tp'); }
+  let re = !!terrPeek; terrPeek = null; // 一緒に回る人の帯（issho.js）も、同じ所で消す
+  if (partPeek && !keepHi) { partPeek = null; re = true; }
+  if (re && map) { renderTerrs(); renderHouses(); }
 }
 function openPartEdit(tid, cid, pid) {
   if (mode !== 'normal') return;
@@ -10180,7 +10199,7 @@ function setCardTab() {
 }
 function renderCards() {
   renderToday();
-  const an = $('#asgNotice'); if (an) an.innerHTML = asgNoticeHtml();
+  const an = $('#asgNotice'); if (an) an.innerHTML = asgNoticeHtml() + (window.tgTakeHtml ? tgTakeHtml() : '');
   const ha = $('#homeAdd');
   if (ha) ha.innerHTML = LIVE && isMobile() && !isStandalone() && !lsGet(HOME_OFF)
     ? `<div class="notice info homeadd"><p><b>ホーム画面に追加すると、</b>アプリのようにアイコンからすぐ開けます。</p>
@@ -15778,7 +15797,7 @@ function renderHome() {
   const todays = schedsOn(ymd(new Date()));
   $('#homeHello').innerHTML = `<div class="homehello"><p>${esc(me().name)}さん、${hi}</p><b>${fmtYmd(ymd(new Date()))}</b>
     ${me().group ? `<span class="gbadge">${esc(me().group)}グループ${isOverseer() ? '・監督' : me().leader ? '・司会者' : ''}</span>` : ''}</div>
-    ${UI.todayOn === 'on' ? todayTodoHtml(todays) : asgNoticeHtml()}`;
+    ${UI.todayOn === 'on' ? todayTodoHtml(todays) : asgNoticeHtml()}${window.tgTakeHtml ? tgTakeHtml() : ''}`;
   clearInterval(timerTick);
   if (!featTime()) { // 奉仕時間を使わない人には、タイマー・目標・まとめを出さない
     $('#homeTimer').innerHTML = ''; $('#homeGoal').innerHTML = ''; $('#homeMonthEnd').innerHTML = '';
@@ -18429,6 +18448,7 @@ async function init() {
     $('#adReset').hidden = true;
     $('#btnLogout').onclick = logout;
     $('#btnHome').onclick = openHomeGuide;
+    if (window.tgBoot) { try { tgBoot(); } catch (e) { console.error(e); } } // 地図の［QR］と、?g= のリンクから開いたとき（issho.js）
     if (window.Nafuda) Nafuda.init(); // 名札の切りかえ（区域係と、名札2〜9で開いているとき）
     // ほかの人の記録を取りに行く間隔：一緒に回っている間は約7秒、区域カード・地図を見ている間は約20秒、そのほかは約45秒
     const again = () => {
