@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.389';
+var APP_JS_VER = '2026.13.390';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1055,13 +1055,13 @@ const Store = {
 };
 
 /* ---------- 本番：通信 ---------- */
-let tgPending = ''; // ?g=（一緒に回る人のQR）の合いことば。issho.js の tgBoot で受け取る
+let tgPending = '', tgFromLink = false; // tgFromLink：?g= のリンクから開いた（カメラのアプリで読み取って、ブラウザで開いたとき）。 ?g=（一緒に回る人のQR）の合いことば。issho.js の tgBoot で受け取る
 /* ?t= … 個別の招待リンク（これまでどおり）
    ?j= … 共通リンク。すでにこのスマホに使う人が決まっていれば、何もしない（名前は変えられない） */
 function readToken() {
   const u = new URL(location.href), t = u.searchParams.get('t'), j = u.searchParams.get('j'), h = u.searchParams.get('h'), ck = u.searchParams.get('k'), g = u.searchParams.get('g');
   let changed = false;
-  if (g) { tgPending = g; u.searchParams.delete('g'); } // 一緒に回る人のQRを、ふつうのカメラで読み取って開いた（issho.js が読み込みのあとに受け取る）
+  if (g) { tgPending = g; tgFromLink = true; u.searchParams.delete('g'); } // 一緒に回る人のQRを、ふつうのカメラで読み取って開いた（issho.js が読み込みのあとに受け取る）
   if (t) {
     changed = lsGet(TOKEN_KEY) !== t;
     if (changed) { keepOrphan(); lsDel(QUEUE_KEY); lsDel(PENDING_KEY); } // 別のリンク：まだ送っていない変更は消さずに取っておく（同じ人なら、登録し直したあとに送る・H5・2026.13.102）
@@ -1243,6 +1243,13 @@ function deviceLabel() {
   return 'パソコン';
 }
 /* スマホが使えなくなったとき（係が登録を外した・招待リンクを作り直した・使う人を外した） */
+/* 一緒に回る人のQRを、ふだん使っていないブラウザで開いたときの案内 */
+function tgLinkHelp(kept) {
+  showBlocking('ここでは受け取れません',
+    'カメラのアプリで読み取ったため、ふだん使っている区域マップではなく、ブラウザで開きました。' +
+    'ホーム画面の区域マップのアイコンから開いて、ホーム・区域カード・地図にある［QRで受け取る］を押してから、もう一度QRを読み取ってください。' +
+    (kept ? `（このブラウザに残っていた、まだ送っていない記録${kept}件は、7日のあいだ取っておきます。）` : ''));
+}
 function authLost() {
   if (Store.authLost) return;
   Store.authLost = true;
@@ -1257,6 +1264,8 @@ function authLost() {
   } catch (e) { kept = 0; /* 取っておけなくても、消すのは続ける */ }
   [TOKEN_KEY, QUEUE_KEY, SYNC_KEY, PENDING_KEY, FAILED_KEY, HF_KEY, AR_KEY].forEach(lsDel); // 失敗の数え方の控えも消す（監査5 N-5）
   Store.queue = [];
+  // 一緒に回る人のQRを、カメラのアプリで読み取ってブラウザで開いた：そのブラウザに残っていた古い登録だった（iPhone・iPad は、ホーム画面のアプリと Safari の保存が別）
+  if (tgFromLink) { tgLinkHelp(kept); return; }
   showBlocking('このスマホは使えなくなりました',
     '区域係がこのスマホの登録を外したか、リンクが作り直されました。区域の情報は、このスマホから消しました。もう一度使うときは、区域係からもらったリンクを開いてください。' +
     (kept ? `まだ送っていない記録（${kept}件）は、7日のあいだ取っておきます。区域係からもらった新しいリンクを開くと、送ります。` : ''));
@@ -3177,6 +3186,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.390', items: [
+    ['人', '一緒に回る人のQRを、スマホやiPadのカメラのアプリで読み取ってブラウザで開いたとき、「このスマホは使えなくなりました」ではなく、ふだん使っている区域マップの［QRで受け取る］で読み取るように案内するようにしました']
+  ] },
   { v: '2026.13.389', items: [
     ['人', '自分の区域の中の家のない所を押すと、下に帯が出て、一緒に回る人を変えたり、QRで相手にわたしたりできるようにしました。わたされた人は、ホーム・区域カード・地図の［QRで受け取る］で読み取ると、すぐ区域の地図が開きます（4けたの番号でも受け取れます）']
   ] },
@@ -18393,6 +18405,7 @@ async function init() {
       if (lsGet(JOIN_KEY)) { openJoin(); return; }          // 共通リンク：名前をえらぶ
       if (isStandalone()) { openHomeHelp(); return; }       // ホーム画面のアイコンから開いた（コードが引き継がれていない）
       if (SLOT) { slotEmpty(); return; }                    // 空の名札：招待リンクを貼りつけてもらう（nafuda.js）
+      if (tgFromLink) { tgLinkHelp(0); return; }            // 一緒に回る人のQRを、カメラのアプリで読み取ってブラウザで開いた
       showBlocking('このリンクでは開けません', '区域係からもらったリンクを開いてください。');
       return;
     }
