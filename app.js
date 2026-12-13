@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.405';
+var APP_JS_VER = '2026.13.406';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.406', items: [
+    ['簡', 'かんたんモードも、くわしいモードと同じく「今日の司会」の札だけを出し、札を押すと［今すぐ返却してもらう］が出るようにしました']
+  ] },
   { v: '2026.13.405', items: [
     ['集', '今日の司会に貸し出している自分のカードに「今日の終わりに、自動であなたにもどります」と出すようにしました。早くもどすときは［今すぐ返却してもらう］（くわしいモードは「今日の司会」の札を押す）。［司会を外す］はなくなりました'],
     ['集', '今日の司会に貸し出している間に［返す］を押すと、先に「貸し出し中です」と知らせるようにしました（返すと司会も終わります）']
@@ -10267,8 +10270,7 @@ function cardHtml(t, own, helper) {
   const extra = (UI.cProg === 'on'
       ? `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="訪問の進み具合"><i style="width:${pct}%"></i></div>
       <p class="muted">${t.lentAt ? '受け取ってから' : 'この90日で'}訪問した家・部屋 ${s.visited} / ${s.n}</p>` : '') +
-    // 今日の司会に貸し出し中：名前の札だけ。押すと説明と［今すぐ返却してもらう］（日がかわると自動でもどるので、ふだんはボタンを出さない）
-    // かんたんモードは kantan.js が札の下に［今すぐ返却してもらう］を出す（ちがいは kantan.js の頭）
+    // 今日の司会に貸し出し中：名前の札だけ。押すと説明と［今すぐ返却してもらう］（日がかわると自動でもどるので、ふだんはボタンを出さない。かんたんモードも同じ）
     (own && ld ? `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>今日の司会</span><b>${esc(uname(ld.uid))}さん</b><span>（今日まで） ›</span></button><p class="muted">今日の終わりに、自動であなたにもどります</p></div>` : '') +
     ((own || lead) && partsOf(t).length ? `<p class="muted"><b>今日わたした範囲：</b>${partsOf(t).map(p => esc(partName(p))).join(' ／ ')}</p>` : '') +
     (!own && !lead && myPart(t) ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(myPart(t)).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）。${partRoomsNote(myPart(t)) ? `<br>${esc(partRoomsNote(myPart(t)))}<br>` : ''}地図をひらくと、その範囲だけが目立ちます。</p>

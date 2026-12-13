@@ -16,8 +16,6 @@
    ・ボタンの並び：上の段は［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
      集まりで使う区域の［今日回る人］［今日の記録を直す］（naoshi.js）は、その下の1段（actions kgrp）に小さく
      （くわしいモード：［今日回る人］［印刷］［返す］の1段と、［今日の記録を直す］の段）
-   ・今日の司会に貸し出し中の自分のカード：札の下に［今すぐ返却してもらう］を出す
-     （くわしいモード：札だけ。札を押すと説明と［今すぐ返却してもらう］）。確かめのしくみは app.js の quitLead と askReturn で同じ
    守っていること
    ・詳しいモードの見た目と動きは変えない（isSimple() のときだけ働く）
    ・係の画面・区域カルテ・S-12・S-13・自動ロックは、body.kadm を付けて、簡単モードの見た目をかけない
@@ -72,6 +70,7 @@
     R('.sec', 'font-size:23px'),
     R('.btn', 'min-height:56px;font-size:19px'),
     R('.btn.small', 'min-height:52px;font-size:18px'),
+    R('.leadchip', 'min-height:52px;font-size:18px'),
     R('.btn.block', 'margin-top:12px'),
     R('.actions,.row', 'gap:12px'),
     R('.choices', 'gap:12px'),
@@ -258,7 +257,7 @@
       <div class="tbody">${left != null ? `<p class="kleft">あと <b>${left}</b> 軒</p>` : ''}
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
-        ${ld ? `<div class="leadline"><span class="leadchip"><span>今日の司会</span><b>${esc(uname(ld.uid))}さん</b></span><p class="muted">今日の終わりに、自動であなたにもどります</p><button type="button" class="btn small" data-leadoff="${esc(t.id)}">今すぐ返却してもらう</button></div>` : ''}</div>
+        ${ld ? `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>今日の司会</span><b>${esc(uname(ld.uid))}さん</b><span>（今日まで） ›</span></button><p class="muted">今日の終わりに、自動であなたにもどります</p></div>` : ''}</div>
       ${mainRow}
       ${grpRow}
     </article>`;
