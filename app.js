@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.398';
+var APP_JS_VER = '2026.13.399';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1501,6 +1501,15 @@ function openWaiting() {
    server  … サーバーの処理の中でエラー
    もう一度ためせば直る見込みのあるものには retry をつける */
 const LASTERR_KEY = 'kuiki_last_error';
+/* 読み込めなかった理由を、そのまま「インターネット」のせいにしない（サーバーの返事の遅れ・サーバーの問題・画面の問題を分ける）。
+   画面の中の問題（JavaScript）も、送信のようすに番号を残す */
+function loadFailMsg(e) {
+  const code = (e && (e.code || e.message)) || '';
+  if (code === 'network') return 'インターネットにつながっていません。前回の情報を表示しています';
+  if (code === 'timeout') return 'サーバーの返事が遅く、読み込めませんでした。前回の情報を表示しています（少したつと、自動でもう一度読み込みます）';
+  if (!e || !e.code) noteError('load', { code: 'js', sample: String((e && (e.stack || e.message)) || e || '').replace(/\s+/g, ' ').slice(0, 160) });
+  return `読み込めませんでした（番号：${String(e && e.code ? code : 'js').slice(0, 30)}）。前回の情報を表示しています`;
+}
 function noteError(action, e) {
   try { lsSet(LASTERR_KEY, JSON.stringify({ at: new Date().toISOString(), action, code: e.code || e.message, sample: e.sample || '' })); } catch (x) { /* 何もしない */ }
 }
@@ -2120,6 +2129,7 @@ function openSyncSheet() {
   setSheet(headHtml(null, '送信のようす', '') + `
     ${note ? `<div class="notice warn">${esc(note)}<br><button type="button" class="btn small" id="syNoteOk">わかりました</button></div>` : ''}
     <div class="setrow"><span>最後にサーバーとつながった時刻<br><b>${Store.syncAt ? fmtDate(new Date(Store.syncAt).toISOString()) : 'まだ'}</b></span></div>
+    ${last && last.code && Date.now() - Date.parse(last.at) < 2 * DAY && !dead.length ? `<p class="hint">最後に起きた問題：${esc(fmtDate(last.at))}・${esc(last.action || '')}・番号：${esc(last.code)}${last.sample ? `<br><small>${esc(String(last.sample).slice(0, 160))}</small>` : ''}</p>` : ''}
     <p>${n ? `まだ送っていない変更が <b>${n}件</b> あります。電波が戻ると、自動で送ります。アプリを閉じても消えません。`
       : 'まだ送っていない変更はありません。'}</p>
     ${n ? '<button class="btn primary block" id="syNow">今すぐ送る</button>' : ''}
@@ -3186,6 +3196,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.399', items: [
+    ['送', 'アプリを開き直したときに読み込めなかった理由を、分けて出すようにしました（インターネット・サーバーの返事の遅れ・そのほか）。そのほかのときは番号が出ます。上の「送信のようす」にも、最後に起きた問題と番号が出ます']
+  ] },
   { v: '2026.13.398', items: [
     ['集', '「ファイル」を「フォルダ」という名前にしました。フォルダは一人ひとりの持ち物になり、紙のクリアファイルと同じように、自分のカードも今日の司会で預かったカードも一緒に入れられます。カードを返す・司会が終わると、フォルダからも出ます。前の版で分けていたカードは、そのままフォルダに移ります']
   ] },
@@ -18540,7 +18553,7 @@ async function init() {
     registerSw();
     fetchDevices(true);
     if (Store.queue.length) flush();
-    else if (from === 'cache') refresh(true).catch(() => toast('インターネットにつながっていません。前回の情報を表示しています'));
+    else if (from === 'cache') refresh(true).catch(e => { toast(loadFailMsg(e)); if (e && e.code !== 'network') updateSyncBadge('読み込めませんでした'); }); // 上の札を押すと「送信のようす」に番号が出る
     if (!lsGet(LOCK_KEY)) {
       setSheet(headHtml(null, 'はじめにお願い', '') + `
         <div class="notice warn"><b>スマホに画面ロック（パスコード、指紋、顔認証）を設定してください。</b><br>
