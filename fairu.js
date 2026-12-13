@@ -7,6 +7,7 @@
    ・1枚のカードは1つのファイルだけ。ほかのファイルで使うときは、先にそのファイルから出す
    ・区域を入れる・出す：地図で区域を押す（ほかのファイルの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）
    ・ファイルの［人を割りふる］で、そのファイルの区域だけを「今日の割りふり」（warifuri.js）に出す
+   ・新しいファイルは、どのファイルにも入っていないカードがあるときだけ作れる
    ・終わった集まりのファイルも、カードを入れたまま残す（ゆくゆくはファイルごと借りる・返す）
    ========================================================= */
 (function () {
@@ -60,7 +61,7 @@
   const isOpen = (id, def) => { const s = openSet(); return s.has(id + '@' + today()) ? !def : def; };
   window.faiSectionHtml = function (gC) {
     const fs = files();
-    if (!fs.length) return gC.map(t => cardHtml(t, true)).join('') + '<button class="btn block wideadd" data-faiadd>＋ 集まりごとのファイル（付箋）を作る</button>';
+    if (!fs.length) return gC.map(t => cardHtml(t, true)).join('') + (gC.length ? '<button class="btn block wideadd" data-faiadd>＋ 集まりごとのファイル（付箋）を作る</button>' : '');
     const firstUp = fs.find(f => !ended(f));
     const sec = (id, tag, sub, cards, opt) => {
       const open = isOpen(id, !!opt.def);
@@ -75,8 +76,10 @@
       return sec(f.id, tagTxt(f), subTxt(f), cs, { def: firstUp && f.id === firstUp.id, cls: end ? ' end' : f.d === today() ? ' hot' : '', acts, empty: 'まだカードがありません。［区域を入れる・出す］から入れます。' });
     }).join('');
     const rest = gC.filter(t => !t.fai || !fs.some(f => f.id === String(t.fai.id)));
-    return html + (rest.length ? sec('-', '未定', 'ファイルに入れていないカード', rest, { cls: ' none', def: false, empty: '' }) : '') +
-      '<button class="btn block wideadd" data-faiadd>＋ 新しいファイル（付箋）</button>';
+    // 新しいファイルは、まだどのファイルにも入っていないカードがあるときだけ作れる
+    return html + (rest.length ? sec('-', '未定', 'ファイルに入れていないカード', rest, { cls: ' none', def: false, empty: '' }) +
+      '<button class="btn block wideadd" data-faiadd>＋ 新しいファイル（付箋）</button>'
+      : '<p class="hint">集まりで使う区域のカードは、どれもファイルに入っています。新しいファイルを作るときは、先にファイルから区域を出します（［区域を入れる・出す］）。</p>');
   };
   // ファイルがあるときは、ファイルごとの［人を割りふる］を使う（見出しの下の［今日の割りふり］は出さない）
   const _wfBtn = window.wfBtnHtml;
@@ -85,6 +88,7 @@
   /* ---------- 付箋を書く（作る・書きかえる） ---------- */
   function openEdit(id) {
     const cur = id ? byId(id) : null;
+    if (!cur && !mine().some(t => !t.fai || !byId(String(t.fai.id)))) { toast('ファイルに入れられる区域がありません（どのカードもファイルに入っています）'); return; }
     const ed = cur ? Object.assign({}, cur) : { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: today(), t: '', n: '' };
     const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
     const sch = (D().schedules || []).filter(s => s && s.date >= today() && (!s.group || s.group === myGroup()))
@@ -188,11 +192,11 @@
       el.id = 'faiTray'; el.className = 'partpeek tp wftray'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '区域をファイルに入れる');
       const pp = $('#partPeek'); pp.parentNode.insertBefore(el, pp);
     }
-    el.innerHTML = `<div class="pp-t"><b><span class="faitag sm">${esc(tagTxt(f))}</span> に入れる区域</b><small>区域を押すと入ります（緑）。もう一度押すと出ます。ほかのファイルの区域（灰色）は、先にそのファイルから出してください。</small><small><b class="wfh">このファイル：${cardsOf(f.id).length}枚</b></small></div>
+    el.innerHTML = `<button type="button" class="wfx" id="faiClose" aria-label="閉じる">×</button><div class="pp-t"><b><span class="faitag sm">${esc(tagTxt(f))}</span> に入れる区域</b><small>区域を押すと入ります（緑）。もう一度押すと出ます。ほかのファイルの区域（灰色）は、先にそのファイルから出してください。</small><small><b class="wfh">このファイル：${cardsOf(f.id).length}枚</b></small></div>
       <div class="pp-b"><button type="button" class="btn" id="faiList">リストでえらぶ</button><button type="button" class="btn primary" id="faiDone">決める</button></div>`;
     el.hidden = false;
     $('#faiList').onclick = () => openList(f.id);
-    $('#faiDone').onclick = () => { stopPick(); showView('cards'); renderCards(); };
+    $('#faiDone').onclick = $('#faiClose').onclick = () => { stopPick(); showView('cards'); renderCards(); };
   }
 
   /* ---------- 区域を入れる・出す（リスト） ---------- */

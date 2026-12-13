@@ -143,4 +143,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "決める（{0}枚）": "Listo ({0})",
 "入れられる区域がありません": "No hay territorios para poner",
 "区域{0}をファイルから出しました": "Se sacó el territorio {0} de la carpeta",
+"集まりで使う区域のカードは、どれもファイルに入っています。新しいファイルを作るときは、先にファイルから区域を出します（［区域を入れる・出す］）。": "Todas las tarjetas de reunión ya están en carpetas. Para crear otra carpeta, primero saque territorios de una carpeta («Poner o sacar territorios»).",
+"ファイルに入れられる区域がありません（どのカードもファイルに入っています）": "No hay territorios para poner (todas las tarjetas ya están en carpetas)",
 });
