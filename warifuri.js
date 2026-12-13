@@ -3,14 +3,15 @@
    ・① 今日来た人をえらぶ（名前の一覧）→ ② 地図で割りふる（名前を押してから区域を押す）
    ・割りふった人は、区域の「今日回る人」（t.helpers）になる。だれが来たか（来た人の一覧）は、このスマホの中だけ（今日まで）
    ・区域の札の中の「○○さん ×」を押すと外れて、下の「まだ決まっていない人」にもどる（回る範囲に入っている人は確かめる：dropHelper）
-   ・入口：区域カードの「集まりで使う区域」の見出しの下の［今日の割りふり］・グループの区域カードの［今日回る人］（くわしいモード）
+   ・入口：区域カードの「集まりで使う区域」の見出しの下の［今日の割りふり］・ファイルの［人を割りふる］（fairu.js）。カードの［今日回る人］は1枚ごとの一覧（openHelpers）
+   ・地図の帯の［閉じる］（右上の×）でいつでもやめられる。入れた・外した人は、そのまま残る
    ・もう一度開くと、今日の分があれば①を飛ばして②から
    ・地図のタップ（onTerrTap）と、区域の帯（tgPeekOk）は、割りふりのあいだだけ、ここで受け取る
    ========================================================= */
 (function () {
   const KEY = () => 'kuiki_wf_' + me().id;
   const today = () => ymd(new Date());
-  let on = false, sel = null, layer = null;
+  let on = false, sel = null, layer = null, changed = false;
 
   /* 割りふる区域：自分が担当者か今日の司会の、集まりで使う区域。ファイル（付箋）をえらんでいるときは、そのファイルの区域だけ */
   let only = null; // null＝全部・Set＝この区域だけ
@@ -91,7 +92,7 @@
     if (window.faiStop) faiStop(); // 区域をファイルに入れているとちゅうなら、やめる（fairu.js）
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();
-    on = true; sel = null;
+    on = true; sel = null; changed = false;
     const pts = terrs().filter(t => okPoly(t.polygon)).flatMap(t => t.polygon);
     if (map && pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [16, 60], paddingBottomRight: [16, 330] });
     paint();
@@ -133,15 +134,21 @@
       const pp = $('#partPeek'); pp.parentNode.insertBefore(el, pp);
     }
     const w = waiting();
-    el.innerHTML = `<div class="pp-t"><b>今日の割りふり</b><small>${sel ? `${esc(uname(sel))}さんを入れる区域を、地図で押してください` : '名前を押してから、区域を押します。区域の中の名前（×）を押すと、ここにもどります。'}</small></div>
+    el.innerHTML = `<button type="button" class="wfx" id="wfClose" aria-label="閉じる">×</button><div class="pp-t"><b>今日の割りふり</b><small>${sel ? `${esc(uname(sel))}さんを入れる区域を、地図で押してください` : '名前を押してから、区域を押します。区域の中の名前（×）を押すと、ここにもどります。'}</small></div>
       <div class="pp-t"><small><b class="wfh">まだ決まっていない人（${w.length}人）</b></small></div>
       <div class="tpnames">${w.map(u => `<button type="button" class="tpname wfw${sel === u ? ' on' : ''}" data-wfsel="${esc(u)}" aria-pressed="${sel === u}">${esc(uname(u))}さん</button>`).join('')}<button type="button" class="tpname add" id="wfAdd">＋ 人を加える</button></div>
-      <div class="pp-b"><button type="button" class="btn" id="wfList">来た人の一覧</button><button type="button" class="btn primary" id="wfDone">${w.length ? 'これで決める' : '全員決まりました'}</button></div>`;
+      <div class="pp-b"><button type="button" class="btn" id="wfList">来た人の一覧</button><button type="button" class="btn primary" id="wfDone">${!changed ? '閉じる' : w.length ? 'これで決める' : '全員決まりました'}</button></div>`;
     el.hidden = false;
     $$('[data-wfsel]', el).forEach(b => { b.onclick = () => { sel = sel === b.dataset.wfsel ? null : b.dataset.wfsel; paint(); }; });
     $('#wfAdd').onclick = () => openList(true);
     $('#wfList').onclick = () => openList(true);
-    $('#wfDone').onclick = () => { stop(); toast('割りふりを決めました。直すときは［今日の割りふり］をもう一度押します'); if (typeof renderTerrs === 'function') renderTerrs(); };
+    const close = () => {
+      const c = changed; stop();
+      if (c) toast('割りふりを決めました。直すときは［今日の割りふり］をもう一度押します');
+      if (typeof renderTerrs === 'function') renderTerrs();
+    };
+    $('#wfDone').onclick = close;
+    $('#wfClose').onclick = close;
   }
   function put(t) {
     if (!sel) { toast('先に、下の名前を押してください'); return; }
@@ -151,10 +158,11 @@
     commit(`${uname(uid)}さんを区域${t.no}に入れました`, () => {
       t.helpers = helpersOf(t).concat([{ uid, until: endOfToday(), by: me().id, at: now }]);
     });
-    sel = null; paint();
+    sel = null; changed = true; paint();
   }
   async function drop(t, uid) {
     if (!await dropHelper(t.id, uid)) return;
+    changed = true;
     savePool((pool() || []).concat([uid]));
     paint();
   }

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.395';
+var APP_JS_VER = '2026.13.396';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3186,6 +3186,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.396', items: [
+    ['人', 'カードの［今日回る人］は、どの区域でも1枚ごとの名前の一覧にもどしました（一緒に回る人と同じ）。何枚かをまとめて分けるときは［今日の割りふり］・ファイルの［人を割りふる］を使います'],
+    ['集', '今日の割りふり・区域をファイルに入れる地図に、閉じるボタン（右上の×）を付けました。何も変えていないときは［閉じる］になります'],
+    ['集', 'どのカードもファイルに入っているときは、新しいファイルを作れないようにしました']
+  ] },
   { v: '2026.13.395', items: [
     ['集', '集まりで使う区域のカードを、集まりごとの「ファイル」に分けられるようにしました（紙のカードをクリアファイルに入れて付箋を付けるのと同じ）。［＋ 新しいファイル（付箋）］で日・時刻・名前を決め（カレンダーの予定からも作れます）、地図かリストで区域を入れます。ファイルは押すとひらき、［人を割りふる］でそのファイルの区域だけを割りふれます。終わった集まりのファイルも、カードを入れたまま残ります']
   ] },
@@ -18111,10 +18116,7 @@ function bindStatic() {
       if (r) { r.seen = true; Store.saveLight(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) openReturnSheet(x.dataset.return);
-    else if ((x = q('[data-helpers]'))) { // 集まりで使う区域（くわしいモード）は「今日の割りふり」の地図をひらく（warifuri.js）
-      const t = terrById(x.dataset.helpers);
-      if (t && t.group && !isSimple() && window.wfOpen && wfOk()) wfOpen(window.faiIdsOf ? faiIdsOf(t) : null); else openHelpers(x.dataset.helpers);
-    }
+    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［今日の割りふり］・ファイルの［人を割りふる］（warifuri.js）
     else if ((x = q('[data-mapsend]'))) openMapSend(x.dataset.mapsend); // 区域の地図を印刷・PDFで送る（chizu-okuru.js）
     else if ((x = q('[data-parts]'))) startPartSplit(x.dataset.parts); // 一覧を出さずに、すぐ地図で分ける
     else if (q('[data-awaypick]')) openAwayPick();
