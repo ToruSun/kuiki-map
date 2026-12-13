@@ -7,7 +7,8 @@
    ・区域係：いつでも直せる
    ・直し方：取り消す／会えた⇔留守に変える（記録した時刻は元のまま）。尊重を取り消すと、尊重の印も外れる
    ・入口：家の画面の「あなたの記録：今日 10:12 留守［直す］」（かんたん・くわしい両方）
-           区域カード画面の「今日の記録を見る・直す」／グループの区域の「今日の記録を直す」
+           区域カード画面の「今日の記録を見る・直す」
+           （グループの区域カードの［今日の記録を直す］はやめた。司会者・グループ監督は、地図で家を開いて直す）
    ・ほかの人の名前は出さない（時刻と家の場所だけ）
    ・サーバー（Code.gs）でも、同じ決まりで確かめる（画面で隠すだけにしない）
 
@@ -196,21 +197,6 @@
     }
     return r;
   };
-  /* グループの区域カード：「今日の記録を直す」 */
-  const _cardHtml = window.cardHtml;
-  window.cardHtml = function (t, own) {
-    const html = _cardHtml.apply(this, arguments);
-    const lead = !own && t && typeof isLead === 'function' && isLead(t); // 今日の司会
-    if (!(own || lead) || !t || !t.group || typeof canGroupTerr !== 'function' || !canGroupTerr()) return html;
-    const btn = `<button type="button" class="btn small" data-fixday="${esc(t.id)}">今日の記録を直す</button>`;
-    const g = html.indexOf('<div class="actions kgrp">'); // かんたんモード（kantan.js）：［今日回る人］と同じ段に並べる
-    const ge = g < 0 ? -1 : html.indexOf('</div>', g);
-    if (ge >= 0) return html.slice(0, ge) + btn + html.slice(ge);
-    const i = html.lastIndexOf('</article>');
-    if (i < 0) return html;
-    return html.slice(0, i) + `<div class="actions">${btn}</div>` + html.slice(i);
-  };
-
   /* 家の画面：「あなたの記録：今日 10:12 留守［直す］」の1行 */
   let curTgt = null;
   const _openTarget = window.openTarget;
