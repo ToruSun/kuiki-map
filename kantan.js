@@ -21,7 +21,7 @@
    ---------------------------------------------------------
    スペイン語の辞書（i18n-es.js）に足す、新しい日本語の文（辞書の形を見て、足してください）
      今日の記録／件／あと／軒／返す／返す日を過ぎています／返す目安：／地図をひらく／まで
-     今日回る人をえらぶ／回る範囲を分ける／機能をふやす／前回：／閉じる／最近会えた家です
+     今日回る人／機能をふやす／前回：／閉じる／最近会えた家です
      尊重の家です。訪問しないでください。／尊重の部屋です。訪問しないでください。
      ほかの人が再訪問している家です。／ほかの人が再訪問している部屋です。／訪問は控えてください。
      それでも記録する／尊重マークを外す／← 部屋の一覧にもどる／区域の線の外
@@ -235,11 +235,11 @@
     const lead = !own && typeof isLead === 'function' && isLead(t), ld = own && typeof leadOf === 'function' ? leadOf(t) : null; // 今日の司会
     const sub = (t.group ? `<span class="gbadge">${esc(useName(t))}の区域</span> ` : '') +
       (own ? (over ? '<span class="tag-warn">返す日を過ぎています</span>' : (due ? `返す目安：${fmtDay(due)}` : ''))
-        : lead ? `<span class="leadtag">今日の司会</span>担当：${esc(uname(t.holder))}さん`
+        : lead ? `<span class="leadtag">今日の司会</span>返却先 ${esc(uname(t.holder))}さん`
         : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
     const grpRow = (own || lead) && t.group && D().settings.groupOn !== 0
-      ? `<div class="actions"><button class="btn small" data-helpers="${esc(t.id)}">今日回る人をえらぶ</button><button class="btn small" data-parts="${esc(t.id)}">回る範囲を分ける</button>${lead ? `<button class="btn small" data-leadquit="${esc(t.id)}">司会をやめる</button>` : ''}</div>` : '';
+      ? `<div class="actions"><button class="btn small" data-helpers="${esc(t.id)}">今日回る人</button></div>` : ''; // 回る範囲は地図の帯から分ける
     return `<article class="tcard tc2${t.group ? ' grp' : ''}">
       ${openHead(`data-open="${esc(t.id)}"`, `区域${esc(t.no)} ${esc(t.name)}`,
         `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`, esc(t.name), sub)}
@@ -247,7 +247,7 @@
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
         ${ld ? `<div class="leadline"><p><span class="leadtag">今日の司会</span><b>${esc(uname(ld.uid))}さん</b></p><button type="button" class="btn small" data-leadoff="${esc(t.id)}">司会を外す</button></div>` : ''}</div>
-      ${own ? `<div class="actions"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button><button class="btn" data-return="${esc(t.id)}">返す</button><button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>` : `<div class="actions"><button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>`}
+      ${own ? `<div class="actions"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button><button class="btn" data-return="${esc(t.id)}">返す</button><button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>` : `<div class="actions"><button class="btn" data-mapsend="${esc(t.id)}">印刷</button>${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}</div>`}
       ${grpRow}
     </article>`;
   };

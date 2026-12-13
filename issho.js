@@ -1,7 +1,7 @@
 /* =========================================================
    一緒に回る人を、地図からえらぶ・QR（または4けたの番号）でわたす（サーバーは gas/issho.gs）
    ・区域の担当者（今日の司会）が、自分の区域の中の家のない所を押す → 下の帯（回る範囲の帯と同じ #partPeek）
-     帯：一緒に回る人の名前・［人を変える］（openHelpers）・［QRでわたす］
+     帯：一緒に回る人の名前（×で外す・dropHelper）・［＋ 加える］（openHelpers）・［QRでわたす］・グループの区域は［範囲を分ける］
    ・QRでわたす：サーバーが10分だけ使える合いことば（QR）と4けたの番号を作る。見せているあいだは、早めに最新を取りに行く（tgWatch）
    ・受け取る人：区域カードの画面の［QRで受け取る］（かんたんモードでは出さない） → アプリの中のカメラで読み取る（または番号）
      → サーバーが「一緒に回る人」に加える → その区域の地図をすぐ開く
@@ -22,11 +22,15 @@
     terrPeek = t.id;
     const hs = helpersOf(t);
     el.classList.add('tp');
-    el.innerHTML = `<div class="pp-t"><b>区域${esc(t.no)}　${esc(t.name || '')}</b><small>${tgWord(t)}：${hs.length ? esc(hs.map(h => uname(h.uid) + 'さん').join('・')) + '（今日まで）' : 'まだいません'}</small></div>
-      <div class="pp-b"><button type="button" class="btn" id="tpPeople">人を変える</button><button type="button" class="btn primary" id="tpQr">QRでわたす</button></div>`;
+    // 名前をそのまま並べる（×で外す・［＋ 加える］で足す）。範囲を分けるのも、この帯から
+    el.innerHTML = `<div class="pp-t"><b>区域${esc(t.no)}　${esc(t.name || '')}</b><small>${tgWord(t)}（${hs.length}人・今日まで）</small></div>
+      <div class="tpnames">${hs.map(h => `<button type="button" class="tpname" data-tpdel="${esc(h.uid)}" aria-label="${esc(uname(h.uid))}さんを外す">${esc(uname(h.uid))}さん <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="tpname add" id="tpPeople">＋ 加える</button></div>
+      <div class="pp-b"><button type="button" class="btn" id="tpQr">QRでわたす</button>${t.group ? '<button type="button" class="btn" id="tpParts">範囲を分ける</button>' : ''}</div>`;
     el.hidden = false;
     $('#tpPeople').onclick = () => openHelpers(t.id);
     $('#tpQr').onclick = () => openTgQr(t.id);
+    if ($('#tpParts')) $('#tpParts').onclick = () => { hidePartPeek(); startPartSplit(t.id); };
+    $$('[data-tpdel]', el).forEach(b => { b.onclick = async () => { if (await dropHelper(t.id, b.dataset.tpdel)) repaintPeek(); }; });
     renderTerrs(); renderHouses();
   };
   /* 届いた変更で人が変わったら、帯の名前も直す */

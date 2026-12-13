@@ -62,5 +62,12 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "いつまでの日を、日にちと同じか後にしてください。": "Ponga la fecha «Hasta» igual o posterior a la fecha de inicio.",
 "いつまでの日を、日にちと同じか後にしてください": "Ponga la fecha «Hasta» igual o posterior a la fecha de inicio",
 "集まりの予定は、ホームのカレンダーの下の「＋ 集まりの予定を入れる」で入れます（グループの予定は監督、全体の予定は監督と司会者）。予定を押すと「この集まりに合う区域」も出せます。": "Las reuniones se agregan con «＋ Agregar reunión para la predicación», debajo del calendario de Inicio (las del grupo, el superintendente; las generales, el superintendente y el conductor). Al pulsar una reunión también se pueden ver los «Territorios para esta reunión».",
-"監督と司会者は、グループ奉仕の区域を受け取り、その日回る人をえらべます。グループの集まりの予定を入れられるのは監督だけです。全体の集まりの予定は、監督と司会者が入れられます。": "El superintendente y el conductor reciben territorios de grupo y eligen quién sale ese día. Solo el superintendente puede poner reuniones del grupo. Las reuniones generales las pueden poner el superintendente y el conductor."
+"監督と司会者は、グループ奉仕の区域を受け取り、その日回る人をえらべます。グループの集まりの予定を入れられるのは監督だけです。全体の集まりの予定は、監督と司会者が入れられます。": "El superintendente y el conductor reciben territorios de grupo y eligen quién sale ese día. Solo el superintendente puede poner reuniones del grupo. Las reuniones generales las pueden poner el superintendente y el conductor.",
+/* 司会のカードの［返す］・返却先 */
+"区域{0}を{1}さんに返しますか？": "¿Devolver el territorio {0} a {1}?",
+"今日の司会だけをやめます。区域{0}は{1}さんのカードのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。": "Solo deja de dirigir hoy. El territorio {0} sigue siendo la tarjeta de {1} y no se devuelve al encargado de territorios. Las personas y las zonas elegidas para hoy se mantienen.",
+"{0}さんに返す": "Devolver a {0}",
+"区域{0}を{1}さんに返しました": "Devolvió el territorio {0} a {1}",
+"返却の目安 今日・返却先 {0}さん": "Devolver hoy · Devolver a: {0}",
+"返却先 {0}さん": "Devolver a: {0}",
 });

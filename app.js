@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.392';
+var APP_JS_VER = '2026.13.393';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3186,6 +3186,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.393', items: [
+    ['集', '集まりで使う区域のカードのボタンを、個人の区域と同じ3つ（今日回る人・印刷・返す）にしました。回る範囲は、地図で区域の中を押して出る帯の［範囲を分ける］から分けます'],
+    ['返', '今日の司会をしているカードも［返す］にしました。押すと「○○さんに返しますか？」と出て、区域係ではなく持ち主に返ることが分かるようにしました。カードには「返却先 ○○さん」と出ます'],
+    ['人', '地図の帯に、今日回る人の名前をそのまま並べました。×で外し、［＋ 加える］で足します。回る範囲に入っている人を外すときは、範囲からも外すことを確かめます']
+  ] },
   { v: '2026.13.392', items: [
     ['人', '自分の区域を押して出る「一緒に回る人」の帯は、もう一度区域を押す・ほかの区域や区域の外を押すと閉じるようにしました。［QRで受け取る］は区域カードの画面だけにしました（ホームと地図の上からは外しました。かんたんモードでは出しません）']
   ] },
@@ -5487,6 +5492,21 @@ function recentOtherHtml(k) {
   const ago = min < 1 ? 'たった今' : min < 60 ? `${min}分前に` : `${Math.floor(min / 60)}時間前に`;
   return `<div class="notice warn"><b>${ago}、ほかの人が記録しています（${RESULT_LABEL[v.result]}）。</b><br>${grp ? '同じ日に、同じ家を2回訪ねないようにしてください。' : '同じ家を続けて訪ねていないか確認してください。'}</div>`;
 }
+/* 今日回る人から1人外す（区域）。回る範囲に入っている人は、範囲からも外すことを確かめてから外す。外す前の記録はそのまま */
+async function dropHelper(tid, uid) {
+  const t = terrById(tid);
+  if (!t || !canLead(t)) return false;
+  const ps = partsOf(t).filter(p => (p.uids || []).includes(uid));
+  if (ps.length && !await ask('', {
+    title: `${uname(uid)}さんを区域${t.no}から外しますか？`,
+    body: `区域${t.no}の回る範囲（${ps.map(p => partName(p)).join(' ／ ')}）からも外します。外す前の記録は、そのまま残ります。`, ok: '外す'
+  })) return false;
+  commit(`${uname(uid)}さんを外しました`, () => {
+    t.helpers = helpersOf(t).filter(h => h.uid !== uid);
+    ps.forEach(p => { p.uids = (p.uids || []).filter(u => u !== uid); });
+  });
+  return true;
+}
 function openHelpers(tid, cid) {
   // cid があるときは、グループで回る留守宅カード（c.helpers）の「今日回る人」
   const c = cid ? D().awayCards.find(x => x.id === cid) : null;
@@ -5525,9 +5545,10 @@ function openHelpers(tid, cid) {
     <p class="hint">加えた人は、今日の終わりまで、${c ? 'このカード' : 'この区域'}の家を記録できます。日付が変わると自動で外れます。${featFollow() ? (!c && isLead(t) ? '<br>年代や★などのくわしい記録は、今までどおり担当者にしか見えません。' : '<br>年代や★などのくわしい記録は、今までどおりあなたにしか見えません。') : ''}</p>
     <button class="btn block" data-close>閉じる</button>`);
   const S = $('#sheet');
-  $$('[data-hdel]', S).forEach(x => x.onclick = () => {
+  $$('[data-hdel]', S).forEach(x => x.onclick = async () => {
     const uid = x.dataset.hdel;
-    commit(`${uname(uid)}さんを外しました`, () => { obj.helpers = curOf().filter(h => h.uid !== uid); });
+    if (c) commit(`${uname(uid)}さんを外しました`, () => { obj.helpers = curOf().filter(h => h.uid !== uid); });
+    else if (!await dropHelper(t.id, uid)) return;
     openHelpers(tid, cid);
   });
   if (!$('#hSave')) return;
@@ -10191,7 +10212,7 @@ function cardHtml(t, own, helper) {
   const due = dueOf(t), over = due && Date.parse(due) < Date.now();
   const lead = !own && helper && isLead(t), ld = leadOf(t); // lead＝自分が今日の司会。ld＝今日の司会（だれか）
   const who = own ? `受け取ってから ${daysSince(t.lentAt)}日・<span class="${over ? 'tag-warn' : ''}">返却の目安 ${due ? fmtDay(due) : 'なし'}${over ? '（過ぎています）' : ''}</span>${t.firstDoneAt ? '・留守宅を回る段階' : ''}${isSpecial(t) ? `<span class="spbadge">${esc(specialKindsText(t))}</span>${evTag(t)}` : ''}`
-    : lead ? `<span class="leadtag">今日の司会</span>担当：${esc(uname(t.holder))}さん（今日まで）`
+    : lead ? `<span class="leadtag">今日の司会</span>返却の目安 今日・返却先 ${esc(uname(t.holder))}さん`
     : helper ? `${esc(uname(t.holder))}さんの区域を、一緒に回ります（今日まで）`
     : (holder ? `担当：${esc(holder.name)}さん` : '担当者なし');
   const extra = (UI.cProg === 'on'
@@ -10209,7 +10230,7 @@ function cardHtml(t, own, helper) {
       `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`,
       esc(t.name), (t.group ? `<span class="gbadge">${esc(useName(t))}の区域</span> ` : '') + who)}
     ${extra ? `<div class="tbody">${extra}</div>` : ''}
-    <div class="actions">${(own || lead) && groupOk ? `<button class="btn" data-helpers="${esc(t.id)}">${t.group ? '今日回る人をえらぶ' : '一緒に回る人'}</button>` : ''}${own || helper || isAdmin() ? `<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>` : ''}${(own || lead) && groupOk ? `${t.group ? `<button class="btn primary" data-parts="${esc(t.id)}">回る範囲を分ける</button>` : ''}` : ''}${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : ''}${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">司会をやめる</button>` : ''}</div>
+    <div class="actions">${(own || lead) && groupOk ? `<button class="btn" data-helpers="${esc(t.id)}">${t.group ? '今日回る人' : '一緒に回る人'}</button>` : ''}${own || helper || isAdmin() ? `<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>` : ''}${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : ''}${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}</div>
   </article>`;
 }
 let cardTab = 'mine';
@@ -10503,9 +10524,9 @@ async function quitLead(id, byHolder) {
   if (byHolder ? t.holder !== me().id : l.uid !== me().id) return;
   const ok = byHolder
     ? await ask('', { title: `${uname(l.uid)}さんを、今日の司会から外しますか？`, body: `区域${t.no}は、あなたのカードのままです。`, ok: '外す' })
-    : await ask('', { title: `区域${t.no}の今日の司会をやめますか？`, body: 'えらんだ「今日回る人」と範囲は、そのまま残ります。', ok: '司会をやめる' });
+    : await ask('', { title: `区域${t.no}を${uname(t.holder)}さんに返しますか？`, body: `今日の司会だけをやめます。区域${t.no}は${uname(t.holder)}さんのカードのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。`, ok: `${uname(t.holder)}さんに返す` });
   if (!ok) return;
-  commit(byHolder ? `${uname(l.uid)}さんを今日の司会から外しました` : `区域${t.no}の司会をやめました`, () => { t.lead = null; });
+  commit(byHolder ? `${uname(l.uid)}さんを今日の司会から外しました` : `区域${t.no}を${uname(t.holder)}さんに返しました`, () => { t.lead = null; });
 }
 function reqBoxesHtml(g) {
   const sent = LIVE ? (Store.queue.length
@@ -10592,7 +10613,7 @@ function openRequestSheet(g) {
   setSheet(headHtml(null, G ? `${esc(myGroup())}グループの区域をもらう` : '個人の区域をもらう',
       `持てるのは${holdMax(G)}枚まで（今 ${heldOf(G)}枚・申し込み中 ${pendingOf(G).length}件）`) + `
     ${G ? `<div class="seg" role="group" aria-label="もらうカード"><button type="button" aria-pressed="true">区域カード</button><button type="button" data-gaway aria-pressed="false">留守宅カード</button></div>
-      <p class="hint">グループの区域は、奉仕の集まりで使います。受け取ったら「今日回る人をえらぶ」で、回る人を決められます。</p>` : ''}
+      <p class="hint">グループの区域は、奉仕の集まりで使います。受け取ったら「今日回る人」で、回る人を決められます。</p>` : ''}
     <p class="hint">「受け取る」の区域は、すぐにあなたのカードになります。<br>「係に頼む」の区域は、係が決めてから届きます。</p>
     ${!canTake && list.some(x => isFree(x.t)) ? `<div class="notice warn">この区域は自分では受け取れません（${G ? '' : `自分で受け取れるのは${D().settings.selfTakeMax}枚まで・`}上限に届いています）。係に頼むことはできます。</div>` : ''}
     <p class="q">並べ方</p>
