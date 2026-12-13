@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.393';
+var APP_JS_VER = '2026.13.394';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3186,6 +3186,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.394', items: [
+    ['集', '監督・司会者の「今日の割りふり」を加えました。区域カードの画面の［今日の割りふり］（またはグループの区域の［今日回る人］）で、今日来た人をえらび、地図で名前を押してから区域を押すと、その区域の今日回る人になります。区域の中の名前（×）を押すと外れます。もう一度開くと、決めた地図からはじまります']
+  ] },
   { v: '2026.13.393', items: [
     ['集', '集まりで使う区域のカードのボタンを、個人の区域と同じ3つ（今日回る人・印刷・返す）にしました。回る範囲は、地図で区域の中を押して出る帯の［範囲を分ける］から分けます'],
     ['返', '今日の司会をしているカードも［返す］にしました。押すと「○○さんに返しますか？」と出て、区域係ではなく持ち主に返ることが分かるようにしました。カードには「返却先 ○○さん」と出ます'],
@@ -10254,6 +10257,7 @@ function renderCards() {
     $('#myCards').innerHTML = (mine.length || lC.length ? tap : '') +
       `<h2 class="sec gsec">集まりで使う区域</h2>
        <p class="hint">グループ奉仕と全体の集まりで使う区域です。「今日回る人」をえらぶと、その人たちも今日だけ記録できます。</p>` +
+      (window.wfBtnHtml ? wfBtnHtml() : '') +
       lC.map(t => cardHtml(t, false, true)).join('') +
       (gC.length || gA.length ? gC.map(t => cardHtml(t, true)).join('') + gA.map(c => awayCardHtml(c, 'gown')).join('') : lC.length ? '' : '<p class="muted emptyline">まだありません。</p>') +
       reqBoxesHtml(true) + addBtnHtml(true) +
@@ -18104,7 +18108,10 @@ function bindStatic() {
       if (r) { r.seen = true; Store.saveLight(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) openReturnSheet(x.dataset.return);
-    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers);
+    else if ((x = q('[data-helpers]'))) { // 集まりで使う区域（くわしいモード）は「今日の割りふり」の地図をひらく（warifuri.js）
+      const t = terrById(x.dataset.helpers);
+      if (t && t.group && !isSimple() && window.wfOpen && wfOk()) wfOpen(); else openHelpers(x.dataset.helpers);
+    }
     else if ((x = q('[data-mapsend]'))) openMapSend(x.dataset.mapsend); // 区域の地図を印刷・PDFで送る（chizu-okuru.js）
     else if ((x = q('[data-parts]'))) startPartSplit(x.dataset.parts); // 一覧を出さずに、すぐ地図で分ける
     else if (q('[data-awaypick]')) openAwayPick();

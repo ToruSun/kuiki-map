@@ -1,0 +1,185 @@
+/* =========================================================
+   warifuri.js  今日の割りふり（監督・司会者）
+   ・① 今日来た人をえらぶ（名前の一覧）→ ② 地図で割りふる（名前を押してから区域を押す）
+   ・割りふった人は、区域の「今日回る人」（t.helpers）になる。だれが来たか（来た人の一覧）は、このスマホの中だけ（今日まで）
+   ・区域の札の中の「○○さん ×」を押すと外れて、下の「まだ決まっていない人」にもどる（回る範囲に入っている人は確かめる：dropHelper）
+   ・入口：区域カードの「集まりで使う区域」の見出しの下の［今日の割りふり］・グループの区域カードの［今日回る人］（くわしいモード）
+   ・もう一度開くと、今日の分があれば①を飛ばして②から
+   ・地図のタップ（onTerrTap）と、区域の帯（tgPeekOk）は、割りふりのあいだだけ、ここで受け取る
+   ========================================================= */
+(function () {
+  const KEY = () => 'kuiki_wf_' + me().id;
+  const today = () => ymd(new Date());
+  let on = false, sel = null, layer = null;
+
+  /* 割りふる区域：自分が担当者か今日の司会の、集まりで使う区域。ファイル（付箋）をえらんでいるときは、そのファイルの区域だけ */
+  let only = null; // null＝全部・Set＝この区域だけ
+  const terrs = () => D().territories.filter(t => t.group && !t.dummy && canLead(t) && (!only || only.has(t.id))).sort(byNo);
+  window.wfOk = () => !!(typeof canGroupTerr === 'function' && canGroupTerr() && D().settings.groupOn !== 0 && terrs().length);
+
+  /* 今日来た人（このスマホ・今日だけ） */
+  function pool() {
+    try { const o = JSON.parse(lsGet(KEY()) || 'null'); return o && o.d === today() && Array.isArray(o.ids) ? o.ids : null; }
+    catch (e) { return null; }
+  }
+  const savePool = ids => lsSet(KEY(), JSON.stringify({ d: today(), ids: [...new Set(ids)] }));
+  const assignedAll = () => new Set(terrs().flatMap(t => helpersOf(t).map(h => h.uid)));
+  const waiting = () => {
+    const a = assignedAll();
+    return (pool() || []).filter(u => u !== me().id && !a.has(u) && userById(u)).sort((x, y) => byKana(userById(x), userById(y)));
+  };
+
+  window.wfOpen = function (ids) {
+    only = ids && ids.length ? new Set(ids) : null;
+    if (!wfOk()) { toast('割りふる区域がありません'); return; }
+    if (pool() || terrs().some(t => helpersOf(t).length)) { if (!pool()) savePool([]); startMap(); }
+    else openList(false);
+  };
+
+  /* ---------- ① 今日来た人をえらぶ ---------- */
+  function openList(fromMap) {
+    const cur = new Set((pool() || []).concat([...assignedAll()]));
+    const gname = myGroup();
+    const cand = D().users.filter(u => !u.inactive && u.id !== me().id).sort(byKana);
+    const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" data-wfu="${esc(u.id)}"${cur.has(u.id) ? ' checked' : ''}${assignedAll().has(u.id) ? ' data-asg="1"' : ''}${gname && u.group === gname ? ' data-ing="1"' : ''}>${esc(u.name)}</label>`;
+    const mine = gname ? cand.filter(u => u.group === gname) : [];
+    const others = cand.filter(u => !gname || u.group !== gname);
+    const gs = groupsAll().filter(g => g !== gname && others.some(u => u.group === g));
+    const none = others.filter(u => !u.group || !gs.includes(u.group));
+    const blk = (label, us) => `<div data-hg><div class="hgrp hsub"><b>${label}（${us.length}人）</b></div>${us.map(row).join('')}</div>`;
+    const othersHtml = gs.length ? gs.map(g => blk(`${esc(g)}グループ`, others.filter(u => u.group === g))).join('') + (none.length ? blk('グループなし', none) : '') : others.map(row).join('');
+    setSheet(headHtml(null, '今日来た人をえらぶ', fromMap ? 'あとから来た人・抜けていた人を加えます' : 'どの区域に行くかは、次の地図で決めます') + `
+      <label class="field"><span>名前でさがす</span><input type="text" id="wfQ" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off"></label>
+      <div id="wfList">
+        ${mine.length ? `<div class="hgrp"><b>${esc(gname)}グループ（${mine.length}人）</b><button type="button" class="btn small" id="wfAll">全員えらぶ</button></div>${mine.map(row).join('')}` : ''}
+        ${others.length ? (mine.length ? `<details class="hother"><summary class="hgrp"><b>ほかの人（${others.length}人）</b></summary>${othersHtml}</details>` : othersHtml) : ''}
+      </div>
+      <p class="hint">えらんだ人は、このスマホの中だけに覚えておきます（今日まで）。もう区域に入れた人は、外すと区域からも外れます。</p>
+      <div class="hsavebar"><button class="btn primary block" id="wfNext">${fromMap ? '地図にもどる' : '次へ：地図で割りふる'}</button></div>
+      <button class="btn block" data-close>閉じる</button>`);
+    const S = $('#sheet');
+    $('#wfQ').oninput = e => {
+      const q = e.target.value.trim();
+      filterNames($$('#wfList [data-name]'), q);
+      $$('#wfList [data-hg]').forEach(b => { b.hidden = !$$('[data-name]', b).some(l => !l.hidden); });
+      if (q) $$('#wfList details').forEach(d => { d.open = true; });
+    };
+    if ($('#wfAll')) $('#wfAll').onclick = () => {
+      const bs = $$('#wfList input[data-ing]'), all = bs.every(b => b.checked);
+      bs.forEach(b => { if (!b.dataset.asg) b.checked = !all; });
+      $('#wfAll').textContent = all ? '全員えらぶ' : 'えらぶのをやめる';
+    };
+    const onCount = () => { const n = $$('#wfList input:checked').length; $('#wfNext').textContent = (fromMap ? '地図にもどる' : '次へ：地図で割りふる') + (n ? `（${n}人）` : ''); };
+    $('#wfList').onchange = onCount; onCount();
+    $('#wfNext').onclick = async () => {
+      const ids = $$('#wfList input:checked').map(x => x.dataset.wfu);
+      // もう区域に入っている人のチェックを外したときは、区域からも外す
+      for (const b of $$('#wfList input[data-asg]')) {
+        if (b.checked) continue;
+        const t = terrs().find(x => helpersOf(x).some(h => h.uid === b.dataset.wfu));
+        if (t && !await dropHelper(t.id, b.dataset.wfu)) ids.push(b.dataset.wfu);
+      }
+      savePool(ids);
+      closeSheet();
+      startMap();
+    };
+    $$('[data-close]', S).forEach(b => { b.onclick = () => { closeSheet(); if (fromMap) paint(); }; });
+  }
+
+  /* ---------- ② 地図で割りふる ---------- */
+  function startMap() {
+    showView('map');
+    if (typeof hidePartPeek === 'function') hidePartPeek();
+    on = true; sel = null;
+    const pts = terrs().filter(t => okPoly(t.polygon)).flatMap(t => t.polygon);
+    if (map && pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [16, 60], paddingBottomRight: [16, 330] });
+    paint();
+  }
+  function stop() {
+    on = false; sel = null; only = null;
+    if (layer) { layer.remove(); layer = null; }
+    const el = $('#wfTray'); if (el) el.hidden = true;
+  }
+  function counts(t) {
+    let n = 0, apt = 0;
+    housesOf(t.id).forEach(h => { const u = unitsIn(h, t).length; n += u; if (u > 1) apt++; });
+    return `${n}軒${apt ? `・集${apt}` : ''}`;
+  }
+  function paint() {
+    if (!on || !map) return;
+    if (!map.getPane('wfPane')) { map.createPane('wfPane'); map.getPane('wfPane').style.zIndex = 670; } // 区域の番号（labelPane）より上
+    if (!layer) layer = L.layerGroup().addTo(map); else layer.clearLayers();
+    terrs().forEach(t => {
+      if (!okPoly(t.polygon)) return;
+      const hs = helpersOf(t);
+      const html = `<div class="wfl${sel ? ' can' : ''}"><b>区域${esc(t.no)}</b> <small>${esc(t.name || '')}</small><small class="wfc">${counts(t)}</small>
+        <span class="wfns">${hs.map(h => `<button type="button" class="wfn" data-wfdel="${esc(h.uid)}" aria-label="${esc(uname(h.uid))}さんを外す">${esc(uname(h.uid))}さん ×</button>`).join('') || '<small>まだだれも</small>'}</span></div>`;
+      const m = L.marker(center(t.polygon), { icon: L.divIcon({ className: 'wflabel', html, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' }).addTo(layer);
+      m.on('click', ev => {
+        L.DomEvent.stop(ev);
+        const b = ev.originalEvent && ev.originalEvent.target.closest && ev.originalEvent.target.closest('[data-wfdel]');
+        if (b) drop(t, b.dataset.wfdel); else put(t);
+      });
+    });
+    tray();
+  }
+  function tray() {
+    let el = $('#wfTray');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'wfTray'; el.className = 'partpeek tp wftray'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '今日の割りふり');
+      const pp = $('#partPeek'); pp.parentNode.insertBefore(el, pp);
+    }
+    const w = waiting();
+    el.innerHTML = `<div class="pp-t"><b>今日の割りふり</b><small>${sel ? `${esc(uname(sel))}さんを入れる区域を、地図で押してください` : '名前を押してから、区域を押します。区域の中の名前（×）を押すと、ここにもどります。'}</small></div>
+      <div class="pp-t"><small><b class="wfh">まだ決まっていない人（${w.length}人）</b></small></div>
+      <div class="tpnames">${w.map(u => `<button type="button" class="tpname wfw${sel === u ? ' on' : ''}" data-wfsel="${esc(u)}" aria-pressed="${sel === u}">${esc(uname(u))}さん</button>`).join('')}<button type="button" class="tpname add" id="wfAdd">＋ 人を加える</button></div>
+      <div class="pp-b"><button type="button" class="btn" id="wfList">来た人の一覧</button><button type="button" class="btn primary" id="wfDone">${w.length ? 'これで決める' : '全員決まりました'}</button></div>`;
+    el.hidden = false;
+    $$('[data-wfsel]', el).forEach(b => { b.onclick = () => { sel = sel === b.dataset.wfsel ? null : b.dataset.wfsel; paint(); }; });
+    $('#wfAdd').onclick = () => openList(true);
+    $('#wfList').onclick = () => openList(true);
+    $('#wfDone').onclick = () => { stop(); toast('割りふりを決めました。直すときは［今日の割りふり］をもう一度押します'); if (typeof renderTerrs === 'function') renderTerrs(); };
+  }
+  function put(t) {
+    if (!sel) { toast('先に、下の名前を押してください'); return; }
+    if (helpersOf(t).some(h => h.uid === sel)) { sel = null; paint(); return; }
+    if (helpersOf(t).length >= 40) { toast('1つの区域に入れられるのは40人までです'); return; }
+    const uid = sel, now = new Date().toISOString();
+    commit(`${uname(uid)}さんを区域${t.no}に入れました`, () => {
+      t.helpers = helpersOf(t).concat([{ uid, until: endOfToday(), by: me().id, at: now }]);
+    });
+    sel = null; paint();
+  }
+  async function drop(t, uid) {
+    if (!await dropHelper(t.id, uid)) return;
+    savePool((pool() || []).concat([uid]));
+    paint();
+  }
+
+  /* 割りふりのあいだは、区域のタップをここで受け取る（区域の帯は出さない） */
+  const _tap = window.onTerrTap;
+  window.onTerrTap = function (t, e, keep) {
+    if (on && t && terrs().some(x => x.id === t.id)) { put(t); return; }
+    return _tap.apply(this, arguments);
+  };
+  const _peek = window.tgPeekOk;
+  if (_peek) window.tgPeekOk = t => !on && _peek(t);
+  // 地図の外に出たら、割りふりの帯を隠す（もどったら出す）。届いた変更で名前を描き直す
+  const _show = window.showView;
+  window.showView = function (name) {
+    const r = _show.apply(this, arguments);
+    const el = $('#wfTray'); if (el) el.hidden = !on || name !== 'map';
+    return r;
+  };
+  const _rt = window.renderTerrs;
+  if (_rt) window.renderTerrs = function () { const r = _rt.apply(this, arguments); if (on) paint(); return r; };
+
+  /* 区域カードの画面の［今日の割りふり］（集まりの時間の前後だけ目立たせる） */
+  window.wfBtnHtml = function () {
+    if (!wfOk()) return '';
+    const hot = typeof meetingNow === 'function' && meetingNow();
+    return `<button class="btn block wideadd twoline${hot ? ' primary' : ''}" data-wfopen><b>今日の割りふり</b><small>来た人をえらんで、地図で区域に分ける</small></button>`;
+  };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-wfopen]'); if (b) { e.preventDefault(); wfOpen(b.dataset.wfopen ? b.dataset.wfopen.split(',') : null); } });
+})();
