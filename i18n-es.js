@@ -1924,6 +1924,10 @@ window.KUIKI_I18N.es = {
 "【テスト】": "【Prueba】",
 "テスト版": "Versión de prueba",
 "インターネットにつながっていません。前回の情報を表示しています": "Sin conexión a internet. Se muestra la información anterior",
+"サーバーの返事が遅く、読み込めませんでした。前回の情報を表示しています（少したつと、自動でもう一度読み込みます）": "El servidor tardó en responder. Se muestra la información anterior (se volverá a intentar automáticamente)",
+"読み込めませんでした": "No se pudo cargar",
+"読み込めませんでした（番号：{0}）。前回の情報を表示しています": "No se pudo cargar (código: {0}). Se muestra la información anterior",
+
 "{0}日以上通信できなかったスマホでは、保存した情報を自動で消します。": "Si un teléfono no tiene conexión por {0} días o más, se borra la información guardada.",
 "はじめにお願い": "Antes de empezar",
 "スマホに画面ロック（パスコード、指紋、顔認証）を設定してください。": "Ponga bloqueo de pantalla en su teléfono (código, huella o rostro).",
