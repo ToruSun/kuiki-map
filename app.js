@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.409';
+var APP_JS_VER = '2026.13.410';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.410', items: [
+    ['集', '集まりで使う区域のカードの札を「○○グループの区域」から「○○グループ」にしました。グループ名が長いときも、言葉の途中で折り返さないようにしました']
+  ] },
   { v: '2026.13.409', items: [
     ['区', 'フォルダの中の区域カードも、ほかのカードと同じく［地図をひらく］［返す］［印刷］が1段に並ぶようにしました']
   ] },
@@ -10290,7 +10293,7 @@ function cardHtml(t, own, helper) {
   return `<article class="tcard tc2${t.group ? ' grp' : ''}">
     ${openHead(`data-open="${esc(t.id)}"`, `区域${esc(t.no)} ${esc(t.name)}`,
       `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`,
-      esc(t.name), (t.group ? `<span class="gbadge">${esc(useName(t))}の区域</span> ` : '') + who)}
+      esc(t.name), (t.group ? useBadge(t) + ' ' : '') + who)}
     ${extra ? `<div class="tbody">${extra}</div>` : ''}
     <div class="actions">${(own || lead) && groupOk ? `<button class="btn" data-helpers="${esc(t.id)}">${t.group ? '今日回る人' : '一緒に回る人'}</button>` : ''}${own || helper || isAdmin() ? `<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>` : ''}${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : ''}${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}</div>
   </article>`;
@@ -14557,6 +14560,8 @@ const canGroupUser = u => !!u && !!u.group && (!!u.overseer || !!u.leader); // �
    今日回る人・範囲分け・枚数の数え方は、どちらも同じ（枚数はグループ奉仕と合わせて数える） */
 const isAllUse = x => !!(x && x.group && x.use === 'all');
 const useName = x => (isAllUse(x) ? '全体の集まり' : `${x.group}グループ`);
+/* 区域カードの札に出す使い道（HTML）。札の文字は、入りきるときは途中で折り返さない（CSS の word-break:keep-all） */
+const useBadge = x => `<span class="gbadge">${esc(useName(x))}</span>`;
 /* 区域係：使い道をえらぶ（担当が監督・司会者のときだけ出す。以前のチェックで、そうでない人の区域が集まりの区域になっているときも、個人にもどせるように出す） */
 function useSelectHtml(t, attr) {
   const u = t.holder ? userById(t.holder) : null;

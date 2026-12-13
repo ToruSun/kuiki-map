@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.409"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.410"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -808,7 +808,7 @@ body.strong .pin.st-plain{border-width:4px}
 .homehello p{margin:0;width:100%;color:var(--ink2)}
 .homehello b{font-size:22px}
 .homecard{margin:10px 0}
-.gbadge{display:inline-block;background:#F0EAF7;color:#5B2E8C;border:2px solid #9C6BD1;border-radius:99px;padding:0 10px;font-size:14px;font-weight:700;vertical-align:middle}
+.gbadge{display:inline-block;background:#F0EAF7;color:#5B2E8C;border:2px solid #9C6BD1;border-radius:99px;padding:0 10px;font-size:14px;font-weight:700;vertical-align:middle;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
 .timer{background:linear-gradient(150deg,var(--brand),var(--brand2));color:var(--on-brand);border-radius:18px;padding:16px;text-align:center;margin:10px 0}
 .timer.pause{background:linear-gradient(150deg,#5E6E77,#8A979E);--on-brand:#fff;--on-brand-dim:#ffffff80}
 .timer .tlabel{margin:0;opacity:.9;font-size:16px}
