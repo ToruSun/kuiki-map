@@ -100,6 +100,11 @@
     R('#toast', 'font-size:calc(18px * var(--z,1))'),
     R('#toast button', 'min-height:calc(52px * var(--z,1));font-size:calc(18px * var(--z,1));padding:0 16px'),
     // 区域カードの「あと○軒」
+    // 区域カードの上の段［地図をひらく］［返す］［印刷］は、いつも1段に（フォルダの中の少しせまいカードでも、ほかのカードと同じ並び）。
+    // 入りきらないほど文字を大きくしたときは、段を分けずに、ボタンの中で文字を折り返す
+    R('.actions.kmain', 'flex-wrap:nowrap;gap:8px'),
+    R('.kmain .btn', 'flex:1 1 auto;min-width:0;padding:0 12px;white-space:normal;line-height:1.2;text-align:center'),
+    R('.kmain .btn.primary', 'flex-grow:2'),
     `.kleft{margin:6px 0 2px;font-size:20px}.kleft b{font-size:38px;line-height:1.15;color:var(--terr)}`,
     `.kmore{background:#fff;border:2px solid var(--line);border-radius:12px;padding:0 12px;margin:12px 0}`,
     `.kmore>summary{min-height:56px;display:flex;align-items:center;font-weight:700;font-size:20px;cursor:pointer}`,
@@ -247,7 +252,7 @@
     // 上の段は、どのカードも個人のカードと同じ［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
     // ［地図をひらく］は、カードの上の段を押せると気づかない人のため（上の段を押しても同じ）
     const back = own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : '';
-    const mainRow = `<div class="actions"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button>${back}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>`;
+    const mainRow = `<div class="actions kmain"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button>${back}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>`;
     // 集まりで使う区域だけのボタンは、その下の1つの段（kgrp）。空の段は CSS で出ない
     const grpRow = (own || lead) && t.group
       ? `<div class="actions kgrp">${D().settings.groupOn !== 0 ? `<button class="btn small" data-helpers="${esc(t.id)}">今日回る人</button>` : ''}</div>` : ''; // 回る範囲は地図の帯から分ける
