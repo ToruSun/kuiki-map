@@ -257,7 +257,7 @@
       <div class="tbody">${left != null ? `<p class="kleft">あと <b>${left}</b> 軒</p>` : ''}
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
-        ${ld ? `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>今日の司会</span><b>${esc(uname(ld.uid))}さん</b><span>（今日まで） ›</span></button><p class="muted">今日の終わりに、自動であなたにもどります</p></div>` : ''}</div>
+        ${ld ? `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>今日の司会</span><b>${esc(uname(ld.uid))}さん</b><span aria-hidden="true">›</span></button><p class="muted">今日の終わりに、自動であなたにもどります</p></div>` : ''}</div>
       ${mainRow}
       ${grpRow}
     </article>`;
