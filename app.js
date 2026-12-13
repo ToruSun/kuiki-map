@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.394';
+var APP_JS_VER = '2026.13.395';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3186,6 +3186,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.395', items: [
+    ['集', '集まりで使う区域のカードを、集まりごとの「ファイル」に分けられるようにしました（紙のカードをクリアファイルに入れて付箋を付けるのと同じ）。［＋ 新しいファイル（付箋）］で日・時刻・名前を決め（カレンダーの予定からも作れます）、地図かリストで区域を入れます。ファイルは押すとひらき、［人を割りふる］でそのファイルの区域だけを割りふれます。終わった集まりのファイルも、カードを入れたまま残ります']
+  ] },
   { v: '2026.13.394', items: [
     ['集', '監督・司会者の「今日の割りふり」を加えました。区域カードの画面の［今日の割りふり］（またはグループの区域の［今日回る人］）で、今日来た人をえらび、地図で名前を押してから区域を押すと、その区域の今日回る人になります。区域の中の名前（×）を押すと外れます。もう一度開くと、決めた地図からはじまります']
   ] },
@@ -10259,7 +10262,7 @@ function renderCards() {
        <p class="hint">グループ奉仕と全体の集まりで使う区域です。「今日回る人」をえらぶと、その人たちも今日だけ記録できます。</p>` +
       (window.wfBtnHtml ? wfBtnHtml() : '') +
       lC.map(t => cardHtml(t, false, true)).join('') +
-      (gC.length || gA.length ? gC.map(t => cardHtml(t, true)).join('') + gA.map(c => awayCardHtml(c, 'gown')).join('') : lC.length ? '' : '<p class="muted emptyline">まだありません。</p>') +
+      (gC.length || gA.length ? (window.faiSectionHtml && gC.length ? faiSectionHtml(gC) : gC.map(t => cardHtml(t, true)).join('')) + gA.map(c => awayCardHtml(c, 'gown')).join('') : lC.length ? '' : '<p class="muted emptyline">まだありません。</p>') + // 集まりごとのファイル（fairu.js）
       reqBoxesHtml(true) + addBtnHtml(true) +
       `<h2 class="sec">個人の区域</h2>` +
       (pC.length ? pC.map(t => cardHtml(t, true)).join('') : '<p class="muted emptyline">まだありません。</p>') +
@@ -10967,7 +10970,7 @@ function finishApply(t, done, lowOk, sure, noRec, r, pct) {
   if (typeof sure === 'function') sure();
   delete t.paperHand;
   t.lastLentAt = t.lentAt; t.lastFirstAt = t.firstDoneAt || null;
-  t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+  t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.fai; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
 const returnTerr = (tid, completed) => finishTerr(tid, completed); // 以前の呼び方
 /* ---- 記録の少ない正式返却（区域係が目安未満のまま正式返却にしたものを、待ってから自動で確かめる） ---- */
@@ -11019,7 +11022,7 @@ function poolReturn(tid, lowOk) {
     D().returns.push(rec);
     lowMark(rec, t, lowP1(t, r), lowFirstPicked(t) ? t.firstLow === 'ok' : lowOk); // まだ正式返却ではない。あとで留守宅カードが完了したとき、この印がそのまま使われる
     t.lastLentAt = t.lentAt; t.lastFirstAt = first; t.awayPoolAt = now; t.poolRetId = rid;
-    t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+    t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.fai; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
   }, null, NO_UNDO);
 }
 /* 留守宅カードで回っている区域：1回目に会えなかった家のうち、何軒が訪ね直されたか。決めた割合に届いた日 */
@@ -17020,7 +17023,7 @@ async function s13DelApp(tid, rid) {
 function s13UnLend(t) {
   delete t.paperHand;
   t.unLend = 1; // 「続きから」の起点（tsuzuki.js）：途中の返却とみなさず、受け取る前にもどす。印は tsuzuki.js が消す
-  t.holder = null; t.lentAt = null; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+  t.holder = null; t.lentAt = null; t.helpers = []; t.group = null; delete t.use; delete t.fai; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
 /* S-13 の表でえらんだ区域を、まとめて返却する（2026.13.110）。返却＝完了（今日が完了した日付）。
    ・アプリで貸出中：S-13 の「完了にする」（s13Finish）と同じ。区域係が確かめた完了（あとで自動で途中の返却にもどさない）。その巡回の同じ人の紙の記録は1行にまとめる
@@ -18110,7 +18113,7 @@ function bindStatic() {
     else if ((x = q('[data-return]'))) openReturnSheet(x.dataset.return);
     else if ((x = q('[data-helpers]'))) { // 集まりで使う区域（くわしいモード）は「今日の割りふり」の地図をひらく（warifuri.js）
       const t = terrById(x.dataset.helpers);
-      if (t && t.group && !isSimple() && window.wfOpen && wfOk()) wfOpen(); else openHelpers(x.dataset.helpers);
+      if (t && t.group && !isSimple() && window.wfOpen && wfOk()) wfOpen(window.faiIdsOf ? faiIdsOf(t) : null); else openHelpers(x.dataset.helpers);
     }
     else if ((x = q('[data-mapsend]'))) openMapSend(x.dataset.mapsend); // 区域の地図を印刷・PDFで送る（chizu-okuru.js）
     else if ((x = q('[data-parts]'))) startPartSplit(x.dataset.parts); // 一覧を出さずに、すぐ地図で分ける

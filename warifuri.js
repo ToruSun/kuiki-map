@@ -88,6 +88,7 @@
 
   /* ---------- ② 地図で割りふる ---------- */
   function startMap() {
+    if (window.faiStop) faiStop(); // 区域をファイルに入れているとちゅうなら、やめる（fairu.js）
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();
     on = true; sel = null;
@@ -100,6 +101,7 @@
     if (layer) { layer.remove(); layer = null; }
     const el = $('#wfTray'); if (el) el.hidden = true;
   }
+  window.wfStop = () => { if (on) stop(); };
   function counts(t) {
     let n = 0, apt = 0;
     housesOf(t.id).forEach(h => { const u = unitsIn(h, t).length; n += u; if (u > 1) apt++; });
