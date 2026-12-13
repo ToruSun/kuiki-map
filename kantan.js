@@ -238,9 +238,8 @@
         : lead ? `<span class="leadtag">今日の司会</span>返却先 ${esc(uname(t.holder))}さん`
         : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
-    // ボタンは、くわしいモードと同じ並び（今日回る人・印刷・返す）。その上に、かんたんモードの大きな［地図をひらく］
-    const people = (own || lead) && t.group && D().settings.groupOn !== 0 ? `<button class="btn" data-helpers="${esc(t.id)}">今日回る人</button>` : ''; // 回る範囲は地図の帯から分ける
-    const acts = `<div class="actions"><button class="btn primary block" data-open="${esc(t.id)}">地図をひらく</button></div><div class="actions">${people}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}</div>`;
+    const grpRow = (own || lead) && t.group && D().settings.groupOn !== 0
+      ? `<div class="actions"><button class="btn small" data-helpers="${esc(t.id)}">今日回る人</button></div>` : ''; // 回る範囲は地図の帯から分ける
     return `<article class="tcard tc2${t.group ? ' grp' : ''}">
       ${openHead(`data-open="${esc(t.id)}"`, `区域${esc(t.no)} ${esc(t.name)}`,
         `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`, esc(t.name), sub)}
@@ -248,7 +247,8 @@
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
         ${ld ? `<div class="leadline"><p><span class="leadtag">今日の司会</span><b>${esc(uname(ld.uid))}さん</b></p><button type="button" class="btn small" data-leadoff="${esc(t.id)}">司会を外す</button></div>` : ''}</div>
-      ${acts}
+      ${own ? `<div class="actions"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button><button class="btn" data-return="${esc(t.id)}">返す</button><button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>` : `<div class="actions"><button class="btn" data-mapsend="${esc(t.id)}">印刷</button>${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}</div>`}
+      ${grpRow}
     </article>`;
   };
 
