@@ -67,5 +67,12 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "QRは10分で使えなくなります。担当者に、もう一度［QRでわたす］を押してもらってください。": "El QR vale 10 minutos. Pida al encargado que toque otra vez «Dar con QR».",
 "もう一度読み取る": "Leer otra vez",
 "受け取れませんでした": "No se pudo recibir",
-"電波の良い所で、もう一度読み取ってください。": "Vuelva a leerlo donde haya buena señal."
+"電波の良い所で、もう一度読み取ってください。": "Vuelva a leerlo donde haya buena señal.",
+/* 地図の帯：名前を並べる（×で外す・＋ 加える）・範囲を分ける */
+"今日回る人（{0}人・今日まで）": "Van hoy ({0} · solo hoy)",
+"一緒に回る人（{0}人・今日まで）": "Compañeros ({0} · solo hoy)",
+"＋ 加える": "+ Agregar",
+"範囲を分ける": "Dividir zonas",
+"{0}さんを区域{1}から外しますか？": "¿Quitar a {0} del territorio {1}?",
+"区域{0}の回る範囲（{1}）からも外します。外す前の記録は、そのまま残ります。": "También se quitará de la zona del territorio {0} ({1}). Sus registros anteriores se mantienen.",
 });
