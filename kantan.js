@@ -11,6 +11,13 @@
    ・家の記録（openTarget）：名前・大事なお知らせ・会えた／留守・離して尊重・前回の記録1行・閉じる
    ・区域カード画面：今日の記録1行／「あと○軒」を大きく／ボタンは「返す」だけ（グループ区域は2段目に小さく）
    ・上の「未送信」の言葉
+   くわしいモードと、わざと変えている所（区域カード）。カードやボタンを直すときは、両方のモードを見る
+   ・どのカードにも青い［地図をひらく］（カードの上の段を押せると気づかない人のため。くわしいモードは上の段を押すだけ）
+   ・ボタンの並び：上の段は［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
+     集まりで使う区域の［今日回る人］［今日の記録を直す］（naoshi.js）は、その下の1段（actions kgrp）に小さく
+     （くわしいモード：［今日回る人］［印刷］［返す］の1段と、［今日の記録を直す］の段）
+   ・今日の司会に貸し出し中の自分のカード：札の下に［今すぐ返却してもらう］を出す
+     （くわしいモード：札だけ。札を押すと説明と［今すぐ返却してもらう］）。確かめのしくみは app.js の quitLead と askReturn で同じ
    守っていること
    ・詳しいモードの見た目と動きは変えない（isSimple() のときだけ働く）
    ・係の画面・区域カルテ・S-12・S-13・自動ロックは、body.kadm を付けて、簡単モードの見た目をかけない
@@ -251,7 +258,7 @@
       <div class="tbody">${left != null ? `<p class="kleft">あと <b>${left}</b> 軒</p>` : ''}
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
-        ${ld ? `<div class="leadline"><p><span class="leadtag">今日の司会</span><b>${esc(uname(ld.uid))}さん</b></p><button type="button" class="btn small" data-leadoff="${esc(t.id)}">司会を外す</button></div>` : ''}</div>
+        ${ld ? `<div class="leadline"><span class="leadchip"><span>今日の司会</span><b>${esc(uname(ld.uid))}さん</b></span><p class="muted">今日の終わりに、自動であなたにもどります</p><button type="button" class="btn small" data-leadoff="${esc(t.id)}">今すぐ返却してもらう</button></div>` : ''}</div>
       ${mainRow}
       ${grpRow}
     </article>`;
@@ -511,7 +518,7 @@
     if (cont) keep.appendChild(cont);
     const lp = document.getElementById('lgParts'), lr = document.getElementById('lgReturn');
     if (lp) lp.onclick = () => { toggleLegend(false); startPartSplit(r.t.id); };
-    if (lr) lr.onclick = () => { toggleLegend(false); openReturnSheet(r.t.id); };
+    if (lr) lr.onclick = () => { toggleLegend(false); askReturn(r.t.id); };
   }
   let bandTm = 0;
   /* 区域えらびの幅を、えらんでいる区域の文字に合わせる（いちばん長い選択肢の幅にならないように）。

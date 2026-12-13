@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.404';
+var APP_JS_VER = '2026.13.405';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.405', items: [
+    ['集', '今日の司会に貸し出している自分のカードに「今日の終わりに、自動であなたにもどります」と出すようにしました。早くもどすときは［今すぐ返却してもらう］（くわしいモードは「今日の司会」の札を押す）。［司会を外す］はなくなりました'],
+    ['集', '今日の司会に貸し出している間に［返す］を押すと、先に「貸し出し中です」と知らせるようにしました（返すと司会も終わります）']
+  ] },
   { v: '2026.13.404', items: [
     ['集', 'パソコンなど広い画面では、集まりごとのフォルダの中のカードも、ほかのカードと同じように横に並ぶようにしました']
   ] },
@@ -5746,7 +5750,7 @@ function renderLegend() {
   $$('[data-rmode]', box).forEach(x => x.onclick = () => { me().roundMode = x.dataset.rmode; Store.saveLight(); renderHouses(); renderLegend(); });
   if ($('#lgParts')) $('#lgParts').onclick = () => { toggleLegend(false); startPartSplit(r.t.id); }; // 一覧を出さずに、すぐ地図で分ける
   if ($('#lgList')) $('#lgList').onclick = () => { toggleLegend(false); openPlanSheet(); };
-  if ($('#lgReturn')) $('#lgReturn').onclick = () => { toggleLegend(false); openReturnSheet(r.t.id); };
+  if ($('#lgReturn')) $('#lgReturn').onclick = () => { toggleLegend(false); askReturn(r.t.id); };
   if ($('#barSync')) { updateSyncAge(); $('#barSync').onclick = () => { $('#barAge').textContent = '更新しています…'; (Store.queue.length ? flush() : refresh(true)).catch(() => {}).then(updateSyncAge); }; }
 }
 /* 親番号と枝番：枝番の区域（例：5-1）は t.pno＝親の番号（5）・t.pnm＝マイマップでの親の名前（A05）・t.pp＝親の線 を持つ。
@@ -10247,6 +10251,7 @@ const MAP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const openHead = (attr, label, stamp, name, sub) => `<button type="button" class="topen" ${attr} aria-label="${label}の地図をひらく">
       ${stamp}<span class="tname"><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</span>
       <span class="tgo">${MAP_ICON}<span>地図 ›</span></span></button>`;
+/* 区域カード（くわしいモード）。かんたんモードのカードは kantan.js が作り直す（わざと変えている所は kantan.js の頭） */
 function cardHtml(t, own, helper) {
   const since = t.lentAt ? Date.parse(t.lentAt) : Date.now() - 90 * DAY;
   const s = terrStats(t, since);
@@ -10262,7 +10267,9 @@ function cardHtml(t, own, helper) {
   const extra = (UI.cProg === 'on'
       ? `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="訪問の進み具合"><i style="width:${pct}%"></i></div>
       <p class="muted">${t.lentAt ? '受け取ってから' : 'この90日で'}訪問した家・部屋 ${s.visited} / ${s.n}</p>` : '') +
-    (own && ld ? `<div class="leadline"><p><span class="leadtag">今日の司会</span><b>${esc(uname(ld.uid))}さん</b>（今日まで）</p><button type="button" class="btn small" data-leadoff="${esc(t.id)}">司会を外す</button></div>` : '') +
+    // 今日の司会に貸し出し中：名前の札だけ。押すと説明と［今すぐ返却してもらう］（日がかわると自動でもどるので、ふだんはボタンを出さない）
+    // かんたんモードは kantan.js が札の下に［今すぐ返却してもらう］を出す（ちがいは kantan.js の頭）
+    (own && ld ? `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>今日の司会</span><b>${esc(uname(ld.uid))}さん</b><span>（今日まで） ›</span></button><p class="muted">今日の終わりに、自動であなたにもどります</p></div>` : '') +
     ((own || lead) && partsOf(t).length ? `<p class="muted"><b>今日わたした範囲：</b>${partsOf(t).map(p => esc(partName(p))).join(' ／ ')}</p>` : '') +
     (!own && !lead && myPart(t) ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(myPart(t)).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）。${partRoomsNote(myPart(t)) ? `<br>${esc(partRoomsNote(myPart(t)))}<br>` : ''}地図をひらくと、その範囲だけが目立ちます。</p>
       <p class="muted"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(myPart(t).poly)[0].toFixed(6)},${center(myPart(t).poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></p>` : '') +
@@ -10565,15 +10572,19 @@ async function takeLead(id) {
     t.lead = { uid: me().id, h: t.holder, until: endOfToday(), by: me().id, at: new Date().toISOString() };
   });
 }
-async function quitLead(id, byHolder) {
+// byHolder：持ち主が今日の司会から返却してもらう（日がかわると自動でもどるので「今すぐ」）。info：くわしいモードで札を押したとき
+async function quitLead(id, byHolder, info) {
   const t = terrById(id), l = leadOf(t);
   if (!t || !l) return;
   if (byHolder ? t.holder !== me().id : l.uid !== me().id) return;
+  const nm = uname(l.uid);
   const ok = byHolder
-    ? await ask('', { title: `${uname(l.uid)}さんを、今日の司会から外しますか？`, body: `区域${t.no}は、あなたのカードのままです。`, ok: '外す' })
+    ? await ask('', info
+      ? { title: `今日の司会：${nm}さん`, body: `区域${t.no}は、今日の終わりに自動であなたにもどります。それより早くもどすときだけ、［今すぐ返却してもらう］を押します。`, ok: '今すぐ返却してもらう', cancel: '閉じる', danger: false }
+      : { title: `区域${t.no}を、今すぐ${nm}さんから返却してもらいますか？`, body: `待たなくても、今日の終わりに自動でもどります。今すぐもどすと、${nm}さんの今日の司会は終わります。`, ok: '今すぐ返却してもらう', danger: false })
     : await ask('', { title: `区域${t.no}を${uname(t.holder)}さんに返しますか？`, body: `今日の司会だけをやめます。区域${t.no}は${uname(t.holder)}さんのカードのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。`, ok: `${uname(t.holder)}さんに返す` });
   if (!ok) return;
-  commit(byHolder ? `${uname(l.uid)}さんを今日の司会から外しました` : `区域${t.no}を${uname(t.holder)}さんに返しました`, () => { t.lead = null; });
+  commit(byHolder ? `${nm}さんから区域${t.no}を返却してもらいました` : `区域${t.no}を${uname(t.holder)}さんに返しました`, () => { t.lead = null; });
 }
 function reqBoxesHtml(g) {
   const sent = LIVE ? (Store.queue.length
@@ -10862,6 +10873,15 @@ function returnFreeText(t) {
   if (m === 'stop') return 'この区域は貸出中止なので、区域係が次の人を決めます。';
   if (m === 'open' || Number(D().settings.autoFree) === 1) return '区域はすぐに、ほかの人が受け取れるようになります。次の人は、続きから回れます。';
   return '区域係が、次に回る人に貸し出します。';
+}
+/* 持ち主の［返す］：今日の司会に貸し出し中なら、先に知らせる（返すと司会も終わる。サーバーも返却で lead を消す） */
+async function askReturn(tid) {
+  const t = terrById(tid), l = t && t.holder === me().id ? leadOf(t) : null;
+  if (l) {
+    const nm = uname(l.uid);
+    if (!await ask('', { title: `今日は${nm}さんに貸し出し中です`, body: `区域${t.no}は、今日${nm}さんが司会で使っています。返すと、${nm}さんの司会も終わります。`, ok: 'それでも返す', danger: false })) return;
+  }
+  openReturnSheet(tid);
 }
 function openReturnSheet(tid) {
   const t = terrById(tid); if (!t || !t.holder) return;
@@ -18140,6 +18160,7 @@ function bindStatic() {
     else if ((x = q('[data-reqopen]'))) openRequestSheet(x.dataset.reqopen === 'g');
     else if ((x = q('[data-leadpick]'))) openLeadPick();
     else if ((x = q('[data-leadoff]'))) quitLead(x.dataset.leadoff, true);
+    else if ((x = q('[data-leadinfo]'))) quitLead(x.dataset.leadinfo, true, true);
     else if ((x = q('[data-leadquit]'))) quitLead(x.dataset.leadquit, false);
     else if ((x = q('[data-reqcancel]'))) {
       const id = x.dataset.reqcancel;
@@ -18150,7 +18171,7 @@ function bindStatic() {
       const r = D().requests.find(r => r.id === x.dataset.reqseen);
       if (r) { r.seen = true; Store.saveLight(); renderAll(true); }
     }
-    else if ((x = q('[data-return]'))) openReturnSheet(x.dataset.return);
+    else if ((x = q('[data-return]'))) askReturn(x.dataset.return);
     else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［今日の割りふり］・フォルダの［人を割りふる］（warifuri.js）
     else if ((x = q('[data-mapsend]'))) openMapSend(x.dataset.mapsend); // 区域の地図を印刷・PDFで送る（chizu-okuru.js）
     else if ((x = q('[data-parts]'))) startPartSplit(x.dataset.parts); // 一覧を出さずに、すぐ地図で分ける

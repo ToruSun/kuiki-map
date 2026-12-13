@@ -2738,7 +2738,7 @@ body.duemode .terr-label:not(.duelab){display:none}
   }
   function bindKarteOps(t, S) {
     const on = (sel, ev, fn) => { const el = $(sel, S); if (el) el[ev] = fn; };
-    on('[data-kret]', 'onclick', () => { closeSheet(); openReturnSheet(t.id); });
+    on('[data-kret]', 'onclick', () => { closeSheet(); askReturn(t.id); });
     on('[data-khold]', 'onchange', e => {
       const v = e.target.value; if (!v) return;
       closeSheet();
