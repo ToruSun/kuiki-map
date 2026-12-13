@@ -2555,6 +2555,14 @@ function cleanHelpers_(ctx, t, holder) {
   return out.slice(0, t.group ? 40 : (Number(ctx.settings.groupMax) || 4));
 }
 
+/* 集まりごとのファイル（付箋）：{ id, d: 日（yyyy-mm-dd・なくてもよい）, t: 時刻（09:30・朝など）, n: 名前・場所 }。区域を持つ人が自分のカードを分けておく（fairu.js） */
+function cleanFai_(f) {
+  if (!f || typeof f !== 'object') return null;
+  const id = str_(f.id, 24).replace(/[^\w-]/g, '');
+  if (!id) return null;
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(f.d || '')) ? String(f.d) : '';
+  return { id: id, d: d, t: str_(f.t, 10), n: str_(f.n, 40) };
+}
 function cleanParts_(ctx, t) {
   if (!Array.isArray(t.parts)) return [];
   if (!ctx.activeIds) { ctx.activeIds = {}; usersAll_().forEach(function (u) { if (u.active) ctx.activeIds[u.id] = true; }); }
@@ -2962,6 +2970,7 @@ function ruleTerritory0_(ctx, old, t) {
     if (curL && t.lead && t.lead.uid === curL.uid) o.lead = curL;
     else if (curL) o.leadOff = nowIso_(); // 係が外した
     else if (old && old.holder === t.holder && t.lead && t.lead.uid === ctx.me && leadFresh_(t, old) && leadOk_(ctx, old)) o.lead = newLead_(ctx, old);
+    if (o.fai !== undefined) { const f = t.holder ? cleanFai_(t.fai) : null; if (f) o.fai = f; else delete o.fai; } // 集まりごとのファイル（持っている間だけ）
     AZA_FIELDS.forEach(function (k) { if (old && old[k] !== undefined) o[k] = old[k]; else delete o[k]; });
     if (Array.isArray(t.azaManual) && t.azaManual.length) {
       o.azaManual = t.azaManual.slice(0, 20).map(function (a) {
@@ -3017,6 +3026,7 @@ function ruleTerritory0_(ctx, old, t) {
     // 集まりで使う区域の使い道：use='all' は全体の集まり（金曜の晩・日曜の昼など）。なければグループ奉仕
     if (asGroup && t.use === 'all') taken.use = 'all'; else delete taken.use;
     delete taken.lead; delete taken.leadOff; // 今日の司会は、持っている人ごと
+    delete taken.fai; // 集まりごとのファイルも、持っている人ごと
     delete taken.lastRoundFrom; delete taken.firstLow; delete taken.paperHand; // firstLow＝係が目安未満で1回目を終えた印。次の巡回には持ち越さない
     delete taken.recLess; // 前の巡回の印（H2）
     return taken;
@@ -3025,6 +3035,7 @@ function ruleTerritory0_(ctx, old, t) {
     const o = Object.assign({}, old, { holder: null, lentAt: null, returnedAt: clampTime_(t.returnedAt), helpers: [], parts: [], group: null,
       lastLentAt: old.lentAt || null, lastFirstAt: old.firstDoneAt || null, firstDoneAt: null, firstDonePct: null });
     delete o.use; // 使い道（全体の集まり）は、持っている間だけ
+    delete o.fai; // 集まりごとのファイルも、持っている間だけ
     delete o.lead; delete o.leadOff; // 今日の司会も、返却で終わる
     // 1回目のあと、会えなかった家を「留守宅カード」にして返したとき
     let poolPct; // 留守宅カードにして返すときに数えた1回目の割合（下の rpct でも使う）
@@ -3087,9 +3098,11 @@ function ruleTerritory0_(ctx, old, t) {
   }
   if (old.holder === me && t.holder === me) {
     const a = Object.assign({}, old), b = Object.assign({}, t);
-    ['helpers', 'parts', 'lead', 'leadOff', 'azaManual', 'azaRedo', 'firstDoneAt', 'firstDonePct', 'firstLow', 'paperDone', 'paperLentAt', 'recLess'].concat(AZA_FIELDS).forEach(function (k) { delete a[k]; delete b[k]; });
+    ['helpers', 'parts', 'lead', 'leadOff', 'azaManual', 'azaRedo', 'firstDoneAt', 'firstDonePct', 'firstLow', 'paperDone', 'paperLentAt', 'recLess', 'fai'].concat(AZA_FIELDS).forEach(function (k) { delete a[k]; delete b[k]; });
     if (stable_(a) === stable_(b)) {
       const o2 = Object.assign({}, old, { helpers: cleanHelpers_(ctx, t, me), parts: cleanParts_(ctx, t) });
+      // 集まりごとのファイル（付箋）：持っている人だけが入れる・出す。送ってこない古い画面では今の値を残す（fairu.js）
+      if (t.fai !== undefined) { const f = cleanFai_(t.fai); if (f) o2.fai = f; else delete o2.fai; }
       // 今日の司会：担当者は「司会を外す」（lead: null）だけができる。送ってこない古い端末では今の値を残す
       const curL = leadActive_(ctx, old);
       if (curL && t.lead !== null) o2.lead = curL;

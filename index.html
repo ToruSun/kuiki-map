@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.394"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.395"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -954,6 +954,32 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .wfl b{font-size:15px}
 .wfl .wfc{display:block;color:var(--ink2)}
 .wfns{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.fai{background:var(--paper);border:2px solid #9CC9DB;border-radius:14px;margin:0 0 10px}
+.fai.hot{border-color:var(--terr)}
+.fai.end{border-style:dotted;border-color:var(--line)}
+.fai.none{border-style:dashed;border-color:var(--line)}
+.faihead{width:100%;display:flex;align-items:center;gap:10px;min-height:60px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:8px 10px;cursor:pointer}
+.faihead b{white-space:nowrap}
+.faitag{flex:none;background:#FFE58A;color:var(--ink);border-radius:4px 4px 10px 4px;padding:5px 9px;font-weight:700;font-size:15px;box-shadow:0 2px 0 #D9B94A}
+.faitag.sm{font-size:14px;padding:2px 7px}
+.fai.end .faitag,.fai.none .faitag{background:#E3E9E6;box-shadow:0 2px 0 #B9C4BF}
+.faisub{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
+.faiarr{font-size:18px}
+.faibody{padding:0 10px 12px}
+.faiacts{display:flex;gap:8px;flex-wrap:wrap}
+.faiacts .btn{flex:1 1 auto}
+.faiacts .faimore{flex:0 0 auto;padding:0 14px}
+.faiprev{display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:#F2FAFD;border:2px solid #9CC9DB;border-radius:14px;padding:12px;margin:4px 0 8px}
+.faiprev small{color:var(--ink2)}
+.faichips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.faidate input{min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 8px;font:inherit}
+.faisch{justify-content:flex-start;text-align:left;white-space:normal}
+.faisch span{display:flex;flex-direction:column}
+.faisch small{font-weight:400;color:var(--ink2)}
+.faichk span{display:flex;flex-direction:column}
+.faichk small{color:var(--ink2)}
+.wfl.faipk.in{border-color:var(--terr);background:var(--terr-soft);color:var(--terr)}
+.wfl.faipk.oth{border-color:#8C9C95;background:#EEF0EF;color:var(--ink2)}
 .wfn{white-space:nowrap;min-height:32px;border-radius:99px;border:2px solid var(--terr);background:var(--terr-soft);color:var(--terr);font-weight:700;font-size:13px;padding:0 8px}
 .tgcode{text-align:center;margin:6px 0 0}
 .tgcode b{font-size:30px;letter-spacing:.25em;margin-left:6px}
@@ -2022,6 +2048,7 @@ body.renshu #btnUpd{display:none!important}
 <script src="joukyou-graph.js"></script><!-- 状況の「区域カードと留守宅カード」のグラフ（schedule.js のあと・kimari.js の前に読む） -->
 <script src="issho.js"></script><!-- 一緒に回る人：地図の区域の中を押したときの帯・QRでわたす・QRで受け取る（サーバーは gas/issho.gs） -->
 <script src="warifuri.js"></script><!-- 今日の割りふり：来た人をえらんで、地図で区域に分ける（今日回る人） -->
+<script src="fairu.js"></script><!-- 集まりごとのファイル（付箋）：集まりで使う区域カードをファイルに分ける（区域の fai） -->
 <script src="nafuda.js"></script><!-- 名札：同じパソコンで使う人を切りかえる（区域係・?u=2〜9） -->
 <script src="tesuto.js"></script><!-- 設定の保守：テストの記録をまとめて消す（サーバーは gas/kuiki-maintenance.gs の wipeTest_） -->
 <script src="kimari.js"></script><!-- 区域係の設定タブ「区域の決まり」の整理。状況の見出しの［⚙ 決まり］から設定へ飛ぶ（いちばん最後に読む） -->
