@@ -3,7 +3,7 @@
    ・① 今日来た人をえらぶ（名前の一覧）→ ② 地図で割りふる（名前を押してから区域を押す）
    ・割りふった人は、区域の「今日回る人」（t.helpers）になる。だれが来たか（来た人の一覧）は、このスマホの中だけ（今日まで）
    ・区域の札の中の「○○さん ×」を押すと外れて、下の「まだ決まっていない人」にもどる（回る範囲に入っている人は確かめる：dropHelper）
-   ・入口：区域カードの「集まりで使う区域」の見出しの下の［今日の割りふり］・ファイルの［人を割りふる］（fairu.js）。カードの［今日回る人］は1枚ごとの一覧（openHelpers）
+   ・入口：区域カードの「集まりで使う区域」の見出しの下の［今日の割りふり］・フォルダの［人を割りふる］（folder.js）。カードの［今日回る人］は1枚ごとの一覧（openHelpers）
    ・地図の帯の［閉じる］（右上の×）でいつでもやめられる。入れた・外した人は、そのまま残る
    ・もう一度開くと、今日の分があれば①を飛ばして②から
    ・地図のタップ（onTerrTap）と、区域の帯（tgPeekOk）は、割りふりのあいだだけ、ここで受け取る
@@ -13,7 +13,7 @@
   const today = () => ymd(new Date());
   let on = false, sel = null, layer = null, changed = false;
 
-  /* 割りふる区域：自分が担当者か今日の司会の、集まりで使う区域。ファイル（付箋）をえらんでいるときは、そのファイルの区域だけ */
+  /* 割りふる区域：自分が担当者か今日の司会の、集まりで使う区域。フォルダ（付箋）をえらんでいるときは、そのフォルダの区域だけ */
   let only = null; // null＝全部・Set＝この区域だけ
   const terrs = () => D().territories.filter(t => t.group && !t.dummy && canLead(t) && (!only || only.has(t.id))).sort(byNo);
   window.wfOk = () => !!(typeof canGroupTerr === 'function' && canGroupTerr() && D().settings.groupOn !== 0 && terrs().length);
@@ -89,7 +89,7 @@
 
   /* ---------- ② 地図で割りふる ---------- */
   function startMap() {
-    if (window.faiStop) faiStop(); // 区域をファイルに入れているとちゅうなら、やめる（fairu.js）
+    if (window.folStop) folStop(); // 区域をフォルダに入れているとちゅうなら、やめる（folder.js）
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();
     on = true; sel = null; changed = false;

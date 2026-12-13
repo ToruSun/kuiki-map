@@ -20,7 +20,7 @@
  * スプレッドシートのメニューと案内は、日本語とスペイン語を切りかえられます（メニュー「言語 / Idioma」）。
  */
 
-const DATA_COLS = ['territories', 'houses', 'visits', 'requests', 'awayCards', 'returns', 'schedules', 'dnc', 'follows', 'released', 's13', 'agedata', 'caution', 'holds', 'langs']; // langs＝外国語の家。holds＝おすすめの家の押さえ（今行く・予定に入れる）
+const DATA_COLS = ['territories', 'houses', 'visits', 'requests', 'awayCards', 'returns', 'schedules', 'dnc', 'follows', 'released', 's13', 'agedata', 'caution', 'holds', 'langs', 'folders']; // langs＝外国語の家。holds＝おすすめの家の押さえ（今行く・予定に入れる）。folders＝集まりごとのフォルダ（人ごと。folder.js）
 const MAP_COLS = ['dnc', 'follows', 'released', 'caution', 'langs']; // caution＝注意（！）の印。langs＝外国語の家の言語
 const PARTIAL_COLS = ['houses', 'visits']; // 件数が多いので、保存のときにシート全体を読まない
 const BULK_LOOK = 10; // 保存で、これより多い行を探すときは、シートの中身を1回で読む（まとめて消すときなど）
@@ -1504,6 +1504,7 @@ function mask_(user, c, v, pv) {
     return o;
   }
   if (c === 'follows' || c === 'awayCards') return v.by === me ? v : Object.assign({}, v, { by: 'x' });
+  if (c === 'folders') return v.by === me ? v : undefined; // 集まりごとのフォルダは本人だけ
   if (c === 'holds') return v.by === me ? v : holdMask_(v); // ほかの人の押さえは、家と期限だけ（だれが・いつの予定かは見せない）
   if (c === 'requests' || c === 'returns') return v.by === me ? v : undefined;
   if (c === 's13') return undefined;
@@ -1973,7 +1974,7 @@ function fullFor_(user) {
   const st = { version: 6, live: true, currentUser: user.id, users: usersFor_(user), settings: settingsFor_(user), dnc: {}, follows: {}, released: {}, caution: {}, langs: {} };
   const housesMap = readCol_('houses');
   const pv = user.role === 'admin' ? null : permView_(user, housesMap);
-  ['territories', 'houses', 'requests', 'awayCards', 'returns', 'schedules', 's13', 'agedata', 'holds'].forEach(function (c) {
+  ['territories', 'houses', 'requests', 'awayCards', 'returns', 'schedules', 's13', 'agedata', 'holds', 'folders'].forEach(function (c) {
     st[c] = [];
     (c === 'houses' ? housesMap : readCol_(c)).forEach(function (x) { const m = mask_(user, c, x.data); if (m !== undefined) st[c].push(m); });
   });
@@ -1994,7 +1995,7 @@ function partFor_(user, part, offset, req) {
   if (part === 'meta') {
     const seq = seqInfo_().seq;
     const st = { version: 6, live: true, currentUser: user.id, users: usersFor_(user), settings: settingsFor_(user), dnc: {}, follows: {}, released: {}, caution: {}, langs: {} };
-    ['territories', 'requests', 'awayCards', 'returns', 'schedules', 's13', 'agedata', 'holds'].forEach(function (c) {
+    ['territories', 'requests', 'awayCards', 'returns', 'schedules', 's13', 'agedata', 'holds', 'folders'].forEach(function (c) {
       st[c] = [];
       readCol_(c).forEach(function (x) { const m = mask_(user, c, x.data); if (m !== undefined) st[c].push(m); });
     });
@@ -2122,6 +2123,8 @@ function applyChanges_(user, ch, opt) {
   if ((ch.territories || ch.agedata) && typeof azaCheck_ === 'function') azaCheck_(ctx);
   // おすすめの押さえ（古い画面からは来ない）。家より先に入れる（同じ送信で「今行く」と仮の家を消すが来たとき、消せるように）
   applySet_(ctx, 'holds', ch.holds, ruleHold_, function (c) { return ctx.admin || (c.data && c.data.by === me); }, reject);
+  // 集まりごとのフォルダ（人ごとの持ち物。古い画面からは来ない）。消せるのも本人だけ
+  applySet_(ctx, 'folders', ch.folders, ruleFolder_, function (c) { return !!(c.data && c.data.by === me); }, reject);
   // 家の削除の前に（H8）
   //  ・係以外：記録・尊重・注意・受け持ち・引き継ぎのある家は消せない（記録のある家は区域係だけが消せる）。先に調べておく
   //  ・係：尊重を「場所だけの印」として先に残す。残せなかった家は消さない（尊重が消えないように）
@@ -2555,7 +2558,7 @@ function cleanHelpers_(ctx, t, holder) {
   return out.slice(0, t.group ? 40 : (Number(ctx.settings.groupMax) || 4));
 }
 
-/* 集まりごとのファイル（付箋）：{ id, d: 日（yyyy-mm-dd・なくてもよい）, t: 時刻（09:30・朝など）, n: 名前・場所 }。区域を持つ人が自分のカードを分けておく（fairu.js） */
+/* 前の版の「集まりごとのファイル」（区域に書いた fai）。今の画面は folders に移して fai を消す。まだ送ってくる古い画面のために残す */
 function cleanFai_(f) {
   if (!f || typeof f !== 'object') return null;
   const id = str_(f.id, 24).replace(/[^\w-]/g, '');
@@ -2970,7 +2973,7 @@ function ruleTerritory0_(ctx, old, t) {
     if (curL && t.lead && t.lead.uid === curL.uid) o.lead = curL;
     else if (curL) o.leadOff = nowIso_(); // 係が外した
     else if (old && old.holder === t.holder && t.lead && t.lead.uid === ctx.me && leadFresh_(t, old) && leadOk_(ctx, old)) o.lead = newLead_(ctx, old);
-    if (o.fai !== undefined) { const f = t.holder ? cleanFai_(t.fai) : null; if (f) o.fai = f; else delete o.fai; } // 集まりごとのファイル（持っている間だけ）
+    if (o.fai !== undefined) { const f = t.holder ? cleanFai_(t.fai) : null; if (f) o.fai = f; else delete o.fai; } // 前の版の集まりごとのファイル（持っている間だけ）
     AZA_FIELDS.forEach(function (k) { if (old && old[k] !== undefined) o[k] = old[k]; else delete o[k]; });
     if (Array.isArray(t.azaManual) && t.azaManual.length) {
       o.azaManual = t.azaManual.slice(0, 20).map(function (a) {
@@ -3026,7 +3029,7 @@ function ruleTerritory0_(ctx, old, t) {
     // 集まりで使う区域の使い道：use='all' は全体の集まり（金曜の晩・日曜の昼など）。なければグループ奉仕
     if (asGroup && t.use === 'all') taken.use = 'all'; else delete taken.use;
     delete taken.lead; delete taken.leadOff; // 今日の司会は、持っている人ごと
-    delete taken.fai; // 集まりごとのファイルも、持っている人ごと
+    delete taken.fai; // 前の版の集まりごとのファイルも、持っている人ごと
     delete taken.lastRoundFrom; delete taken.firstLow; delete taken.paperHand; // firstLow＝係が目安未満で1回目を終えた印。次の巡回には持ち越さない
     delete taken.recLess; // 前の巡回の印（H2）
     return taken;
@@ -3035,7 +3038,7 @@ function ruleTerritory0_(ctx, old, t) {
     const o = Object.assign({}, old, { holder: null, lentAt: null, returnedAt: clampTime_(t.returnedAt), helpers: [], parts: [], group: null,
       lastLentAt: old.lentAt || null, lastFirstAt: old.firstDoneAt || null, firstDoneAt: null, firstDonePct: null });
     delete o.use; // 使い道（全体の集まり）は、持っている間だけ
-    delete o.fai; // 集まりごとのファイルも、持っている間だけ
+    delete o.fai; // 前の版の集まりごとのファイルも、持っている間だけ
     delete o.lead; delete o.leadOff; // 今日の司会も、返却で終わる
     // 1回目のあと、会えなかった家を「留守宅カード」にして返したとき
     let poolPct; // 留守宅カードにして返すときに数えた1回目の割合（下の rpct でも使う）
@@ -3101,7 +3104,7 @@ function ruleTerritory0_(ctx, old, t) {
     ['helpers', 'parts', 'lead', 'leadOff', 'azaManual', 'azaRedo', 'firstDoneAt', 'firstDonePct', 'firstLow', 'paperDone', 'paperLentAt', 'recLess', 'fai'].concat(AZA_FIELDS).forEach(function (k) { delete a[k]; delete b[k]; });
     if (stable_(a) === stable_(b)) {
       const o2 = Object.assign({}, old, { helpers: cleanHelpers_(ctx, t, me), parts: cleanParts_(ctx, t) });
-      // 集まりごとのファイル（付箋）：持っている人だけが入れる・出す。送ってこない古い画面では今の値を残す（fairu.js）
+      // 前の版の「集まりごとのファイル」（fai）：持っている人だけが書ける。今の画面は folders に移して消す。送ってこない古い画面では今の値を残す
       if (t.fai !== undefined) { const f = cleanFai_(t.fai); if (f) o2.fai = f; else delete o2.fai; }
       // 今日の司会：担当者は「司会を外す」（lead: null）だけができる。送ってこない古い端末では今の値を残す
       const curL = leadActive_(ctx, old);
@@ -3829,6 +3832,28 @@ function ruleHold_(ctx, old, v) {
   }
   if (v.endedAt) o.endedAt = str_(v.endedAt, 40);
   return o;
+}
+
+/* 集まりごとのフォルダ（紙の区域カードをはさむクリアファイルと付箋）：{ id, by, at, d（日）, t（時刻・朝など）, n（名前・場所）, cards: [区域の id] }。
+   人ごとの持ち物で、本人だけが作る・書きかえる・消す。はさむのは区域の id だけ（区域のデータは書きかえない）。
+   手もとにないカード（返した・司会が終わった）は、画面がフォルダの中に出さない（folder.js） */
+function ruleFolder_(ctx, old, v) {
+  if (!v || typeof v !== 'object' || v.by !== ctx.me) return null;
+  if (old && old.by !== ctx.me) return null;
+  const id = str_(v.id, 40);
+  if (!ID_RE.test(id)) return null;
+  if (!old) { // 1人 100 まで
+    let n = 0;
+    ctx.col('folders').forEach(function (x) { if (x.data && x.data.by === ctx.me) n++; });
+    if (n >= 100) return null;
+  }
+  const tm = ctx.col('territories'), seen = {}, cards = [];
+  (Array.isArray(v.cards) ? v.cards : []).slice(0, 80).forEach(function (x) {
+    const k = str_(x, 40);
+    if (!k || seen[k] || !tm.get(k)) return;
+    seen[k] = true; cards.push(k);
+  });
+  return { id: id, by: ctx.me, at: clampTime_(v.at), d: /^\d{4}-\d{2}-\d{2}$/.test(String(v.d || '')) ? String(v.d) : '', t: str_(v.t, 10), n: str_(v.n, 40), cards: cards };
 }
 
 function ruleS13_(ctx, old, v) {

@@ -1,0 +1,285 @@
+/* =========================================================
+   folder.js  集まりごとのフォルダ（付箋）
+   ・紙の区域カードをクリアファイルにはさんで、付箋（何月何日の何時の集まり）を付けておくのと同じ
+   ・フォルダは人ごとの持ち物（D().folders：{ id, by, at, d（日）, t（時刻・朝など）, n（名前・場所）, cards: [区域の id] }）。
+     本人だけが作る・書きかえる・消す（サーバーは gas/Code.gs の ruleFolder_）。区域のデータには何も書かない
+   ・はさめるのは、手もとにある集まりのカード：自分が持っているカードと、今日の司会で預かっているカード。
+     返した・司会が終わったカードは、フォルダの中に出さない（紙でカードを返すとフォルダから出ていくのと同じ）
+   ・1枚のカードは1つのフォルダだけ。ほかのフォルダで使うときは、先にそのフォルダから出す
+   ・区域カードの画面：どのフォルダにも入れていないカードは、いつものカードのまま上に並べる。その下に「集まりごとのフォルダ」（押すとひらく）
+   ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）
+   ・フォルダの［人を割りふる］で、そのフォルダの区域だけを「今日の割りふり」（warifuri.js）に出す
+   ・新しいフォルダは、どのフォルダにも入っていないカードがあるときだけ作れる
+   ・終わった集まりのフォルダも、カードを入れたまま残す（ゆくゆくはフォルダごと借りる・返す）
+   ・前の版（区域に書いた fai・このスマホの kuiki_fai_）は、ひらいたときに folders に移して消す
+   ========================================================= */
+(function () {
+  const OK = () => 'kuiki_folopen_' + me().id;
+  const today = () => ymd(new Date());
+  const WD = '日月火水木金土';
+  const TIMES = ['朝', '昼', '午後', '夜'];
+  const TSORT = { 朝: '08:00', 昼: '12:00', 午後: '14:00', 夜: '19:00' };
+
+  const fols = () => (D().folders || []).filter(f => f && f.by === me().id);
+  /* 手もとにある集まりのカード：自分が持っている・今日の司会で預かっている */
+  const inHand = t => !!(t && t.group && !t.dummy && (t.holder === me().id || isLead(t)));
+  const hand = () => D().territories.filter(inHand).sort(byNo);
+  const ended = f => !!(f.d && f.d < today());
+  function sorted() {
+    const key = f => (f.d || '9999-99-99') + ' ' + (TSORT[f.t] || f.t || '99');
+    const up = fols().filter(f => !ended(f)).sort((a, b) => (key(a) < key(b) ? -1 : 1));
+    const old = fols().filter(ended).sort((a, b) => (key(a) < key(b) ? 1 : -1));
+    return up.concat(old);
+  }
+  const byId = id => fols().find(f => f.id === id) || null;
+  const cardsOf = f => (f.cards || []).map(id => terrById(id)).filter(inHand).sort(byNo);
+  const folderOf = t => fols().find(f => (f.cards || []).includes(t.id)) || null;
+  function dayTxt(d) {
+    if (!d) return '';
+    if (d === today()) return '今日';
+    const tm = new Date(); tm.setDate(tm.getDate() + 1);
+    if (d === ymd(tm)) return '明日';
+    return fullDay(d);
+  }
+  function fullDay(d) { if (!d) return ''; const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}（${WD[new Date(d + 'T00:00:00').getDay()]}）`; }
+  const tagTxt = f => [dayTxt(f.d), f.t].filter(Boolean).join(' ') || f.n || 'フォルダ';
+  const subTxt = f => [f.d && dayTxt(f.d) !== fullDay(f.d) ? fullDay(f.d) : '', f.n, ended(f) ? '終わった集まり' : ''].filter(Boolean).join('・');
+  const newId = () => 'fo' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const nowIso = () => new Date().toISOString();
+  /* 書きかえは、いつも新しい物にして入れかえる（送る差分に入るように） */
+  function setFolder(f) {
+    const a = (D().folders || []).filter(x => x.id !== f.id);
+    // 手もとにないカード（返した・司会が終わった）は、書きかえるときに抜く
+    a.push(Object.assign({}, f, { by: me().id, at: nowIso(), cards: (f.cards || []).filter(id => inHand(terrById(id))) }));
+    D().folders = a;
+  }
+  function dropFolder(id) { D().folders = (D().folders || []).filter(x => x.id !== id); }
+
+  window.folIdsOf = t => { const f = t && folderOf(t); if (!f) return null; const ids = cardsOf(f).map(x => x.id); return ids.length ? ids : null; };
+
+  /* ---------- 前の版から移す（区域の fai・このスマホの kuiki_fai_） ---------- */
+  let moved = false;
+  function migrate() {
+    if (moved || !me()) return;
+    moved = true;
+    const old = D().territories.filter(t => t.holder === me().id && t.fai && t.fai.id);
+    let loc = [];
+    try { loc = JSON.parse(lsGet('kuiki_fai_' + me().id) || '[]') || []; } catch (e) { loc = []; }
+    if (!old.length && !loc.length) return;
+    commit('フォルダを新しい形に移しました', () => {
+      const m = new Map();
+      loc.forEach(f => { if (f && f.id && !byId(String(f.id))) m.set(String(f.id), { id: String(f.id), d: f.d || '', t: f.t || '', n: f.n || '', cards: [] }); });
+      old.forEach(t => {
+        const id = String(t.fai.id);
+        if (byId(id)) { const f = byId(id); if (!(f.cards || []).includes(t.id)) setFolder(Object.assign({}, f, { cards: (f.cards || []).concat([t.id]) })); }
+        else { if (!m.has(id)) m.set(id, { id, d: t.fai.d || '', t: t.fai.t || '', n: t.fai.n || '', cards: [] }); m.get(id).cards.push(t.id); }
+        t.fai = null;
+      });
+      m.forEach(f => setFolder(f));
+    }, undefined, NO_UNDO);
+    lsDel('kuiki_fai_' + me().id);
+  }
+
+  /* ---------- 区域カードの画面 ---------- */
+  function openSet() { try { return new Set(JSON.parse(lsGet(OK()) || '[]')); } catch (e) { return new Set(); } }
+  function toggleOpen(id) {
+    const s = openSet(), k = id + '@' + today();
+    if (s.has(k)) s.delete(k); else s.add(k);
+    lsSet(OK(), JSON.stringify([...s].filter(x => x.endsWith('@' + today()))));
+    renderCards();
+  }
+  const isOpen = (id, def) => (openSet().has(id + '@' + today()) ? !def : def);
+  const cardOf = t => (t.holder === me().id ? cardHtml(t, true) : cardHtml(t, false, true));
+  window.folSectionHtml = function (gC, lC) {
+    if (!moved) setTimeout(migrate, 0);
+    const fs = sorted();
+    const inAny = new Set(fs.flatMap(f => f.cards || []));
+    // フォルダに入れていないカードは、いつものカードのまま上に並べる（今日の司会のカード → 自分のカード）
+    const rest = lC.concat(gC).filter(t => !inAny.has(t.id));
+    let html = rest.map(cardOf).join('');
+    if (!fs.length) return html + (rest.length ? '<button class="btn block wideadd" data-foladd>＋ 集まりごとのフォルダ（付箋）を作る</button>' : '');
+    const firstUp = fs.find(f => !ended(f));
+    html += '<h3 class="folh">集まりごとのフォルダ</h3>' + fs.map(f => {
+      const cs = cardsOf(f), end = ended(f), open = isOpen(f.id, !!firstUp && f.id === firstUp.id);
+      const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>`;
+      return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
+        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        ${open ? `<div class="folbody">${cs.map(cardOf).join('') || '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${acts}</div>` : ''}
+      </section>`;
+    }).join('');
+    // 新しいフォルダは、まだどのフォルダにも入っていないカードがあるときだけ作れる
+    return html + (rest.length ? '<button class="btn block wideadd" data-foladd>＋ 新しいフォルダ（付箋）</button>'
+      : '<p class="hint">集まりで使う区域のカードは、どれもフォルダに入っています。新しいフォルダを作るときは、先にフォルダから区域を出します（［区域を入れる・出す］）。</p>');
+  };
+  // フォルダがあるときは、フォルダごとの［人を割りふる］を使う（見出しの下の［今日の割りふり］は出さない）
+  const _wfBtn = window.wfBtnHtml;
+  if (_wfBtn) window.wfBtnHtml = () => (sorted().some(f => !ended(f) && cardsOf(f).length) ? '' : _wfBtn());
+
+  /* ---------- 付箋を書く（作る・書きかえる） ---------- */
+  function openEdit(id) {
+    const cur = id ? byId(id) : null;
+    if (!cur && !hand().some(t => !folderOf(t))) { toast('フォルダに入れられる区域がありません（どのカードもフォルダに入っています）'); return; }
+    const ed = cur ? Object.assign({}, cur) : { id: newId(), d: today(), t: '', n: '', cards: [] };
+    const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
+    const sch = (D().schedules || []).filter(s => s && s.date >= today() && (!s.group || s.group === myGroup()))
+      .sort((a, b) => ((a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1)).slice(0, 6);
+    const draw = () => {
+      setSheet(headHtml(null, cur ? '付箋を書きかえる' : '新しいフォルダ', '集まりで使う区域カードをまとめるフォルダです') + `
+        <div class="folprev"><span class="foltag">${esc(tagTxt(ed))}</span><small>${esc(subTxt(ed) || '付箋はこう見えます')}</small></div>
+        ${sch.length ? `<p class="q">カレンダーの予定から作る</p>${sch.map((s, i) => `<button type="button" class="btn block folsch" data-folsch="${i}"><span><b>${esc(fullDay(s.date))} ${esc(s.time || '')}</b><small>${esc(schedGroupName(s.group))}${s.place ? '・' + esc(s.place) : ''}</small></span></button>`).join('')}` : ''}
+        <p class="q">日</p>
+        <div class="folchips">${[['今日', today()], ['明日', tmr]].map(([l, v]) => `<button type="button" class="btn${ed.d === v ? ' primary' : ''}" data-fold="${v}">${l}</button>`).join('')}<label class="foldate"><input type="date" id="folD" value="${esc(ed.d)}" aria-label="日をえらぶ"></label></div>
+        <p class="q">時刻（決めなくてもよい）</p>
+        <div class="folchips">${TIMES.map(x => `<button type="button" class="btn${ed.t === x ? ' primary' : ''}" data-folt="${x}">${x}</button>`).join('')}<label class="foldate"><input type="time" id="folT" value="${/^\d\d:\d\d$/.test(ed.t) ? esc(ed.t) : ''}" aria-label="時刻"></label></div>
+        <label class="field"><span>名前・場所（なくてもよい）</span><input type="text" id="folN" maxlength="40" value="${esc(ed.n)}" placeholder="例：公民館の前"></label>
+        <div class="hsavebar"><button class="btn primary block" id="folSave">${cur ? '書きかえる' : '作って区域を入れる'}</button></div>
+        <button class="btn block" data-close>やめる</button>`);
+      $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = (s.place || '').slice(0, 40); draw(); }; });
+      $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = b.dataset.fold; draw(); }; });
+      $$('[data-folt]').forEach(b => { b.onclick = () => { ed.t = ed.t === b.dataset.folt ? '' : b.dataset.folt; draw(); }; });
+      $('#folD').onchange = e => { ed.d = e.target.value || ''; draw(); };
+      $('#folT').onchange = e => { ed.t = e.target.value || ''; draw(); };
+      $('#folN').oninput = e => { ed.n = e.target.value; $('.folprev small').textContent = subTxt(ed) || '付箋はこう見えます'; };
+      $('#folSave').onclick = () => {
+        ed.n = $('#folN').value.trim().slice(0, 40);
+        const f = { id: ed.id, d: /^\d{4}-\d{2}-\d{2}$/.test(ed.d || '') ? ed.d : '', t: String(ed.t || '').slice(0, 10), n: ed.n, cards: (cur && cur.cards) || [] };
+        commit(cur ? '付箋を書きかえました' : `フォルダ「${tagTxt(f)}」を作りました`, () => setFolder(f));
+        closeSheet();
+        if (cur) renderCards(); else startPick(f.id);
+      };
+    };
+    draw();
+  }
+
+  /* ---------- ［…］：付箋を書きかえる・フォルダを消す ---------- */
+  function openMenu(id) {
+    const f = byId(id); if (!f) return;
+    setSheet(headHtml(null, `「${esc(tagTxt(f))}」のフォルダ`, esc(subTxt(f))) + `
+      <button class="btn block" id="folEd">付箋を書きかえる（日・時刻・名前）</button>
+      <button class="btn block danger" id="folDel">このフォルダを消す</button>
+      <button class="btn block" data-close>閉じる</button>`);
+    $('#folEd').onclick = () => openEdit(id);
+    $('#folDel').onclick = () => del(id);
+  }
+  async function del(id) {
+    const f = byId(id); if (!f) return;
+    const cs = cardsOf(f);
+    const ok = await ask('', cs.length
+      ? { title: `「${tagTxt(f)}」のフォルダを消しますか？`, body: `中のカード${cs.length}枚（区域${cs.map(t => t.no).join('・')}）は、あなたの手もとに残り、フォルダの外（いつものカードの並び）にもどります。だれにも返しません。`, ok: 'フォルダを消す（カードは残す）' }
+      : { title: `「${tagTxt(f)}」のフォルダを消しますか？`, body: '付箋だけがなくなります。', ok: '消す' });
+    if (!ok) return;
+    commit(`「${tagTxt(f)}」のフォルダを消しました`, () => dropFolder(id));
+    closeSheet(); renderCards();
+  }
+
+  /* ---------- 区域を入れる・出す（地図） ---------- */
+  let pick = null, layer = null; // pick＝フォルダの id
+  function put(t, f) {
+    const inF = (f.cards || []).includes(t.id), o = !inF ? folderOf(t) : null;
+    if (o) { toast(`区域${t.no}は「${tagTxt(o)}」に入っています。先にそのフォルダから出してください`); return; }
+    commit(inF ? `区域${t.no}をフォルダから出しました` : `区域${t.no}を「${tagTxt(f)}」に入れました`,
+      () => setFolder(Object.assign({}, f, { cards: inF ? f.cards.filter(x => x !== t.id) : (f.cards || []).concat([t.id]) })));
+  }
+  function startPick(id) {
+    if (!byId(id)) return;
+    if (window.wfStop) wfStop();
+    pick = id;
+    showView('map');
+    if (typeof hidePartPeek === 'function') hidePartPeek();
+    const pts = hand().filter(t => okPoly(t.polygon)).flatMap(t => t.polygon);
+    if (map && pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [16, 60], paddingBottomRight: [16, 260] });
+    paint();
+  }
+  function stopPick() {
+    pick = null;
+    if (layer) { layer.remove(); layer = null; }
+    const el = $('#folTray'); if (el) el.hidden = true;
+  }
+  window.folStop = stopPick;
+  function paint() {
+    const f = pick && byId(pick);
+    if (!f || !map) { if (pick && !f) stopPick(); return; }
+    if (!map.getPane('wfPane')) { map.createPane('wfPane'); map.getPane('wfPane').style.zIndex = 670; }
+    if (!layer) layer = L.layerGroup().addTo(map); else layer.clearLayers();
+    hand().forEach(t => {
+      if (!okPoly(t.polygon)) return;
+      const inF = (f.cards || []).includes(t.id), oth = !inF ? folderOf(t) : null;
+      const st = inF ? '✓ このフォルダ' : oth ? `${tagTxt(oth)}のフォルダ` : isLead(t) ? '入れられる（今日の司会）' : '入れられる';
+      const html = `<div class="wfl folpk${inF ? ' in' : oth ? ' oth' : ''}"><b>区域${esc(t.no)}</b> <small>${esc(t.name || '')}</small><small class="wfc">${esc(st)}</small></div>`;
+      L.marker(center(t.polygon), { icon: L.divIcon({ className: 'wflabel', html, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' })
+        .on('click', ev => { L.DomEvent.stop(ev); put(t, byId(pick) || f); }).addTo(layer);
+    });
+    let el = $('#folTray');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'folTray'; el.className = 'partpeek tp wftray'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '区域をフォルダに入れる');
+      const pp = $('#partPeek'); pp.parentNode.insertBefore(el, pp);
+    }
+    el.innerHTML = `<button type="button" class="wfx" id="folClose" aria-label="閉じる">×</button><div class="pp-t"><b><span class="foltag sm">${esc(tagTxt(f))}</span> に入れる区域</b><small>区域を押すと入ります（緑）。もう一度押すと出ます。ほかのフォルダの区域（灰色）は、先にそのフォルダから出してください。</small><small><b class="wfh">このフォルダ：${cardsOf(f).length}枚</b></small></div>
+      <div class="pp-b"><button type="button" class="btn" id="folList">リストでえらぶ</button><button type="button" class="btn primary" id="folDone">決める</button></div>`;
+    el.hidden = false;
+    $('#folList').onclick = () => openList(f.id);
+    $('#folDone').onclick = $('#folClose').onclick = () => { stopPick(); showView('cards'); renderCards(); };
+  }
+
+  /* ---------- 区域を入れる・出す（リスト） ---------- */
+  let listSort = 'no';
+  function openList(id) {
+    const f = byId(id); if (!f) return;
+    const ts = hand();
+    const since = t => { const b = typeof lastBackOf === 'function' ? lastBackOf(t) : ''; return b ? Math.floor((Date.now() - Date.parse(b)) / DAY) : null; };
+    const row = t => {
+      const inF = (f.cards || []).includes(t.id), o = !inF ? folderOf(t) : null, d = since(t);
+      return `<label class="check folchk"><input type="checkbox" data-folin="${esc(t.id)}"${inF ? ' checked' : ''}${o ? ' disabled' : ''}><span><b>区域${esc(t.no)}</b> ${esc(t.name || '')}<small>${d == null ? '前回の返却：記録なし' : `前回の返却：${d}日前`}${isLead(t) ? '・今日の司会' : ''}${o ? `・「${esc(tagTxt(o))}」のフォルダ` : ''}</small></span></label>`;
+    };
+    let body;
+    if (listSort === 'idle') body = ts.slice().sort((a, b) => (since(b) == null ? 1e9 : since(b)) - (since(a) == null ? 1e9 : since(a))).map(row).join('');
+    else {
+      const ps = [...new Set(ts.map(t => t.pno || ''))];
+      body = ps.filter(Boolean).map(p => { const g = ts.filter(t => t.pno === p); return `<div class="hgrp"><b>区域${esc(p)}（枝番 ${g.length}つ）</b><button type="button" class="btn small" data-folall="${esc(p)}">まとめて入れる</button></div>${g.map(row).join('')}`; }).join('') +
+        (ts.some(t => !t.pno) ? (ps.some(Boolean) ? '<div class="hgrp hsub"><b>枝番のない区域</b></div>' : '') + ts.filter(t => !t.pno).map(row).join('') : '');
+    }
+    setSheet(headHtml(null, `「${esc(tagTxt(f))}」に入れる区域`, 'チェックすると入り、外すと出ます') + `
+      <div class="folchips"><span class="muted">並び：</span><button type="button" class="btn small${listSort === 'no' ? ' primary' : ''}" data-folsort="no">番号順（親ごと）</button><button type="button" class="btn small${listSort === 'idle' ? ' primary' : ''}" data-folsort="idle">しばらく回っていない順</button></div>
+      <div id="folRows">${body || '<p class="muted">集まりで使う区域のカードがありません。</p>'}</div>
+      <div class="hsavebar"><button class="btn primary block" id="folOk">決める（${cardsOf(f).length}枚）</button></div>`);
+    $$('[data-folsort]').forEach(b => { b.onclick = () => { listSort = b.dataset.folsort; openList(id); }; });
+    $$('[data-folin]').forEach(b => { b.onchange = () => { const t = terrById(b.dataset.folin), cur = byId(id); if (t && cur) put(t, cur); openList(id); }; });
+    $$('[data-folall]').forEach(b => {
+      b.onclick = () => {
+        const g = ts.filter(t => t.pno === b.dataset.folall && !folderOf(t));
+        if (!g.length) { toast('入れられる区域がありません'); return; }
+        const cur = byId(id);
+        commit(`${g.length}枚を「${tagTxt(cur)}」に入れました`, () => setFolder(Object.assign({}, cur, { cards: (cur.cards || []).concat(g.map(t => t.id)) })));
+        openList(id);
+      };
+    });
+    $('#folOk').onclick = () => { closeSheet(); if (pick) paint(); else renderCards(); };
+  }
+
+  /* ---------- つなぎ ---------- */
+  document.addEventListener('click', e => {
+    const q = s => e.target.closest && e.target.closest(s);
+    let x;
+    if ((x = q('[data-foltog]'))) toggleOpen(x.dataset.foltog);
+    else if ((x = q('[data-foladd]'))) openEdit(null);
+    else if ((x = q('[data-folpick]'))) startPick(x.dataset.folpick);
+    else if ((x = q('[data-folmenu]'))) openMenu(x.dataset.folmenu);
+    else if ((x = q('[data-folwf]'))) { const f = byId(x.dataset.folwf), ids = f ? cardsOf(f).map(t => t.id) : []; if (ids.length && window.wfOpen) wfOpen(ids); }
+  });
+  const _tap = window.onTerrTap;
+  window.onTerrTap = function (t) {
+    if (pick && inHand(t)) { const f = byId(pick); if (f) { put(t, f); return; } }
+    return _tap.apply(this, arguments);
+  };
+  const _peek = window.tgPeekOk;
+  if (_peek) window.tgPeekOk = t => !pick && _peek(t);
+  const _show = window.showView;
+  window.showView = function (name) {
+    const r = _show.apply(this, arguments);
+    const el = $('#folTray'); if (el) el.hidden = !pick || name !== 'map';
+    return r;
+  };
+  const _rt = window.renderTerrs;
+  if (_rt) window.renderTerrs = function () { const r = _rt.apply(this, arguments); if (pick) paint(); return r; };
+})();

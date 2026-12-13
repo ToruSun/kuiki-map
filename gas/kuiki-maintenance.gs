@@ -384,7 +384,7 @@ function wipeTest_(user, req) {
     }
     if (kinds.cards) {
       N.cards = 0;
-      ['awayCards', 'requests', 'holds', 'schedules'].forEach(function (c) { N.cards += wipeSheet_(c); });
+      ['awayCards', 'requests', 'holds', 'schedules', 'folders'].forEach(function (c) { N.cards += wipeSheet_(c); });
       touched = true;
     }
     if (kinds.follows) { N.follows = wipeSheet_('follows') + wipeSheet_('released'); touched = true; }
@@ -416,7 +416,7 @@ function wipeTest_(user, req) {
         if (ch) { rewriteCol_('territories', ts); touched = true; }
       }
       if (!kinds.cards) {
-        ['requests', 'holds'].forEach(function (c) {
+        ['requests', 'holds', 'folders'].forEach(function (c) {
           const m = readCol_(c), n0 = m.size;
           m.forEach(function (x, id) { if (x.data && gone[x.data.by]) m.delete(id); });
           if (m.size !== n0) { wipeRewrite_(c, m, n0); touched = true; }

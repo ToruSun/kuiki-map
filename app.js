@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.397';
+var APP_JS_VER = '2026.13.398';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -405,7 +405,7 @@ const BIG_SAVE_GAP_MS = 10 * 60000; // 家・記録（大きい部分）を端�
 const FAILED_KEY = 'kuiki_failed'; // 何度送っても受け付けられなかった変更（捨てずに取っておく）
 const ORPHAN_KEY = 'kuiki_orphan', ORPHAN_DAYS = 7; // 合いことばが使えなくなったときの、まだ送っていない変更（同じ人として登録し直したら送る・点検②H-10）
 const metaSigOf = j => JSON.stringify([j.users || null, j.settings || null, j.currentUser || null]);
-const ARR_COLS = ['territories', 'houses', 'visits', 'requests', 'awayCards', 'returns', 'schedules', 'users', 's13', 'agedata', 'holds']; // holds＝おすすめの家の押さえ（今行く・予定に入れる。kangaeru.js）
+const ARR_COLS = ['territories', 'houses', 'visits', 'requests', 'awayCards', 'returns', 'schedules', 'users', 's13', 'agedata', 'holds', 'folders']; // holds＝おすすめの家の押さえ（今行く・予定に入れる。kangaeru.js）。folders＝集まりごとのフォルダ（人ごと。folder.js）
 const MAP_COLS = ['dnc', 'follows', 'released', 'caution', 'langs']; // caution＝注意（！）の印（chui.js）。langs＝外国語の家
 const RES_NAME = { m: 'met', a: 'away', r: 'refused' };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1778,7 +1778,7 @@ async function reloadMeta() {
     const r = await api('load', { part: 'meta' });
     Store.sweep('meta'); // 読み直した分を入れる前に、書きもらした変更を送信待ちに入れる
     const st = r.state || {}, d = D();
-    ['territories', 'requests', 'awayCards', 'returns', 'schedules', 's13', 'agedata', 'holds'].forEach(c => {
+    ['territories', 'requests', 'awayCards', 'returns', 'schedules', 's13', 'agedata', 'holds', 'folders'].forEach(c => {
       if (!Array.isArray(st[c])) return;
       const old = new Map((d[c] || []).map(x => [x.id, x]));
       d[c] = st[c].map(x => { const cur = old.get(x.id); return cur ? refill(cur, x) : x; }); // 同じ物は中身だけ書きかえる
@@ -3186,16 +3186,19 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.398', items: [
+    ['集', '「ファイル」を「フォルダ」という名前にしました。フォルダは一人ひとりの持ち物になり、紙のクリアファイルと同じように、自分のカードも今日の司会で預かったカードも一緒に入れられます。カードを返す・司会が終わると、フォルダからも出ます。前の版で分けていたカードは、そのままフォルダに移ります']
+  ] },
   { v: '2026.13.397', items: [
-    ['集', 'ファイルに入れていない集まりの区域のカードは、「未定」にたたまず、いつものカードのまま上に並べるようにしました。ファイルはその下の「集まりごとのファイル」に並びます']
+    ['集', 'フォルダに入れていない集まりの区域のカードは、「未定」にたたまず、いつものカードのまま上に並べるようにしました。フォルダはその下の「集まりごとのフォルダ」に並びます']
   ] },
   { v: '2026.13.396', items: [
-    ['人', 'カードの［今日回る人］は、どの区域でも1枚ごとの名前の一覧にもどしました（一緒に回る人と同じ）。何枚かをまとめて分けるときは［今日の割りふり］・ファイルの［人を割りふる］を使います'],
-    ['集', '今日の割りふり・区域をファイルに入れる地図に、閉じるボタン（右上の×）を付けました。何も変えていないときは［閉じる］になります'],
-    ['集', 'どのカードもファイルに入っているときは、新しいファイルを作れないようにしました']
+    ['人', 'カードの［今日回る人］は、どの区域でも1枚ごとの名前の一覧にもどしました（一緒に回る人と同じ）。何枚かをまとめて分けるときは［今日の割りふり］・フォルダの［人を割りふる］を使います'],
+    ['集', '今日の割りふり・区域をフォルダに入れる地図に、閉じるボタン（右上の×）を付けました。何も変えていないときは［閉じる］になります'],
+    ['集', 'どのカードもフォルダに入っているときは、新しいフォルダを作れないようにしました']
   ] },
   { v: '2026.13.395', items: [
-    ['集', '集まりで使う区域のカードを、集まりごとの「ファイル」に分けられるようにしました（紙のカードをクリアファイルに入れて付箋を付けるのと同じ）。［＋ 新しいファイル（付箋）］で日・時刻・名前を決め（カレンダーの予定からも作れます）、地図かリストで区域を入れます。ファイルは押すとひらき、［人を割りふる］でそのファイルの区域だけを割りふれます。終わった集まりのファイルも、カードを入れたまま残ります']
+    ['集', '集まりで使う区域のカードを、集まりごとの「フォルダ」に分けられるようにしました（紙のカードをクリアファイルに入れて付箋を付けるのと同じ）。［＋ 新しいフォルダ（付箋）］で日・時刻・名前を決め（カレンダーの予定からも作れます）、地図かリストで区域を入れます。フォルダは押すとひらき、［人を割りふる］でそのフォルダの区域だけを割りふれます。終わった集まりのフォルダも、カードを入れたまま残ります']
   ] },
   { v: '2026.13.394', items: [
     ['集', '監督・司会者の「今日の割りふり」を加えました。区域カードの画面の［今日の割りふり］（またはグループの区域の［今日回る人］）で、今日来た人をえらび、地図で名前を押してから区域を押すと、その区域の今日回る人になります。区域の中の名前（×）を押すと外れます。もう一度開くと、決めた地図からはじまります']
@@ -10269,8 +10272,10 @@ function renderCards() {
       `<h2 class="sec gsec">集まりで使う区域</h2>
        <p class="hint">グループ奉仕と全体の集まりで使う区域です。「今日回る人」をえらぶと、その人たちも今日だけ記録できます。</p>` +
       (window.wfBtnHtml ? wfBtnHtml() : '') +
-      lC.map(t => cardHtml(t, false, true)).join('') +
-      (gC.length || gA.length ? (window.faiSectionHtml && gC.length ? faiSectionHtml(gC) : gC.map(t => cardHtml(t, true)).join('')) + gA.map(c => awayCardHtml(c, 'gown')).join('') : lC.length ? '' : '<p class="muted emptyline">まだありません。</p>') + // 集まりごとのファイル（fairu.js）
+      (window.folSectionHtml && (gC.length || lC.length) // 集まりごとのフォルダ（folder.js）：自分のカードも、今日の司会で預かったカードも入れられる
+        ? folSectionHtml(gC, lC) + gA.map(c => awayCardHtml(c, 'gown')).join('')
+        : lC.map(t => cardHtml(t, false, true)).join('') +
+          (gC.length || gA.length ? gC.map(t => cardHtml(t, true)).join('') + gA.map(c => awayCardHtml(c, 'gown')).join('') : lC.length ? '' : '<p class="muted emptyline">まだありません。</p>')) +
       reqBoxesHtml(true) + addBtnHtml(true) +
       `<h2 class="sec">個人の区域</h2>` +
       (pC.length ? pC.map(t => cardHtml(t, true)).join('') : '<p class="muted emptyline">まだありません。</p>') +
@@ -10978,7 +10983,7 @@ function finishApply(t, done, lowOk, sure, noRec, r, pct) {
   if (typeof sure === 'function') sure();
   delete t.paperHand;
   t.lastLentAt = t.lentAt; t.lastFirstAt = t.firstDoneAt || null;
-  t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.fai; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+  t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
 const returnTerr = (tid, completed) => finishTerr(tid, completed); // 以前の呼び方
 /* ---- 記録の少ない正式返却（区域係が目安未満のまま正式返却にしたものを、待ってから自動で確かめる） ---- */
@@ -11030,7 +11035,7 @@ function poolReturn(tid, lowOk) {
     D().returns.push(rec);
     lowMark(rec, t, lowP1(t, r), lowFirstPicked(t) ? t.firstLow === 'ok' : lowOk); // まだ正式返却ではない。あとで留守宅カードが完了したとき、この印がそのまま使われる
     t.lastLentAt = t.lentAt; t.lastFirstAt = first; t.awayPoolAt = now; t.poolRetId = rid;
-    t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.fai; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+    t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
   }, null, NO_UNDO);
 }
 /* 留守宅カードで回っている区域：1回目に会えなかった家のうち、何軒が訪ね直されたか。決めた割合に届いた日 */
@@ -17031,7 +17036,7 @@ async function s13DelApp(tid, rid) {
 function s13UnLend(t) {
   delete t.paperHand;
   t.unLend = 1; // 「続きから」の起点（tsuzuki.js）：途中の返却とみなさず、受け取る前にもどす。印は tsuzuki.js が消す
-  t.holder = null; t.lentAt = null; t.helpers = []; t.group = null; delete t.use; delete t.fai; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+  t.holder = null; t.lentAt = null; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
 /* S-13 の表でえらんだ区域を、まとめて返却する（2026.13.110）。返却＝完了（今日が完了した日付）。
    ・アプリで貸出中：S-13 の「完了にする」（s13Finish）と同じ。区域係が確かめた完了（あとで自動で途中の返却にもどさない）。その巡回の同じ人の紙の記録は1行にまとめる
@@ -18119,7 +18124,7 @@ function bindStatic() {
       if (r) { r.seen = true; Store.saveLight(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) openReturnSheet(x.dataset.return);
-    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［今日の割りふり］・ファイルの［人を割りふる］（warifuri.js）
+    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［今日の割りふり］・フォルダの［人を割りふる］（warifuri.js）
     else if ((x = q('[data-mapsend]'))) openMapSend(x.dataset.mapsend); // 区域の地図を印刷・PDFで送る（chizu-okuru.js）
     else if ((x = q('[data-parts]'))) startPartSplit(x.dataset.parts); // 一覧を出さずに、すぐ地図で分ける
     else if (q('[data-awaypick]')) openAwayPick();
