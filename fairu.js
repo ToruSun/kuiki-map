@@ -1,7 +1,7 @@
 /* =========================================================
    fairu.js  集まりごとのファイル（付箋）
    ・紙の区域カードをクリアファイルに分けて、付箋（何月何日の何時の集まり）を付けておくのと同じ
-   ・区域カードの画面の「集まりで使う区域」を、ファイルごとに縦に並べる（押すとひらく）。どのファイルにも入れていないカードは「未定」
+   ・区域カードの画面の「集まりで使う区域」を、ファイルごとに縦に並べる（押すとひらく）。どのファイルにも入れていないカードは、たたまずにいつものカードのまま上に並べる
    ・どのファイルに入れたかは、区域の fai＝{ id, d（日）, t（時刻・朝など）, n（名前・場所） }。持っている人だけが書ける（サーバーは gas/Code.gs の cleanFai_）
      返却・受け取りで消える。カードの入っていないファイル（作ったばかり）は、このスマホの中に覚えておく
    ・1枚のカードは1つのファイルだけ。ほかのファイルで使うときは、先にそのファイルから出す
@@ -75,11 +75,13 @@
       const acts = `<div class="faiacts"><button type="button" class="btn" data-faipick="${esc(f.id)}">区域を入れる・出す</button>${!end && cs.length ? `<button type="button" class="btn primary" data-faiwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn faimore" data-faimenu="${esc(f.id)}" aria-label="このファイルのそのほか">…</button></div>`;
       return sec(f.id, tagTxt(f), subTxt(f), cs, { def: firstUp && f.id === firstUp.id, cls: end ? ' end' : f.d === today() ? ' hot' : '', acts, empty: 'まだカードがありません。［区域を入れる・出す］から入れます。' });
     }).join('');
+    // ファイルに入れていないカードは、たたまずに、いつものカードのまま上に並べる（自分で入れていないカードが隠れないように）
     const rest = gC.filter(t => !t.fai || !fs.some(f => f.id === String(t.fai.id)));
     // 新しいファイルは、まだどのファイルにも入っていないカードがあるときだけ作れる
-    return html + (rest.length ? sec('-', '未定', 'ファイルに入れていないカード', rest, { cls: ' none', def: false, empty: '' }) +
-      '<button class="btn block wideadd" data-faiadd>＋ 新しいファイル（付箋）</button>'
-      : '<p class="hint">集まりで使う区域のカードは、どれもファイルに入っています。新しいファイルを作るときは、先にファイルから区域を出します（［区域を入れる・出す］）。</p>');
+    return (rest.length ? rest.map(t => cardHtml(t, true)).join('') : '') +
+      `<h3 class="faih">集まりごとのファイル</h3>` + html +
+      (rest.length ? '<button class="btn block wideadd" data-faiadd>＋ 新しいファイル（付箋）</button>'
+        : '<p class="hint">集まりで使う区域のカードは、どれもファイルに入っています。新しいファイルを作るときは、先にファイルから区域を出します（［区域を入れる・出す］）。</p>');
   };
   // ファイルがあるときは、ファイルごとの［人を割りふる］を使う（見出しの下の［今日の割りふり］は出さない）
   const _wfBtn = window.wfBtnHtml;
@@ -137,7 +139,7 @@
     const f = byId(id); if (!f) return;
     const cs = cardsOf(id);
     const ok = await ask('', cs.length
-      ? { title: `「${tagTxt(f)}」のファイルを消しますか？`, body: `中のカード${cs.length}枚（区域${cs.map(t => t.no).join('・')}）は、あなたの手もとに残り、「未定」にもどります。だれにも返しません。`, ok: 'ファイルを消す（カードは未定へ）' }
+      ? { title: `「${tagTxt(f)}」のファイルを消しますか？`, body: `中のカード${cs.length}枚（区域${cs.map(t => t.no).join('・')}）は、あなたの手もとに残り、ファイルの外（いつものカードの並び）にもどります。だれにも返しません。`, ok: 'ファイルを消す（カードは残す）' }
       : { title: `「${tagTxt(f)}」のファイルを消しますか？`, body: '付箋だけがなくなります。', ok: '消す' });
     if (!ok) return;
     saveLocal(local().filter(x => x.id !== id));
