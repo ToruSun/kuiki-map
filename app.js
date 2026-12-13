@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.399';
+var APP_JS_VER = '2026.13.400';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -895,6 +895,8 @@ const Store = {
       if (this.queue.length || !this.fp || (hs.length && this.housesDiffer(hs))) this.sweep('delta');
     }
     const d = this.data, inc = !this.queue.length && !!this.fp, fp = inc ? this.fp : null;
+    // 前の版のスマホに保存したデータには、あとから足した種類（folders など）が無い。無いまま届くと止まっていた（「インターネットにつながっていません」が出つづけた）
+    ARR_COLS.forEach(c => { if (!Array.isArray(d[c])) d[c] = []; if (fp && !fp[c]) fp[c] = new Map(); });
     const idx = {}, dels = {};
     const indexOf = c => idx[c] || (idx[c] = new Map(d[c].map((x, i) => [x.id, i])));
     let idxOk = true, perm = false;
@@ -3196,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.400', items: [
+    ['送', '前の版のデータが残っているスマホで、フォルダの変更が届くと読み込みが止まり、「インターネットにつながっていません」が出つづけることがあったのを直しました']
+  ] },
   { v: '2026.13.399', items: [
     ['送', 'アプリを開き直したときに読み込めなかった理由を、分けて出すようにしました（インターネット・サーバーの返事の遅れ・そのほか）。そのほかのときは番号が出ます。上の「送信のようす」にも、最後に起きた問題と番号が出ます']
   ] },
