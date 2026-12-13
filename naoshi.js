@@ -202,9 +202,13 @@
     const html = _cardHtml.apply(this, arguments);
     const lead = !own && t && typeof isLead === 'function' && isLead(t); // 今日の司会
     if (!(own || lead) || !t || !t.group || typeof canGroupTerr !== 'function' || !canGroupTerr()) return html;
+    const btn = `<button type="button" class="btn small" data-fixday="${esc(t.id)}">今日の記録を直す</button>`;
+    const g = html.indexOf('<div class="actions kgrp">'); // かんたんモード（kantan.js）：［今日回る人］と同じ段に並べる
+    const ge = g < 0 ? -1 : html.indexOf('</div>', g);
+    if (ge >= 0) return html.slice(0, ge) + btn + html.slice(ge);
     const i = html.lastIndexOf('</article>');
     if (i < 0) return html;
-    return html.slice(0, i) + `<div class="actions"><button type="button" class="btn small" data-fixday="${esc(t.id)}">今日の記録を直す</button></div>` + html.slice(i);
+    return html.slice(0, i) + `<div class="actions">${btn}</div>` + html.slice(i);
   };
 
   /* 家の画面：「あなたの記録：今日 10:12 留守［直す］」の1行 */

@@ -211,8 +211,8 @@
   /* =========================================================
      第2段（4）区域カード画面
      ・今日の記録は1行
-     ・カード：番号・名前・「あと○軒」（大きく）・返却の目安。ボタンは「返す」だけ
-       （グループ区域の担当者は「今日回る人」「範囲を分ける」を2段目に小さく残す）
+     ・カード：番号・名前・「あと○軒」（大きく）・返却の目安。ボタンは、どのカードも「地図をひらく」「返す」「印刷」
+       （一緒に回るカードは「返す」なし。集まりで使う区域は「今日回る人」「今日の記録を直す」を2段目に小さく）
      ・留守宅カード：番号・時間帯・「あと○軒」・「地図をひらく」・「返す」
      ・「ほかの区域を見る」は出さない（CSS）／「区域の番号か名前を押すと…」だけ残す
      ========================================================= */
@@ -238,8 +238,13 @@
         : lead ? `<span class="leadtag">今日の司会</span>返却先 ${esc(uname(t.holder))}さん`
         : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
-    const grpRow = (own || lead) && t.group && D().settings.groupOn !== 0
-      ? `<div class="actions"><button class="btn small" data-helpers="${esc(t.id)}">今日回る人</button></div>` : ''; // 回る範囲は地図の帯から分ける
+    // 上の段は、どのカードも個人のカードと同じ［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
+    // ［地図をひらく］は、カードの上の段を押せると気づかない人のため（上の段を押しても同じ）
+    const back = own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : '';
+    const mainRow = `<div class="actions"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button>${back}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>`;
+    // 集まりで使う区域だけのボタンは、その下の1つの段（kgrp）。naoshi.js の［今日の記録を直す］もこの段に入る。空の段は CSS で出ない
+    const grpRow = (own || lead) && t.group
+      ? `<div class="actions kgrp">${D().settings.groupOn !== 0 ? `<button class="btn small" data-helpers="${esc(t.id)}">今日回る人</button>` : ''}</div>` : ''; // 回る範囲は地図の帯から分ける
     return `<article class="tcard tc2${t.group ? ' grp' : ''}">
       ${openHead(`data-open="${esc(t.id)}"`, `区域${esc(t.no)} ${esc(t.name)}`,
         `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`, esc(t.name), sub)}
@@ -247,7 +252,7 @@
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
         ${ld ? `<div class="leadline"><p><span class="leadtag">今日の司会</span><b>${esc(uname(ld.uid))}さん</b></p><button type="button" class="btn small" data-leadoff="${esc(t.id)}">司会を外す</button></div>` : ''}</div>
-      ${own ? `<div class="actions"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button><button class="btn" data-return="${esc(t.id)}">返す</button><button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>` : `<div class="actions"><button class="btn" data-mapsend="${esc(t.id)}">印刷</button>${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}</div>`}
+      ${mainRow}
       ${grpRow}
     </article>`;
   };
