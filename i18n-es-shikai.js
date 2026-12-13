@@ -41,7 +41,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "えらんだ「今日回る人」と範囲は、そのまま残ります。": "Las personas y las zonas elegidas para hoy se mantienen.",
 "{0}さんを今日の司会から外しました": "Se quitó a {0} como quien dirige hoy",
 "今日の終わりに、自動であなたにもどります": "Al terminar el día, vuelve a usted automáticamente",
-"（今日まで） ›": "(solo hoy) ›",
 "今すぐ返却してもらう": "Pedir que la devuelvan ya",
 "今日の司会：{0}さん": "Dirige hoy: {0}",
 "区域{0}は、今日の終わりに自動であなたにもどります。それより早くもどすときだけ、［今すぐ返却してもらう］を押します。": "El territorio {0} vuelve a usted automáticamente al terminar el día. Toque [Pedir que la devuelvan ya] solo si la necesita antes.",
