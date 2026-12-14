@@ -136,7 +136,7 @@
       const mine = cs.filter(t => t.holder === me().id).length, ls = leadsOf(f), lat = later(f);
       const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && !lat && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>` +
         (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '') +
-        (ls.length ? `<button type="button" class="btn block folret" data-folleadret="${esc(f.id)}">フォルダごと${esc(uname(f.lf))}さんに返す（${ls.length}枚）</button>` : '');
+        (ls.length ? `<button type="button" class="btn block folret" data-folleadret="${esc(f.id)}">フォルダごと返す（${ls.length}枚）</button>` : '');
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
         <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
         ${open ? `<div class="folbody">${lat ? `<p class="leadnos">${cs.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">前もって受け取った司会です。使えるのは${esc(lat)}だけです。</p>` : cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${acts}</div>` : ''}
@@ -325,8 +325,10 @@
   async function leadRetAll(id) {
     const f = byId(id); if (!f || !f.lf) return;
     const ts = leadsOf(f); if (!ts.length) return;
-    const nm = uname(f.lf), lat = later(f);
-    if (!await ask('', { title: `「${tagTxt(f)}」の区域${ts.length}枚を${nm}さんに返しますか？`, body: `${lat ? `${lat}の司会を取りやめます` : '今日の司会だけをやめます'}（区域${ts.map(t => t.no).join('・')}）。カードは${nm}さんのままで、区域係には返しません。${lat ? '' : 'えらんだ「今日回る人」と範囲は、そのまま残ります。'}`, ok: `${nm}さんに返す`, danger: false })) return;
+    const nm = uname(f.lf), lat = later(f), own = cardsOf(f).filter(t => !leadIn(t, f));
+    // ふつうは何も言わない。自分のカードも入れていたときだけ、それは残ることを知らせる
+    const note = own.length ? `区域${own.map(t => t.no).join('・')}はもともと${nm}さんのフォルダに入っていなかったので、このフォルダに残ります。` : '';
+    if (!await ask('', { title: `「${tagTxt(f)}」のフォルダを${nm}さんに返しますか？`, body: `${note}${lat ? `${lat}の司会を取りやめます。` : '今日の司会をやめます。'}カードは${nm}さんのままで、区域係には返しません。`, ok: '返す', danger: false })) return;
     const g = byId(id); if (!g) return;
     const now = leadsOf(g), rest = cardsOf(g).filter(t => !leadIn(t, g));
     commit(`「${tagTxt(g)}」のフォルダ（${now.length}枚）を${nm}さんに返しました`, () => {
