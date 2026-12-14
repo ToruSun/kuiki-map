@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.410';
+var APP_JS_VER = '2026.13.411';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.411', items: [
+    ['区', '「区域をもらう」に［地図でまとめてえらぶ］を足しました。地図で区域を押すとえらび、もう一度押すと外します。いくつかえらんで［決める］を押すと、自分で受け取れる区域はすぐ受け取り、ほかは1回でまとめて係に頼めます。地図には、えらべる区域だけを出します（貸出中・申し込みのある区域は出しません）。区域が多いときは親の番号ごとの札になり、押すと［近づいて見る］［まとめてえらぶ］が出ます'],
+    ['係', '「今日の対応」で、まとめて申し込まれた区域を1つのかたまりで出すようにしました。1枚ずつ貸し出す区域をえらび直したり見送ったりでき、［○枚とも貸し出す］で全部を貸し出せます。まとめた申し込みは、申し込みの件数の上限では1件と数えます']
+  ] },
   { v: '2026.13.410', items: [
     ['集', '集まりで使う区域のカードの札を「○○グループの区域」から「○○グループ」にしました。グループ名が長いときも、言葉の途中で折り返さないようにしました']
   ] },
@@ -10444,7 +10448,9 @@ async function stampFollow(k, res, curText, after) {
 const myPendings = () => D().requests.filter(r => !r.type && r.by === me().id && r.status === 'pending' && Date.now() - Date.parse(r.at) < 30 * DAY);
 const reqLimit = forGroup => Number(forGroup ? D().settings.reqMaxGroup : D().settings.reqMaxPersonal) || 1;
 const pendingOf = forGroup => myPendings().filter(r => !!r.forGroup === !!forGroup);
-const canAsk = forGroup => pendingOf(forGroup).length < reqLimit(forGroup);
+/* 申し込みの件数：まとめた申し込み（同じ bt）は1件と数える（サーバーの pendingBatches_ と同じ） */
+const reqBatches = list => new Set(list.map(r => r.bt || r.id)).size;
+const canAsk = forGroup => reqBatches(pendingOf(forGroup)) < reqLimit(forGroup);
 /* 自由に受け取ってよい区域：係のチェック、または「返却から○日たった区域」（日数は係が決める） */
 /* 区域ごとの貸し出し：auto＝きまりのとおり、open＝貸出可能（いつでも受け取れる）、stop＝貸出中止 */
 const lendMode = t => (t && (t.lend === 'open' || t.lend === 'stop' || t.lend === 'auto') ? t.lend : (t && t.free ? 'open' : 'auto'));
@@ -10604,7 +10610,19 @@ function reqBoxesHtml(g) {
   const sent = LIVE ? (Store.queue.length
     ? '<p class="tag-warn">まだ係に送れていません。電波のよい場所でこの画面を開くと、自動で送ります。</p>'
     : '<p class="muted">係に送信ずみです。</p>') : '';
-  return myPendings().filter(p => !!p.forGroup === !!g).sort((a, b) => (a.at < b.at ? -1 : 1)).map(p => {
+  const ps = myPendings().filter(p => !!p.forGroup === !!g).sort((a, b) => (a.at < b.at ? -1 : 1));
+  const done = new Set();
+  return ps.map(p => {
+    // まとめた申し込み（matome.js）：1つの箱に、区域ごとの［取り消す］
+    if (p.bt) {
+      if (done.has(p.bt)) return '';
+      done.add(p.bt);
+      const grp = ps.filter(x => x.bt === p.bt);
+      if (grp.length > 1) return `<div class="reqbox">
+      <p><b>${grp.length}区域を係に申し込み中です</b></p>
+      <p class="muted">${fmtDay(p.at)}に申し込み・係が決めると、ここに加わります。</p>${sent}
+      ${grp.map(x => { const t = x.terrId ? terrById(x.terrId) : null; return `<div class="reqrow"><span>${t ? `区域${esc(t.no)}` : 'どこでもよい'}</span><button class="btn small" data-reqcancel="${esc(x.id)}" aria-label="${t ? `区域${esc(t.no)}の` : ''}申し込みを取り消す">取り消す</button></div>`; }).join('')}</div>`;
+    }
     const t = p.terrId ? terrById(p.terrId) : null;
     return `<div class="reqbox">
       <p><b>${p.forGroup ? (p.use === 'all' ? '全体の集まりの区域を' : `${esc(p.forGroup)}グループの区域を`) : '区域カードを'}申し込み中です</b></p>
@@ -10614,26 +10632,26 @@ function reqBoxesHtml(g) {
   }).join('');
 }
 function renderRequestArea() {
-  const ps = myPendings().sort((a, b) => (a.at < b.at ? -1 : 1));
-  const sent = LIVE ? (Store.queue.length
-    ? '<p class="tag-warn">まだ係に送れていません。電波のよい場所でこの画面を開くと、自動で送ります。</p>'
-    : '<p class="muted">係に送信ずみです。</p>') : '';
-  const boxOf = p => {
-    const t = p.terrId ? terrById(p.terrId) : null;
-    return `<div class="reqbox">
-      <p><b>${p.forGroup ? (p.use === 'all' ? '全体の集まりの区域を' : `${esc(p.forGroup)}グループの区域を`) : '区域カードを'}申し込み中です</b></p>
-      <p class="muted">希望：${t ? `区域${t.no}` : 'どこでもよい'}　${fmtDay(p.at)}に申し込み</p>
-      <p class="muted">係が決めると、上の区域カードの一覧に加わります。</p>${sent}
-      <div class="actions"><button class="btn small" data-reqcancel="${esc(p.id)}">申し込みを取り消す</button></div></div>`;
-  };
   // グループの区域を受け取れる人は、グループ・個人それぞれの見出しの中に出す（renderCards）
   if (canGroupTerr()) { $('#reqArea').innerHTML = ''; }
   else {
-    const boxes = ps.filter(p => !p.forGroup).map(boxOf).join('');
-    $('#reqArea').innerHTML = boxes + addBtnHtml(false);
+    $('#reqArea').innerHTML = reqBoxesHtml(false) + addBtnHtml(false); // まとめた申し込みも1つの箱にする（reqBoxesHtml）
   }
-  const done = D().requests.filter(r => r.by === me().id && (r.status === 'approved' || r.status === 'declined') && !r.seen);
+  const done0 = D().requests.filter(r => r.by === me().id && (r.status === 'approved' || r.status === 'declined') && !r.seen);
+  // まとめた申し込みの「届きました」「見送り」は、まとめて1つの知らせにする
+  const seenBt = new Set(), done = [];
+  done0.forEach(r => {
+    if (!r.bt || r.type) { done.push(r); return; }
+    const key = r.bt + r.status;
+    if (seenBt.has(key)) return;
+    seenBt.add(key);
+    const grp = done0.filter(x => x.bt === r.bt && x.status === r.status);
+    done.push(grp.length > 1 ? Object.assign({}, r, { ids: grp.map(x => x.id).join(','), nos: grp.map(x => { const t = terrById(x.terrId); return t ? t.no : ''; }).filter(Boolean) }) : r);
+  });
   $('#reqNotice').innerHTML = done.map(r => {
+    if (r.ids) return r.status === 'approved'
+      ? `<div class="notice info"><b>係から区域${esc(r.nos.join('・'))}のカードが届きました。</b>「区域カード」の画面から地図をひらけます。<span class="actions"><button class="btn small" data-reqseen="${esc(r.ids)}">わかりました</button></span></div>`
+      : `<div class="notice warn"><b>区域${esc(r.nos.join('・'))}の申し込みは、今回見送りになりました。</b>くわしくは区域係に相談してください。<span class="actions"><button class="btn small" data-reqseen="${esc(r.ids)}">わかりました</button></span></div>`;
     const t = terrById(r.terrId);
     if (r.type === 'delHouse') return r.status === 'approved'
       ? `<div class="notice info"><b>「${esc(r.label || '家')}」の削除が承認されました。</b>地図から消えています。<span class="actions"><button class="btn small" data-reqseen="${esc(r.id)}">わかりました</button></span></div>`
@@ -10716,13 +10734,15 @@ async function takeTerr(id) {
   if (!isFree(t) || !canTakeFree(reqForGroup && canGroupTerr())) { toast('この区域は係に頼んでください'); return; }
   if (!await ask(`区域${t.no}を受け取ります。よろしいですか？`)) return;
   closeSheet();
-  commit(`区域${t.no}を受け取りました`, () => {
-    const now = new Date().toISOString();
-    t.holder = me().id; t.lentAt = now; t.selfTakenAt = now; t.selfSeen = false; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
-    t.group = reqForGroup && canGroupTerr() ? myGroup() : null;
-    if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
-    D().requests = D().requests.filter(r => !(r.status === 'pending' && r.by === me().id && r.terrId === id));
-  }, null, NO_UNDO);
+  commit(`区域${t.no}を受け取りました`, () => applyTake(t), null, NO_UNDO);
+}
+/* 自分で受け取る中身（1枚の［受け取る］と、まとめて申し込む matome.js の両方で使う） */
+function applyTake(t) {
+  const now = new Date().toISOString();
+  t.holder = me().id; t.lentAt = now; t.selfTakenAt = now; t.selfSeen = false; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
+  t.group = reqForGroup && canGroupTerr() ? myGroup() : null;
+  if (t.group && reqUse === 'all') t.use = 'all'; else delete t.use;
+  D().requests = D().requests.filter(r => !(r.status === 'pending' && r.by === me().id && r.terrId === t.id));
 }
 function askTerr(id) {
   const g = !!(reqForGroup && canGroupTerr());
@@ -18184,8 +18204,9 @@ function bindStatic() {
       commit('申し込みを取り消しました', () => { D().requests = D().requests.filter(r => r.id !== id); });
     }
     else if ((x = q('[data-reqseen]'))) {
-      const r = D().requests.find(r => r.id === x.dataset.reqseen);
-      if (r) { r.seen = true; Store.saveLight(); renderAll(true); }
+      const ids = String(x.dataset.reqseen).split(','); // まとめた申し込みの知らせは、いくつかの id
+      const rs = D().requests.filter(r => ids.includes(r.id));
+      if (rs.length) { rs.forEach(r => { r.seen = true; }); Store.saveLight(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) askReturn(x.dataset.return);
     else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［今日の割りふり］・フォルダの［人を割りふる］（warifuri.js）

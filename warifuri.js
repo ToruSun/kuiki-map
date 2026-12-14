@@ -90,6 +90,7 @@
   /* ---------- ② 地図で割りふる ---------- */
   function startMap() {
     if (window.folStop) folStop(); // 区域をフォルダに入れているとちゅうなら、やめる（folder.js）
+    if (window.mtStop) mtStop(); // 地図でまとめてえらんでいるとちゅうなら、やめる（matome.js）
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();
     on = true; sel = null; changed = false;

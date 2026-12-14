@@ -183,6 +183,7 @@
   function startPick(id) {
     if (!byId(id)) return;
     if (window.wfStop) wfStop();
+    if (window.mtStop) mtStop(); // 地図でまとめてえらんでいるとちゅうなら、やめる（matome.js）
     pick = id;
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();

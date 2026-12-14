@@ -1506,7 +1506,9 @@ function mask_(user, c, v, pv) {
   if (c === 'follows' || c === 'awayCards') return v.by === me ? v : Object.assign({}, v, { by: 'x' });
   if (c === 'folders') return v.by === me ? v : undefined; // 集まりごとのフォルダは本人だけ
   if (c === 'holds') return v.by === me ? v : holdMask_(v); // ほかの人の押さえは、家と期限だけ（だれが・いつの予定かは見せない）
-  if (c === 'requests' || c === 'returns') return v.by === me ? v : undefined;
+  // ほかの人の区域カードの申し込みは、区域と状態だけ（だれが・ひとことは見せない）。地図で「申し込みのある区域」を出さないため
+  if (c === 'requests') return v.by === me ? v : (!v.type && v.terrId ? { id: v.id, by: 'x', terrId: v.terrId, status: v.status, at: v.at } : undefined);
+  if (c === 'returns') return v.by === me ? v : undefined;
   if (c === 's13') return undefined;
   if (c === 'schedules') return !v.group || v.group === user.group ? v : undefined;
   if (c === 'dnc') return dncMask_(v);
@@ -2639,6 +2641,29 @@ function pendingCount_(ctx, forGroup, exceptTerr) {
       Date.now() - Date.parse(d.at) < 30 * DAY_MS && !(exceptTerr && d.terrId === exceptTerr)) n++;
   });
   return n;
+}
+/* 申し込みの上限の件数：まとめた申し込み（同じ bt）は1件と数える */
+function pendingBatches_(ctx, forGroup) {
+  const seen = {};
+  let n = 0;
+  ctx.col('requests').forEach(function (x) {
+    const d = x.data;
+    if (d.type || d.by !== ctx.me || d.status !== 'pending' || !!d.forGroup !== forGroup || !(Date.now() - Date.parse(d.at) < 30 * DAY_MS)) return;
+    if (d.bt) { if (seen[d.bt]) return; seen[d.bt] = true; }
+    n++;
+  });
+  return n;
+}
+function batchesOf_(list) {
+  const seen = {};
+  let n = 0;
+  list.forEach(function (d) { if (d.bt) { if (seen[d.bt]) return; seen[d.bt] = true; } n++; });
+  return n;
+}
+function pendingBtHas_(ctx, bt) {
+  let hit = false;
+  ctx.col('requests').forEach(function (x) { const d = x.data; if (d.bt === bt && d.by === ctx.me && d.status === 'pending') hit = true; });
+  return hit;
 }
 /* 区域ごとの貸し出し：auto＝きまりのとおり、open＝貸出可能、stop＝貸出中止（以前の free:true は open） */
 function lendMode_(t) { return t && (t.lend === 'open' || t.lend === 'stop' || t.lend === 'auto') ? t.lend : (t && t.free ? 'open' : 'auto'); }
@@ -3958,13 +3983,21 @@ function ruleRequest_(ctx, old, r) {
         label: str_(hd.label, 40), reason: str_(r.reason, 40), at: str_(r.at, 40) || nowIso_(), status: 'pending' };
     }
     const forGroup = !!(r.forGroup && canGroupTerr_(ctx.user) && ctx.user.group === r.forGroup);
-    const pending = pendingCount_(ctx, forGroup, null);
+    // まとめた申し込み（bt＝まとめ番号）：同じまとめ番号の申し込みは、上限の件数では1件と数える。持てる枚数は1枚ずつ数える。
+    // 同じ送信で先に受け付けた申し込みは、まだシートに書いていないので ctx.reqNew で数える
+    const bt = r.bt ? str_(r.bt, 40) : '';
+    const news = (ctx.reqNew || []).filter(function (x) { return !!x.forGroup === forGroup; });
+    const pending = pendingCount_(ctx, forGroup, null) + news.length;
     const limit = Number(forGroup ? ctx.settings.reqMaxGroup : ctx.settings.reqMaxPersonal) || 1;
-    if (pending >= limit) return null;
+    const sameBt = bt && (news.some(function (x) { return x.bt === bt; }) || pendingBtHas_(ctx, bt));
+    if (!sameBt && pendingBatches_(ctx, forGroup) + batchesOf_(news) >= limit) return null;
     if (heldCount_(ctx, forGroup) + pending >= holdMax_(ctx.settings, forGroup)) return null;
     const o = { id: str_(r.id, 40), by: ctx.me, terrId: r.terrId ? str_(r.terrId, 40) : null, at: str_(r.at, 40) || nowIso_(), status: 'pending' };
     if (forGroup) o.forGroup = ctx.user.group;
     if (forGroup && r.use === 'all') o.use = 'all'; // 全体の集まりで使う区域として申し込む
+    if (bt) o.bt = bt;
+    if (r.msg) o.msg = str_(r.msg, 60); // 係へのひとこと
+    (ctx.reqNew || (ctx.reqNew = [])).push(o);
     return o;
   }
   if (old.by !== ctx.me) return null;
