@@ -44,7 +44,8 @@
   function fullDay(d) { if (!d) return ''; const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}（${WD[new Date(d + 'T00:00:00').getDay()]}）`; }
   // 付箋はメモ書き：日・時刻がなくてもよい。何も書いていない区域係からのフォルダは「区域係から」
   const tagTxt = f => [dayTxt(f.d), f.t].filter(Boolean).join(' ') || f.n || (f.fr === 'k' ? '区域係から' : 'フォルダ');
-  const subTxt = f => [f.d && dayTxt(f.d) !== fullDay(f.d) ? fullDay(f.d) : '', f.n, ended(f) ? '終わった集まり' : ''].filter(Boolean).join('・');
+  // 付箋の下の小さな字。名前は、付箋に日・時刻がなく名前が付箋の字になっているときは、くり返さない
+  const subTxt = f => [f.d && dayTxt(f.d) !== fullDay(f.d) ? fullDay(f.d) : '', f.d || f.t ? f.n : '', ended(f) ? '終わった集まり' : ''].filter(Boolean).join('・');
   const newId = () => 'fo' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const nowIso = () => new Date().toISOString();
   /* 書きかえは、いつも新しい物にして入れかえる（送る差分に入るように） */
@@ -112,7 +113,7 @@
       const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>` +
         (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '');
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
-        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${f.fr === 'k' && tagTxt(f) !== '区域係から' ? '<span class="folfr">区域係から</span>' : ''}${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
         ${open ? `<div class="folbody">${cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${acts}</div>` : ''}
       </section>`;
     }).join('');
@@ -128,6 +129,7 @@
   function openEdit(id, ext) {
     const cur = id ? byId(id) : null;
     const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: '', cards: [] };
+    if (cur && cur.fr === 'k' && !cur.d && !cur.t && !cur.n) ed.n = '区域係から'; // 前の版で付箋を空のまま届いたフォルダ：付箋に出ている字をそのまま入れておく
     const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
     const grp = ext ? ext.group : myGroup();
     const sch = (D().schedules || []).filter(s => s && s.date >= today() && (!s.group || s.group === grp))

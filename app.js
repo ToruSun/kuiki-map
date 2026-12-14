@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.415';
+var APP_JS_VER = '2026.13.416';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.416', items: [
+    ['区', '「○区域を係に申し込み中です」の並びと、区域係の「まとめた申し込み」の並びを、番号の順にしました'],
+    ['集', '区域係から届いたフォルダの付箋は、はじめから「区域係から」と書いてあり、［…］→「付箋を書きかえる」の名前の欄にも出ます。書きかえると、その字だけになります（小さな「区域係から」の札は出しません）']
+  ] },
   { v: '2026.13.415', items: [
     ['係', '「今日の対応」の［○枚とも貸し出す］を、1枚ずつではなく1回で貸し出すようにしました。最新の確かめと送信が1回になり、待ち時間が短くなります。相手にも全部いっしょに届きます'],
     ['区', '地図でまとめてえらぶとき、見えている所の区域だけを描くようにして、地図を動かしたときの重さを減らしました']
@@ -10724,7 +10728,8 @@ function reqBoxesHtml(g) {
     if (p.bt) {
       if (done.has(p.bt)) return '';
       done.add(p.bt);
-      const grp = ps.filter(x => x.bt === p.bt);
+      const tno = x => { const t = x.terrId ? terrById(x.terrId) : null; return t ? t : { no: '' }; };
+      const grp = ps.filter(x => x.bt === p.bt).sort((a, b) => byNo(tno(a), tno(b))); // 番号の順（抜けがないか確かめやすい）
       if (grp.length > 1) return `<div class="reqbox">
       <p><b>${grp.length}区域を係に申し込み中です</b></p>
       <p class="muted">${fmtDay(p.at)}に申し込み・係が決めると、ここに加わります。</p>${sent}
