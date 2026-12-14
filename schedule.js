@@ -1474,7 +1474,8 @@ button.ktag{cursor:pointer}
       const held = D().territories.filter(t => t.holder === r.by);
       const over = held.filter(pastDue).length; // 返却の目安を過ぎたカード（前は120日で数えていた）
       const heldTxt = `今持っているカード ${held.length}枚${over ? `<span class="tag-warn">返却の目安を過ぎた ${over}枚</span>` : ''}`;
-      const grp = r.bt ? pend.filter(x => x.bt === r.bt) : [r];
+      const tno = x => { const t = x.terrId ? terrById(x.terrId) : null; return t ? t : { no: '' }; };
+      const grp = r.bt ? pend.filter(x => x.bt === r.bt).sort((a, b) => byNo(tno(a), tno(b))) : [r]; // まとめた申し込みは番号の順
       if (grp.length > 1) {
         // まとめた申し込み（matome.js）：1つの行に、付箋のかたまりで。中の1件ずつは、ふつうの申し込みと同じ
         if (btDone.has(r.bt)) return;
@@ -3014,6 +3015,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       return;
     }
     const o = { id: fid, by: uid, at, d: (note && note.d) || '', t: (note && note.t) || '', n: (note && note.n) || '', cards: ids.slice(), fr: 'k' };
+    if (!o.d && !o.t && !o.n) o.n = '区域係から'; // 付箋はメモ書き：何も書いていなければ「区域係から」と書いておく（本人が書きかえられる）
     if (seen) o.seen = true;
     fs.push(o);
   };
