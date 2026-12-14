@@ -1580,13 +1580,13 @@ button.ktag{cursor:pointer}
           approveReq(x.dataset.tok, (sel && sel.value) || x.dataset.tterr);
         }
         else if ((x = q('[data-tokall]'))) {
-          // まとめた申し込みを全部：えらんである区域で、1件ずつ貸し出す（approveReq が1件ずつ最新を確かめる）
+          // まとめた申し込みを全部：えらんである区域で、1回で貸し出す（最新を確かめるのも、送るのも1回）
           const bt = x.dataset.tokall;
           const list = D().requests.filter(r => !r.type && r.status === 'pending' && r.bt === bt).map(r => {
             const sel = box.querySelector(`[data-treq="${CSS.escape(String(r.id))}"]`);
             return [r.id, sel ? sel.value : ''];
           }).filter(p => p[1]);
-          (async () => { for (const [id, tid] of list) await approveReq(id, tid); })();
+          approveMany(list);
         }
         else if ((x = q('[data-devreg]'))) openDevRegister(x.dataset.devreg, null);
         else if ((x = q('[data-dev]'))) devActClick(x);
@@ -3016,6 +3016,37 @@ body.duemode .terr-label:not(.duelab){display:none}
     const o = { id: fid, by: uid, at, d: (note && note.d) || '', t: (note && note.t) || '', n: (note && note.n) || '', cards: ids.slice(), fr: 'k' };
     if (seen) o.seen = true;
     fs.push(o);
+  };
+  /* まとめた申し込みを全部いっしょに貸し出す。pairs：[[申し込みの id, 貸し出す区域の id]]
+     1件ずつ approveReq を呼ぶと、そのたびに最新を受け取って送るので、枚数分だけ時間がかかり、相手にも1枚ずつ届いていた */
+  window.approveMany = async function (pairs) {
+    if (decideBusy || !pairs.length) return;
+    decideBusy = true;
+    try {
+      await fresh();
+      const ok = [], skip = [], used = new Set();
+      pairs.forEach(([id, tid]) => {
+        const r = D().requests.find(x => x.id === id), t = terrById(tid);
+        if (!r || r.status !== 'pending') return;
+        if (!t || t.holder || used.has(t.id)) { skip.push(t ? t.no : '?'); return; }
+        used.add(t.id); ok.push([r, t]);
+      });
+      if (!ok.length) { toast(skip.length ? `区域${skip.join('・')}は、もう貸し出されています。ほかの区域をえらんでください` : 'この申し込みは、すでに対応ずみです'); renderAll(); return; }
+      const who = ok[0][0].by;
+      commit(`区域${ok.map(x => x[1].no).join('・')}を${uname(who)}さんに貸し出しました${skip.length ? `（区域${skip.join('・')}はもう貸し出されていたので、まだです）` : ''}`, () => {
+        const now = new Date().toISOString(), byBt = new Map();
+        ok.forEach(([r, t]) => {
+          t.holder = r.by; t.lentAt = now; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
+          t.group = r.forGroup || null;
+          if (t.group && r.use === 'all') t.use = 'all'; else delete t.use;
+          Object.assign(r, { status: 'approved', terrId: t.id, decidedAt: now, decidedBy: me().id, seen: false });
+          if (r.bt && r.forGroup && D().requests.filter(x => x.bt === r.bt && x.by === r.by).length > 1) {
+            const k = r.by + '|' + r.bt; if (!byBt.has(k)) byBt.set(k, { by: r.by, bt: r.bt, ids: [] }); byBt.get(k).ids.push(t.id);
+          }
+        });
+        byBt.forEach(x => kakariFolderAdd(x.by, 'fk' + x.bt, x.ids, true)); // まとめた申し込みは「区域係から」のフォルダへ（1回で）
+      });
+    } finally { decideBusy = false; }
   };
   window.declineReq = function (id) {
     return decide(id, r => commit(`${uname(r.by)}さんの申し込みを見送りました`, () => {
