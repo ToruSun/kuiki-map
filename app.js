@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.416';
+var APP_JS_VER = '2026.13.417';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.417', items: [
+    ['集', '「司会だけする」でフォルダごと引き受けたカードは、区域カードの画面で持ち主のフォルダ（付箋）に入ったまま出るようにしました。ボタンの名前は、ほかのカードと同じ「この区域で司会する（○枚）」にしました']
+  ] },
   { v: '2026.13.416', items: [
     ['区', '「○区域を係に申し込み中です」の並びと、区域係の「まとめた申し込み」の並びを、番号の順にしました'],
     ['集', '区域係から届いたフォルダの付箋は、はじめから「区域係から」と書いてあり、［…］→「付箋を書きかえる」の名前の欄にも出ます。書きかえると、その字だけになります（小さな「区域係から」の札は出しません）']
@@ -10596,7 +10599,7 @@ function openLeadPick() {
     return `<div class="leadfol"><div><span class="foltag sm">${esc(window.folTag ? folTag(f) : f.d)}</span> <span class="muted">${esc(uname(f.by))}さんのフォルダ・${ts.length}枚${f.n ? '・' + esc(f.n) : ''}</span></div>
       <p class="leadnos">${ts.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p>
       ${busy.length ? `<p class="muted">${busy.map(t => `区域${esc(t.no)}は${esc(uname(leadAny(t).uid))}さんが司会`).join('・')}</p>` : ''}
-      ${mine && !free ? '<span class="leadtag">あなたが司会</span>' : free ? `<button type="button" class="btn block primary" data-leadfol="${esc(f.id)}">このフォルダで司会する（${free}枚）</button>` : ''}
+      ${mine && !free ? '<span class="leadtag">あなたが司会</span>' : free ? `<button type="button" class="btn block primary" data-leadfol="${esc(f.id)}">この区域で司会する（${free}枚）</button>` : ''}
       ${later && free ? `<p class="muted">前もって受け取れます。使えるのは${esc(fmtDay(f.d))}だけです。</p>` : ''}</div>`;
   }).join('');
   const secOf = t => (isAllUse(t) ? '全体の集まりの区域' : t.group === mg ? `${t.group}グループの区域` : 'ほかのグループの区域');
@@ -10643,7 +10646,7 @@ async function takeLeadFolder(fid) {
   let x = pick(); if (!x) return;
   const td = ymd(new Date()), day = x.f.d && x.f.d > td ? x.f.d : '';
   const tag = window.folTag ? folTag(x.f) : '';
-  if (!await ask('', { title: `「${tag}」のフォルダで司会しますか？`, body: `${uname(x.f.by)}さんのフォルダです（区域${x.ts.map(t => t.no).join('・')}）。${day ? `使えるのは${fmtDay(day)}だけです。` : '今日だけです。'}カードの担当は${uname(x.f.by)}さんのままで、${uname(x.f.by)}さんに知らせが出ます。`, ok: '司会する', danger: false })) return;
+  if (!await ask('', { title: `「${tag}」の区域で司会しますか？`, body: `${uname(x.f.by)}さんのフォルダです（区域${x.ts.map(t => t.no).join('・')}）。${day ? `使えるのは${fmtDay(day)}だけです。` : '今日だけです。'}カードの担当は${uname(x.f.by)}さんのままで、${uname(x.f.by)}さんに知らせが出ます。`, ok: '司会する', danger: false })) return;
   if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } }
   x = pick(); if (!x) { toast('このフォルダは、もうありません'); openLeadPick(); return; }
   const ts = x.ts.filter(t => !leadAny(t));

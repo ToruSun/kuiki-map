@@ -99,15 +99,26 @@
     if (!moved) setTimeout(migrate, 0);
     const fs = sorted();
     const inAny = new Set(fs.flatMap(f => f.cards || []));
+    // 司会で預かったカードは、持ち主のフォルダに入っていれば、そのフォルダのまま出す（司会をフォルダごと受け取ったとき）。
+    // 持ち主のフォルダは、サーバーが付箋と中の区域だけを送る（mask_）。司会が終われば、カードと一緒に消える
+    const lF = (D().folders || []).filter(f => f && f.by !== me().id).map(f => ({ f, cs: lC.filter(t => !inAny.has(t.id) && t.holder === f.by && (f.cards || []).includes(t.id)).sort(byNo) })).filter(x => x.cs.length);
+    const inLF = new Set(lF.flatMap(x => x.cs.map(t => t.id)));
     // フォルダに入れていないカードは、いつものカードのまま上に並べる（今日の司会のカード → 自分のカード）
-    const rest = lC.concat(gC).filter(t => !inAny.has(t.id));
+    const rest = lC.concat(gC).filter(t => !inAny.has(t.id) && !inLF.has(t.id));
     let html = rest.map(cardOf).join('');
-    if (!fs.length) return html + (rest.length ? '<button class="btn block wideadd" data-foladd>＋ 集まりごとのフォルダ（付箋）を作る</button>' : '');
+    const lHtml = lF.map(({ f, cs }) => {
+      const open = isOpen(f.id, true);
+      return `<section class="fol hot">
+        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(uname(f.by))}さんのフォルダ・今日の司会</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div></div>` : ''}
+      </section>`;
+    }).join('');
+    if (!fs.length) return html + (lHtml ? '<h3 class="folh">集まりごとのフォルダ</h3>' + lHtml : '') + (rest.length || lHtml ? '<button class="btn block wideadd" data-foladd>＋ 集まりごとのフォルダ（付箋）を作る</button>' : '');
     const firstUp = fs.find(f => !ended(f));
     // 区域係から届いたフォルダの知らせ（「係から区域のカードが届きました」と同じ形）
     const got = fs.filter(f => f.fr === 'k' && !f.seen && cardsOf(f).length);
     html += got.map(f => `<div class="notice info"><b>区域係から、フォルダが届きました。</b>${tagTxt(f) === '区域係から' ? '' : `「${esc(tagTxt(f))}」`}（区域${esc(cardsOf(f).map(t => t.no).join('・'))}）<span class="actions"><button class="btn small" data-folseen="${esc(f.id)}">わかりました</button></span></div>`).join('');
-    html += '<h3 class="folh">集まりごとのフォルダ</h3>' + fs.map(f => {
+    html += '<h3 class="folh">集まりごとのフォルダ</h3>' + lHtml + fs.map(f => {
       const cs = cardsOf(f), end = ended(f), open = isOpen(f.id, !!firstUp && f.id === firstUp.id);
       const mine = cs.filter(t => t.holder === me().id).length;
       const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>` +
@@ -306,6 +317,7 @@
     else if ((x = q('[data-folmenu]'))) openMenu(x.dataset.folmenu);
     else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); Store.save(true); renderAll('houses'); } }
     else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
+    else if ((x = q('[data-folwfids]'))) { const ids = String(x.dataset.folwfids).split(',').filter(id => terrById(id)); if (ids.length && window.wfOpen) wfOpen(ids); }
     else if ((x = q('[data-folwf]'))) { const f = byId(x.dataset.folwf), ids = f ? cardsOf(f).map(t => t.id) : []; if (ids.length && window.wfOpen) wfOpen(ids); }
   });
   const _tap = window.onTerrTap;
