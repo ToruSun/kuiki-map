@@ -3863,13 +3863,17 @@ function ruleHold_(ctx, old, v) {
    人ごとの持ち物で、本人だけが作る・書きかえる・消す。はさむのは区域の id だけ（区域のデータは書きかえない）。
    手もとにないカード（返した・司会が終わった）は、画面がフォルダの中に出さない（folder.js） */
 function ruleFolder_(ctx, old, v) {
-  if (!v || typeof v !== 'object' || v.by !== ctx.me) return null;
+  if (!v || typeof v !== 'object') return null;
+  // 区域係は、区域を貸し出すときに相手のフォルダ（付箋）を作れる（matome.js の［地図でまとめて貸し出す］）。印 fr:'k'（区域係から）
+  const forOther = !!(ctx.admin && !old && v.by !== ctx.me && v.by && usersAll_().some(function (u) { return u.id === String(v.by); }));
+  if (v.by !== ctx.me && !forOther) return null;
   if (old && old.by !== ctx.me) return null;
+  const by = forOther ? String(v.by) : ctx.me;
   const id = str_(v.id, 40);
   if (!ID_RE.test(id)) return null;
   if (!old) { // 1人 100 まで
     let n = 0;
-    ctx.col('folders').forEach(function (x) { if (x.data && x.data.by === ctx.me) n++; });
+    ctx.col('folders').forEach(function (x) { if (x.data && x.data.by === by) n++; });
     if (n >= 100) return null;
   }
   const tm = ctx.col('territories'), seen = {}, cards = [];
@@ -3878,7 +3882,11 @@ function ruleFolder_(ctx, old, v) {
     if (!k || seen[k] || !tm.get(k)) return;
     seen[k] = true; cards.push(k);
   });
-  return { id: id, by: ctx.me, at: clampTime_(v.at), d: /^\d{4}-\d{2}-\d{2}$/.test(String(v.d || '')) ? String(v.d) : '', t: str_(v.t, 10), n: str_(v.n, 40), cards: cards };
+  const o = { id: id, by: by, at: clampTime_(v.at), d: /^\d{4}-\d{2}-\d{2}$/.test(String(v.d || '')) ? String(v.d) : '', t: str_(v.t, 10), n: str_(v.n, 40), cards: cards };
+  // 区域係から届いたフォルダの印（作るときだけ付けられる。本人が書きかえても残る）と、届いた知らせを見たか
+  if (forOther) o.fr = 'k';
+  else if (old && old.fr === 'k') { o.fr = 'k'; if (v.seen) o.seen = true; }
+  return o;
 }
 
 function ruleS13_(ctx, old, v) {
