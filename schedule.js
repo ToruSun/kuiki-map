@@ -133,6 +133,8 @@
       return { t, last, left, st, deadline: last ? addDays(last, YEAR) : '', startBy: last ? addDays(last, YEAR - lendDays()) : '' };
     });
   }
+  window.schDueInfo = dueInfo; // 年1回の期限（地図でまとめてえらぶ matome.js の「急ぎ」）
+  window.schPinDays = PIN_DAYS;
   /* 前回会えなかった家の割合（訪ねたことのある家のうち、まだ一度も会えていない家） */
   function awayRate(t) {
     return tmemo('a', t, () => {
@@ -751,7 +753,10 @@ button.ktag{cursor:pointer}
       ? `<p class="krain">${rainHit ? '雨のため、集合住宅を先に出しています' : '雨ですが、空いている区域に集合住宅の区域はありません'}<small>天気：Open-Meteo</small></p>`
       : rainNote(rainHit);
     const ALL = G && reqUse === 'all';
+    // 地図でいくつもえらんで、まとめて受け取る・係に頼む（matome.js）。持てる枚数に届いているときは出さない
+    const mapSeg = window.mtStart && !full ? `<div class="seg mtseg" role="group" aria-label="えらび方"><button type="button" aria-pressed="true">リスト</button><button type="button" data-mtmap aria-pressed="false">地図でまとめてえらぶ</button></div>` : '';
     setSheet(headHtml(null, G ? '集まりで使う区域をもらう' : '個人の区域をもらう', headSub) + `
+      ${mapSeg}
       ${G ? `<p class="q">使う集まり</p>
         <div class="seg" role="group" aria-label="使う集まり"><button type="button" data-ruse="grp" aria-pressed="${!ALL}">${esc(myGroup())}グループ奉仕</button><button type="button" data-ruse="all" aria-pressed="${ALL}">全体の集まり</button></div>
         <div class="seg" role="group" aria-label="もらうカード"><button type="button" aria-pressed="true">区域カード</button><button type="button" data-gaway aria-pressed="false">留守宅カード</button></div>
@@ -777,6 +782,7 @@ button.ktag{cursor:pointer}
       window.openRequestSheet();
     });
     if ($('[data-gaway]', S)) $('[data-gaway]', S).onclick = () => openAwayPick(true);
+    if ($('[data-mtmap]', S)) $('[data-mtmap]', S).onclick = () => window.mtStart({ G, use: reqUse });
     $$('[data-ruse]', S).forEach(b => b.onclick = () => { reqUse = b.dataset.ruse === 'all' ? 'all' : 'grp'; window.openRequestSheet(); });
     $$('[data-take]', S).forEach(x => x.onclick = () => takeTerr(x.dataset.take));
     $$('[data-ask]', S).forEach(x => x.onclick = () => askTerr(x.dataset.ask || null));
@@ -1398,6 +1404,11 @@ button.ktag{cursor:pointer}
 .tdnone{text-align:center;padding:22px 12px;font-size:22px;background:#fff;border:2px dashed var(--line);border-radius:14px}
 .tdnone small{display:block;font-size:15px;color:var(--ink2);margin-top:4px}
 .tdrow .duebtns{min-width:9em}.tdrow .duebtns .btn{white-space:normal}
+.tdrow .tdwide{grid-column:1/-1}
+.trbatch{display:flex;flex-direction:column;gap:8px;background:#FBF3D9;border:2px solid #E2C766;border-radius:12px;padding:8px;margin-top:4px}
+.trbatch .foltag{align-self:flex-start}
+.trline{background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+.trline .duebtns,.trbatch>.duebtns{flex-direction:row;flex-wrap:wrap;align-items:flex-end}
 .tdrow .tdmore{grid-column:1/-1;margin-top:4px}.tdrow .tdmore:not([open]){display:none}
 .treqsel{display:flex;flex-direction:column;gap:2px;font-size:15px}.treqsel select{min-height:50px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:17px;max-width:100%}
 .cover .btn{flex:none;margin-left:auto}
@@ -1436,21 +1447,44 @@ button.ktag{cursor:pointer}
     }
     // 2 区域カードの申し込み（その場で貸し出せる）
     const free = freeTerrs().map(t => ({ t, last: lastBackOf(t) })).sort(byLongest);
-    D().requests.filter(r => !r.type && r.status === 'pending').sort((a, b) => (a.at < b.at ? -1 : 1)).forEach(r => {
+    const pend = D().requests.filter(r => !r.type && r.status === 'pending').sort((a, b) => (a.at < b.at ? -1 : 1));
+    const wantCnt = new Map(); // 同じ区域を希望している申し込みの数（ほかの人も申し込み中）
+    pend.forEach(r => { if (r.terrId) wantCnt.set(r.terrId, (wantCnt.get(r.terrId) || 0) + 1); });
+    // 1件分の「貸し出す区域」と［貸し出す］［見送る］。used：同じまとめた申し込みの中で、はじめの候補が重ならないように
+    const ctl = (r, used) => {
       const want = r.terrId ? terrById(r.terrId) : null;
-      const wantFree = !!want && free.some(x => x.t.id === want.id);
-      const def = wantFree ? want.id : (free[0] ? free[0].t.id : '');
+      const wantFree = !!want && free.some(x => x.t.id === want.id) && !used.has(want.id);
+      const alt = free.find(x => !used.has(x.t.id));
+      const def = wantFree ? want.id : (alt ? alt.t.id : '');
       // 申し込みごとに、えらんだ区域を覚えておく（ほかの申し込みの行・描き直しで変わらない）。もう空いていなければ、はじめの候補に戻す
       const mem = reqPick.get(String(r.id));
       const pickId = mem && free.some(x => x.t.id === mem) ? mem : def;
+      if (pickId) used.add(pickId);
       const pick = pickId ? terrById(pickId) : null;
       const opts = free.map(({ t, last }) => `<option value="${esc(t.id)}"${t.id === pickId ? ' selected' : ''}>区域${esc(t.no)}（${last ? `前回 ${esc(fmtDay(last))}` : '回り終えた記録なし'}）</option>`).join('');
+      return (pick ? `<label class="treqsel">貸し出す区域 <select data-treq="${esc(r.id)}">${opts}</select></label><button type="button" class="btn small primary" data-tok="${esc(r.id)}" data-tterr="${esc(pick.id)}">貸し出す</button>` : '<span class="muted">空いている区域がありません</span>') +
+        `<button type="button" class="btn small" data-tno="${esc(r.id)}">見送る</button>`;
+    };
+    const wantTxt = r => { const want = r.terrId ? terrById(r.terrId) : null; return want ? `区域${esc(want.no)}${want.holder ? '（すでに貸出中）' : (wantCnt.get(want.id) || 0) > 1 ? '（ほかの人も申し込み中）' : ''}` : 'どこでもよい'; };
+    const forTxt = r => (r.forGroup ? (r.use === 'all' ? '（全体の集まり用）' : `（${esc(r.forGroup)}グループ用）`) : '');
+    const msgTxt = r => (r.msg ? `<br>「${esc(r.msg)}」` : '');
+    const btDone = new Set();
+    pend.forEach(r => {
       const held = D().territories.filter(t => t.holder === r.by);
       const over = held.filter(pastDue).length; // 返却の目安を過ぎたカード（前は120日で数えていた）
-      row('#1565C0', `${esc(uname(r.by))}さんが、区域カードを申し込んでいます${r.forGroup ? (r.use === 'all' ? '（全体の集まり用）' : `（${esc(r.forGroup)}グループ用）`) : ''}`,
-        `希望：${want ? `区域${esc(want.no)}${want.holder ? '（すでに貸出中）' : ''}` : 'どこでもよい'}　今持っているカード ${held.length}枚${over ? `<span class="tag-warn">返却の目安を過ぎた ${over}枚</span>` : ''}`,
-        (pick ? `<label class="treqsel">貸し出す区域 <select data-treq="${esc(r.id)}">${opts}</select></label><button type="button" class="btn small primary" data-tok="${esc(r.id)}" data-tterr="${esc(pick.id)}">貸し出す</button>` : '<span class="muted">空いている区域がありません</span>') +
-        `<button type="button" class="btn small" data-tno="${esc(r.id)}">見送る</button>`);
+      const heldTxt = `今持っているカード ${held.length}枚${over ? `<span class="tag-warn">返却の目安を過ぎた ${over}枚</span>` : ''}`;
+      const grp = r.bt ? pend.filter(x => x.bt === r.bt) : [r];
+      if (grp.length > 1) {
+        // まとめた申し込み（matome.js）：1つの行に、付箋のかたまりで。中の1件ずつは、ふつうの申し込みと同じ
+        if (btDone.has(r.bt)) return;
+        btDone.add(r.bt);
+        const used = new Set();
+        out.push({ tone: '#1565C0', title: `${esc(uname(r.by))}さんが、区域カードを${grp.length}枚まとめて申し込んでいます${forTxt(r)}`, sub: heldTxt + msgTxt(r), btns: '',
+          wide: `<div class="trbatch"><span class="foltag sm">まとめた申し込み ${grp.length}枚</span>${grp.map(x => `<div class="trline"><p class="muted">希望：${wantTxt(x)}</p><div class="duebtns">${ctl(x, used)}</div></div>`).join('')}
+            <div class="duebtns"><button type="button" class="btn small primary" data-tokall="${esc(r.bt)}">${grp.length}枚とも貸し出す</button></div></div>` });
+        return;
+      }
+      row('#1565C0', `${esc(uname(r.by))}さんが、区域カードを申し込んでいます${forTxt(r)}`, `希望：${wantTxt(r)}　${heldTxt}${msgTxt(r)}`, ctl(r, new Set()));
     });
     // 3 家の削除の申請（記録も消えるので、ここでは決めない）
     const dn = delReqs().length;
@@ -1544,6 +1578,15 @@ button.ktag{cursor:pointer}
           const sel = box.querySelector(`[data-treq="${CSS.escape(String(x.dataset.tok))}"]`);
           approveReq(x.dataset.tok, (sel && sel.value) || x.dataset.tterr);
         }
+        else if ((x = q('[data-tokall]'))) {
+          // まとめた申し込みを全部：えらんである区域で、1件ずつ貸し出す（approveReq が1件ずつ最新を確かめる）
+          const bt = x.dataset.tokall;
+          const list = D().requests.filter(r => !r.type && r.status === 'pending' && r.bt === bt).map(r => {
+            const sel = box.querySelector(`[data-treq="${CSS.escape(String(r.id))}"]`);
+            return [r.id, sel ? sel.value : ''];
+          }).filter(p => p[1]);
+          (async () => { for (const [id, tid] of list) await approveReq(id, tid); })();
+        }
         else if ((x = q('[data-devreg]'))) openDevRegister(x.dataset.devreg, null);
         else if ((x = q('[data-dev]'))) devActClick(x);
         else if ((x = q('[data-tno]'))) declineReq(x.dataset.tno);
@@ -1566,7 +1609,7 @@ button.ktag{cursor:pointer}
     }
     const items = todayItems();
     box.innerHTML = coverHtml() + `<h2 class="sec">今日の対応</h2>` + (items.length
-      ? items.map(i => `<div class="duerow tdrow" style="border-left-color:${i.tone}"><div><p><b>${i.title}</b></p><p class="muted">${i.sub}</p></div><div class="duebtns">${i.btns}</div>${i.more ? `<details class="tdmore" id="tdmore-${i.more.key}" data-tmorebox="${i.more.key}"${tdOpen.has(i.more.key) ? ' open' : ''}><summary hidden>${i.title}</summary>${i.more.html}</details>` : ''}</div>`).join('')
+      ? items.map(i => `<div class="duerow tdrow" style="border-left-color:${i.tone}"><div><p><b>${i.title}</b></p><p class="muted">${i.sub}</p></div>${i.btns ? `<div class="duebtns">${i.btns}</div>` : ''}${i.wide ? `<div class="tdwide">${i.wide}</div>` : ''}${i.more ? `<details class="tdmore" id="tdmore-${i.more.key}" data-tmorebox="${i.more.key}"${tdOpen.has(i.more.key) ? ' open' : ''}><summary hidden>${i.title}</summary>${i.more.html}</details>` : ''}</div>`).join('')
       : '<div class="tdnone"><b>今日対応することはありません</b><small>新しい申し込みや、急ぎの区域はありません</small></div>') + othersDoneHtml() + lowNoticeHtml();
     // 以前の「待っているものはありません」の表示は、ここに一本化する
     const em = document.getElementById('adInboxEmpty');
