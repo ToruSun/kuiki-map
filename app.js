@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.413';
+var APP_JS_VER = '2026.13.414';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.414', items: [
+    ['区', '地図でまとめてえらぶとき、区域の札と線を「返却からの日数」の色にしました（だれでも回れる区域と同じ緑。濃いほど長く回っていない）。期限が近い区域は「急」、おすすめ順の上から3つに★。地図の上に色の見本を出し、ふだんの区域番号の札は消します。遠くからは親の番号（「-」の前）の丸になります'],
+    ['区', 'えらんだ区域の画面を番号の順にしました（すぐ受け取る・係に頼むは札で分かります）'],
+    ['集', '区域係がまとめた申し込みを貸し出したとき・集まりで使う区域を2枚以上まとめて貸し出したときは、フォルダに入って届きます（付箋はメモ書き。書いていなければ「区域係から」）。新しいフォルダは空でも作れるようにしました']
+  ] },
   { v: '2026.13.413', items: [
     ['集', '「司会だけする」で、ほかの監督・司会者のフォルダごと司会を引き受けられるようにしました。先の日の集まりも前もって受け取れます（使えるのはその日だけ。札は「12/20の司会」）'],
     ['集', '司会を引き受けてもらうと、カードの担当者の区域カードの画面に知らせが出ます（［わかりました］で消えます）。1枚の「司会だけする」でも同じです']
@@ -10748,7 +10753,7 @@ function renderRequestArea() {
   });
   $('#reqNotice').innerHTML = done.map(r => {
     if (r.ids) return r.status === 'approved'
-      ? `<div class="notice info"><b>係から区域${esc(r.nos.join('・'))}のカードが届きました。</b>「区域カード」の画面から地図をひらけます。<span class="actions"><button class="btn small" data-reqseen="${esc(r.ids)}">わかりました</button></span></div>`
+      ? `<div class="notice info"><b>係から区域${esc(r.nos.join('・'))}のカードが届きました。</b>${(D().folders || []).some(f => f.by === me().id && f.fr === 'k' && f.id === 'fk' + r.bt) ? 'フォルダに入っています。' : '「区域カード」の画面から地図をひらけます。'}<span class="actions"><button class="btn small" data-reqseen="${esc(r.ids)}">わかりました</button></span></div>`
       : `<div class="notice warn"><b>区域${esc(r.nos.join('・'))}の申し込みは、今回見送りになりました。</b>くわしくは区域係に相談してください。<span class="actions"><button class="btn small" data-reqseen="${esc(r.ids)}">わかりました</button></span></div>`;
     const t = terrById(r.terrId);
     if (r.type === 'delHouse') return r.status === 'approved'

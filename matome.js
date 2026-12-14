@@ -13,7 +13,7 @@
    ・申し込むときは、フォルダはえらばない（受け取ってから、いつものようにフォルダに入れる）
    ・区域係：区域の一覧の［地図でまとめて貸し出す］（#adLendMany）。同じ地図でえらび、1人に貸し出す。
      貸し出す人のえらび方はカルテの［貸し出す］と同じ。付箋は、いつもの「新しいフォルダ」の画面（folder.js の folNote）をそのまま開き、
-     書けば相手のフォルダ（fr:'k' 区域係から）に入れて届ける。書かなければ、いつものカード
+     書くか、集まりで使う区域を2枚以上なら、相手のフォルダ（fr:'k' 区域係から）に入れて届ける
    ========================================================= */
 (function () {
   let on = false, sel = [], last = null, parent = null, layer = null, opt = { G: false, use: 'grp' };
@@ -32,19 +32,33 @@
   const room = () => (opt.lend ? 80 : Math.max(0, holdMax(opt.G) - heldOf(opt.G) - pendingOf(opt.G).length));
   // 自分で受け取れる残りの枚数（個人の区域は「自分で受け取れる枚数」も見る）
   const selfRoom = () => (opt.G ? room() : Math.max(0, Math.min(room(), D().settings.selfTakeMax - heldOf(false))));
-  const pKey = t => String(t.pno || t.no);
+  // 親の番号：t.pno がなければ、番号の「-」より前（5-1 → 5）
+  const pKey = t => String(t.pno || (/^[^-]+-/.test(String(t.no)) ? String(t.no).split('-')[0] : t.no));
   const daysSince = t => { const l = lastBackOf(t); return l ? (Date.now() - Date.parse(l)) / DAY : Infinity; };
-  const tier = t => { const d = daysSince(t); return d > 300 ? 3 : d > 150 ? 2 : 1; };
+  // 色の段（だれでも回れる区域と同じ緑）：返却から 〜3か月・3〜6・6〜9・9か月〜（記録なしもいちばん濃い）
+  const tier = t => { const d = daysSince(t); return d > 270 ? 3 : d > 180 ? 2 : d > 90 ? 1 : 0; };
+  const PAL = ['#E4E7EB', '#BDEBDA', '#5DC4A0', '#0F6E56'], BD = ['#9CA3AF', '#2E9E7E', '#2E9E7E', '#0B5544'], FG = ['#374151', '#04342C', '#04342C', '#FFFFFF'];
+  const TIER_TXT = ['〜3か月', '3〜6', '6〜9', '9か月〜'];
+  let stars = new Set(); // おすすめ順の上から3つ（★）
   const due = t => { const d = window.schDueInfo ? schDueInfo(t) : null; return d && d.left != null && d.left <= (window.schPinDays || 60) ? d : null; };
   function stateTxt(t) {
     if (opt.lend && askedAll().has(t.id)) return '申し込みあり';
     const d = due(t);
-    if (d) return SIMPLE() ? '急ぎ' : (d.left < 0 ? '年1回の期限を過ぎています' : `期限まで${d.left}日`);
+    if (d) return d.left < 0 ? '期限を過ぎています' : `期限まで${d.left}日`;
     const l = lastBackOf(t);
-    if (!l) return SIMPLE() ? 'ひさしぶり' : 'まだ返却の記録なし';
+    if (!l) return '返却の記録なし';
     const m = Math.floor(daysSince(t) / 30);
-    return SIMPLE() ? (m >= 6 ? 'ひさしぶり' : '') : m >= 1 ? `返却から${m}か月` : '最近返却';
+    return m >= 1 ? `返却から${m}か月` : '最近返却';
   }
+  // 札の下の短い字（「4か月」「記録なし」）
+  function shortTxt(t) {
+    if (!lastBackOf(t)) return '記録なし';
+    const m = Math.floor(daysSince(t) / 30);
+    return m >= 1 ? `${m}か月` : '最近';
+  }
+  const colStyle = (k, on, urgent) => on ? 'background:#17324D;color:#fff;border-color:#17324D'
+    : `background:${PAL[k]};color:${FG[k]};border-color:${urgent ? '#C2410C' : BD[k]}`;
+  const nameOf = t => { const n = String(t.name || '').trim(); return n && n !== '区域' && n !== String(t.no) && n !== '区域' + t.no ? n : ''; };
 
   function start(o) {
     if (window.folStop) folStop();
@@ -54,6 +68,9 @@
     if (!room()) { toast(`${opt.G ? '集まりで使う区域' : '個人の区域'}は${holdMax(opt.G)}枚までです（申し込み中もふくみます）`); return; }
     closeSheet();
     on = true; sel = []; last = null; parent = null;
+    stars = new Set();
+    if (!opt.lend && window.schScoreList) { try { schScoreList(cands(), opt.G && opt.use !== 'all' && window.GC && GC.has(myGroup()) ? myGroup() : null).slice(0, 3).forEach(x => stars.add(x.t.id)); } catch (e) { /* ★は出さない */ } }
+    document.body.classList.add('mtpick'); // ふだんの区域番号の札を消す
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();
     const pts = cands().flatMap(t => t.polygon);
@@ -65,6 +82,7 @@
     on = false; sel = []; parent = null;
     if (layer) { layer.remove(); layer = null; }
     const el = $('#mtTray'); if (el) el.hidden = true;
+    document.body.classList.remove('mtpick');
   }
   window.mtStart = start;
   window.mtStop = () => { if (on) stop(); };
@@ -85,10 +103,9 @@
     const cs = cands(), cIds = new Set(cs.map(t => t.id));
     const list = cs.concat(sel.map(terrById).filter(t => t && !cIds.has(t.id)));
     const full = sel.length >= room();
-    const fill = { 1: 0.12, 2: 0.3, 3: 0.5 };
     list.forEach(t => {
-      const on1 = sel.includes(t.id);
-      L.polygon(t.polygon, { color: on1 ? '#17324D' : '#0E7C66', weight: on1 ? 5 : 2, fillColor: '#0E7C66', fillOpacity: fill[tier(t)], interactive: false }).addTo(layer);
+      const on1 = sel.includes(t.id), k = tier(t);
+      L.polygon(t.polygon, { color: on1 ? '#17324D' : due(t) ? '#C2410C' : BD[k], weight: on1 ? 5 : 2.5, fillColor: PAL[k], fillOpacity: 0.55, interactive: false }).addTo(layer);
     });
     const b = map.getBounds().pad(0.1);
     const inView = list.filter(t => b.contains(center(t.polygon)));
@@ -107,9 +124,11 @@
         .sort((a, b) => b.pr - a.pr);
       gs.forEach(({ k, ts }) => {
         const p0 = ts[0], pc = p0.pno && okPoly(p0.pp) ? center(p0.pp) : center(ts.flatMap(t => t.polygon));
-        if (!room1(pc, 64, 50)) return;
+        if (!room1(pc, 58, 58)) return;
         const n = ts.filter(t => !sel.includes(t.id)).length, s = ts.filter(t => sel.includes(t.id)).length;
-        const html = `<div class="wfl mtp${parent === k ? ' can' : ''}${s ? ' in' : ''}"><b>${esc(k)}</b><small class="wfc">${s ? `✓${s}　` : ''}${n ? `えらべる${n}` : ''}</small>${ts.some(due) ? '<i class="mtdue" aria-label="急ぎあり"></i>' : ''}</div>`;
+        const kk = Math.max.apply(null, ts.map(tier)), dd = ts.some(due);
+        // 親の番号の丸：色＝中でいちばん長く回っていない枝番、下＝えらべる数（えらんだ数）
+        const html = `<div class="mtc${parent === k ? ' cur' : ''}" style="${colStyle(kk, false, dd)}"><b>${esc(k)}</b><small>${s ? `✓${s}` : `${n}区域`}</small>${dd ? '<i class="mtdue">急</i>' : ''}${ts.some(t => stars.has(t.id)) ? '<i class="mtstar">★</i>' : ''}</div>`;
         L.marker(pc, { icon: L.divIcon({ className: 'wflabel', html, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' })
           .on('click', ev => { L.DomEvent.stop(ev); parent = k; last = null; paint(); }).addTo(layer);
       });
@@ -117,15 +136,9 @@
       inView.slice().sort((a, b) => (sel.includes(b.id) ? 1 : 0) - (sel.includes(a.id) ? 1 : 0)).forEach(t => {
         const on1 = sel.includes(t.id), d = due(t), st = on1 ? '✓ えらんだ' : stateTxt(t);
         const pc = center(t.polygon);
-        // 重なるときは番号だけの小さな札にする。それでも重なるときは出さない（近づくと出る）
-        if (!room1(pc, 124, 56)) {
-          if (!room1(pc, 56, 34)) return;
-          const sm = `<div class="wfl mtp mts${on1 ? ' in' : ''}"><b>${on1 ? '✓' : ''}${esc(t.no)}</b>${!on1 && d ? '<i class="mtdue" aria-label="急ぎ"></i>' : ''}</div>`;
-          L.marker(pc, { icon: L.divIcon({ className: 'wflabel', html: sm, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' })
-            .on('click', ev => { L.DomEvent.stop(ev); toggle(t); }).addTo(layer);
-          return;
-        }
-        const html = `<div class="wfl folpk mtl${on1 ? ' in' : ''}${!on1 && full ? ' oth' : ''}"><b>区域${esc(t.no)}</b>${SIMPLE() ? '' : ` <small>${esc(t.name || '')}</small>`}<small class="wfc">${!on1 && d && !SIMPLE() ? '<span class="mtdtag">急ぎ</span>' : ''}${esc(st)}</small></div>`;
+        // 色の札（番号と「4か月」）。重なるときは出さない（近づくと出る）
+        if (!room1(pc, 70, 50)) return;
+        const html = `<div class="mtk${!on1 && full ? ' dim' : ''}" style="${colStyle(tier(t), on1, !!d)}"><b>${on1 ? '✓' : ''}${esc(t.no)}</b><small>${on1 ? 'えらんだ' : esc(shortTxt(t))}</small>${!on1 && d ? '<i class="mtdue">急</i>' : ''}${!on1 && stars.has(t.id) ? '<i class="mtstar">★</i>' : ''}</div>`;
         L.marker(pc, { icon: L.divIcon({ className: 'wflabel', html, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' })
           .on('click', ev => { L.DomEvent.stop(ev); toggle(t); }).addTo(layer);
       });
@@ -133,6 +146,9 @@
     tray(list);
   }
 
+  /* 色の見本（下の帯のいちばん上にいつも出す。地図の上のボタンと重ならないように） */
+  const legendHtml = () => `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TIER_TXT[k]}</span>`).join('')}</span>
+      <span class="mtlg"><span><i class="mtdue sm">急</i>年1回の期限が近い</span>${stars.size ? '<span><i class="mtstar sm">★</i>おすすめ</span>' : ''}</span></div>`;
   function tray(list) {
     let el = $('#mtTray');
     if (!el) {
@@ -149,11 +165,12 @@
         <div class="pp-b"><button type="button" class="btn" id="mtZoom">近づいて見る</button>${can ? `<button type="button" class="btn primary" id="mtAll">${can === rest.length ? `${can}つとも` : `${can}つ`}えらぶ</button>` : ''}</div></div>`;
     } else if (last) {
       const t = terrById(last);
-      if (t) info = `<p class="mtinfo"><b>区域${esc(t.no)}</b>　${esc(t.name || '')}　${esc(stateTxt(t))}${sel.includes(t.id) ? '（えらびました）' : ''}</p>`;
+      if (t) info = `<p class="mtinfo"><b>区域${esc(t.no)}</b>${nameOf(t) ? '　' + esc(nameOf(t)) : ''}　${esc(stateTxt(t))}${stars.has(t.id) ? '・★おすすめ' : ''}${sel.includes(t.id) ? '（えらびました）' : ''}</p>`;
     }
-    const nos = sel.map(terrById).filter(Boolean);
+    const nos = sel.map(terrById).filter(Boolean).sort(byNo);
     el.innerHTML = `<button type="button" class="wfx" id="mtClose" aria-label="閉じる">×</button>
-      <div class="pp-t"><b class="wfh">${opt.lend ? '貸し出す区域' : opt.G ? '集まりで使う区域' : '個人の区域'}をえらぶ</b><small>区域を押すとえらび、もう一度押すと外します。${opt.lend ? '貸し出せる区域' : 'えらべる区域'}だけを出しています。</small></div>
+      <div class="pp-t"><b class="wfh">${opt.lend ? '貸し出す区域' : opt.G ? '集まりで使う区域' : '個人の区域'}をえらぶ</b><small>押すとえらび、もう一度押すと外します</small></div>
+      ${legendHtml()}
       ${info}
       <div class="pp-t"><b class="wfh">えらんだ区域（${n}）<span class="mtroom${n >= r ? ' full' : ''}">${n >= r ? 'これ以上はえらべません' : `あと${r - n}枚えらべます`}</span></b></div>
       ${nos.length ? `<div class="tpnames">${nos.map(t => `<button type="button" class="tpname" data-mtx="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">${esc(t.no)} ×</button>`).join('')}</div>` : ''}
@@ -188,13 +205,16 @@
   function confirmSheet() {
     const { take, ask } = split(), G = opt.G, S1 = SIMPLE();
     if (!take.length && !ask.length) { toast('えらんだ区域は、もう貸し出されています'); sel = []; paint(); return; }
-    const row = t => `<div class="mtrow"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span><div><b>区域${esc(t.no)}</b>${S1 || !t.name ? '' : `<small>${esc(t.name)}</small>`}<small>${esc(stateTxt(t))}</small></div><button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
+    const tk = new Set(take.map(t => t.id));
+    const row = t => `<div class="mtrow"><span class="mtk sq" style="${colStyle(tier(t), false, !!due(t))}"><b>${esc(t.no)}</b></span><div><b>区域${esc(t.no)}</b>${S1 || !nameOf(t) ? '' : `<small>${esc(nameOf(t))}</small>`}<small>${esc(stateTxt(t))}</small></div>${take.length && ask.length ? `<span class="mttag${tk.has(t.id) ? ' take' : ''}">${tk.has(t.id) ? 'すぐ受け取る' : '係に頼む'}</span>` : ''}<button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
+    const all = take.concat(ask).sort(byNo); // 番号の順（抜けがないか確かめやすい）
     const ALL = G && opt.use === 'all';
     const goTxt = take.length && ask.length ? `${take.length}区域を受け取って、${ask.length}区域を係に頼む` : take.length ? `${take.length}区域を受け取る` : '係に頼む';
     setSheet(headHtml(null, S1 ? `この${take.length + ask.length}つの区域をもらいます` : `えらんだ${take.length + ask.length}区域`,
         `持てるのは${holdMax(G)}枚まで（今 ${heldOf(G)}枚${pendingOf(G).length ? `・申し込み中 ${pendingOf(G).length}枚` : ''}）`) + `
-      ${take.length ? `<p class="q">すぐ受け取れる区域（${take.length}）</p>${take.map(row).join('')}` : ''}
-      ${ask.length ? `<p class="q">係に頼む区域（${ask.length}）</p>${ask.map(row).join('')}<p class="hint">係が決めた区域から届きます。一部だけ届くこともあります。</p>` : ''}
+      <p class="hint">番号の順に並べています。${take.length && ask.length ? '' : take.length ? 'どれもすぐ受け取れます。' : 'どれも係に頼みます。'}</p>
+      ${all.map(row).join('')}
+      ${ask.length ? '<p class="hint">「係に頼む」区域は、係が決めた区域から届きます。一部だけ届くこともあります。</p>' : ''}
       ${G && !S1 ? `<p class="q">使う集まり</p><div class="seg" role="group" aria-label="使う集まり"><button type="button" data-mtuse="grp" aria-pressed="${!ALL}">${esc(myGroup())}グループ奉仕</button><button type="button" data-mtuse="all" aria-pressed="${ALL}">全体の集まり</button></div>` : ''}
       ${ask.length && !S1 ? '<label class="field"><span>係へのひとこと（なくてもよい）</span><input type="text" id="mtMsg" maxlength="60" autocomplete="off"></label>' : ''}
       <button class="btn block primary" id="mtOk">${goTxt}</button>
@@ -230,14 +250,14 @@
 
   /* ---------- 区域係：えらんだ区域を1人に貸し出す ---------- */
   function lendSheet() {
-    const ts = sel.map(terrById).filter(t => t && !t.holder);
+    const ts = sel.map(terrById).filter(t => t && !t.holder).sort(byNo); // 番号の順
     if (!ts.length) { toast('えらんだ区域は、もう貸し出されています'); sel = []; paint(); return; }
     const users = D().users.filter(u => !u.inactive).slice().sort(byKana); // 休んでいる人は出さない（カルテの［貸し出す］と同じ）
     const lead = users.filter(canGroupUser), others = users.filter(u => !canGroupUser(u));
     const u = lend.uid ? userById(lend.uid) : null, gOk = !!u && canGroupUser(u);
     if (!gOk) { lend.use = 'p'; lend.note = null; }
     const opt1 = x => `<option value="${esc(x.id)}"${x.id === lend.uid ? ' selected' : ''}>${esc(x.name)}（今 ${heldCount(x.id)}枚）</option>`;
-    const row = t => `<div class="mtrow"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span><div><b>区域${esc(t.no)}</b>${t.name ? `<small>${esc(t.name)}</small>` : ''}<small>${esc(stateTxt(t))}</small></div><button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
+    const row = t => `<div class="mtrow"><span class="mtk sq" style="${colStyle(tier(t), false, !!due(t))}"><b>${esc(t.no)}</b></span><div><b>区域${esc(t.no)}</b>${nameOf(t) ? `<small>${esc(nameOf(t))}</small>` : ''}<small>${esc(stateTxt(t))}</small></div><button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
     const useBtn = (k, label) => `<button type="button" data-mtluse="${k}" aria-pressed="${lend.use === k}">${label}</button>`;
     const n = lend.note;
     setSheet(headHtml(null, `えらんだ${ts.length}区域を貸し出す`, '') + `
@@ -245,9 +265,9 @@
       <label class="field"><span>貸し出す人</span><select id="mtWho"><option value="">人をえらんでください</option>${lead.length ? `<optgroup label="監督・司会者">${lead.map(opt1).join('')}</optgroup>` : ''}<optgroup label="ほかの人">${others.map(opt1).join('')}</optgroup></select></label>
       ${gOk ? `<p class="q">使い方（${esc(u.group)}グループ）</p><div class="seg mtuse" role="group" aria-label="使い方">${useBtn('p', '個人')}${useBtn('grp', 'グループ奉仕')}${useBtn('all', '全体の集まり')}</div>
         ${lend.use !== 'p' ? `<p class="q">付箋（なくてもよい）</p>
-          <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>${n.n ? `<small>${esc(n.n)}</small>` : ''}` : '<small>付箋なし（いつものカードとして届きます）</small>'}
+          <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>${n.n ? `<small>${esc(n.n)}</small>` : ''}` : '<small>付箋なし</small>'}
             <button type="button" class="btn small" id="mtNote">${n ? '書きかえる' : '書く'} ›</button>${n ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
-          <p class="hint">付箋を書くと、${esc(u.name)}さんの区域カードの画面に、そのフォルダに入って届きます。</p>` : ''}` : ''}
+          <p class="hint">${esc(u.name)}さんの区域カードの画面に、フォルダに入って届きます（2枚以上のとき。付箋はメモ書きで、書かなければ「区域係から」）。</p>` : ''}` : ''}
       <button class="btn block primary" id="mtLend"${u ? '' : ' disabled'}>${u ? `${esc(u.name)}さんに${ts.length}区域を貸し出す` : '貸し出す'}</button>
       <button class="btn block" id="mtMap">地図にもどる</button>`);
     const S = $('#sheet');
@@ -274,10 +294,9 @@
         // その人がこの区域を申し込んでいたら、貸し出したことにする（「今日の対応」から消える・本人に「届きました」）
         D().requests.forEach(r => { if (!r.type && r.status === 'pending' && r.by === u.id && r.terrId === t.id) Object.assign(r, { status: 'approved', decidedAt: now, decidedBy: me().id, seen: false }); });
       });
-      if (note) {
-        const cards = ts.filter(t => t.holder === u.id).map(t => t.id);
-        if (cards.length) (D().folders || (D().folders = [])).push({ id: window.folNewId ? folNewId() : 'fo' + uid(), by: u.id, at: now, d: note.d || '', t: note.t || '', n: note.n || '', cards, fr: 'k' });
-      }
+      // 付箋を書いたとき、または集まりで使う区域を2枚以上貸し出したときは、相手のフォルダに入れて届ける（付箋なしなら「区域係から」）
+      const cards = ts.filter(t => t.holder === u.id).map(t => t.id);
+      if (g && cards.length && (note || cards.length > 1) && window.kakariFolderAdd) kakariFolderAdd(u.id, window.folNewId ? folNewId() : 'fo' + uid(), cards, false, note);
     });
   }
   // 区域係の画面の［地図でまとめて貸し出す］
@@ -301,15 +320,28 @@
   css.textContent = `.wfl.mtp{min-width:56px;text-align:center;border-radius:22px;position:relative;white-space:nowrap;padding:4px 8px}
 .wfl.mtp.mts{min-width:44px;min-height:30px;padding:2px 6px}.wfl.mtp.mts b{font-size:14px}
 .wfl.mtp b{font-size:17px}.wfl.mtp.in{border-color:var(--terr);background:var(--terr-soft)}
-.mtdue{position:absolute;top:-7px;right:-7px;width:16px;height:16px;border-radius:50%;background:#C2410C;border:2px solid #fff}
 .mtdtag{display:inline-block;background:#C2410C;color:#fff;border-radius:5px;padding:0 4px;font-size:11px;font-weight:700;margin-right:3px}
 .mtbox{flex:1 1 100%;border:3px solid var(--terr);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .mtbox small{color:var(--ink2)}
-.mtinfo{flex:1 1 100%;margin:0;background:var(--bg,#F4F1E8);border-radius:10px;padding:6px 10px;font-size:14px}
+.mtinfo{flex:1 1 100%;margin:0;background:var(--bg,#F4F1E8);border-radius:10px;padding:4px 10px;font-size:13px}
 .mtroom{font-weight:700;font-size:13px;color:var(--ink2);margin-left:8px}.mtroom.full{color:#C2410C}
 .mtrow{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
 .mtrow>div{flex:1;min-width:0;display:flex;flex-direction:column}.mtrow small{color:var(--ink2)}
 .mtseg{margin-bottom:10px}
+body.mtpick .terr-label{display:none}
+.mtk,.mtc{position:relative;transform:translate(-50%,-50%);border:3px solid;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 0 0 3px rgba(255,255,255,.8),0 1px 4px #0006;cursor:pointer;pointer-events:auto;box-sizing:border-box;white-space:nowrap}
+.mtk{min-width:58px;min-height:44px;border-radius:14px;padding:3px 7px}.mtk b{font-size:16px}.mtk small{font-size:11px;font-weight:700;margin-top:2px}
+.mtk.dim{opacity:.45}
+.mtk.sq{transform:none;min-width:52px;min-height:44px;box-shadow:none;cursor:default;flex:none}.mtk.sq b{font-size:15px}
+.mtc{width:52px;height:52px;border-radius:50%}.mtc b{font-size:17px}.mtc small{font-size:10px;font-weight:700}
+.mtc.cur{outline:4px solid #17324D;outline-offset:3px}
+.mtdue{position:absolute;top:-9px;right:-9px;min-width:20px;height:20px;border-radius:10px;background:#C2410C;color:#fff;font-size:11px;font-style:normal;font-weight:700;display:grid;place-items:center;border:2px solid #fff;box-sizing:border-box}
+.mtstar{position:absolute;top:-9px;left:-9px;width:20px;height:20px;border-radius:50%;background:#F5B700;color:#3A2A00;font-size:12px;font-style:normal;display:grid;place-items:center;border:2px solid #fff;box-sizing:border-box}
+.mtdue.sm,.mtstar.sm{position:static;display:inline-grid;margin-right:3px;vertical-align:middle;border:0}
+.mtlegend{flex:1 1 100%;display:flex;flex-direction:column;gap:2px;font-size:12px;background:var(--bg,#F4F1E8);border-radius:10px;padding:6px 8px}
+.mtlg{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}.mtlg>span{display:inline-flex;align-items:center;gap:3px}
+.mtlg i:not(.mtdue):not(.mtstar){width:22px;height:14px;border-radius:4px;border:2px solid;display:inline-block}
+.mttag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;background:#F3F4F6;color:#374151;white-space:nowrap}.mttag.take{background:#E3F2FD;color:#0D47A1}
 .mtnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px}.mtnote .btn{margin-left:auto}
 .reqrow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.reqrow .btn{margin-left:auto}`;
   document.head.appendChild(css);

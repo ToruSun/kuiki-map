@@ -3882,9 +3882,11 @@ function ruleFolder_(ctx, old, v) {
   if (!v || typeof v !== 'object') return null;
   // 区域係は、区域を貸し出すときに相手のフォルダ（付箋）を作れる（matome.js の［地図でまとめて貸し出す］）。印 fr:'k'（区域係から）
   const forOther = !!(ctx.admin && !old && v.by !== ctx.me && v.by && usersAll_().some(function (u) { return u.id === String(v.by); }));
-  if (v.by !== ctx.me && !forOther) return null;
-  if (old && old.by !== ctx.me) return null;
-  const by = forOther ? String(v.by) : ctx.me;
+  // 区域係から届いたフォルダには、区域係があとから区域を足せる（まとめた申し込みを1枚ずつ・別の日に貸し出したとき）
+  const addOther = !!(ctx.admin && old && old.by !== ctx.me && old.fr === 'k' && String(v.by) === old.by);
+  if (v.by !== ctx.me && !forOther && !addOther) return null;
+  if (old && old.by !== ctx.me && !addOther) return null;
+  const by = forOther ? String(v.by) : addOther ? old.by : ctx.me;
   const id = str_(v.id, 40);
   if (!ID_RE.test(id)) return null;
   if (!old) { // 1人 100 まで
@@ -3900,7 +3902,8 @@ function ruleFolder_(ctx, old, v) {
   });
   const o = { id: id, by: by, at: clampTime_(v.at), d: /^\d{4}-\d{2}-\d{2}$/.test(String(v.d || '')) ? String(v.d) : '', t: str_(v.t, 10), n: str_(v.n, 40), cards: cards };
   // 区域係から届いたフォルダの印（作るときだけ付けられる。本人が書きかえても残る）と、届いた知らせを見たか
-  if (forOther) o.fr = 'k';
+  if (forOther) { o.fr = 'k'; if (v.seen) o.seen = true; }
+  else if (addOther) { o.fr = 'k'; o.d = old.d || ''; o.t = old.t || ''; o.n = old.n || ''; if (old.seen) o.seen = true; } // 区域係が変えられるのは中の区域だけ（付箋は本人のもの）
   else if (old && old.fr === 'k') { o.fr = 'k'; if (v.seen) o.seen = true; }
   return o;
 }
