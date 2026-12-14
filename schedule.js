@@ -3011,10 +3011,11 @@ body.duemode .terr-label:not(.duelab){display:none}
     const at = new Date().toISOString();
     if (f) {
       const cards = (f.cards || []).concat(ids.filter(id => !(f.cards || []).includes(id)));
-      D().folders = fs.filter(x => x.id !== fid).concat([Object.assign({}, f, { cards, at })]);
+      const lo = (f.lo || f.cards || []).concat(ids.filter(id => !(f.lo || f.cards || []).includes(id))); // もともと入っていた区域（サーバーも同じに付ける）
+      D().folders = fs.filter(x => x.id !== fid).concat([Object.assign({}, f, { cards, lo, at })]);
       return;
     }
-    const o = { id: fid, by: uid, at, d: (note && note.d) || '', t: (note && note.t) || '', n: (note && note.n) || '', cards: ids.slice(), fr: 'k' };
+    const o = { id: fid, by: uid, at, d: (note && note.d) || '', t: (note && note.t) || '', n: (note && note.n) || '', cards: ids.slice(), lo: ids.slice(), fr: 'k' };
     if (!o.d && !o.t && !o.n) o.n = '区域係から'; // 付箋はメモ書き：何も書いていなければ「区域係から」と書いておく（本人が書きかえられる）
     if (seen) o.seen = true;
     fs.push(o);
