@@ -11,19 +11,25 @@
    ・［決める］：自分で受け取れる区域と係に頼む区域に分けて見せ、1回で両方する。
      係に頼む区域は、同じまとめ番号（bt）の申し込みにする（係の「今日の対応」で1つのかたまり。上限の件数では1件）
    ・申し込むときは、フォルダはえらばない（受け取ってから、いつものようにフォルダに入れる）
+   ・区域係：区域の一覧の［地図でまとめて貸し出す］（#adLendMany）。同じ地図でえらび、1人に貸し出す。
+     貸し出す人のえらび方はカルテの［貸し出す］と同じ。付箋は、いつもの「新しいフォルダ」の画面（folder.js の folNote）をそのまま開き、
+     書けば相手のフォルダ（fr:'k' 区域係から）に入れて届ける。書かなければ、いつものカード
    ========================================================= */
 (function () {
   let on = false, sel = [], last = null, parent = null, layer = null, opt = { G: false, use: 'grp' };
+  let lend = { uid: '', use: 'p', note: null }; // 区域係の貸し出し：相手・使い方（p 個人・grp グループ奉仕・all 全体の集まり）・付箋
   const SIMPLE = () => typeof isSimple === 'function' && isSimple();
   const MANY = 30; // 地図に入っているえらべる区域がこれより多いときは、親の番号の札にする
 
   /* えらべる区域：区域をもらうの一覧と同じ（freeTerrs）から、申し込みのある区域と、線のない区域をのぞく */
+  const askedAll = () => new Set(D().requests.filter(r => !r.type && r.status === 'pending' && r.terrId).map(r => r.terrId));
   function cands() {
+    if (opt.lend) return freeTerrs().filter(t => okPoly(t.polygon));
     const asked = new Set(D().requests.filter(r => !r.type && r.status === 'pending' && r.terrId).map(r => r.terrId));
     const askOk = canAsk(opt.G);
     return freeTerrs().filter(t => okPoly(t.polygon) && !asked.has(t.id) && (askOk || (isFree(t) && selfRoom() > 0)));
   }
-  const room = () => Math.max(0, holdMax(opt.G) - heldOf(opt.G) - pendingOf(opt.G).length);
+  const room = () => (opt.lend ? 80 : Math.max(0, holdMax(opt.G) - heldOf(opt.G) - pendingOf(opt.G).length));
   // 自分で受け取れる残りの枚数（個人の区域は「自分で受け取れる枚数」も見る）
   const selfRoom = () => (opt.G ? room() : Math.max(0, Math.min(room(), D().settings.selfTakeMax - heldOf(false))));
   const pKey = t => String(t.pno || t.no);
@@ -31,6 +37,7 @@
   const tier = t => { const d = daysSince(t); return d > 300 ? 3 : d > 150 ? 2 : 1; };
   const due = t => { const d = window.schDueInfo ? schDueInfo(t) : null; return d && d.left != null && d.left <= (window.schPinDays || 60) ? d : null; };
   function stateTxt(t) {
+    if (opt.lend && askedAll().has(t.id)) return '申し込みあり';
     const d = due(t);
     if (d) return SIMPLE() ? '急ぎ' : (d.left < 0 ? '年1回の期限を過ぎています' : `期限まで${d.left}日`);
     const l = lastBackOf(t);
@@ -42,7 +49,8 @@
   function start(o) {
     if (window.folStop) folStop();
     if (window.wfStop) wfStop();
-    opt = { G: !!(o && o.G && canGroupTerr()), use: (o && o.use) === 'all' ? 'all' : 'grp' };
+    opt = { G: !!(o && o.G && canGroupTerr()), use: (o && o.use) === 'all' ? 'all' : 'grp', lend: !!(o && o.lend && isAdmin()) };
+    if (opt.lend) lend = { uid: '', use: 'p', note: null };
     if (!room()) { toast(`${opt.G ? '集まりで使う区域' : '個人の区域'}は${holdMax(opt.G)}枚までです（申し込み中もふくみます）`); return; }
     closeSheet();
     on = true; sel = []; last = null; parent = null;
@@ -145,15 +153,16 @@
     }
     const nos = sel.map(terrById).filter(Boolean);
     el.innerHTML = `<button type="button" class="wfx" id="mtClose" aria-label="閉じる">×</button>
-      <div class="pp-t"><b class="wfh">${opt.G ? '集まりで使う区域' : '個人の区域'}をえらぶ</b><small>区域を押すとえらび、もう一度押すと外します。えらべる区域だけを出しています。</small></div>
+      <div class="pp-t"><b class="wfh">${opt.lend ? '貸し出す区域' : opt.G ? '集まりで使う区域' : '個人の区域'}をえらぶ</b><small>区域を押すとえらび、もう一度押すと外します。${opt.lend ? '貸し出せる区域' : 'えらべる区域'}だけを出しています。</small></div>
       ${info}
       <div class="pp-t"><b class="wfh">えらんだ区域（${n}）<span class="mtroom${n >= r ? ' full' : ''}">${n >= r ? 'これ以上はえらべません' : `あと${r - n}枚えらべます`}</span></b></div>
       ${nos.length ? `<div class="tpnames">${nos.map(t => `<button type="button" class="tpname" data-mtx="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">${esc(t.no)} ×</button>`).join('')}</div>` : ''}
-      <div class="pp-b"><button type="button" class="btn" id="mtBack">一覧にもどる</button><button type="button" class="btn primary" id="mtGo"${n ? '' : ' disabled'}>決める（${n}）</button></div>`;
+      <div class="pp-b"><button type="button" class="btn" id="mtBack">${opt.lend ? 'やめる' : '一覧にもどる'}</button><button type="button" class="btn primary" id="mtGo"${n ? '' : ' disabled'}>決める（${n}）</button></div>`;
     el.hidden = false;
-    $('#mtClose').onclick = () => { stop(); showView('cards'); renderCards(); };
-    $('#mtBack').onclick = () => { const o = opt; stop(); showView('cards'); renderCards(); reqForGroup = o.G; reqUse = o.use; window.openRequestSheet(); };
-    $('#mtGo').onclick = confirmSheet;
+    const leave = () => { const o = opt; stop(); if (o.lend) { showView('admin'); return; } showView('cards'); renderCards(); };
+    $('#mtClose').onclick = leave;
+    $('#mtBack').onclick = () => { const o = opt; leave(); if (!o.lend) { reqForGroup = o.G; reqUse = o.use; window.openRequestSheet(); } };
+    $('#mtGo').onclick = () => (opt.lend ? lendSheet() : confirmSheet());
     $$('[data-mtx]', el).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtx); paint(); }; });
     if ($('#mtZoom')) $('#mtZoom').onclick = () => {
       const ts = list.filter(t => pKey(t) === parent), pts = ts.flatMap(t => t.polygon);
@@ -219,6 +228,75 @@
     renderCards();
   }
 
+  /* ---------- 区域係：えらんだ区域を1人に貸し出す ---------- */
+  function lendSheet() {
+    const ts = sel.map(terrById).filter(t => t && !t.holder);
+    if (!ts.length) { toast('えらんだ区域は、もう貸し出されています'); sel = []; paint(); return; }
+    const users = D().users.filter(u => !u.inactive).slice().sort(byKana); // 休んでいる人は出さない（カルテの［貸し出す］と同じ）
+    const lead = users.filter(canGroupUser), others = users.filter(u => !canGroupUser(u));
+    const u = lend.uid ? userById(lend.uid) : null, gOk = !!u && canGroupUser(u);
+    if (!gOk) { lend.use = 'p'; lend.note = null; }
+    const opt1 = x => `<option value="${esc(x.id)}"${x.id === lend.uid ? ' selected' : ''}>${esc(x.name)}（今 ${heldCount(x.id)}枚）</option>`;
+    const row = t => `<div class="mtrow"><span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span><div><b>区域${esc(t.no)}</b>${t.name ? `<small>${esc(t.name)}</small>` : ''}<small>${esc(stateTxt(t))}</small></div><button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
+    const useBtn = (k, label) => `<button type="button" data-mtluse="${k}" aria-pressed="${lend.use === k}">${label}</button>`;
+    const n = lend.note;
+    setSheet(headHtml(null, `えらんだ${ts.length}区域を貸し出す`, '') + `
+      ${ts.map(row).join('')}
+      <label class="field"><span>貸し出す人</span><select id="mtWho"><option value="">人をえらんでください</option>${lead.length ? `<optgroup label="監督・司会者">${lead.map(opt1).join('')}</optgroup>` : ''}<optgroup label="ほかの人">${others.map(opt1).join('')}</optgroup></select></label>
+      ${gOk ? `<p class="q">使い方（${esc(u.group)}グループ）</p><div class="seg mtuse" role="group" aria-label="使い方">${useBtn('p', '個人')}${useBtn('grp', 'グループ奉仕')}${useBtn('all', '全体の集まり')}</div>
+        ${lend.use !== 'p' ? `<p class="q">付箋（なくてもよい）</p>
+          <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>${n.n ? `<small>${esc(n.n)}</small>` : ''}` : '<small>付箋なし（いつものカードとして届きます）</small>'}
+            <button type="button" class="btn small" id="mtNote">${n ? '書きかえる' : '書く'} ›</button>${n ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
+          <p class="hint">付箋を書くと、${esc(u.name)}さんの区域カードの画面に、そのフォルダに入って届きます。</p>` : ''}` : ''}
+      <button class="btn block primary" id="mtLend"${u ? '' : ' disabled'}>${u ? `${esc(u.name)}さんに${ts.length}区域を貸し出す` : '貸し出す'}</button>
+      <button class="btn block" id="mtMap">地図にもどる</button>`);
+    const S = $('#sheet');
+    $('#mtWho').onchange = e => { lend.uid = e.target.value; lendSheet(); };
+    $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; lendSheet(); }; });
+    $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) lendSheet(); else closeSheet(); }; });
+    if ($('#mtNote')) $('#mtNote').onclick = () => window.folNote && folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; lendSheet(); } });
+    if ($('#mtNoteX')) $('#mtNoteX').onclick = () => { lend.note = null; lendSheet(); };
+    $('#mtMap').onclick = () => { closeSheet(); paint(); };
+    $('#mtLend').onclick = () => doLend(ts);
+  }
+  function doLend(ts) {
+    const u = userById(lend.uid); if (!u) return;
+    const g = canGroupUser(u) && lend.use !== 'p' ? u.group : null;
+    const note = g ? lend.note : null;
+    closeSheet(); stop(); showView('admin');
+    commit(`区域${ts.map(t => t.no).join('・')}を${u.name}さんに貸し出しました${note ? `（フォルダ「${window.folTag ? folTag(note) : ''}」）` : ''}`, () => {
+      const now = new Date().toISOString();
+      ts.forEach(t => {
+        if (t.holder) return;
+        t.holder = u.id; t.lentAt = now; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
+        t.group = g;
+        if (g && lend.use === 'all') t.use = 'all'; else delete t.use;
+        // その人がこの区域を申し込んでいたら、貸し出したことにする（「今日の対応」から消える・本人に「届きました」）
+        D().requests.forEach(r => { if (!r.type && r.status === 'pending' && r.by === u.id && r.terrId === t.id) Object.assign(r, { status: 'approved', decidedAt: now, decidedBy: me().id, seen: false }); });
+      });
+      if (note) {
+        const cards = ts.filter(t => t.holder === u.id).map(t => t.id);
+        if (cards.length) (D().folders || (D().folders = [])).push({ id: window.folNewId ? folNewId() : 'fo' + uid(), by: u.id, at: now, d: note.d || '', t: note.t || '', n: note.n || '', cards, fr: 'k' });
+      }
+    });
+  }
+  // 区域係の画面の［地図でまとめて貸し出す］
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adLendMany')) start({ lend: true }); });
+  // 地図でえらんでいるあいだは、区域の中を押しても、えらぶ・外す（札が出ていない区域も）
+  const _tap = window.onTerrTap;
+  if (_tap) window.onTerrTap = function (t) {
+    if (on && cands().some(x => x.id === t.id)) { toggle(t); return; }
+    return _tap.apply(this, arguments);
+  };
+  const _peek = window.tgPeekOk;
+  if (_peek) window.tgPeekOk = t => !on && _peek(t);
+  const _show = window.showView;
+  window.showView = function (name) {
+    const r = _show.apply(this, arguments);
+    const el = $('#mtTray'); if (el) el.hidden = !on || name !== 'map';
+    return r;
+  };
+
   const css = document.createElement('style');
   css.textContent = `.wfl.mtp{min-width:56px;text-align:center;border-radius:22px;position:relative;white-space:nowrap;padding:4px 8px}
 .wfl.mtp.mts{min-width:44px;min-height:30px;padding:2px 6px}.wfl.mtp.mts b{font-size:14px}
@@ -232,6 +310,7 @@
 .mtrow{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
 .mtrow>div{flex:1;min-width:0;display:flex;flex-direction:column}.mtrow small{color:var(--ink2)}
 .mtseg{margin-bottom:10px}
+.mtnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px}.mtnote .btn{margin-left:auto}
 .reqrow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.reqrow .btn{margin-left:auto}`;
   document.head.appendChild(css);
 })();

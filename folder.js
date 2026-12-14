@@ -55,6 +55,9 @@
   }
   function dropFolder(id) { D().folders = (D().folders || []).filter(x => x.id !== id); }
 
+  window.folNote = (ext) => openEdit(null, ext);
+  window.folTag = f => tagTxt(f);
+  window.folNewId = newId;
   window.folIdsOf = t => { const f = t && folderOf(t); if (!f) return null; const ids = cardsOf(f).map(x => x.id); return ids.length ? ids : null; };
 
   /* ---------- 前の版から移す（区域の fai・このスマホの kuiki_fai_） ---------- */
@@ -99,11 +102,16 @@
     let html = rest.map(cardOf).join('');
     if (!fs.length) return html + (rest.length ? '<button class="btn block wideadd" data-foladd>＋ 集まりごとのフォルダ（付箋）を作る</button>' : '');
     const firstUp = fs.find(f => !ended(f));
+    // 区域係から届いたフォルダの知らせ（「係から区域のカードが届きました」と同じ形）
+    const got = fs.filter(f => f.fr === 'k' && !f.seen && cardsOf(f).length);
+    html += got.map(f => `<div class="notice info"><b>区域係から、フォルダが届きました。</b>「${esc(tagTxt(f))}」（${cardsOf(f).length}枚）<span class="actions"><button class="btn small" data-folseen="${esc(f.id)}">わかりました</button></span></div>`).join('');
     html += '<h3 class="folh">集まりごとのフォルダ</h3>' + fs.map(f => {
       const cs = cardsOf(f), end = ended(f), open = isOpen(f.id, !!firstUp && f.id === firstUp.id);
-      const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>`;
+      const mine = cs.filter(t => t.holder === me().id).length;
+      const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>` +
+        (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '');
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
-        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${f.fr === 'k' ? '<span class="folfr">区域係から</span>' : ''}${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
         ${open ? `<div class="folbody">${cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${acts}</div>` : ''}
       </section>`;
     }).join('');
@@ -116,15 +124,17 @@
   if (_wfBtn) window.wfBtnHtml = () => (sorted().some(f => !ended(f) && cardsOf(f).length) ? '' : _wfBtn());
 
   /* ---------- 付箋を書く（作る・書きかえる） ---------- */
-  function openEdit(id) {
+  // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, onSave(付箋) }。同じ画面をそのまま使う
+  function openEdit(id, ext) {
     const cur = id ? byId(id) : null;
-    if (!cur && !hand().some(t => !folderOf(t))) { toast('フォルダに入れられる区域がありません（どのカードもフォルダに入っています）'); return; }
-    const ed = cur ? Object.assign({}, cur) : { id: newId(), d: today(), t: '', n: '', cards: [] };
+    if (!ext && !cur && !hand().some(t => !folderOf(t))) { toast('フォルダに入れられる区域がありません（どのカードもフォルダに入っています）'); return; }
+    const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: '', cards: [] };
     const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
-    const sch = (D().schedules || []).filter(s => s && s.date >= today() && (!s.group || s.group === myGroup()))
+    const grp = ext ? ext.group : myGroup();
+    const sch = (D().schedules || []).filter(s => s && s.date >= today() && (!s.group || s.group === grp))
       .sort((a, b) => ((a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1)).slice(0, 6);
     const draw = () => {
-      setSheet(headHtml(null, cur ? '付箋を書きかえる' : '新しいフォルダ', '集まりで使う区域カードをまとめるフォルダです') + `
+      setSheet(headHtml(null, cur ? '付箋を書きかえる' : '新しいフォルダ', ext ? '貸し出す区域を、相手のこのフォルダに入れて届けます' : '集まりで使う区域カードをまとめるフォルダです') + `
         <div class="folprev"><span class="foltag">${esc(tagTxt(ed))}</span><small>${esc(subTxt(ed) || '付箋はこう見えます')}</small></div>
         ${sch.length ? `<p class="q">カレンダーの予定から作る</p>${sch.map((s, i) => `<button type="button" class="btn block folsch" data-folsch="${i}"><span><b>${esc(fullDay(s.date))} ${esc(s.time || '')}</b><small>${esc(schedGroupName(s.group))}${s.place ? '・' + esc(s.place) : ''}</small></span></button>`).join('')}` : ''}
         <p class="q">日</p>
@@ -132,7 +142,7 @@
         <p class="q">時刻（決めなくてもよい）</p>
         <div class="folchips">${TIMES.map(x => `<button type="button" class="btn${ed.t === x ? ' primary' : ''}" data-folt="${x}">${x}</button>`).join('')}<label class="foldate"><input type="time" id="folT" value="${/^\d\d:\d\d$/.test(ed.t) ? esc(ed.t) : ''}" aria-label="時刻"></label></div>
         <label class="field"><span>名前・場所（なくてもよい）</span><input type="text" id="folN" maxlength="40" value="${esc(ed.n)}" placeholder="例：公民館の前"></label>
-        <div class="hsavebar"><button class="btn primary block" id="folSave">${cur ? '書きかえる' : '作って区域を入れる'}</button></div>
+        <div class="hsavebar"><button class="btn primary block" id="folSave">${ext ? '付箋をつける' : cur ? '書きかえる' : '作って区域を入れる'}</button></div>
         <button class="btn block" data-close>やめる</button>`);
       $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = (s.place || '').slice(0, 40); draw(); }; });
       $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = b.dataset.fold; draw(); }; });
@@ -143,6 +153,7 @@
       $('#folSave').onclick = () => {
         ed.n = $('#folN').value.trim().slice(0, 40);
         const f = { id: ed.id, d: /^\d{4}-\d{2}-\d{2}$/.test(ed.d || '') ? ed.d : '', t: String(ed.t || '').slice(0, 10), n: ed.n, cards: (cur && cur.cards) || [] };
+        if (ext) { ext.onSave(f); return; }
         commit(cur ? '付箋を書きかえました' : `フォルダ「${tagTxt(f)}」を作りました`, () => setFolder(f));
         closeSheet();
         if (cur) renderCards(); else startPick(f.id);
@@ -258,6 +269,32 @@
     $('#folOk').onclick = () => { closeSheet(); if (pick) paint(); else renderCards(); };
   }
 
+  /* ---------- フォルダごと区域係に返す（区域係から届いたフォルダ）：いつもの［返す］の画面を、1枚ずつ続けて出す ---------- */
+  function waitReturned(id) {
+    return new Promise(res => {
+      let shut = 0;
+      const iv = setInterval(() => {
+        const t = terrById(id);
+        if (!t || t.holder !== me().id) { clearInterval(iv); res(true); return; }
+        const busy = document.body.classList.contains('sheet-open') || ($('#askBox') && !$('#askBox').hidden);
+        if (busy) { shut = 0; return; }
+        if (!shut) shut = Date.now();
+        else if (Date.now() - shut > 8000) { clearInterval(iv); res(false); } // 返さずに閉じた（最新を確かめるあいだの数秒は待つ）
+      }, 300);
+    });
+  }
+  async function retAll(id) {
+    const f = byId(id); if (!f) return;
+    const ids = cardsOf(f).filter(t => t.holder === me().id).map(t => t.id);
+    if (!ids.length) return;
+    if (!await ask('', { title: `「${tagTxt(f)}」のカード${ids.length}枚を区域係に返しますか？`, body: '1枚ずつ、いつもの返す画面が続けて出ます。とちゅうで［閉じる］を押すと、そこで止まります。', ok: '返す', danger: false })) return;
+    for (let i = 0; i < ids.length; i++) {
+      const t = terrById(ids[i]); if (!t || t.holder !== me().id) continue;
+      if (typeof askReturn === 'function') askReturn(t.id); else openReturnSheet(t.id);
+      if (!await waitReturned(t.id)) return;
+    }
+  }
+
   /* ---------- つなぎ ---------- */
   document.addEventListener('click', e => {
     const q = s => e.target.closest && e.target.closest(s);
@@ -266,6 +303,8 @@
     else if ((x = q('[data-foladd]'))) openEdit(null);
     else if ((x = q('[data-folpick]'))) startPick(x.dataset.folpick);
     else if ((x = q('[data-folmenu]'))) openMenu(x.dataset.folmenu);
+    else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); Store.save(true); renderAll('houses'); } }
+    else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
     else if ((x = q('[data-folwf]'))) { const f = byId(x.dataset.folwf), ids = f ? cardsOf(f).map(t => t.id) : []; if (ids.length && window.wfOpen) wfOpen(ids); }
   });
   const _tap = window.onTerrTap;
