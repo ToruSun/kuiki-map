@@ -110,7 +110,7 @@
       const open = isOpen(f.id, true);
       return `<section class="fol hot">
         <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(uname(f.by))}さんのフォルダ・今日の司会</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
-        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div></div>` : ''}
+        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div><button type="button" class="btn block folret" data-folleadret="${esc(f.id)}">フォルダごと${esc(uname(f.by))}さんに返す（${cs.length}枚）</button></div>` : ''}
       </section>`;
     }).join('');
     if (!fs.length) return html + (lHtml ? '<h3 class="folh">集まりごとのフォルダ</h3>' + lHtml : '') + (rest.length || lHtml ? '<button class="btn block wideadd" data-foladd>＋ 集まりごとのフォルダ（付箋）を作る</button>' : '');
@@ -307,6 +307,17 @@
     }
   }
 
+  // 司会でフォルダごと受け取った区域を、フォルダごと持ち主に返す（今日の司会だけをやめる。カードは持ち主のまま）
+  async function leadRetAll(fid) {
+    const f = (D().folders || []).find(x => x && x.id === fid); if (!f) return;
+    const mineL = () => (f.cards || []).map(terrById).filter(t => { const l = t && leadAny(t); return l && l.uid === me().id && !leadLater(l) && t.holder === f.by; });
+    const ts = mineL(); if (!ts.length) return;
+    const nm = uname(f.by);
+    if (!await ask('', { title: `「${tagTxt(f)}」の区域${ts.length}枚を${nm}さんに返しますか？`, body: `今日の司会だけをやめます（区域${ts.sort(byNo).map(t => t.no).join('・')}）。カードは${nm}さんのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。`, ok: `${nm}さんに返す`, danger: false })) return;
+    const now = mineL(); if (!now.length) return;
+    commit(`「${tagTxt(f)}」のフォルダ（${now.length}枚）を${nm}さんに返しました`, () => { now.forEach(t => { t.lead = null; }); });
+  }
+
   /* ---------- つなぎ ---------- */
   document.addEventListener('click', e => {
     const q = s => e.target.closest && e.target.closest(s);
@@ -317,6 +328,7 @@
     else if ((x = q('[data-folmenu]'))) openMenu(x.dataset.folmenu);
     else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); Store.save(true); renderAll('houses'); } }
     else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
+    else if ((x = q('[data-folleadret]'))) leadRetAll(x.dataset.folleadret);
     else if ((x = q('[data-folwfids]'))) { const ids = String(x.dataset.folwfids).split(',').filter(id => terrById(id)); if (ids.length && window.wfOpen) wfOpen(ids); }
     else if ((x = q('[data-folwf]'))) { const f = byId(x.dataset.folwf), ids = f ? cardsOf(f).map(t => t.id) : []; if (ids.length && window.wfOpen) wfOpen(ids); }
   });
