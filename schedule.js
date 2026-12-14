@@ -134,6 +134,7 @@
     });
   }
   window.schDueInfo = dueInfo; // 年1回の期限（地図でまとめてえらぶ matome.js の「急ぎ」）
+  window.schScoreList = (ts, grp) => scoreList(ts, grp); // おすすめ順（matome.js の★）
   window.schPinDays = PIN_DAYS;
   /* 前回会えなかった家の割合（訪ねたことのある家のうち、まだ一度も会えていない家） */
   function awayRate(t) {
@@ -2997,8 +2998,24 @@ body.duemode .terr-label:not(.duelab){display:none}
         t.group = r.forGroup || null;
         if (t.group && r.use === 'all') t.use = 'all'; else delete t.use;
         Object.assign(r, { status: 'approved', terrId: t.id, decidedAt: now, decidedBy: me().id, seen: false });
+        // まとめた申し込み（2枚以上）の集まりで使う区域は、本人の「区域係から」のフォルダに入れて届ける（1枚ずつ・別の日に貸し出しても同じフォルダ）
+        if (r.bt && r.forGroup && D().requests.filter(x => x.bt === r.bt && x.by === r.by).length > 1) window.kakariFolderAdd && kakariFolderAdd(r.by, 'fk' + r.bt, [t.id], true);
       });
     });
+  };
+  /* 区域係が相手のフォルダ（fr:'k' 区域係から）に区域を入れる。なければ作る（付箋は空＝「区域係から」）。seen：知らせを出さない（申し込みの「届きました」が出るとき） */
+  window.kakariFolderAdd = function (uid, fid, ids, seen, note) {
+    const fs = D().folders || (D().folders = []);
+    const f = fs.find(x => x.id === fid);
+    const at = new Date().toISOString();
+    if (f) {
+      const cards = (f.cards || []).concat(ids.filter(id => !(f.cards || []).includes(id)));
+      D().folders = fs.filter(x => x.id !== fid).concat([Object.assign({}, f, { cards, at })]);
+      return;
+    }
+    const o = { id: fid, by: uid, at, d: (note && note.d) || '', t: (note && note.t) || '', n: (note && note.n) || '', cards: ids.slice(), fr: 'k' };
+    if (seen) o.seen = true;
+    fs.push(o);
   };
   window.declineReq = function (id) {
     return decide(id, r => commit(`${uname(r.by)}さんの申し込みを見送りました`, () => {

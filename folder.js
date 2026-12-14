@@ -9,7 +9,7 @@
    ・区域カードの画面：どのフォルダにも入れていないカードは、いつものカードのまま上に並べる。その下に「集まりごとのフォルダ」（押すとひらく）
    ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）
    ・フォルダの［人を割りふる］で、そのフォルダの区域だけを「今日の割りふり」（warifuri.js）に出す
-   ・新しいフォルダは、どのフォルダにも入っていないカードがあるときだけ作れる
+   ・新しいフォルダは空でも作れる（付箋はメモ書き。日・時刻はなくてもよい）
    ・終わった集まりのフォルダも、カードを入れたまま残す（ゆくゆくはフォルダごと借りる・返す）
    ・前の版（区域に書いた fai・このスマホの kuiki_fai_）は、ひらいたときに folders に移して消す
    ========================================================= */
@@ -42,7 +42,8 @@
     return fullDay(d);
   }
   function fullDay(d) { if (!d) return ''; const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}（${WD[new Date(d + 'T00:00:00').getDay()]}）`; }
-  const tagTxt = f => [dayTxt(f.d), f.t].filter(Boolean).join(' ') || f.n || 'フォルダ';
+  // 付箋はメモ書き：日・時刻がなくてもよい。何も書いていない区域係からのフォルダは「区域係から」
+  const tagTxt = f => [dayTxt(f.d), f.t].filter(Boolean).join(' ') || f.n || (f.fr === 'k' ? '区域係から' : 'フォルダ');
   const subTxt = f => [f.d && dayTxt(f.d) !== fullDay(f.d) ? fullDay(f.d) : '', f.n, ended(f) ? '終わった集まり' : ''].filter(Boolean).join('・');
   const newId = () => 'fo' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const nowIso = () => new Date().toISOString();
@@ -104,20 +105,19 @@
     const firstUp = fs.find(f => !ended(f));
     // 区域係から届いたフォルダの知らせ（「係から区域のカードが届きました」と同じ形）
     const got = fs.filter(f => f.fr === 'k' && !f.seen && cardsOf(f).length);
-    html += got.map(f => `<div class="notice info"><b>区域係から、フォルダが届きました。</b>「${esc(tagTxt(f))}」（${cardsOf(f).length}枚）<span class="actions"><button class="btn small" data-folseen="${esc(f.id)}">わかりました</button></span></div>`).join('');
+    html += got.map(f => `<div class="notice info"><b>区域係から、フォルダが届きました。</b>${tagTxt(f) === '区域係から' ? '' : `「${esc(tagTxt(f))}」`}（区域${esc(cardsOf(f).map(t => t.no).join('・'))}）<span class="actions"><button class="btn small" data-folseen="${esc(f.id)}">わかりました</button></span></div>`).join('');
     html += '<h3 class="folh">集まりごとのフォルダ</h3>' + fs.map(f => {
       const cs = cardsOf(f), end = ended(f), open = isOpen(f.id, !!firstUp && f.id === firstUp.id);
       const mine = cs.filter(t => t.holder === me().id).length;
       const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>` +
         (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '');
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
-        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${f.fr === 'k' ? '<span class="folfr">区域係から</span>' : ''}${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${f.fr === 'k' && tagTxt(f) !== '区域係から' ? '<span class="folfr">区域係から</span>' : ''}${esc(subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
         ${open ? `<div class="folbody">${cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${acts}</div>` : ''}
       </section>`;
     }).join('');
-    // 新しいフォルダは、まだどのフォルダにも入っていないカードがあるときだけ作れる
-    return html + (rest.length ? '<button class="btn block wideadd" data-foladd>＋ 新しいフォルダ（付箋）</button>'
-      : '<p class="hint">集まりで使う区域のカードは、どれもフォルダに入っています。新しいフォルダを作るときは、先にフォルダから区域を出します（［区域を入れる・出す］）。</p>');
+    // 新しいフォルダは空でも作れる（区域は［区域を入れる・出す］でほかのフォルダから移せる）
+    return html + '<button class="btn block wideadd" data-foladd>＋ 新しいフォルダ（付箋）</button>';
   };
   // フォルダがあるときは、フォルダごとの［人を割りふる］を使う（見出しの下の［今日の割りふり］は出さない）
   const _wfBtn = window.wfBtnHtml;
@@ -127,7 +127,6 @@
   // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, onSave(付箋) }。同じ画面をそのまま使う
   function openEdit(id, ext) {
     const cur = id ? byId(id) : null;
-    if (!ext && !cur && !hand().some(t => !folderOf(t))) { toast('フォルダに入れられる区域がありません（どのカードもフォルダに入っています）'); return; }
     const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: '', cards: [] };
     const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
     const grp = ext ? ext.group : myGroup();
