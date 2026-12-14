@@ -3905,6 +3905,8 @@ function ruleFolder_(ctx, old, v) {
   if (forOther) { o.fr = 'k'; if (v.seen) o.seen = true; }
   else if (addOther) { o.fr = 'k'; o.d = old.d || ''; o.t = old.t || ''; o.n = old.n || ''; if (old.seen) o.seen = true; } // 区域係が変えられるのは中の区域だけ（付箋は本人のもの）
   else if (old && old.fr === 'k') { o.fr = 'k'; if (v.seen) o.seen = true; }
+  // 司会をフォルダごと受け取ったときの、司会の人の側のフォルダ。lf＝持ち主（画面は「○○さんのフォルダ・今日の司会」と出す）
+  if (!forOther && !addOther && v.lf && String(v.lf) !== ctx.me && usersAll_().some(function (u) { return u.id === String(v.lf); })) o.lf = String(v.lf);
   return o;
 }
 

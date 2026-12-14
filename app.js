@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.417';
+var APP_JS_VER = '2026.13.418';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.418', items: [
+    ['集', '「司会だけする」でフォルダごと受け取ると、自分の側にも同じ付箋のフォルダができます。付箋を書きかえる・フォルダを消す・区域を入れる・出す・人を割りふるは、自分のフォルダと同じです。ちがうのは、付箋の右横の「○○さんのフォルダ・今日の司会」と［フォルダごと○○さんに返す］だけです。司会が終わると、フォルダは自動で消えます']
+  ] },
   { v: '2026.13.417', items: [
     ['集', '「司会だけする」でフォルダごと引き受けたカードは、区域カードの画面で持ち主のフォルダ（付箋）に入ったまま出るようにしました。ボタンの名前は、ほかのカードと同じ「この区域で司会する（○枚）」にしました']
   ] },
@@ -10362,7 +10365,7 @@ function renderCards() {
       `<h2 class="sec gsec">集まりで使う区域</h2>
        <p class="hint">グループ奉仕と全体の集まりで使う区域です。「今日回る人」をえらぶと、その人たちも今日だけ記録できます。</p>` +
       (window.wfBtnHtml ? wfBtnHtml() : '') +
-      (window.folSectionHtml && (gC.length || lC.length) // 集まりごとのフォルダ（folder.js）：自分のカードも、今日の司会で預かったカードも入れられる
+      (window.folSectionHtml && (gC.length || lC.length || (window.folLeadIds && folLeadIds().size)) // 集まりごとのフォルダ（folder.js）：自分のカードも、今日の司会で預かったカードも入れられる
         ? folSectionHtml(gC, lC) + gA.map(c => awayCardHtml(c, 'gown')).join('')
         : lC.map(t => cardHtml(t, false, true)).join('') +
           (gC.length || gA.length ? gC.map(t => cardHtml(t, true)).join('') + gA.map(c => awayCardHtml(c, 'gown')).join('') : lC.length ? '' : '<p class="muted emptyline">まだありません。</p>')) +
@@ -10657,6 +10660,7 @@ async function takeLeadFolder(fid) {
   const until = day ? new Date(Date.parse(from) + DAY - 1).toISOString() : endOfToday();
   commit(`「${tag}」のフォルダ（${ts.length}枚）の司会を引き受けました（${day ? fmtDay(day) + 'だけ' : '今日まで'}）`, () => {
     ts.forEach(t => { t.lead = Object.assign({ uid: me().id, h: t.holder, until, by: me().id, at: now }, from ? { from } : {}); });
+    if (window.folLeadCopy) folLeadCopy(x.f, ts.map(t => t.id)); // 自分の側にも同じ付箋のフォルダを作る（folder.js）
   });
 }
 /* 司会を引き受けてもらった持ち主への知らせ（「係から区域のカードが届きました」と同じ形）と、前もって受け取った司会の一覧 */
@@ -10675,7 +10679,8 @@ function leadNoticeHtml() {
     return `<div class="notice info"><b>${esc(uname(l.uid))}さんが、${what}で司会を引き受けました。</b>${leadLater(l) ? `${leadDay(l)}だけ` : '今日だけ'}です。カードはあなたのままです。<span class="actions"><button class="btn small" data-leadseen="${esc(ts.map(key).join(','))}">わかりました</button></span></div>`;
   }).join('');
   // 自分が前もって受け取った先の日の司会
-  const later = D().territories.filter(t => { const l = leadAny(t); return l && l.uid === me().id && leadLater(l); });
+  const inFol = window.folLeadIds ? folLeadIds() : new Set(); // フォルダごと受け取った分は、そのフォルダに出る
+  const later = D().territories.filter(t => { const l = leadAny(t); return l && l.uid === me().id && leadLater(l) && !inFol.has(t.id); });
   if (later.length) {
     const lg = new Map();
     later.forEach(t => { const k = t.lead.from + '|' + t.holder; if (!lg.has(k)) lg.set(k, []); lg.get(k).push(t); });
