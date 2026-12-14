@@ -1504,7 +1504,8 @@ function mask_(user, c, v, pv) {
     return o;
   }
   if (c === 'follows' || c === 'awayCards') return v.by === me ? v : Object.assign({}, v, { by: 'x' });
-  if (c === 'folders') return v.by === me ? v : undefined; // 集まりごとのフォルダは本人だけ
+  // 集まりごとのフォルダは本人だけ。監督・司会者には、ほかの人のフォルダの付箋と中の区域だけ（「司会だけする」でフォルダごと司会を受け取るため）
+  if (c === 'folders') return v.by === me ? v : canGroupTerr_(user) ? { id: v.id, by: v.by, d: v.d || '', t: v.t || '', n: v.n || '', cards: v.cards || [] } : undefined;
   if (c === 'holds') return v.by === me ? v : holdMask_(v); // ほかの人の押さえは、家と期限だけ（だれが・いつの予定かは見せない）
   // ほかの人の区域カードの申し込みは、区域と状態だけ（だれが・ひとことは見せない）。地図で「申し込みのある区域」を出さないため
   if (c === 'requests') return v.by === me ? v : (!v.type && v.terrId ? { id: v.id, by: 'x', terrId: v.terrId, status: v.status, at: v.at } : undefined);
@@ -2355,24 +2356,39 @@ function jstDayEnd_(now) {
   const j = now + 9 * 3600000;
   return new Date(Math.floor(j / DAY_MS) * DAY_MS + DAY_MS - 9 * 3600000 - 1).toISOString();
 }
-function leadActive_(ctx, d) {
+/* 司会を受け持っている（前もって受け取った先の日の司会もふくむ）：1枚につき1人を守るため・担当者が外すとき */
+function leadHeld_(ctx, d) {
   if (!d || !d.lead || typeof d.lead !== 'object' || !d.holder || !d.group || !Number(ctx.settings.groupOn)) return null;
   const l = d.lead;
   if (!l.uid || l.uid === d.holder || l.h !== d.holder) return null;
   return Date.parse(l.until) > Date.now() ? l : null;
 }
+/* 今、司会として使える（from＝前もって受け取った日の始まり。その日になるまでは使えない） */
+function leadActive_(ctx, d) {
+  const l = leadHeld_(ctx, d);
+  if (!l) return null;
+  const f = Date.parse(l.from);
+  return isFinite(f) && f > Date.now() ? null : l;
+}
 function isLeadOf_(ctx, d) { const l = leadActive_(ctx, d); return !!l && l.uid === ctx.me; }
-function newLead_(ctx, old) {
-  const now = Date.now();
-  return { uid: ctx.me, h: old.holder, until: jstDayEnd_(now), by: ctx.me, at: new Date(now).toISOString() };
+/* t：送ってきた区域。lead.from（日本時間のその日の始まり）があれば、先の日の司会（60日先まで）。なければ今日 */
+function newLead_(ctx, old, t) {
+  const now = Date.now(), f = Date.parse(t && t.lead && t.lead.from);
+  const o = { uid: ctx.me, h: old.holder, until: jstDayEnd_(now), by: ctx.me, at: new Date(now).toISOString() };
+  if (isFinite(f) && f > now && f < now + 61 * DAY_MS) {
+    o.until = jstDayEnd_(f + 3600000);
+    o.from = new Date(Date.parse(o.until) + 1 - DAY_MS).toISOString();
+  }
+  return o;
 }
 /* 今日の司会を引き受ける送信として受け付けてよいか
    ・前の日の古い lead を送り直して、今日の司会にならないように（until が今日のうち）
    ・担当者（係）が外したあとに、古い画面から同じ lead が届いても戻らないように（leadOff＝外した時刻より後に引き受けたもの） */
 function leadFresh_(t, old) {
   const l = t && t.lead, now = Date.now();
-  const u = Date.parse(l && l.until), a = Date.parse(l && l.at);
-  if (!isFinite(u) || u <= now || u > now + 26 * 3600000 || !isFinite(a)) return false;
+  const u = Date.parse(l && l.until), a = Date.parse(l && l.at), f = Date.parse(l && l.from);
+  // 先の日の司会（from あり）は 61日先まで。from がなければ今日のうち
+  if (!isFinite(u) || u <= now || u > now + (isFinite(f) ? 62 * DAY_MS : 26 * 3600000) || !isFinite(a)) return false;
   const off = Date.parse(old && old.leadOff);
   return !isFinite(off) || a > off;
 }
@@ -2993,11 +3009,11 @@ function ruleTerritory0_(ctx, old, t) {
     });
     // 今日の司会：係の画面の保存では、今の値を残す（担当者が変わったら消す）。係自身が監督・司会者で、今日の司会を引き受けるときだけ新しく作る
     delete o.lead; delete o.leadOff;
-    const curL = old && old.holder === t.holder ? leadActive_(ctx, old) : null;
+    const curL = old && old.holder === t.holder ? leadHeld_(ctx, old) : null;
     if (old && old.holder === t.holder && old.leadOff) o.leadOff = old.leadOff;
     if (curL && t.lead && t.lead.uid === curL.uid) o.lead = curL;
     else if (curL) o.leadOff = nowIso_(); // 係が外した
-    else if (old && old.holder === t.holder && t.lead && t.lead.uid === ctx.me && leadFresh_(t, old) && leadOk_(ctx, old)) o.lead = newLead_(ctx, old);
+    else if (old && old.holder === t.holder && t.lead && t.lead.uid === ctx.me && leadFresh_(t, old) && leadOk_(ctx, old)) o.lead = newLead_(ctx, old, t);
     if (o.fai !== undefined) { const f = t.holder ? cleanFai_(t.fai) : null; if (f) o.fai = f; else delete o.fai; } // 前の版の集まりごとのファイル（持っている間だけ）
     AZA_FIELDS.forEach(function (k) { if (old && old[k] !== undefined) o[k] = old[k]; else delete o[k]; });
     if (Array.isArray(t.azaManual) && t.azaManual.length) {
@@ -3132,7 +3148,7 @@ function ruleTerritory0_(ctx, old, t) {
       // 前の版の「集まりごとのファイル」（fai）：持っている人だけが書ける。今の画面は folders に移して消す。送ってこない古い画面では今の値を残す
       if (t.fai !== undefined) { const f = cleanFai_(t.fai); if (f) o2.fai = f; else delete o2.fai; }
       // 今日の司会：担当者は「司会を外す」（lead: null）だけができる。送ってこない古い端末では今の値を残す
-      const curL = leadActive_(ctx, old);
+      const curL = leadHeld_(ctx, old);
       if (curL && t.lead !== null) o2.lead = curL;
       else { delete o2.lead; if (curL) o2.leadOff = nowIso_(); } // 担当者が外した
       // 1回目を回り終えた（留守宅を回る段階になる）。1回だけ
@@ -3151,13 +3167,13 @@ function ruleTerritory0_(ctx, old, t) {
   }
   // 今日の司会（担当者ではない監督・司会者）。送ってきた区域のほかの項目は使わない（受け付けるのは lead・今日回る人・範囲だけ）
   if (old.holder && old.holder !== me && t.holder === old.holder && leadOk_(ctx, old)) {
-    const curL = leadActive_(ctx, old);
+    const curL = leadHeld_(ctx, old); // 前もって受け取った先の日の司会もふくむ
     const mine = !!curL && curL.uid === me;
     const wants = !!(t.lead && typeof t.lead === 'object' && t.lead.uid === me);
     if (!mine && wants) {
-      // 引き受ける：ほかの人が今日の司会のときは受け付けない（1枚につき1人）
+      // 引き受ける：ほかの人が司会を受け持っているときは受け付けない（1枚につき1人）
       if (curL || !leadFresh_(t, old)) return null;
-      return Object.assign({}, old, { lead: newLead_(ctx, old) });
+      return Object.assign({}, old, { lead: newLead_(ctx, old, t) });
     }
     if (mine) {
       const o3 = Object.assign({}, old);
