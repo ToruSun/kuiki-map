@@ -3907,6 +3907,13 @@ function ruleFolder_(ctx, old, v) {
   else if (old && old.fr === 'k') { o.fr = 'k'; if (v.seen) o.seen = true; }
   // 司会をフォルダごと受け取ったときの、司会の人の側のフォルダ。lf＝持ち主（画面は「○○さんのフォルダ・今日の司会」と出す）
   if (!forOther && !addOther && v.lf && String(v.lf) !== ctx.me && usersAll_().some(function (u) { return u.id === String(v.lf); })) o.lf = String(v.lf);
+  // lo＝もともと入っていた区域（フォルダごと返すときに、今の中身とくらべて知らせる）。本人はあとから変えられない
+  //   区域係から：区域係が作る・足すときに付ける。司会で受け取った：作るときだけ付ける
+  const ids_ = function (a) { const sn = {}, r = []; (Array.isArray(a) ? a : []).slice(0, 80).forEach(function (x) { const k = str_(x, 40); if (k && !sn[k] && tm.get(k)) { sn[k] = true; r.push(k); } }); return r; };
+  if (forOther) o.lo = cards.slice();
+  else if (addOther) o.lo = ids_((old.lo || old.cards || []).concat(cards));
+  else if (old && Array.isArray(old.lo)) o.lo = old.lo;
+  else if (!old && o.lf) o.lo = ids_(v.lo);
   return o;
 }
 

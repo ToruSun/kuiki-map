@@ -68,7 +68,7 @@
   window.folTag = f => tagTxt(f);
   window.folNewId = newId;
   // 司会をフォルダごと受け取ったとき（app.js の takeLeadFolder）：同じ付箋のフォルダを自分の側に作る。司会を書いたあとに呼ぶ
-  window.folLeadCopy = (src, ids) => setFolder({ id: newId(), d: src.d || '', t: src.t || '', n: src.n || '', cards: ids.slice(), lf: src.by });
+  window.folLeadCopy = (src, ids) => setFolder({ id: newId(), d: src.d || '', t: src.t || '', n: src.n || '', cards: ids.slice(), lo: ids.slice(), lf: src.by });
   window.folLeadIds = () => new Set(fols().filter(f => f.lf).flatMap(f => leadsOf(f).map(t => t.id)));
   window.folIdsOf = t => { const f = t && folderOf(t); if (!f) return null; const ids = cardsOf(f).map(x => x.id); return ids.length ? ids : null; };
 
@@ -112,9 +112,10 @@
     if (gone.length) setTimeout(() => { if (fols().some(f => f.lf && !cardsOf(f).length)) { fols().filter(f => f.lf && !cardsOf(f).length).forEach(f => dropFolder(f.id)); Store.save(true); } }, 0);
     const fs = sorted().filter(f => !gone.includes(f));
     const inAny = new Set(fs.flatMap(f => f.cards || []));
+    const fromLF = new Set(fs.flatMap(f => (f.lf ? f.lo || [] : []))); // 司会で受け取ったフォルダから出したカードは、ふつうのカードの並びに（持ち主のフォルダの形では出さない）
     // 司会で預かったカードは、持ち主のフォルダに入っていれば、そのフォルダのまま出す（司会をフォルダごと受け取ったとき）。
     // 持ち主のフォルダは、サーバーが付箋と中の区域だけを送る（mask_）。司会が終われば、カードと一緒に消える
-    const lF = (D().folders || []).filter(f => f && f.by !== me().id).map(f => ({ f, cs: lC.filter(t => !inAny.has(t.id) && t.holder === f.by && (f.cards || []).includes(t.id)).sort(byNo) })).filter(x => x.cs.length);
+    const lF = (D().folders || []).filter(f => f && f.by !== me().id).map(f => ({ f, cs: lC.filter(t => !inAny.has(t.id) && !fromLF.has(t.id) && t.holder === f.by && (f.cards || []).includes(t.id)).sort(byNo) })).filter(x => x.cs.length);
     const inLF = new Set(lF.flatMap(x => x.cs.map(t => t.id)));
     // フォルダに入れていないカードは、いつものカードのまま上に並べる（今日の司会のカード → 自分のカード）
     const rest = lC.concat(gC).filter(t => !inAny.has(t.id) && !inLF.has(t.id));
@@ -123,7 +124,7 @@
       const open = isOpen(f.id, true);
       return `<section class="fol hot">
         <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(uname(f.by))}さんのフォルダ・今日の司会</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
-        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div><button type="button" class="btn block folret" data-folleadret="${esc(f.id)}">フォルダごと${esc(uname(f.by))}さんに返す（${cs.length}枚）</button></div>` : ''}
+        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div><button type="button" class="btn block folret" data-folleadids="${esc(cs.map(t => t.id).join(','))}">フォルダごと返す（${cs.length}枚）</button></div>` : ''}
       </section>`;
     }).join('');
     if (!fs.length) return html + (lHtml ? '<h3 class="folh">集まりごとのフォルダ</h3>' + lHtml : '') + (rest.length || lHtml ? '<button class="btn block wideadd" data-foladd>＋ 集まりごとのフォルダ（付箋）を作る</button>' : '');
@@ -309,11 +310,48 @@
       }, 300);
     });
   }
+  // 前の版で受け取った司会（自分の側にフォルダがない）を、持ち主のフォルダのまま返す
+  async function leadRetIds(ids) {
+    const mine = () => ids.map(terrById).filter(t => { const l = t && leadAny(t); return l && l.uid === me().id; });
+    const ts = mine(); if (!ts.length) return;
+    const nm = uname(ts[0].holder);
+    if (!await ask('', { title: `区域${ts.sort(byNo).map(t => t.no).join('・')}を${nm}さんに返しますか？`, body: `今日の司会をやめます。カードは${nm}さんのままで、区域係には返しません。`, ok: '返す', danger: false })) return;
+    const now = mine(); if (!now.length) return;
+    commit(`${now.length}枚を${nm}さんに返しました`, () => { now.forEach(t => { t.lead = null; }); });
+  }
+  /* フォルダごと返すときの知らせ。lo（もともと入っていた区域）と今の中身をくらべる。ふつうは何もない（''）
+     back：これから返す区域。who：返す相手（「区域係」・「○○さん」）。lead：司会で受け取ったフォルダ */
+  function retNotes(f, back, who, lead) {
+    const nos = ts => '区域' + ts.sort(byNo).map(t => t.no).join('・');
+    const inF = id => (f.cards || []).includes(id), bk = new Set(back.map(t => t.id));
+    const own = lead ? uname(f.lf) + 'さん' : 'あなた';
+    const out = [], gone = [], toK = [], moved = [], added = [], stay = [];
+    if (Array.isArray(f.lo)) {
+      f.lo.map(terrById).filter(Boolean).filter(t => !bk.has(t.id)).forEach(t => {
+        const keep = lead ? leadIn(t, f) : t.holder === me().id;
+        if (keep && !inF(t.id)) out.push(t); // 自分でフォルダから出した
+        else if (keep) return;
+        else if (lead ? t.holder === f.lf : false) gone.push(t); // 司会だけ先に返した・持ち主がもどした
+        else if (!t.holder) toK.push(t);
+        else moved.push(t);
+      });
+      back.filter(t => !f.lo.includes(t.id)).forEach(t => added.push(t));
+    }
+    cardsOf(f).filter(t => !bk.has(t.id)).forEach(t => stay.push(t));
+    const a = [];
+    if (added.length) a.push(`${nos(added)}は、あとから入れたカードです。一緒に${who}に返します。`);
+    if (stay.length) a.push(`${nos(stay)}は、もともと${lead ? own + 'のフォルダに入っていなかった' : '区域係からのカードではない'}ので、このフォルダに残ります。`);
+    if (out.length) a.push(`${nos(out)}は、このフォルダから出してあるので返しません（${lead ? '司会' : 'あなたのカード'}のままです）。`);
+    if (gone.length) a.push(`${nos(gone)}は、もう${own}にもどっています。`);
+    if (toK.length) a.push(`${nos(toK)}は、${lead ? own + 'が' : 'もう'}区域係に返し${lead ? 'ました' : 'てあります'}。`);
+    if (moved.length) a.push(`${nos(moved)}は、担当が変わったので${lead ? '、司会も終わっています' : '、もう手もとにありません'}。`);
+    return a.join('');
+  }
   async function retAll(id) {
     const f = byId(id); if (!f) return;
     const ids = cardsOf(f).filter(t => t.holder === me().id).map(t => t.id);
     if (!ids.length) return;
-    if (!await ask('', { title: `「${tagTxt(f)}」のカード${ids.length}枚を区域係に返しますか？`, body: '1枚ずつ、いつもの返す画面が続けて出ます。とちゅうで［閉じる］を押すと、そこで止まります。', ok: '返す', danger: false })) return;
+    if (!await ask('', { title: `「${tagTxt(f)}」のカード${ids.length}枚を区域係に返しますか？`, body: retNotes(f, ids.map(terrById), '区域係', false) + '1枚ずつ、いつもの返す画面が続けて出ます。とちゅうで［閉じる］を押すと、そこで止まります。', ok: '返す', danger: false })) return;
     for (let i = 0; i < ids.length; i++) {
       const t = terrById(ids[i]); if (!t || t.holder !== me().id) continue;
       if (typeof askReturn === 'function') askReturn(t.id); else openReturnSheet(t.id);
@@ -325,9 +363,8 @@
   async function leadRetAll(id) {
     const f = byId(id); if (!f || !f.lf) return;
     const ts = leadsOf(f); if (!ts.length) return;
-    const nm = uname(f.lf), lat = later(f), own = cardsOf(f).filter(t => !leadIn(t, f));
-    // ふつうは何も言わない。自分のカードも入れていたときだけ、それは残ることを知らせる
-    const note = own.length ? `区域${own.map(t => t.no).join('・')}はもともと${nm}さんのフォルダに入っていなかったので、このフォルダに残ります。` : '';
+    const nm = uname(f.lf), lat = later(f);
+    const note = retNotes(f, ts, nm + 'さん', true); // ふつうは何も言わない。もともとの中身とちがうときだけ知らせる
     if (!await ask('', { title: `「${tagTxt(f)}」のフォルダを${nm}さんに返しますか？`, body: `${note}${lat ? `${lat}の司会を取りやめます。` : '今日の司会をやめます。'}カードは${nm}さんのままで、区域係には返しません。`, ok: '返す', danger: false })) return;
     const g = byId(id); if (!g) return;
     const now = leadsOf(g), rest = cardsOf(g).filter(t => !leadIn(t, g));
@@ -348,6 +385,7 @@
     else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); Store.save(true); renderAll('houses'); } }
     else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
     else if ((x = q('[data-folleadret]'))) leadRetAll(x.dataset.folleadret);
+    else if ((x = q('[data-folleadids]'))) leadRetIds(String(x.dataset.folleadids).split(','));
     else if ((x = q('[data-folwfids]'))) { const ids = String(x.dataset.folwfids).split(',').filter(id => terrById(id)); if (ids.length && window.wfOpen) wfOpen(ids); }
     else if ((x = q('[data-folwf]'))) { const f = byId(x.dataset.folwf), ids = f ? cardsOf(f).map(t => t.id) : []; if (ids.length && window.wfOpen) wfOpen(ids); }
   });
