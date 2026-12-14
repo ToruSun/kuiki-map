@@ -103,7 +103,9 @@
     const cs = cands(), cIds = new Set(cs.map(t => t.id));
     const list = cs.concat(sel.map(terrById).filter(t => t && !cIds.has(t.id)));
     const full = sel.length >= room();
-    list.forEach(t => {
+    // 線は地図に見えている所の区域だけ描く（区域が多いと、動かすたびに全部を描き直して重かった）
+    const vb = map.getBounds().pad(0.2), seen1 = t => { try { return vb.intersects(L.latLngBounds(t.polygon)); } catch (e) { return true; } };
+    list.filter(seen1).forEach(t => {
       const on1 = sel.includes(t.id), k = tier(t);
       L.polygon(t.polygon, { color: on1 ? '#17324D' : due(t) ? '#C2410C' : BD[k], weight: on1 ? 5 : 2.5, fillColor: PAL[k], fillOpacity: 0.55, interactive: false }).addTo(layer);
     });
@@ -304,7 +306,7 @@
   // 地図でえらんでいるあいだは、区域の中を押しても、えらぶ・外す（札が出ていない区域も）
   const _tap = window.onTerrTap;
   if (_tap) window.onTerrTap = function (t) {
-    if (on && cands().some(x => x.id === t.id)) { toggle(t); return; }
+    if (on && (sel.includes(t.id) || cands().some(x => x.id === t.id))) { toggle(t); return; }
     return _tap.apply(this, arguments);
   };
   const _peek = window.tgPeekOk;
