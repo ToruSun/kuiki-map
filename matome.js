@@ -1,6 +1,6 @@
 /* =========================================================
    matome.js  地図でいくつも区域をえらんで、まとめて受け取る・係に頼む
-   ・入口は「区域をもらう」の上の［リスト｜地図でまとめてえらぶ］（schedule.js の openRequestSheet）
+   ・入口は「区域をもらう」の上の［リスト｜地図でえらぶ］（schedule.js の openRequestSheet）。リストでえらんだ区域（reqSel）を引きつぎ、もどるときも返す。リストの［決める］は mtConfirm（地図を開かずに同じ確かめの画面）
    ・地図はフォルダの［区域を入れる・出す］（folder.js）と同じ形：区域の札・下の帯・［一覧にもどる］［決める］
    ・札を出すのは、えらべる区域だけ（freeTerrs）。貸出中・ほかの人が申し込み中・自分が申し込み中の区域は出さない
      （ほかの人の申し込みは、サーバーが区域と状態だけを送る：gas/Code.gs の mask_）
@@ -16,6 +16,7 @@
      書くか、集まりで使う区域を2枚以上なら、相手のフォルダ（fr:'k' 区域係から）に入れて届ける
    ========================================================= */
 (function () {
+  let fromList = false; // ［決める］の画面を、リスト（schedule.js の openRequestSheet）から開いた
   let on = false, sel = [], last = null, parent = null, layer = null, opt = { G: false, use: 'grp' };
   let lend = { uid: '', use: 'p', note: null }; // 区域係の貸し出し：相手・使い方（p 個人・grp グループ奉仕・all 全体の集まり）・付箋
   const SIMPLE = () => typeof isSimple === 'function' && isSimple();
@@ -67,7 +68,10 @@
     if (opt.lend) lend = { uid: '', use: 'p', note: null };
     if (!room()) { toast(`${opt.G ? '集まりで使う区域' : '個人の区域'}は${holdMax(opt.G)}枚までです（申し込み中もふくみます）`); return; }
     closeSheet();
-    on = true; sel = []; last = null; parent = null;
+    const keep = !opt.lend && o && Array.isArray(o.sel) ? o.sel : []; // リストでえらんでいた区域（schedule.js の reqSel）を引きつぐ
+    on = true; fromList = false; last = null; parent = null;
+    const ok = new Set(cands().map(t => t.id));
+    sel = keep.filter(id => ok.has(id)).slice(0, room());
     stars = new Set();
     if (!opt.lend && window.schScoreList) { try { schScoreList(cands(), opt.G && opt.use !== 'all' && window.GC && GC.has(myGroup()) ? myGroup() : null).slice(0, 3).forEach(x => stars.add(x.t.id)); } catch (e) { /* ★は出さない */ } }
     document.body.classList.add('mtpick'); // ふだんの区域番号の札を消す
@@ -85,6 +89,15 @@
     document.body.classList.remove('mtpick');
   }
   window.mtStart = start;
+  /* リストでえらんだ区域の［決める］：地図を開かずに、同じ確かめの画面を出す（もどるとリストへ） */
+  window.mtConfirm = function (o) {
+    if (on) stop();
+    opt = { G: !!(o && o.G && canGroupTerr()), use: (o && o.use) === 'all' ? 'all' : 'grp', lend: false };
+    sel = ((o && o.ids) || []).filter(id => { const t = terrById(id); return t && !t.holder; });
+    fromList = true;
+    confirmSheet();
+  };
+  const toList = () => { if (window.reqSelSet) reqSelSet(sel); reqForGroup = opt.G; reqUse = opt.use; fromList = false; window.openRequestSheet(); };
   window.mtStop = () => { if (on) stop(); };
 
   function toggle(t) {
@@ -180,7 +193,7 @@
     el.hidden = false;
     const leave = () => { const o = opt; stop(); if (o.lend) { showView('admin'); return; } showView('cards'); renderCards(); };
     $('#mtClose').onclick = leave;
-    $('#mtBack').onclick = () => { const o = opt; leave(); if (!o.lend) { reqForGroup = o.G; reqUse = o.use; window.openRequestSheet(); } };
+    $('#mtBack').onclick = () => { const o = opt, keep = sel.slice(); leave(); if (!o.lend) { if (window.reqSelSet) reqSelSet(keep); reqForGroup = o.G; reqUse = o.use; window.openRequestSheet(); } };
     $('#mtGo').onclick = () => (opt.lend ? lendSheet() : confirmSheet());
     $$('[data-mtx]', el).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtx); paint(); }; });
     if ($('#mtZoom')) $('#mtZoom').onclick = () => {
@@ -206,7 +219,7 @@
   }
   function confirmSheet() {
     const { take, ask } = split(), G = opt.G, S1 = SIMPLE();
-    if (!take.length && !ask.length) { toast('えらんだ区域は、もう貸し出されています'); sel = []; paint(); return; }
+    if (!take.length && !ask.length) { toast('えらんだ区域は、もう貸し出されています'); sel = []; if (fromList) { toList(); return; } paint(); return; }
     const tk = new Set(take.map(t => t.id));
     const row = t => `<div class="mtrow"><span class="mtk sq" style="${colStyle(tier(t), false, !!due(t))}"><b>${esc(t.no)}</b></span><div><b>区域${esc(t.no)}</b>${S1 || !nameOf(t) ? '' : `<small>${esc(nameOf(t))}</small>`}<small>${esc(stateTxt(t))}</small></div>${take.length && ask.length ? `<span class="mttag${tk.has(t.id) ? ' take' : ''}">${tk.has(t.id) ? 'すぐ受け取る' : '係に頼む'}</span>` : ''}<button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
     const all = take.concat(ask).sort(byNo); // 番号の順（抜けがないか確かめやすい）
@@ -220,11 +233,11 @@
       ${G && !S1 ? `<p class="q">使う集まり</p><div class="seg" role="group" aria-label="使う集まり"><button type="button" data-mtuse="grp" aria-pressed="${!ALL}">${esc(myGroup())}グループ奉仕</button><button type="button" data-mtuse="all" aria-pressed="${ALL}">全体の集まり</button></div>` : ''}
       ${ask.length && !S1 ? '<label class="field"><span>係へのひとこと（なくてもよい）</span><input type="text" id="mtMsg" maxlength="60" autocomplete="off"></label>' : ''}
       <button class="btn block primary" id="mtOk">${goTxt}</button>
-      <button class="btn block" id="mtMap">地図にもどる</button>`);
+      <button class="btn block" id="mtMap">${fromList ? 'リストにもどる' : '地図にもどる'}</button>`);
     const S = $('#sheet');
-    $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) confirmSheet(); else closeSheet(); }; });
+    $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); if (fromList) { if (sel.length) confirmSheet(); else toList(); return; } paint(); if (sel.length) confirmSheet(); else closeSheet(); }; });
     $$('[data-mtuse]', S).forEach(b => { b.onclick = () => { opt.use = b.dataset.mtuse === 'all' ? 'all' : 'grp'; confirmSheet(); }; });
-    $('#mtMap').onclick = () => { closeSheet(); paint(); };
+    $('#mtMap').onclick = () => { if (fromList) { toList(); return; } closeSheet(); paint(); };
     $('#mtOk').onclick = () => go($('#mtMsg') ? $('#mtMsg').value.trim().slice(0, 60) : '');
   }
   function go(msg) {
@@ -234,7 +247,8 @@
     reqForGroup = G; reqUse = opt.use; // applyTake（app.js）が使う
     const nos = ts => ts.map(t => t.no).join('・');
     const label = [take.length ? `区域${nos(take)}を受け取りました` : '', ask.length ? `区域${nos(ask)}を係に申し込みました` : ''].filter(Boolean).join('。');
-    closeSheet(); stop(); showView('cards');
+    closeSheet(); stop(); fromList = false; showView('cards');
+    if (window.reqSelSet) reqSelSet([]);
     commit(label, () => {
       take.forEach(t => applyTake(t));
       const now = new Date().toISOString(), bt = ask.length > 1 ? 'b' + uid() : '';
