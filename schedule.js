@@ -671,67 +671,169 @@ button.ktag{cursor:pointer}
     if (x.sx && x.sx.pin) tags.unshift('<span class="ktag kurg">急ぎ</span>');
     return tags.length ? `<p class="ktags">${tags.join('')}</p>` : '';
   }
-  window.openRequestSheet = function (g) {
-    if (g !== undefined) { reqForGroup = !!g; reqUse = 'grp'; reqMore = false; } // 開き直したときは、グループ奉仕から（簡単モードは、はじめの5件から）
-    if (!canGroupTerr()) reqForGroup = false;
-    const G = reqForGroup, canTake = canTakeFree(G), free = freeTerrs();
-    // 持てる枚数に届いている（full）・係への申し込みの件数に届いている（!askOk）ときは、押しても断られるボタンを出さない（点検④U8）
-    const full = !hasRoom(G), askOk = !full && canAsk(G);
-    const SIMPLE = typeof isSimple === 'function' && isSimple();
-    // グループ奉仕の区域をもらうとき、そのグループの中心（係が地図に置いた点。guruchu.js）があれば、近さはそこから計る
+  /* 「区域をもらう」一覧：チェックでいくつもえらび、下の帯の［決める］でまとめて受け取る・係に頼む
+     ・えらんだ区域（reqSel）は、地図でえらぶ（matome.js）と同じもの。切りかえても消えない。［決める］の画面も matome.js の mtConfirm
+     ・上の「さがす」は番号・区域の名前・字のどれでも（「12」で 12 と 12-1・12-2…）。打つたびに、作ってある行を出したり消したりする
+     ・絞り込み（reqF）は1枚のシート（openReqFilter）。使っている条件は一覧の上にチップで出し、×で外せる
+     ・使用中の区域は「使用中も出す」のときだけ、灰色で「いつから」だけを出す（だれが使っているかは出さない）。えらべない
+     ・枝番は、親の番号ごとにまとめ、［○つともえらぶ］で一度に（簡単モードはまとめない） */
+  let reqSel = [], reqQ = '';
+  const REQF0 = () => ({ kind: ['take', 'ask'], town: [], back: '', bld: '', n: '', etc: [] });
+  let reqF = REQF0();
+  window.reqSelGet = () => reqSel.slice();
+  window.reqSelSet = ids => { reqSel = Array.isArray(ids) ? ids.slice() : []; };
+  const pKeyOf = t => String(t.pno || (/^[^-]+-/.test(String(t.no)) ? String(t.no).split('-')[0] : t.no));
+  // 区域の町（字の名前から「○丁目」を取ったもの）。字は aza.gs が自動で調べる（t.aza。手で直したら t.azaManual）
+  const townsOf = t => {
+    const a = (typeof terrAza === 'function' ? terrAza(t) : []).filter(x => x && x.n);
+    const big = a.filter(x => x.r == null || x.r >= 0.2);
+    return [...new Set((big.length ? big : a.slice(0, 1)).map(x => azaShow(x.n).replace(/[0-9０-９一二三四五六七八九十]+丁目$/, '').trim()).filter(Boolean))];
+  };
+  const qNorm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  // さがす字に合うか：空白・読点で分けたどれか1つに合えばよい。番号は「12」で 12 と 12-○
+  const qHit = (hay, no, q) => {
+    const ws = qNorm(q).split(/[ 、,，]+/).filter(Boolean);
+    if (!ws.length) return true;
+    const n = qNorm(no);
+    return ws.some(w => n === w || n.startsWith(w + '-') || (!/^[0-9-]+$/.test(w) && hay.includes(w)));
+  };
+  const hayOf = x => qNorm(`${x.t.no} ${x.t.name || ''} ${x.towns.join(' ')} ${(typeof terrAza === 'function' ? terrAza(x.t) : []).map(a => azaShow(a.n)).join(' ')}`);
+  const BACK_D = { 3: 90, 6: 180, 9: 270 };
+  const backDays = x => (x.last ? (Date.now() - Date.parse(x.last)) / DAY : Infinity);
+  const BLD_OK = { house: t => aptCardRank(t) >= 2, apt: t => aptCardRank(t) < 2, ev: t => aptCardRank(t) === 0 };
+  const N_OK = { s: n => n < 30, m: n => n >= 30 && n < 60, l: n => n >= 60 };
+  const contOf = t => { const c = typeof window.tsuzukiFree === 'function' ? window.tsuzukiFree(t) : null; return !!(c && c.done > 0); };
+  const BACK_NAME = { 3: '返却から3か月〜', 6: '返却から6か月〜', 9: '返却から9か月〜', none: 'まだ回ったことがない' };
+  const BLD_NAME = { house: '家が中心', apt: '集合住宅', ev: 'エレベーターあり' };
+  const N_NAME = { s: '〜30軒', m: '30〜60軒', l: '60軒〜' };
+  const ETC_NAME = { urg: '急ぎ', cont: '続きから' };
+  const KIND_NAME = { take: 'すぐ受け取れる区域', ask: '係に頼む区域', use: '使用中も出す' };
+  // 絞り込み（さがす字はのぞく）に合うか
+  function reqFOk(x, f) {
+    const t = x.t, kk = x.kind === 'no' ? 'ask' : x.kind;
+    if (!f.kind.includes(kk)) return false;
+    if (f.town.length && !(x.towns.length ? x.towns : ['?']).some(w => f.town.includes(w))) return false;
+    if (f.back === 'none' ? !!x.last : f.back && backDays(x) < BACK_D[f.back]) return false;
+    if (f.bld && !BLD_OK[f.bld](t)) return false;
+    if (f.n && !N_OK[f.n](x.n)) return false;
+    if (f.etc.includes('urg') && !(x.sx && x.sx.pin)) return false;
+    if (f.etc.includes('cont') && !contOf(t)) return false;
+    return true;
+  }
+  // 今の絞り込みの条件を、外せる札の並びにする
+  function reqFChips(f) {
+    const out = [];
+    const d0 = REQF0();
+    if (f.kind.join() !== d0.kind.join()) {
+      if (!f.kind.includes('take')) out.push({ l: '係に頼む区域だけ', x: g => { g.kind = g.kind.filter(k => k !== 'ask').concat('take'); } });
+      else if (!f.kind.includes('ask')) out.push({ l: 'すぐ受け取れる区域だけ', x: g => { g.kind = g.kind.concat('ask'); } });
+      if (f.kind.includes('use')) out.push({ l: '使用中も出す', x: g => { g.kind = g.kind.filter(k => k !== 'use'); } });
+    }
+    if (f.town.length) out.push({ l: f.town.map(w => (w === '?' ? '字がわからない' : w)).join('・'), x: g => { g.town = []; } });
+    if (f.back) out.push({ l: BACK_NAME[f.back], x: g => { g.back = ''; } });
+    if (f.bld) out.push({ l: BLD_NAME[f.bld], x: g => { g.bld = ''; } });
+    if (f.n) out.push({ l: N_NAME[f.n], x: g => { g.n = ''; } });
+    f.etc.forEach(k => out.push({ l: ETC_NAME[k], x: g => { g.etc = g.etc.filter(e => e !== k); } }));
+    return out;
+  }
+  // 一覧に出しうる区域（空いている区域と、使用中の区域）を、行の形にする
+  function reqRows(G) {
+    const canTake = canTakeFree(G), askOk = hasRoom(G) && canAsk(G);
     const GRP = G && reqUse !== 'all' && window.GC && GC.has(myGroup()) ? myGroup() : null;
     if (reqSort === 'near' && !myPos && !GRP) reqSort = 'reco';
+    const free = freeTerrs();
     const sx = new Map(scoreList(free, GRP).map((x, i) => [x.t.id, Object.assign(x, { order: i })]));
-    const list = free.map(t => ({ t, last: lastBackOf(t), n: unitN(t),
-      dist: GRP ? GC.dist(GRP, t) : myPos ? distM(myPos, center(t.polygon)) : null, yg: reqSort === 'young' ? youngShare(t) : null, sx: sx.get(t.id) }));
+    const pend = new Map(D().requests.filter(r => !r.type && r.status === 'pending' && r.terrId).map(r => [r.terrId, r.by]));
+    const mk = (t, kind, why) => ({ t, kind, why, last: lastBackOf(t), n: unitN(t), towns: townsOf(t),
+      dist: GRP ? GC.dist(GRP, t) : myPos && t.polygon ? distM(myPos, center(t.polygon)) : null, yg: reqSort === 'young' ? youngShare(t) : null, sx: sx.get(t.id) });
+    const rows = free.map(t => {
+      if (pend.has(t.id)) return mk(t, 'no', pend.get(t.id) === me().id ? 'あなたが係に申し込み中です' : 'ほかの人が係に申し込み中です');
+      if (isFree(t) && canTake) return mk(t, 'take');
+      if (askOk) return mk(t, 'ask');
+      return mk(t, 'no', !hasRoom(G) ? '持てる枚数に届いています' : `係への申し込みは${reqLimit(G)}件までです`);
+    });
+    const used = D().territories.filter(t => isLent(t) && !t.dummy && !(window.DS && DS.isOpen(t)) && t.holder !== me().id)
+      .map(t => mk(t, 'use', t.holder && t.lentAt ? `使用中・${fmtDay(t.lentAt)}から` : '使用中'));
+    return { rows: rows.concat(used), GRP, canTake, askOk };
+  }
+
+  window.openRequestSheet = function (g) {
+    if (g !== undefined) { reqForGroup = !!g; reqUse = 'grp'; reqMore = false; reqSel = []; reqQ = ''; } // 開き直したときは、グループ奉仕から（簡単モードは、はじめの5件から）
+    if (!canGroupTerr()) reqForGroup = false;
+    const G = reqForGroup;
+    const full = !hasRoom(G);
+    const SIMPLE = typeof isSimple === 'function' && isSimple();
+    const { rows: all, GRP } = reqRows(G);
+    const room = Math.max(0, holdMax(G) - heldOf(G) - pendingOf(G).length);
+    // えらべなくなった区域（だれかが受け取った など）は、えらんだものから外す
+    const okIds = new Set(all.filter(x => x.kind === 'take' || x.kind === 'ask').map(x => x.t.id));
+    reqSel = reqSel.filter(id => okIds.has(id)).slice(0, room);
+    const list = all.filter(x => reqFOk(x, reqF));
     const near = (a, b) => (a.dist == null ? Infinity : a.dist) - (b.dist == null ? Infinity : b.dist);
-    // グループの中心からの距離は、並べ方にだけ使い、数字は出さない（係の配慮で置いた点なので、監督・司会者の画面には見せない）
-    const showDist = x => x.dist != null && !GRP;
-    const SORTS = { reco: (a, b) => a.sx.order - b.sx.order, near, long: byLongest, many: (a, b) => b.n - a.n,
-      young: (a, b) => ((b.yg.pct == null ? -1 : b.yg.pct) - (a.yg.pct == null ? -1 : a.yg.pct)) || byLongest(a, b) };
-    list.sort(SORTS[reqSort] || SORTS.reco);
-    // 雨の日は、おすすめ順のときだけ集合住宅のカードを先に（エレベーターありが先）。並びはそれぞれの中でおすすめ順のまま
+    const ord = x => (x.sx ? x.sx.order : Infinity);
+    // 灰色の行（使用中・えらべない）は、それぞれの並べ方のうしろ
+    const SORTS = { reco: (a, b) => ord(a) - ord(b), near, long: byLongest, many: (a, b) => b.n - a.n,
+      young: (a, b) => (((b.yg && b.yg.pct != null) ? b.yg.pct : -1) - ((a.yg && a.yg.pct != null) ? a.yg.pct : -1)) || byLongest(a, b) };
+    const grey = x => (x.kind === 'use' ? 2 : x.kind === 'no' ? 1 : 0);
+    list.sort((a, b) => (grey(a) - grey(b)) || (SORTS[reqSort] || SORTS.reco)(a, b));
+    // 雨の日は、おすすめ順のときだけ集合住宅のカードを先に（エレベーターありが先）。急ぎはいちばん上のまま
     const rain = reqSort === 'reco' && typeof isRainy === 'function' && isRainy();
-    const rainHit = rain && list.some(x => aptCardRank(x.t) < 2);
-    // ただし、年1回の期限が近い区域（急ぎ）は、雨の日も、いちばん上のまま（期限をいちばん重く見るため）
-    if (rainHit) list.sort((a, b) => ((b.sx.pin ? 1 : 0) - (a.sx.pin ? 1 : 0)) || (aptCardRank(a.t) - aptCardRank(b.t)) || (a.sx.order - b.sx.order));
-    const recoLine = x => `<p class="muted">${x.sx.pin ? '<span class="duepin">急ぎ</span>' : ''}${chip(x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>`;
-    // 今すぐ受け取れる区域と、係に頼む区域を分ける（並びは、それぞれの中で選んだ並べ方のまま）
-    const canGet = x => isFree(x.t) && canTake;
-    const askWhy = x => canGet(x) ? '' : `<p class="muted">${isFree(x.t) ? '持てる枚数に届いています' : '係が貸し出す区域です'}</p>`;
-    // くわしい表示の各行（簡単モードでは「くわしく」の中に入れる）
-    const infoHtml = x => `${reqSort === 'reco' ? recoLine(x) : ''}${reqInfoCore(x, showDist(x), 'req')}`;
-    const btnsHtml = x => { const t = x.t; return `<div class="pickbtns">${canGet(x)
-          ? `<button class="btn small primary" data-take="${esc(t.id)}">受け取る</button>`
-          : askOk ? `<button class="btn small" data-ask="${esc(t.id)}">係に頼む</button>` : ''}
-          ${window.nozoku ? `<button type="button" class="awmap" data-peek="${esc(t.id)}" aria-label="区域${esc(t.no)}の場所を地図で見る">${typeof MAP_ICON === 'string' ? MAP_ICON : ''}<span>地図 ›</span></button>` : ''}</div>`; };
-    const rowHtml = x => { const t = x.t; return SIMPLE ? kRow(x) : `<article class="pick">
+    const rainHit = rain && list.some(x => !grey(x) && aptCardRank(x.t) < 2);
+    if (rainHit) list.sort((a, b) => (grey(a) - grey(b)) || (((b.sx && b.sx.pin) ? 1 : 0) - ((a.sx && a.sx.pin) ? 1 : 0)) || (aptCardRank(a.t) - aptCardRank(b.t)) || (ord(a) - ord(b)));
+    const showDist = x => x.dist != null && !GRP;
+    const both = list.some(x => x.kind === 'take') && list.some(x => x.kind === 'ask');
+    const kindTag = x => x.kind === 'use' ? '<span class="mttag">使用中</span>'
+      : x.kind === 'take' && both ? '<span class="mttag take">すぐ受け取る</span>' : x.kind === 'ask' && both ? '<span class="mttag">係に頼む</span>' : '';
+    const recoLine = x => (x.sx ? `<p class="muted">${x.sx.pin ? '<span class="duepin">急ぎ</span>' : ''}${chip(x.sx.d.st)} ${leftTxt(x.sx.d)}${meetTag(x.t)}</p>` : '');
+    const whyLine = x => (x.why ? `<p class="muted">${esc(x.why)}</p>` : '');
+    const infoHtml = x => x.kind === 'use' ? `<p class="muted">${x.n}軒・部屋　${x.last ? `前回返却した日 ${fmtDay(x.last)}` : 'まだ回ったことがない区域'}</p>`
+      : `${reqSort === 'reco' ? recoLine(x) : ''}${reqInfoCore(x, showDist(x), 'req')}`;
+    const pickable = x => x.kind === 'take' || x.kind === 'ask';
+    const hay = hayOf;
+    const hit = x => qHit(hay(x), x.t.no, reqQ);
+    const peekBtn = x => (window.nozoku ? `<button type="button" class="awmap" data-peek="${esc(x.t.id)}" aria-label="区域${esc(x.t.no)}の場所を地図で見る">${typeof MAP_ICON === 'string' ? MAP_ICON : ''}<span>地図 ›</span></button>` : '');
+    const ckHtml = x => { const on = reqSel.includes(x.t.id); return `<button type="button" class="rqck" data-rpick="${esc(x.t.id)}" aria-pressed="${on}" aria-label="区域${esc(x.t.no)}をえらぶ"${pickable(x) ? '' : ' disabled'}><span aria-hidden="true"></span></button>`; };
+    const rowAttr = x => `data-rid="${esc(x.t.id)}" data-pk="${esc(pKeyOf(x.t))}" data-q="${esc(hay(x))}" data-no="${esc(x.t.no)}"${hit(x) ? '' : ' hidden'}`;
+    const rowHtml = x => { const t = x.t; return `<article class="pick rqrow${pickable(x) ? '' : ' rqoff'}${reqSel.includes(t.id) ? ' on' : ''}" ${rowAttr(x)}>
+        ${ckHtml(x)}
         <span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
-        <div><b>${esc(t.name)}</b>${typeof evTag === 'function' ? evTag(t) : ''}
-          ${infoHtml(x)}${askWhy(x)}</div>
-        ${btnsHtml(x)}
+        <div><b>${esc(t.name)}</b>${typeof evTag === 'function' ? evTag(t) : ''} ${kindTag(x)}
+          ${infoHtml(x)}${whyLine(x)}</div>
+        <div class="pickbtns">${peekBtn(x)}</div>
       </article>`; };
-    /* 簡単モード：1区域＝見出しと軒数・状態1行・目印2つまで・ボタン。数字や統計は「くわしく」の中 */
-    const kRow = x => `<article class="pick kpick">
+    /* 簡単モード：1区域＝見出しと軒数・状態1行・目印2つまで・［えらぶ］。数字や統計は「くわしく」の中 */
+    const kRow = x => { const on = reqSel.includes(x.t.id); return `<article class="pick kpick rqrow${pickable(x) ? '' : ' rqoff'}${on ? ' on' : ''}" ${rowAttr(x)}>
         <div class="kp-head"><b>${reqName(x.t)}</b><span class="kp-n">${x.n}軒</span></div>
-        <p class="kp-st">${reqState(x)}${showDist(x) ? `<span class="kp-dist">ここから約${fmtDist(x.dist)}</span>` : ''}</p>
-        ${reqTags(x, rainHit, 'req')}${askWhy(x)}
-        ${btnsHtml(x)}
-        <details class="kp-more"><summary>くわしく</summary>${infoHtml(x)}</details>
-      </article>`;
-    // 簡単モードは、受け取れる区域から順に5件だけ作る（残りは「もっと見る」を押したときに作る。会いやすさなどの計算も、見せる分だけ）
-    const canL = list.filter(canGet), askL = list.filter(x => !canGet(x));
-    const cut = SIMPLE && !reqMore && canL.length + askL.length > REQ_FIRST;
-    const canV = cut ? canL.slice(0, REQ_FIRST) : canL, askV = cut ? askL.slice(0, Math.max(0, REQ_FIRST - canV.length)) : askL;
-    const restN = canL.length + askL.length - canV.length - askV.length;
-    const rowsCan = canV.map(rowHtml).join(''), rowsAsk = askV.map(rowHtml).join('');
-    const both = !!rowsCan && !!rowsAsk;   // 両方あるときだけ、見出しで分ける
-    const rows = (both ? '<p class="q">今すぐ受け取れる区域</p>' : '') + rowsCan + (both ? '<p class="q">係に頼む区域（係が決めて届けます）</p>' : '') + rowsAsk;
-    // 簡単モードの上の1行：「あと○枚もらえます」（申し込み中があるときだけ、その件数も）
-    const room = Math.max(0, holdMax(G) - heldOf(G) - pendingOf(G).length), pend = pendingOf(G).length;
+        <p class="kp-st">${x.kind === 'use' ? esc(x.why) : reqState(x)}${showDist(x) ? `<span class="kp-dist">ここから約${fmtDist(x.dist)}</span>` : ''}</p>
+        ${x.kind === 'use' ? '' : reqTags(x, rainHit, 'req')}${x.kind === 'no' ? whyLine(x) : ''}
+        <div class="pickbtns">${pickable(x) ? `<button type="button" class="btn rqbig" data-rpick="${esc(x.t.id)}" aria-pressed="${on}">${on ? '✓ えらびました' : 'えらぶ'}</button>` : '<span></span>'}${peekBtn(x)}</div>
+        ${x.kind === 'use' ? '' : `<details class="kp-more"><summary>くわしく</summary>${infoHtml(x)}</details>`}
+      </article>`; };
+    // 簡単モードは、はじめの5件だけ作る（残りは「もっと見る」。さがす字があるときは全部）
+    const vis = list.filter(hit);
+    const cut = SIMPLE && !reqMore && !reqQ && list.length > REQ_FIRST;
+    const shown = cut ? list.slice(0, REQ_FIRST) : list;
+    const restN = list.length - shown.length;
+    // 親の番号ごとにまとめる（簡単モードはまとめない）。まとまりは、いちばん上の行の位置に出す
+    const grpRow = x => SIMPLE ? kRow(x) : rowHtml(x);
+    let rowsHtml = '';
+    if (SIMPLE) rowsHtml = shown.map(kRow).join('');
+    else {
+      const byP = new Map();
+      shown.forEach(x => { const k = pKeyOf(x.t); if (!byP.has(k)) byP.set(k, []); byP.get(k).push(x); });
+      rowsHtml = [...byP.entries()].map(([k, xs]) => {
+        if (xs.length < 2) return grpRow(xs[0]);
+        xs.sort((a, b) => byNo(a.t, b.t));
+        const tw = [...new Set(xs.flatMap(x => x.towns))].slice(0, 2).join('・');
+        return `<section class="rqgrp" data-gk="${esc(k)}">
+          <div class="rqgh"><span class="stamp sm${noCls(k)}">${esc(k)}</span><div><b>区域${esc(k)}</b><small>${tw ? esc(tw) + '・' : ''}えらべる ${xs.filter(pickable).length} / ${xs.length}</small></div>
+          ${xs.some(pickable) ? `<button type="button" class="btn small" data-rgall="${esc(k)}"></button>` : ''}</div>
+          ${xs.map(grpRow).join('')}</section>`;
+      }).join('');
+    }
+    const pend = pendingOf(G).length;
     const headSub = SIMPLE ? `${room ? `あと${room}枚もらえます` : `持てるのは${holdMax(G)}枚までです`}${pend ? `（申し込み中 ${pend}件）` : ''}`
       : `持てるのは${holdMax(G)}枚まで（今 ${heldOf(G)}枚・申し込み中 ${pend}件）`;
-    // 並べ方の説明は、ボタンにカーソルを置いたときだけ、ふわっと出す（パソコン。スマホでは出さない。sortTip）
     const TIPS = {
       reco: `期限の近さ（いちばん重く見ます）・若い世代の多さ・前回会えなかった家の多さ${GRP ? `・${esc(GRP)}グループの中心からの近さ` : ''}から並べます。期限まで${PIN_DAYS}日を切った区域は、いちばん上に出します。`,
       near: GRP ? `${esc(GRP)}グループの中心（区域係が地図に置いた、グループの人がだいたい住んでいるあたり）から近い順です。` : '今いる場所から近い順です。',
@@ -740,22 +842,19 @@ button.ktag{cursor:pointer}
       many: '家・部屋が多い区域から並べます。'
     };
     const chipHtml = (k, label) => `<button type="button" class="chip" data-rsort="${k}" aria-pressed="${reqSort === k}">${label}<span class="ctip" hidden>${TIPS[k]}</span></button>`;
-    const sortChips = `<div class="sortchips" role="group" aria-label="並べ方">
-        ${chipHtml('reco', 'おすすめ順')}
-        ${chipHtml('near', '近い順')}
-        ${chipHtml('long', '返却から長い順')}
-        ${chipHtml('young', '若い世代が多い順')}
-        ${chipHtml('many', '家が多い順')}</div>`;
-    // 簡単モード：並べ方は1つのボタンにたたむ（押すと5つ出る）
-    const sortUi = SIMPLE ? `<details class="ksort"><summary>並べ方：${SORT_NAME[reqSort] || SORT_NAME.reco}</summary>${sortChips}</details>`
-      : `<p class="q">並べ方</p>${sortChips}`;
-    // 雨の案内：簡単モードは1行（天気の出典は消さずに小さく残す）
+    const sortUi = `<details class="ksort rqsort"><summary>並べ方：${SORT_NAME[reqSort] || SORT_NAME.reco}</summary><div class="sortchips" role="group" aria-label="並べ方">
+        ${chipHtml('reco', 'おすすめ順')}${chipHtml('near', '近い順')}${chipHtml('long', '返却から長い順')}${chipHtml('young', '若い世代が多い順')}${chipHtml('many', '家が多い順')}</div></details>`;
     const rainUi = !rain ? '' : SIMPLE
       ? `<p class="krain">${rainHit ? '雨のため、集合住宅を先に出しています' : '雨ですが、空いている区域に集合住宅の区域はありません'}<small>天気：Open-Meteo</small></p>`
       : rainNote(rainHit);
     const ALL = G && reqUse === 'all';
-    // 地図でいくつもえらんで、まとめて受け取る・係に頼む（matome.js）。持てる枚数に届いているときは出さない
-    const mapSeg = window.mtStart && !full ? `<div class="seg mtseg" role="group" aria-label="えらび方"><button type="button" aria-pressed="true">リスト</button><button type="button" data-mtmap aria-pressed="false">地図でまとめてえらぶ</button></div>` : '';
+    const fc = reqFChips(reqF);
+    const mapSeg = window.mtStart && !full ? `<div class="seg mtseg" role="group" aria-label="えらび方"><button type="button" aria-pressed="true">リスト</button><button type="button" data-mtmap aria-pressed="false">地図でえらぶ</button></div>` : '';
+    const findUi = `<div class="rqfind">
+        <label class="rqq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="reqQ" value="${esc(reqQ)}" placeholder="番号・町名でさがす（例：12、本町）" enterkeyhint="search" autocomplete="off" aria-label="番号・町名でさがす"></label>
+        <div class="rqfchips"><button type="button" class="chip rqfbtn" id="reqFilter" aria-pressed="${fc.length > 0}">絞り込み${fc.length ? ' ' + fc.length : ''}</button>${fc.map((c, i) => `<button type="button" class="chip on" data-rqfx="${i}" aria-label="${esc(c.l)}を外す">${esc(c.l)} ×</button>`).join('')}</div>
+        <div class="rqcount"><span id="reqCount"></span>${sortUi}</div></div>`;
     setSheet(headHtml(null, G ? '集まりで使う区域をもらう' : '個人の区域をもらう', headSub) + `
       ${mapSeg}
       ${G ? `<p class="q">使う集まり</p>
@@ -763,39 +862,175 @@ button.ktag{cursor:pointer}
         <div class="seg" role="group" aria-label="もらうカード"><button type="button" aria-pressed="true">区域カード</button><button type="button" data-gaway aria-pressed="false">留守宅カード</button></div>
         <p class="hint">${ALL ? '全体の集まり（金曜の晩・日曜の昼など、グループをこえた集まり）で使う区域です。' : 'グループの区域は、奉仕の集まりで使います。'}受け取ったら「今日回る人をえらぶ」で、回る人を決められます。グループ奉仕と全体の集まりは、合わせて${holdMax(true)}枚までです。</p>` : ''}
       ${full ? `<div class="notice warn">${G ? '集まりで使う区域' : '個人の区域'}は${holdMax(G)}枚までです（申し込み中もふくみます）。<br>区域を返すと、またもらえます。</div>`
-        : `<p class="hint">「受け取る」の区域は、すぐにあなたのカードになります。<br>「係に頼む」の区域は、係が決めてから届きます。</p>
-      ${!askOk ? `<div class="notice warn">${G ? 'グループ用' : '個人'}の申し込みは、${reqLimit(G)}件までです。係の返事を待ってください</div>`
-        : !canTake && list.some(x => isFree(x.t)) ? `<div class="notice warn">この区域は自分では受け取れません（${G ? '' : `自分で受け取れるのは${D().settings.selfTakeMax}枚まで・`}上限に届いています）。係に頼むことはできます。</div>` : ''}`}
-      ${sortUi}
+        : `<p class="hint">区域を押してえらび、下の［決める］で申し込みます。いくつでもまとめてえらべます（あと${room}枚まで）。</p>`}
+      ${findUi}
       ${rainUi}
       ${reqSort === 'near' && !GRP ? '<div class="row"><button class="btn small" id="reqNear">現在地を更新する</button></div>' : ''}
-      ${rows || '<div class="empty">今、空いている区域はありません。</div>'}
+      <div id="reqRows">${rowsHtml}</div>
+      <div class="empty" id="reqEmpty"${vis.length ? ' hidden' : ''}>${all.length ? '条件に合う区域はありません。' : '今、空いている区域はありません。'}</div>
       ${restN > 0 ? `<button type="button" class="btn block" id="reqMore">もっと見る（あと${restN}件）</button>` : ''}
-      ${askOk ? '<button class="btn block primary" data-ask="">どこでもよいので係に頼む</button>' : ''}
-      <button class="btn block${full ? ' primary' : ''}" data-close>閉じる</button>`);
+      ${!full && hasRoom(G) && canAsk(G) ? '<button class="btn block" data-ask="">どこでもよいので係に頼む</button>' : ''}
+      <button class="btn block${full ? ' primary' : ''}" data-close>閉じる</button>
+      ${full ? '' : '<div class="rqtray" id="reqTray" role="region" aria-label="えらんだ区域"></div>'}`);
     const S = $('#sheet');
     sortTip(S);
+    const rowOf = id => all.find(x => x.t.id === id);
+    const reopen = () => { const y = S.scrollTop; window.openRequestSheet(); $('#sheet').scrollTop = y; };
+    // えらんだ数・下の帯・枝番の［○つともえらぶ］を、作り直さずに書きかえる
+    function paintSel() {
+      $$('.rqrow[data-rid]', S).forEach(a => {
+        const on = reqSel.includes(a.dataset.rid);
+        a.classList.toggle('on', on);
+        $$('[data-rpick]', a).forEach(b => { b.setAttribute('aria-pressed', on); if (b.classList.contains('rqbig')) b.textContent = on ? '✓ えらびました' : 'えらぶ'; });
+      });
+      $$('[data-rgall]', S).forEach(b => {
+        const ids = $$(`.rqrow[data-pk="${CSS.escape(b.dataset.rgall)}"]:not(.rqoff)`, S).map(a => a.dataset.rid);
+        const allOn = ids.length && ids.every(id => reqSel.includes(id));
+        b.textContent = allOn ? '外す' : ids.length > 1 ? `${ids.length}つともえらぶ` : 'えらぶ';
+      });
+      const tr = $('#reqTray', S); if (!tr) return;
+      const n = reqSel.length, ts = reqSel.map(terrById).filter(Boolean).sort(byNo);
+      tr.innerHTML = `<div class="rqtrh"><b>${n ? `${n}区域えらんでいます` : '区域を押してえらびます'}</b><small>${n >= room ? 'これ以上はえらべません' : `あと${room - n}枚えらべます`}</small></div>
+        <div class="rqtrb"><div class="tpnames">${ts.map(t => `<button type="button" class="tpname" data-rqx="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">${esc(t.no)} ×</button>`).join('')}</div>
+        <button type="button" class="btn primary" id="reqGo"${n ? '' : ' disabled'}>決める${n ? `（${n}）` : ''}</button></div>`;
+      $$('[data-rqx]', tr).forEach(b => b.onclick = () => { reqSel = reqSel.filter(x => x !== b.dataset.rqx); paintSel(); });
+      $('#reqGo', tr).onclick = () => {
+        if (!reqSel.length) return;
+        if (!window.mtConfirm) { toast('もう一度開いてください'); return; }
+        window.mtConfirm({ G, use: reqUse, ids: reqSel.slice() });
+      };
+    }
+    const pick = id => {
+      const x = rowOf(id); if (!x || !pickable(x)) return;
+      if (reqSel.includes(id)) reqSel = reqSel.filter(y => y !== id);
+      else if (reqSel.length >= room) { toast(`えらべるのは${room}枚までです`); return; }
+      else reqSel.push(id);
+      paintSel();
+    };
+    // さがす：作ってある行を出したり消したりする（打っているあいだ、キーボードが閉じないように作り直さない）
+    function paintFind() {
+      let n = 0;
+      $$('.rqrow[data-rid]', S).forEach(a => { const x = rowOf(a.dataset.rid); const h = !!x && qHit(a.dataset.q, a.dataset.no, reqQ); a.hidden = !h; if (h) n++; });
+      $$('.rqgrp', S).forEach(s => { s.hidden = !$$('.rqrow[data-rid]', s).some(a => !a.hidden); });
+      const c = $('#reqCount', S); if (c) c.innerHTML = `全${all.length}区域のうち <b>${cut ? list.filter(hit).length : n}区域</b>`;
+      const e = $('#reqEmpty', S); if (e) e.hidden = cut ? !!list.length : n > 0;
+    }
+    paintFind(); paintSel();
+    const qi = $('#reqQ', S);
+    qi.addEventListener('input', () => { reqQ = qi.value; if (!cut) paintFind(); });
+    // 簡単モードで5件だけのときは、決めたとき（改行・検索）に作り直す
+    qi.addEventListener('change', () => { reqQ = qi.value; if (cut || (SIMPLE && !reqQ && reqMore === false)) reopen(); });
+    $$('[data-rpick]', S).forEach(b => b.onclick = e => { e.stopPropagation(); pick(b.dataset.rpick); });
+    // 行のどこを押しても、えらぶ・外す（ボタン・くわしく・リンクはのぞく）
+    $$('.rqrow[data-rid]', S).forEach(a => a.addEventListener('click', e => { if (e.target.closest('button,a,summary,details,input,label')) return; pick(a.dataset.rid); }));
+    $$('[data-rgall]', S).forEach(b => b.onclick = () => {
+      const ids = $$(`.rqrow[data-pk="${CSS.escape(b.dataset.rgall)}"]:not(.rqoff)`, S).map(a => a.dataset.rid);
+      if (ids.every(id => reqSel.includes(id))) reqSel = reqSel.filter(id => !ids.includes(id));
+      else {
+        const add = ids.filter(id => !reqSel.includes(id)), can = Math.max(0, room - reqSel.length);
+        if (add.length > can) toast(`えらべるのは${room}枚までです`);
+        reqSel = reqSel.concat(add.slice(0, can));
+      }
+      paintSel();
+    });
+    $('#reqFilter', S).onclick = () => openReqFilter();
+    $$('[data-rqfx]', S).forEach(b => b.onclick = () => { const c = fc[+b.dataset.rqfx]; if (c) c.x(reqF); reopen(); });
     if ($('#reqNear')) $('#reqNear').onclick = () => locate(window.openRequestSheet);
-    if ($('#reqMore')) $('#reqMore').onclick = () => { reqMore = true; const y = S.scrollTop; window.openRequestSheet(); S.scrollTop = y; };
+    if ($('#reqMore')) $('#reqMore').onclick = () => { reqMore = true; reopen(); };
     $$('[data-rsort]', S).forEach(x => x.onclick = () => {
       reqSort = x.dataset.rsort;
       if (reqSort === 'near' && !myPos && !GRP) { locate(window.openRequestSheet); return; }
       window.openRequestSheet();
     });
     if ($('[data-gaway]', S)) $('[data-gaway]', S).onclick = () => openAwayPick(true);
-    if ($('[data-mtmap]', S)) $('[data-mtmap]', S).onclick = () => window.mtStart({ G, use: reqUse });
+    if ($('[data-mtmap]', S)) $('[data-mtmap]', S).onclick = () => window.mtStart({ G, use: reqUse, sel: reqSel.slice() });
     $$('[data-ruse]', S).forEach(b => b.onclick = () => { reqUse = b.dataset.ruse === 'all' ? 'all' : 'grp'; window.openRequestSheet(); });
-    $$('[data-take]', S).forEach(x => x.onclick = () => takeTerr(x.dataset.take));
     $$('[data-ask]', S).forEach(x => x.onclick = () => askTerr(x.dataset.ask || null));
-    // 受け取る前に、地図で場所を見る（nozoku.js）。「一覧にもどる」で、この一覧にもどる
+    // 受け取る前に、地図で場所を見る（nozoku.js）。そこで［えらぶ］［外す］もできる。「一覧にもどる」で、この一覧にもどる
     $$('[data-peek]', S).forEach(b => b.onclick = () => {
-      const x = list.find(y => y.t.id === b.dataset.peek); if (!x) return;
-      const can = canGet(x), G0 = G, U0 = reqUse;
-      window.nozoku.peek(x.t.id, { back: () => { reqForGroup = G0; reqUse = U0; window.openRequestSheet(); }, takeLabel: can ? '受け取る' : '係に頼む',
-        take: can || askOk ? () => { reqForGroup = G0; reqUse = U0; if (can) takeTerr(x.t.id); else askTerr(x.t.id); } : null, // 断られるときは「受け取る・係に頼む」を出さない
-        sub: `${x.n}軒・部屋　${x.last ? `前回返却した日 ${fmtDay(x.last)}` : 'まだ回ったことがない区域'}` });
+      const x = rowOf(b.dataset.peek); if (!x) return;
+      const G0 = G, U0 = reqUse, on = reqSel.includes(x.t.id);
+      const back = () => { reqForGroup = G0; reqUse = U0; window.openRequestSheet(); };
+      window.nozoku.peek(x.t.id, { back, takeLabel: on ? '外す' : 'えらぶ',
+        take: pickable(x) && (on || reqSel.length < room) ? () => { if (on) reqSel = reqSel.filter(y => y !== x.t.id); else reqSel.push(x.t.id); back(); } : null,
+        sub: `${x.n}軒・部屋　${x.kind === 'use' ? esc(x.why) : x.last ? `前回返却した日 ${fmtDay(x.last)}` : 'まだ回ったことがない区域'}` });
     });
   };
+
+  /* 絞り込み：1枚のシートで条件をえらぶ。押すたびに、合う区域の数を出し直す。［○区域を見る］で一覧にもどる */
+  function openReqFilter() {
+    const G = reqForGroup;
+    const { rows } = reqRows(G);
+    const f = reqF;
+    const cnt = (g) => rows.filter(x => reqFOk(x, g) && qHit(hayOf(x), x.t.no, reqQ)).length;
+    // 町：区域の字から作る。2つ以上あるときだけ出す（多い順）
+    const tc = new Map();
+    rows.forEach(x => (x.towns.length ? x.towns : ['?']).forEach(w => tc.set(w, (tc.get(w) || 0) + 1)));
+    const towns = [...tc.entries()].filter(([w]) => w !== '?').sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+    const chipB = (attr, val, on, label, n) => `<button type="button" class="chip" ${attr}="${esc(val)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(label)}${n != null ? `<small class="rqn">${n}</small>` : ''}</button>`;
+    const one = (key, NAME) => Object.keys(NAME).map(k => chipB('data-rf1', key + ':' + k, f[key] === k, NAME[k])).join('');
+    const sec = (title, body, hint) => `<div class="rqfsec"><p class="q">${title}</p><div class="sortchips">${body}</div>${hint ? `<p class="hint">${hint}</p>` : ''}</div>`;
+    setSheet(headHtml(null, '絞り込み', '') + `
+      ${sec('どの区域を出すか', ['take', 'ask', 'use'].map(k => chipB('data-rfk', k, f.kind.includes(k), KIND_NAME[k])).join(''), '使用中の区域はえらべません。いつから使っているかだけを出します')}
+      ${towns.length > 1 ? sec('町・字', towns.map(([w, n]) => chipB('data-rft', w, f.town.includes(w), w, n)).join('') + (tc.has('?') ? chipB('data-rft', '?', f.town.includes('?'), '字がわからない', tc.get('?')) : ''), '区域の字（自動で調べたもの）から作っています') : ''}
+      ${sec('返却からの日数', one('back', BACK_NAME))}
+      ${sec('建物', one('bld', BLD_NAME))}
+      ${sec('軒数', one('n', N_NAME))}
+      ${sec('そのほか', Object.keys(ETC_NAME).map(k => chipB('data-rfe', k, f.etc.includes(k), k === 'urg' ? '急ぎ（期限が近い）' : ETC_NAME[k])).join(''))}
+      <div class="rqtray rqfgo"><button type="button" class="btn" id="rfReset">すべて外す</button><button type="button" class="btn primary" id="rfGo">${cnt(f)}区域を見る</button></div>`);
+    const S = $('#sheet');
+    const again = () => { const y = S.scrollTop; openReqFilter(); $('#sheet').scrollTop = y; };
+    const tg = (arr, v) => (arr.includes(v) ? arr.filter(x => x !== v) : arr.concat(v));
+    $$('[data-rfk]', S).forEach(b => b.onclick = () => {
+      const k = tg(f.kind, b.dataset.rfk);
+      if (!k.includes('take') && !k.includes('ask')) { toast('「すぐ受け取れる」か「係に頼む」の、どちらかは出します'); return; }
+      f.kind = k; again();
+    });
+    $$('[data-rft]', S).forEach(b => b.onclick = () => { f.town = tg(f.town, b.dataset.rft); again(); });
+    $$('[data-rfe]', S).forEach(b => b.onclick = () => { f.etc = tg(f.etc, b.dataset.rfe); again(); });
+    $$('[data-rf1]', S).forEach(b => b.onclick = () => { const [k, v] = b.dataset.rf1.split(':'); f[k] = f[k] === v ? '' : v; again(); });
+    $('#rfReset', S).onclick = () => { reqF = REQF0(); openReqFilter(); };
+    $('#rfGo', S).onclick = () => window.openRequestSheet();
+  }
+  cssK.textContent += `
+.rqfind{position:relative;display:flex;flex-direction:column;gap:8px;margin:10px 0 6px}
+.rqq{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#F6F8F7;color:var(--ink2)}
+.rqq input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:17px;color:var(--ink);outline:none}
+.rqq:focus-within{border-color:var(--brand-ink)}
+.rqfchips{display:flex;flex-wrap:wrap;gap:6px}
+.rqfchips .chip.on{background:var(--terr-soft);border-color:var(--terr);color:var(--terr);font-weight:700}
+.rqfbtn[aria-pressed="true"]{background:var(--brand);color:var(--on-brand);border-color:var(--brand)}
+.rqcount{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:15px;color:var(--ink2)}
+.rqcount b{color:var(--ink);font-size:17px}
+.rqsort{margin:0}
+.rqsort>summary{min-height:40px;font-size:15px;padding:0 12px}
+.rqsort[open]{flex-basis:100%}
+.rqgrp{border:1px solid var(--line);border-radius:14px;margin:10px 0;padding:0 10px;background:#fff}
+.rqgh{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.rqgh>div{flex:1;min-width:0}.rqgh small{display:block;color:var(--ink2);font-size:14px}
+.rqgrp .rqrow:last-child{border-bottom:0}
+.pick.rqrow{grid-template-columns:auto auto 1fr auto;cursor:pointer}
+.pick.rqrow.on{background:var(--terr-soft);margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px}
+.pick.rqrow.rqoff{cursor:default;color:var(--ink2)}
+.pick.rqrow .pickbtns{grid-column:auto;justify-self:end}
+@media (max-width:420px){.pick.rqrow{grid-template-columns:auto auto 1fr}.pick.rqrow .pickbtns{grid-column:3;justify-self:start}}
+.pick.kpick.rqrow{display:block}
+.rqck{width:44px;height:44px;margin:-6px -6px -6px -10px;border:0;background:none;display:grid;place-items:center;cursor:pointer}
+.rqck>span{width:26px;height:26px;box-sizing:border-box;border:2.5px solid var(--ink2);border-radius:7px;background:#fff;display:grid;place-items:center}
+.rqck[aria-pressed="true"]>span{background:var(--terr);border-color:var(--terr)}
+.rqck[aria-pressed="true"]>span::after{content:'';width:12px;height:7px;border:solid #fff;border-width:0 0 3px 3px;transform:translate(0,-2px) rotate(-45deg)}
+.rqck:disabled>span{border-style:dashed;border-color:#9CA3AF;background:#F3F4F6}
+.rqbig[aria-pressed="true"]{background:var(--terr);border-color:var(--terr);color:#fff}
+.rqtray{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));margin:12px -16px calc(-22px - env(safe-area-inset-bottom));padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -4px 14px #17324D1f;z-index:2}
+@media (max-width:640px){.rqtray{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}}
+.rqtrh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px}.rqtrh small{color:var(--ink2);font-size:14px;white-space:nowrap}
+.rqtrb{display:flex;align-items:center;gap:10px;margin-top:6px}
+.rqtrb .tpnames{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px;max-height:76px;overflow:auto}
+.rqtrb .btn{flex:none;min-height:48px}
+.rqfsec{margin:6px 0 10px}
+.rqfgo{display:grid;grid-template-columns:1fr 2fr;gap:10px}.rqfgo .btn{min-height:50px}
+.rqtrb .tpname{min-height:36px;padding:0 10px;font-size:14px}
+.rqn{margin-left:6px;font-size:13px;color:var(--ink2);font-weight:400}`;
 
   /* 地図で区域をタップしたとき：「区域をもらう」一覧の1区域分と同じ中身を出し、その場で受け取る・係に頼む
      ・出すのは、まだだれも持っていない区域のうち「区域をもらう」一覧に出る区域だけ（貸出中・貸出中止・紙の記録で貸出中は出さない）
