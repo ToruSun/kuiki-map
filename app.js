@@ -3199,6 +3199,9 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.430', items: [
+    ['区', '地図でまとめてえらぶとき、使用中などのえらべない区域を押したときも、見ている区域を紺の点線で囲むようにしました']
+  ] },
+  { v: '2026.13.430', items: [
     ['区', '画面の広いスマホ・タブレット・パソコンで、区域カードの画面の［＋ 個人の区域をもらう］が区域カードのすぐ下にくっついていたのを、すき間を空けるように直しました']
   ] },
   { v: '2026.13.429', items: [

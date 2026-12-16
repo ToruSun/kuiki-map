@@ -149,10 +149,12 @@
     // えらべる区域：返却からの日数を塗りの濃さで。境は塗りと同じ色の少し濃い細い線（白い線は濃い段だけ目立っていた。期限が近い区域はオレンジ、えらんだ区域は紺の太い線）
     list.filter(seen1).forEach(t => {
       const on1 = sel.includes(t.id), k = tier(t), d = due(t);
-      const lk = t.id === last && !on1; // 見ている区域（えらんではいない）：紺の点線
-      L.polygon(t.polygon, { color: on1 || lk ? '#17324D' : d ? '#C2410C' : EDGE[k], weight: on1 ? 5 : lk ? 3.5 : d ? 2.5 : 1, opacity: on1 || d || lk ? 1 : 0.7, dashArray: lk ? '7 5' : null, fillColor: PAL[k], fillOpacity: 0.7, bubblingMouseEvents: false })
+      L.polygon(t.polygon, { color: on1 ? '#17324D' : d ? '#C2410C' : EDGE[k], weight: on1 ? 5 : d ? 2.5 : 1, opacity: on1 || d ? 1 : 0.7, fillColor: PAL[k], fillOpacity: 0.7, bubblingMouseEvents: false })
         .on('click', ev => { L.DomEvent.stop(ev); look(t); }).addTo(layer);
     });
+    // 見ている区域（えらんではいない）：えらべない区域（使用中など）も、いちばん上に紺の点線で囲む
+    const lt = last && !sel.includes(last) ? terrById(last) : null;
+    if (lt && okPoly(lt.polygon)) L.polygon(lt.polygon, { color: '#17324D', weight: 3.5, opacity: 1, dashArray: '7 5', fill: false, interactive: false }).addTo(layer);
     const b = map.getBounds().pad(0.1);
     const inView = list.filter(t => b.contains(center(t.polygon)));
     // 札が重ならないように：画面の上で近すぎる札は出さない（近づくと出る）
