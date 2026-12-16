@@ -2281,7 +2281,9 @@ body.duemode .terr-label:not(.duelab){display:none}
 .duelab.ed span b{font-weight:400;margin-left:4px}
 .duelab.off span{border-color:var(--terr);color:var(--terr)}
 .duelab.off.grp span{border-color:#9C6BD1;color:#5B2E8C;background:#F7F2FC}
-.duelab.off.gray span{border-color:#9AA5A0;color:#7B8782}`;
+.duelab.off.gray span{border-color:#9AA5A0;color:#7B8782}
+body.terr-far path.terr-base:not(.terr-on){stroke-width:1.2px;stroke-opacity:.55}
+body.terr-far path.terr-base.terr-dim{stroke-opacity:.25}`;
   document.head.appendChild(cssDm);
   const DMC = {
     ok: ['#0072B2', '✓', '4か月以内に回った'], mid: ['#F0E442', '！', '4〜8か月前'], long: ['#E69F00', '▲', '8か月〜1年前'],
@@ -2480,6 +2482,8 @@ body.duemode .terr-label:not(.duelab){display:none}
     if (window.kyoukai && window.kyoukai.syncMapEntry) window.kyoukai.syncMapEntry(); // 地図の上の「区域の線」（区域係だけ）も合わせる
     const ts = polyTerrs().filter(t => on ? !t.dummy : true);
     const plan = labelPlan(ts, on), mode = plan.show;
+    // 番号を親番号にまとめる縮尺では、枝番の境の線を細く・うすく（親番号の線と見分けやすく、ごちゃごちゃしないように）
+    document.body.classList.toggle('terr-far', !!plan.units && !on);
     // 操作の枠：中身が変わったときだけ作り直す（開いている凡例が、地図を動かすたびに閉じないように）
     // ボタンは1つだけを同じ行に置く。説明と凡例は、ボタンの下に重ねて出す（行の高さを変えないため）
     const html = `<button type="button" class="btn small ${on ? 'primary' : ''}" data-dmtog aria-pressed="${on}" aria-label="期限で色分け：${on ? '入' : '切'}">期限：${on ? '入' : '切'}</button>` +

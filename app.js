@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.436';
+var APP_JS_VER = '2026.13.437';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.437', items: [
+    ['地', '番号が親番号にまとまる縮尺では、枝番の境の線を細く・うすくして、ごちゃごちゃして見えないようにしました（えらんだ区域の線はそのまま。拡大して枝番の番号が出ると、ふつうの太さにもどります）']
+  ] },
   { v: '2026.13.436', items: [
     ['地', '遠くから見るとき（親の番号にまとまる縮尺）の親番号の線を細くし、ふち取りを付けないようにしました。太い線とふち取りは、拡大したときだけです']
   ] },
@@ -5957,7 +5960,7 @@ function renderTerrs() {
     const poly = L.polygon(t.polygon, {
       color: col, weight: terrLineWidth(on), opacity: dim ? 0.3 : 1,
       fillColor: col, fillOpacity: gray ? 0.12 : t.id === terrPeek ? 0.2 : on ? 0.07 : 0.02,
-      interactive: tap, bubblingMouseEvents: false, className: 'terr-base' // 地図でまとめてえらぶとき（matome.js）は消す
+      interactive: tap, bubblingMouseEvents: false, className: 'terr-base' + (on ? ' terr-on' : dim ? ' terr-dim' : '') // 地図でまとめてえらぶとき（matome.js）は消す。遠くから見るときは細く（schedule.js の terr-far）
     }).addTo(terrLayer);
     if (tap) { poly.on('click', e => onTerrTap(t, e)); terrTaps.push(t); }
     // 区域の番号の札は schedule.js の paintDueMap で出す（縮尺に合わせて・重ならないように）
