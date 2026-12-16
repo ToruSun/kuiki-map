@@ -2392,8 +2392,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     const um = dmLabelMode(units, on);
     return { mode, show: um === 'full' ? 'cp' : um, units }; // まとめの札は小さい札のまま
   }
-  const PB_COLORS = ['#4C8BD9', '#E39B2D', '#3AA675', '#C65BA8', '#7A6FD6', '#C9A227'];
-  let pbCache = null; // 色と外まわりの線は、区域の線が変わらないあいだは同じ（地図を動かすたびに数え直さない）
+  let pbCache = null; // 外まわりの線は、区域の線が変わらないあいだは同じ（地図を動かすたびに数え直さない）
   function parentBorders(groups) {
     const sig = groups.map(g => g.no + ':' + g.kids.map(k => k.id + '/' + k.polygon.length + '/' + k.polygon[0]).join(',')).join(';');
     if (pbCache && pbCache.sig === sig) return pbCache;
@@ -2423,16 +2422,7 @@ body.duemode .terr-label:not(.duelab){display:none}
       });
       return out;
     });
-    // 色：となり（囲む四角が重なる・接する）のまとまりと同じ色にならないように、番号の順に決める
-    const bb = groups.map(g => { const b = L.latLngBounds(g.kids.map(k => k.polygon).flat()); return b.pad(0.02); });
-    const col = [];
-    groups.forEach((g, i) => {
-      const used = new Set();
-      for (let j = 0; j < i; j++) if (bb[i].intersects(bb[j])) used.add(col[j]);
-      let c = 0; while (used.has(c) && c < PB_COLORS.length - 1) c++;
-      col.push(c);
-    });
-    pbCache = { sig, lines, col };
+    pbCache = { sig, lines };
     return pbCache;
   }
   const mtPick = () => document.body.classList.contains('mtpick');
@@ -2442,9 +2432,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     const pb = parentBorders(groups), b = map.getBounds().pad(0.2);
     groups.forEach((g, i) => {
       if (!g.kids.some(k => b.intersects(L.latLngBounds(k.polygon)))) return;
-      const c = PB_COLORS[pb.col[i]];
-      // 色分けの「入」のときは期限の色のまま。地図でまとめてえらぶとき（matome.js）は、返却からの日数の色だけにするので塗らない
-      if (!on && !mtPick()) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: c, fillOpacity: 0.22, interactive: false }).addTo(dueLayer));
+      // 親番号ごとの塗り分けはしない（太い外まわりの線で分かるため）
       if (pb.lines[i].length) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: 3.5, opacity: 0.95, interactive: false }).addTo(dueLayer);
     });
   }
@@ -2499,7 +2487,7 @@ body.duemode .terr-label:not(.duelab){display:none}
           .on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; openKarte(t.id); }).addTo(dueLayer);
       }
     }
-    // 親の番号にまとめているとき：親の番号ごとに、うすい色で塗り分け（となりどうしは別の色）、まとまりの外まわりを太い線で囲む
+    // 親の番号にまとめているとき：まとまりの外まわりを太い線で囲む（塗り分けはしない）
     if (plan.units) paintParentBorders(plan.units, on);
     // 番号の札：縮尺で出し分け、重なるものは優先順で残す
     // 縮めて番号を出さないとき（none）も、えらんだ区域の札だけは出す（色分けの「入」のときは今までどおり出さない）
