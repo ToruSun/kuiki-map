@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.421';
+var APP_JS_VER = '2026.13.422';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.422', items: [
+    ['区', '「返却から」の色の段と絞り込みの区切りを、決まった3・6・9か月から、会衆の区域の今のようすに合わせて自動で決めるようにしました（えらべる区域が、だいたい4分の1ずつに分かれる所で、月にそろえて区切ります）。区切りの月は、地図の色の見本と絞り込みに出ます']
+  ] },
   { v: '2026.13.421', items: [
     ['集', '「区域をもらう」のリストでも、区域をいくつもえらんで、下の［決める］でまとめて申し込めます（地図でえらぶのと同じ確かめの画面。リストと地図を切りかえても、えらんだ区域はそのまま）。番号・町名でさがせます。［絞り込み］で、町・返却からの日数・建物・軒数・急ぎなどにしぼれます。「使用中も出す」で、使用中の区域をいつから使っているかも見られます']
   ] },
@@ -10561,6 +10564,23 @@ const hasRoom = g => heldOf(g) + pendingOf(g).length < holdMax(g);
 const canTakeFree = g => hasRoom(g) && (g || heldOf(false) < D().settings.selfTakeMax);
 const myPending = () => myPendings()[0];
 const freeTerrs = () => D().territories.filter(t => !isLent(t) && lendMode(t) !== 'stop' && !t.dummy && !(window.DS && DS.isOpen(t))); // 貸出中止・紙の記録で貸出中の区域は、申し込みの一覧に出さない
+/* 返却からの日数の区切り（地図でまとめてえらぶ色の段と、区域をもらうの絞り込み）：月の数 [m1, m2, m3]。
+   会衆や時期で返却からの間が変わるので、えらべる区域（freeTerrs）の返却からの日数を並べ、だいたい4分の1ずつになる所で月にそろえて区切る。
+   返却の記録がある区域が少ないとき（12未満）は 3・6・9か月。区切りは少なくとも1か月ずつ離す */
+let backCutsMemo = { k: '', v: null };
+function backCuts() {
+  const ts = D().territories, k = (ts.length) + ':' + Math.floor(Date.now() / 3600000);
+  if (backCutsMemo.v && backCutsMemo.k === k && backCutsMemo.ts === ts) return backCutsMemo.v;
+  const ms = freeTerrs().map(lastBackOf).filter(Boolean).map(l => (Date.now() - Date.parse(l)) / DAY / 30).filter(isFinite).sort((a, b) => a - b);
+  let v = [3, 6, 9];
+  if (ms.length >= 12) {
+    const q = r => ms[Math.min(ms.length - 1, Math.floor(ms.length * r))];
+    const m1 = Math.max(1, Math.round(q(0.25))), m2 = Math.max(m1 + 1, Math.round(q(0.5))), m3 = Math.max(m2 + 1, Math.round(q(0.75)));
+    v = [m1, m2, m3];
+  }
+  backCutsMemo = { k, ts, v };
+  return v;
+}
 const heldCount = uid => D().territories.filter(t => t.holder === uid).length;
 const agoLabel = iso => { const d = daysSince(iso); return d === 0 ? '今日' : `${d}日前`; };
 const byLongest = (a, b) => ((a.last || '') < (b.last || '') ? -1 : 1); // 長く回っていない順（記録なしが先）
