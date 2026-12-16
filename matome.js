@@ -76,6 +76,7 @@
     stars = new Set();
     if (!opt.lend && window.schScoreList) { try { schScoreList(cands(), opt.G && opt.use !== 'all' && window.GC && GC.has(myGroup()) ? myGroup() : null).slice(0, 3).forEach(x => stars.add(x.t.id)); } catch (e) { /* ★は出さない */ } }
     document.body.classList.add('mtpick'); // ふだんの区域番号の札を消す
+    if (window.repaintTerrLabels) repaintTerrLabels(); // 親番号ごとの塗り分けを消す（返却からの日数の色だけにする）
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();
     const pts = cands().flatMap(t => t.polygon);
@@ -88,6 +89,7 @@
     if (layer) { layer.remove(); layer = null; }
     const el = $('#mtTray'); if (el) el.hidden = true;
     document.body.classList.remove('mtpick');
+    if (window.repaintTerrLabels) repaintTerrLabels();
   }
   window.mtStart = start;
   /* リストでえらんだ区域の［決める］：地図を開かずに、同じ確かめの画面を出す（もどるとリストへ） */

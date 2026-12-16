@@ -2397,12 +2397,31 @@ body.duemode .terr-label:not(.duelab){display:none}
   function parentBorders(groups) {
     const sig = groups.map(g => g.no + ':' + g.kids.map(k => k.id + '/' + k.polygon.length + '/' + k.polygon[0]).join(',')).join(';');
     if (pbCache && pbCache.sig === sig) return pbCache;
-    // 外まわり：まとまりの中で1回しか出てこない辺（となりの枝番と共有する辺は2回出る）。点は約10cmで丸めて比べる
+    // 外まわり：まとまりの中で1回しか出てこない辺（となりの枝番と共有する辺は2回出る）。点は約10cmで丸めて比べる。
+    // 1回しか出てこない辺でも、となりの枝番との境の点が少しずれている・片方にだけ途中の点があるときは、内側の境。
+    // そこで、そういう辺は約8mずつに分け、両側（約3m先）がどちらも同じまとまりの枝番の中なら、外まわりに入れない（部分的に太くなっていた）
     const key = v => Math.round(v[0] * 1e6) + ',' + Math.round(v[1] * 1e6);
     const lines = groups.map(g => {
       const cnt = new Map(), segs = [];
       g.kids.forEach(k => { const p = k.polygon; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], ka = key(a), kb = key(b); if (ka === kb) continue; const e = ka < kb ? ka + '|' + kb : kb + '|' + ka; cnt.set(e, (cnt.get(e) || 0) + 1); segs.push([e, a, b]); } });
-      return segs.filter(s => cnt.get(s[0]) === 1).map(s => [s[1], s[2]]);
+      const kb = g.kids.map(k => L.latLngBounds(k.polygon));
+      const inside = (la, ln) => g.kids.some((k, i) => kb[i].contains([la, ln]) && inPoly(la, ln, k.polygon));
+      const out = [];
+      segs.filter(s => cnt.get(s[0]) === 1).forEach(([, a, b]) => {
+        const cy = 111320, cx = 111320 * Math.cos(a[0] * Math.PI / 180);
+        const dy = (b[0] - a[0]) * cy, dx = (b[1] - a[1]) * cx, len = Math.hypot(dx, dy);
+        if (!(len > 0)) return;
+        const n = Math.max(1, Math.ceil(len / 8)), ox = -dy / len * 3, oy = dx / len * 3; // 辺に直角に約3m
+        let run = null;
+        for (let j = 0; j < n; j++) {
+          const p0 = [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n], p1 = [a[0] + (b[0] - a[0]) * (j + 1) / n, a[1] + (b[1] - a[1]) * (j + 1) / n];
+          const mla = (p0[0] + p1[0]) / 2, mln = (p0[1] + p1[1]) / 2;
+          const inner = inside(mla + oy / cy, mln + ox / cx) && inside(mla - oy / cy, mln - ox / cx);
+          if (inner) { run = null; continue; }
+          if (run) run.push(p1); else { run = [p0, p1]; out.push(run); }
+        }
+      });
+      return out;
     });
     // 色：となり（囲む四角が重なる・接する）のまとまりと同じ色にならないように、番号の順に決める
     const bb = groups.map(g => { const b = L.latLngBounds(g.kids.map(k => k.polygon).flat()); return b.pad(0.02); });
@@ -2416,6 +2435,7 @@ body.duemode .terr-label:not(.duelab){display:none}
     pbCache = { sig, lines, col };
     return pbCache;
   }
+  const mtPick = () => document.body.classList.contains('mtpick');
   function paintParentBorders(units, on) {
     const groups = units.filter(u => u.par).slice().sort((a, b) => cmpNo(a.no, b.no));
     if (!groups.length) return;
@@ -2423,7 +2443,8 @@ body.duemode .terr-label:not(.duelab){display:none}
     groups.forEach((g, i) => {
       if (!g.kids.some(k => b.intersects(L.latLngBounds(k.polygon)))) return;
       const c = PB_COLORS[pb.col[i]];
-      if (!on) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: c, fillOpacity: 0.22, interactive: false }).addTo(dueLayer)); // 色分けの「入」のときは期限の色のまま
+      // 色分けの「入」のときは期限の色のまま。地図でまとめてえらぶとき（matome.js）は、返却からの日数の色だけにするので塗らない
+      if (!on && !mtPick()) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: c, fillOpacity: 0.22, interactive: false }).addTo(dueLayer));
       if (pb.lines[i].length) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: 3.5, opacity: 0.95, interactive: false }).addTo(dueLayer);
     });
   }
@@ -2469,7 +2490,8 @@ body.duemode .terr-label:not(.duelab){display:none}
       if (wasOpen && ctl.querySelector('details')) ctl.querySelector('details').open = true;
     }
     // 区域の塗り（「入」のときだけ）。縮小しているときは、色を濃く・線を細くして、色が見やすいようにする
-    if (on) {
+    // 地図でまとめてえらぶとき（matome.js）は、返却からの日数の色とまざらないように塗らない
+    if (on && !mtPick()) {
       for (const t of ts) {
         const c = DMC[dmClass(t)], held = isLent(t), stop = lendMode(t) === 'stop';
         L.polygon(t.polygon, { color: '#222', weight: held || stop ? (mode === 'none' ? 2.5 : 4) : (mode === 'none' ? 1.2 : 2),
