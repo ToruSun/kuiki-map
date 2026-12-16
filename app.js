@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.424';
+var APP_JS_VER = '2026.13.425';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.425', items: [
+    ['区', '地図でまとめてえらぶとき：区域の色のついた所をタップしても、えらぶ・外すができます。えらべない区域（白っぽく薄くした所）をタップすると「えらべません」と出ます（ふだんの「区域○をえらびました」は出しません）。枝番の境の線は、塗りと同じ色の目立たない線にしました']
+  ] },
   { v: '2026.13.424', items: [
     ['区', '地図でまとめてえらぶときの見た目をすっきりさせました：ふだんの区域の線を消し、枝番の境は細い白の線に、返却からの日数は塗りの濃さだけで見せます。えらべない区域（使用中など）は薄い灰色、背景の地図は薄く白黒寄りにしました']
   ] },
@@ -5864,6 +5867,7 @@ function renderParents(cur) {
 }
 /* 区域の線の中をタップしたとき */
 function onTerrTap(t, e, keep) {
+  if (document.body.classList.contains('mtpick')) return; // 地図でまとめてえらぶとき（matome.js）は、えらぶのは matome.js の線と札
   // 家の場所を直しているときは、区域の中をタップしても、家をその場所に動かす（区域の線が先にタップを受け取り、家が動かなかった）
   if (moveTap(e)) return;
   // 地図で場所をえらんでいるとき（集まりの場所・目印・グループの中心など）は、区域の中をタップしても、その場所をえらぶ
@@ -5885,6 +5889,7 @@ function onTerrTap(t, e, keep) {
 let terrTaps = [], longPressAt = 0;
 function terrTapAt(e) {
   if (Date.now() - longPressAt < 800) return false; // 長押し（道順）のあとに来るタップ
+  if (document.body.classList.contains('mtpick')) return true; // 地図でまとめてえらぶとき（matome.js）は、ふだんの区域のタップにしない
   for (let i = terrTaps.length - 1; i >= 0; i--) {
     const t = terrTaps[i];
     if (t && okPoly(t.polygon) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) {

@@ -39,7 +39,8 @@
   // 色の段（だれでも回れる区域と同じ緑）：返却から 〜m1か月・m1〜m2・m2〜m3・m3か月〜（記録なしもいちばん濃い）。
   // 区切りの月は会衆の区域のようすから自動で決める（app.js の backCuts）
   const tier = t => { const d = daysSince(t), c = backCuts(); return d > c[2] * 30 ? 3 : d > c[1] * 30 ? 2 : d > c[0] * 30 ? 1 : 0; };
-  const NG = '#C9CED6'; // えらべない区域の塗り
+  const NG = '#FFFFFF'; // えらべない区域の塗り（白っぽく薄くする）
+  const EDGE = ['#C3C8CF', '#9ED8C3', '#3FA583', '#0A4F3E']; // 枝番の境の線（段ごとに、塗りより少し濃い同じ色）
   const PAL = ['#E4E7EB', '#BDEBDA', '#5DC4A0', '#0F6E56'], BD = ['#9CA3AF', '#2E9E7E', '#2E9E7E', '#0B5544'], FG = ['#374151', '#04342C', '#04342C', '#FFFFFF'];
   const tierTxt = () => { const [a, b, c] = backCuts(); return [`〜${a}か月`, `${a}〜${b}`, `${b}〜${c}`, `${c}か月〜`]; };
   let stars = new Set(); // おすすめ順の上から3つ（★）
@@ -124,11 +125,14 @@
     const vb = map.getBounds().pad(0.2), seen1 = t => { try { return vb.intersects(L.latLngBounds(t.polygon)); } catch (e) { return true; } };
     // えらべない区域（使用中など）：薄い灰色で塗るだけ（ふだんの区域の線は消しているので、ここで描く）
     const lIds = new Set(list.map(t => t.id));
-    polyTerrs().filter(t => !lIds.has(t.id) && seen1(t)).forEach(t => L.polygon(t.polygon, { color: '#FFFFFF', weight: 1, opacity: 0.9, fillColor: NG, fillOpacity: 0.35, interactive: false }).addTo(layer));
-    // えらべる区域：返却からの日数を塗りの濃さで。境は細い白の線（期限が近い区域はオレンジ、えらんだ区域は紺の太い線）
+    // 白っぽく薄くして「えらべない」と分かるように。タップしても、ふだんの区域のタップにはしない
+    polyTerrs().filter(t => !lIds.has(t.id) && seen1(t)).forEach(t => L.polygon(t.polygon, { color: '#B8BEC7', weight: 1, opacity: 0.6, fillColor: NG, fillOpacity: 0.65, bubblingMouseEvents: false })
+      .on('click', ev => { L.DomEvent.stop(ev); toast(`区域${t.no}はえらべません（${isLent(t) ? '使用中' : '申し込みがあるか、受け取れない区域'}）`); }).addTo(layer));
+    // えらべる区域：返却からの日数を塗りの濃さで。境は塗りと同じ色の少し濃い細い線（白い線は濃い段だけ目立っていた。期限が近い区域はオレンジ、えらんだ区域は紺の太い線）
     list.filter(seen1).forEach(t => {
       const on1 = sel.includes(t.id), k = tier(t), d = due(t);
-      L.polygon(t.polygon, { color: on1 ? '#17324D' : d ? '#C2410C' : '#FFFFFF', weight: on1 ? 5 : d ? 2.5 : 1.2, opacity: 1, fillColor: PAL[k], fillOpacity: 0.7, interactive: false }).addTo(layer);
+      L.polygon(t.polygon, { color: on1 ? '#17324D' : d ? '#C2410C' : EDGE[k], weight: on1 ? 5 : d ? 2.5 : 1, opacity: on1 || d ? 1 : 0.7, fillColor: PAL[k], fillOpacity: 0.7, bubblingMouseEvents: false })
+        .on('click', ev => { L.DomEvent.stop(ev); toggle(t); }).addTo(layer);
     });
     const b = map.getBounds().pad(0.1);
     const inView = list.filter(t => b.contains(center(t.polygon)));
@@ -170,7 +174,7 @@
   }
 
   /* 色の見本（下の帯のいちばん上にいつも出す。地図の上のボタンと重ならないように） */
-  const legendHtml = () => { const TX = tierTxt(); return `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TX[k]}</span>`).join('')}<span><i style="background:${NG};border-color:${NG};opacity:.6"></i>えらべない</span></span>
+  const legendHtml = () => { const TX = tierTxt(); return `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TX[k]}</span>`).join('')}<span><i style="background:#F4F5F7;border-color:#B8BEC7"></i>えらべない</span></span>
       <span class="mtlg"><span><i class="mtdue sm">急</i>年1回の期限が近い</span>${stars.size ? '<span><i class="mtstar sm">★</i>おすすめ</span>' : ''}</span></div>`; };
   function tray(list) {
     let el = $('#mtTray');
