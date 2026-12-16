@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.423';
+var APP_JS_VER = '2026.13.424';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.424', items: [
+    ['区', '地図でまとめてえらぶときの見た目をすっきりさせました：ふだんの区域の線を消し、枝番の境は細い白の線に、返却からの日数は塗りの濃さだけで見せます。えらべない区域（使用中など）は薄い灰色、背景の地図は薄く白黒寄りにしました']
+  ] },
   { v: '2026.13.423', items: [
     ['区', '地図でまとめてえらぶとき、親番号ごとの塗り分けを消し、枝番ごとの区域の色を「返却からの日数」の色だけにしました（色がまざって見分けにくかったため）'],
     ['地', '親番号の太い外まわりの線が、同じ親の枝番どうしの境で部分的に太く出ていたのを直しました']
@@ -5910,7 +5913,7 @@ function renderTerrs() {
     const poly = L.polygon(t.polygon, {
       color: col, weight: terrLineWidth(on), opacity: dim ? 0.3 : 1,
       fillColor: col, fillOpacity: gray ? 0.12 : t.id === terrPeek ? 0.2 : on ? 0.07 : 0.02,
-      interactive: tap, bubblingMouseEvents: false
+      interactive: tap, bubblingMouseEvents: false, className: 'terr-base' // 地図でまとめてえらぶとき（matome.js）は消す
     }).addTo(terrLayer);
     if (tap) { poly.on('click', e => onTerrTap(t, e)); terrTaps.push(t); }
     // 区域の番号の札は schedule.js の paintDueMap で出す（縮尺に合わせて・重ならないように）
