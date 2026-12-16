@@ -2432,7 +2432,9 @@ body.duemode .terr-label:not(.duelab){display:none}
     const pb = parentBorders(groups), b = map.getBounds().pad(0.2);
     groups.forEach((g, i) => {
       if (!g.kids.some(k => b.intersects(L.latLngBounds(k.polygon)))) return;
-      // 親番号ごとの塗り分けはしない（太い外まわりの線で分かるため）
+      // 親番号ごとの色分けはしない（太い外まわりの線で分かるため）。区域の色のうすい1色で塗る
+      // 色分けの「入」のときは期限の色のまま。地図でまとめてえらぶとき（matome.js）は、返却からの日数の色だけにするので塗らない
+      if (!on && !mtPick()) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: '#0E7C66', fillOpacity: 0.12, interactive: false }).addTo(dueLayer));
       if (pb.lines[i].length) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: 3.5, opacity: 0.95, interactive: false }).addTo(dueLayer);
     });
   }
@@ -2487,7 +2489,7 @@ body.duemode .terr-label:not(.duelab){display:none}
           .on('click', e => { if (typeof moveTap === 'function' && moveTap(e)) return; openKarte(t.id); }).addTo(dueLayer);
       }
     }
-    // 親の番号にまとめているとき：まとまりの外まわりを太い線で囲む（塗り分けはしない）
+    // 親の番号にまとめているとき：区域の色のうすい1色で塗り、まとまりの外まわりを太い線で囲む
     if (plan.units) paintParentBorders(plan.units, on);
     // 番号の札：縮尺で出し分け、重なるものは優先順で残す
     // 縮めて番号を出さないとき（none）も、えらんだ区域の札だけは出す（色分けの「入」のときは今までどおり出さない）
