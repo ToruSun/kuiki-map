@@ -181,7 +181,8 @@
   const karteOk = () => isAdmin() && window.KM && KM.openKarte && !(typeof lkLocked === 'function' && lkLocked());
   const infoOk = t => !!t && (karteOk() || !!window.openTerrInfo);
   // その画面のボタンのうち、見るだけのもの（閉じる・期間の切りかえ・地域のようす・下の表へ・カルテを開く）は、そのまま使う。
-  // ほかのボタン（地図で見る・S-12・調整・貸し出す・予定に入れる など）は、まとめてえらぶのを先に終えて、ふだんの地図にもどしてから動かす
+  // ほかのボタン（地図で見る・S-12・調整・貸し出す・予定に入れる など）は、ふだんの地図にもどることと、あとで続きからえらべることを確かめてから、
+  // まとめてえらぶのを終えて動かす（やめれば、そのまま）
   // （まとめてえらぶあいだは、ふだんの区域のタップを止めているので、そのまま進むと、ほかの区域をえらべなくなっていた）。
   // えらんでいた区域は「区域をもらう」のリストに残す
   const VIEW_ONLY = '[data-close],[data-kper],[data-kgper],[data-kgtried],[data-prof],#kgiKarte,summary';
@@ -190,15 +191,22 @@
     const S = $('#sheet'); if (!S) return;
     infoOpen = true;
     if (infoHook) return;
-    S.addEventListener('click', e => {
+    S.addEventListener('click', async e => {
       if (!infoOpen || !on) return;
       const b = e.target.closest && e.target.closest('button, a, [role="button"]');
       if (!b || !S.contains(b) || b.closest(VIEW_ONLY) || b.matches('.icon-btn')) return;
+      // ボタンの動きを止めて、先に確かめる。［進む］なら、まとめてえらぶを終えてから、もう一度そのボタンを押す
+      e.preventDefault(); e.stopImmediatePropagation();
+      const o = opt, keep = sel.slice(), n = keep.length, lbl = String(b.textContent || '').trim().slice(0, 20);
+      const go = await ask(`「${lbl}」を使うと、まとめてえらぶ地図を終えて、ふだんの地図にもどります。` +
+        (o.lend ? (n ? `えらんでいた${n}区域は外れます。` : '') : n ? `えらんでいた${n}区域は「区域をもらう」のリストに残るので、あとで続きからえらべます。` : 'あとで「区域をもらう」から、また地図でえらべます。') +
+        'よろしいですか？', { title: 'ふだんの地図にもどりますか？', ok: '進む', danger: false });
+      if (!go || !infoOpen || !on) return;
       infoOpen = false;
-      const o = opt, keep = sel.slice();
       stop();
       if (!o.lend && window.reqSelSet) reqSelSet(keep);
-    }, true); // ボタンの動きより先に終える
+      if (document.contains(b)) b.click();
+    }, true); // ボタンの動きより先に確かめる
     // 画面を閉じたら終わり（カルテを開く のように、閉じてすぐ開き直すときは続ける）
     infoHook = new MutationObserver(() => { if (S.hidden) setTimeout(() => { if (S.hidden) infoOpen = false; }, 0); });
     infoHook.observe(S, { attributes: true, attributeFilter: ['hidden'] });
