@@ -39,6 +39,7 @@
   // 色の段（だれでも回れる区域と同じ緑）：返却から 〜m1か月・m1〜m2・m2〜m3・m3か月〜（記録なしもいちばん濃い）。
   // 区切りの月は会衆の区域のようすから自動で決める（app.js の backCuts）
   const tier = t => { const d = daysSince(t), c = backCuts(); return d > c[2] * 30 ? 3 : d > c[1] * 30 ? 2 : d > c[0] * 30 ? 1 : 0; };
+  const NG = '#C9CED6'; // えらべない区域の塗り
   const PAL = ['#E4E7EB', '#BDEBDA', '#5DC4A0', '#0F6E56'], BD = ['#9CA3AF', '#2E9E7E', '#2E9E7E', '#0B5544'], FG = ['#374151', '#04342C', '#04342C', '#FFFFFF'];
   const tierTxt = () => { const [a, b, c] = backCuts(); return [`〜${a}か月`, `${a}〜${b}`, `${b}〜${c}`, `${c}か月〜`]; };
   let stars = new Set(); // おすすめ順の上から3つ（★）
@@ -121,9 +122,13 @@
     const full = sel.length >= room();
     // 線は地図に見えている所の区域だけ描く（区域が多いと、動かすたびに全部を描き直して重かった）
     const vb = map.getBounds().pad(0.2), seen1 = t => { try { return vb.intersects(L.latLngBounds(t.polygon)); } catch (e) { return true; } };
+    // えらべない区域（使用中など）：薄い灰色で塗るだけ（ふだんの区域の線は消しているので、ここで描く）
+    const lIds = new Set(list.map(t => t.id));
+    polyTerrs().filter(t => !lIds.has(t.id) && seen1(t)).forEach(t => L.polygon(t.polygon, { color: '#FFFFFF', weight: 1, opacity: 0.9, fillColor: NG, fillOpacity: 0.35, interactive: false }).addTo(layer));
+    // えらべる区域：返却からの日数を塗りの濃さで。境は細い白の線（期限が近い区域はオレンジ、えらんだ区域は紺の太い線）
     list.filter(seen1).forEach(t => {
-      const on1 = sel.includes(t.id), k = tier(t);
-      L.polygon(t.polygon, { color: on1 ? '#17324D' : due(t) ? '#C2410C' : BD[k], weight: on1 ? 5 : 2.5, fillColor: PAL[k], fillOpacity: 0.55, interactive: false }).addTo(layer);
+      const on1 = sel.includes(t.id), k = tier(t), d = due(t);
+      L.polygon(t.polygon, { color: on1 ? '#17324D' : d ? '#C2410C' : '#FFFFFF', weight: on1 ? 5 : d ? 2.5 : 1.2, opacity: 1, fillColor: PAL[k], fillOpacity: 0.7, interactive: false }).addTo(layer);
     });
     const b = map.getBounds().pad(0.1);
     const inView = list.filter(t => b.contains(center(t.polygon)));
@@ -165,7 +170,7 @@
   }
 
   /* 色の見本（下の帯のいちばん上にいつも出す。地図の上のボタンと重ならないように） */
-  const legendHtml = () => { const TX = tierTxt(); return `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TX[k]}</span>`).join('')}</span>
+  const legendHtml = () => { const TX = tierTxt(); return `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TX[k]}</span>`).join('')}<span><i style="background:${NG};border-color:${NG};opacity:.6"></i>えらべない</span></span>
       <span class="mtlg"><span><i class="mtdue sm">急</i>年1回の期限が近い</span>${stars.size ? '<span><i class="mtstar sm">★</i>おすすめ</span>' : ''}</span></div>`; };
   function tray(list) {
     let el = $('#mtTray');
@@ -348,6 +353,8 @@
 .mtrow>div{flex:1;min-width:0;display:flex;flex-direction:column}.mtrow small{color:var(--ink2)}
 .mtseg{margin-bottom:10px}
 body.mtpick .terr-label{display:none}
+body.mtpick path.terr-base{display:none}
+body.mtpick .leaflet-tile-pane{filter:grayscale(.8) opacity(.6)}
 .mtk,.mtc{position:relative;transform:translate(-50%,-50%);border:3px solid;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;box-shadow:0 0 0 3px rgba(255,255,255,.8),0 1px 4px #0006;cursor:pointer;pointer-events:auto;box-sizing:border-box;white-space:nowrap}
 .mtk{min-width:58px;min-height:44px;border-radius:14px;padding:3px 7px}.mtk b{font-size:16px}.mtk small{font-size:11px;font-weight:700;margin-top:2px}
 .mtk.dim{opacity:.45}
