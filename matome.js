@@ -108,7 +108,7 @@
   window.mtTapAt = ll => {
     if (!on || !ll) return;
     const hits = polyTerrs().filter(t => inPoly(ll.lat, ll.lng, t.polygon));
-    if (!hits.length) return;
+    if (!hits.length) { if (last || parent) { last = null; parent = null; paint(); } return; } // 区域のない所：見ていない状態にもどす
     const ok = new Set(cands().map(t => t.id).concat(sel));
     hits.sort((a, b) => (ok.has(b.id) ? 1 : 0) - (ok.has(a.id) ? 1 : 0) || (a.rest ? 1 : 0) - (b.rest ? 1 : 0));
     look(hits[0]);
@@ -130,7 +130,8 @@
   }
   // 区域を押したとき：えらばずに、下の帯の「見ている区域」に出す（えらぶのは、そこの［えらぶ］）。
   // 押すたびにえらぶと、枚数いっぱいのとき、ほかの区域のようすを見られなかった
-  function look(t) { last = t.id; parent = null; paint(); }
+  // 同じ区域をもう一度押すと、見ていない状態にもどす（点線と「見ている区域」を消す。えらんだ区域は外さない）
+  function look(t) { last = last === t.id && !parent ? null : t.id; parent = null; paint(); }
 
   function paint() {
     if (!on || !map) return;
@@ -181,7 +182,7 @@
         // 親の番号の丸：色＝中でいちばん長く回っていない枝番、下＝えらべる数（えらんだ数）
         const html = `<div class="mtc${parent === k ? ' cur' : ''}" style="${colStyle(kk, false, dd)}"><b>${esc(k)}</b><small>${s ? `✓${s}` : `${n}区域`}</small>${dd ? '<i class="mtdue">急</i>' : ''}${ts.some(t => stars.has(t.id)) ? '<i class="mtstar">★</i>' : ''}</div>`;
         L.marker(pc, { icon: L.divIcon({ className: 'wflabel', html, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' })
-          .on('click', ev => { L.DomEvent.stop(ev); parent = k; last = null; paint(); }).addTo(layer);
+          .on('click', ev => { L.DomEvent.stop(ev); parent = parent === k ? null : k; last = null; paint(); }).addTo(layer); // もう一度押すと、見ていない状態に
       });
     } else {
       inView.slice().sort((a, b) => (sel.includes(b.id) ? 1 : 0) - (sel.includes(a.id) ? 1 : 0)).forEach(t => {
