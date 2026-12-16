@@ -104,6 +104,21 @@
   };
   const toList = () => { if (window.reqSelSet) reqSelSet(sel); reqForGroup = opt.G; reqUse = opt.use; fromList = false; window.openRequestSheet(); };
   window.mtStop = () => { if (on) stop(); };
+  // 地図を押したとき（app.js の map の click）：その場所の区域を見る。えらべる区域・えらんだ区域を先に、親の残りの部分は後に
+  window.mtTapAt = ll => {
+    if (!on || !ll) return;
+    const hits = polyTerrs().filter(t => inPoly(ll.lat, ll.lng, t.polygon));
+    if (!hits.length) return;
+    const ok = new Set(cands().map(t => t.id).concat(sel));
+    hits.sort((a, b) => (ok.has(b.id) ? 1 : 0) - (ok.has(a.id) ? 1 : 0) || (a.rest ? 1 : 0) - (b.rest ? 1 : 0));
+    look(hits[0]);
+  };
+  // 家の印を押したとき（app.js の onHouseTap）：その家のある区域を見る
+  window.mtLookHouse = h => {
+    if (!on || !h) return;
+    const t = terrById(h.terrId) || polyTerrs().find(x => inPoly(h.lat, h.lng, x.polygon));
+    if (t) look(t);
+  };
 
   function toggle(t) {
     const i = sel.indexOf(t.id);

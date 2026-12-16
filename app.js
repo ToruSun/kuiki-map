@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.428';
+var APP_JS_VER = '2026.13.429';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.429', items: [
+    ['区', '地図でまとめてえらぶとき、家の印が見えるまで近づくと、そのあと区域をえらべなくなっていたのを直しました。家の印を押したときも、その家のある区域が「見ている区域」に出ます']
+  ] },
   { v: '2026.13.428', items: [
     ['区', '地図でまとめてえらぶとき、区域を押しても、すぐにはえらばず、下の帯の「見ている区域」にようすを出すようにしました。［えらぶ］でえらび、えらんだ区域は［外す］で外せます。いくつも押して見比べてからえらべます。1枚までのときは［これに入れかえる］で、えらんだ区域を入れかえられます']
   ] },
@@ -5168,6 +5171,9 @@ function initMap() {
   map.getPane('dotPane').style.zIndex = 450;
   dotRenderer = L.canvas({ pane: 'dotPane', padding: 0.3, tolerance: 12 }); // 小さな点は、見た目より広い範囲で押せる
   map.on('click', e => {
+    // 地図でまとめてえらぶとき（matome.js）：押した場所の区域を「見ている区域」に出す。近づくと家の点の面（dotPane）が上にでき、
+    // 区域の線の図形に押されたことが届かなくなる（遠ざかっても面は残る）ので、場所から区域を調べる
+    if (document.body.classList.contains('mtpick')) { if (window.mtTapAt) window.mtTapAt(e.latlng); return; }
     if (moveHid) { moveHouseTo(e.latlng); return; } // 「この家の場所を直す」を押したあと（区域の線の中は、線の側で受け取る）
     if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; } // 集まりの場所を地図でえらぶ
     if (window.dncPickClick && window.dncPickClick(e.latlng)) return; // 区域係が尊重の家を地図でえらんでいるとき（kyohi.js）
@@ -6408,6 +6414,9 @@ function guardTerr(tid, keys, proceed) {
 }
 async function onHouseTap(id) {
   const h = houseById(id); if (!h) return;
+  // 地図でまとめてえらぶとき（matome.js）は、家の画面を開かず、その家のある区域を「見ている区域」に出す
+  // （家の画面の動きが始まると、そのあと区域をえらべなくなっていた）
+  if (document.body.classList.contains('mtpick')) { if (window.mtLookHouse) window.mtLookHouse(h); return; }
   if (window.spRange && spRange.busy()) return; // 特別区域の回る範囲をえらんでいるあいだは、家の画面を開かない（tokubetsu.js）
   if (window.dncPickHouse && window.dncPickHouse(id)) return; // 区域係が尊重の家を地図でえらんでいるとき（kyohi.js）
   if (mode === 'part') { // 回る範囲を分けている最中：記録の画面は出さない
