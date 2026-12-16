@@ -127,7 +127,7 @@
     const lIds = new Set(list.map(t => t.id));
     // 白っぽく薄くして「えらべない」と分かるように。タップしても、ふだんの区域のタップにはしない
     polyTerrs().filter(t => !lIds.has(t.id) && seen1(t)).forEach(t => L.polygon(t.polygon, { color: '#B8BEC7', weight: 1, opacity: 0.6, fillColor: NG, fillOpacity: 0.65, bubblingMouseEvents: false })
-      .on('click', ev => { L.DomEvent.stop(ev); toast(`区域${t.no}はえらべません（${isLent(t) ? '使用中' : '申し込みがあるか、受け取れない区域'}）`); }).addTo(layer));
+      .on('click', ev => { L.DomEvent.stop(ev); last = t.id; parent = null; paint(); }).addTo(layer)); // 下の帯に、その区域のようすと［くわしく］を出す
     // えらべる区域：返却からの日数を塗りの濃さで。境は塗りと同じ色の少し濃い細い線（白い線は濃い段だけ目立っていた。期限が近い区域はオレンジ、えらんだ区域は紺の太い線）
     list.filter(seen1).forEach(t => {
       const on1 = sel.includes(t.id), k = tier(t), d = due(t);
@@ -176,6 +176,15 @@
   /* 色の見本（下の帯のいちばん上にいつも出す。地図の上のボタンと重ならないように） */
   const legendHtml = () => { const TX = tierTxt(); return `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TX[k]}</span>`).join('')}<span><i style="background:#F4F5F7;border-color:#B8BEC7"></i>えらべない</span></span>
       <span class="mtlg"><span><i class="mtdue sm">急</i>年1回の期限が近い</span>${stars.size ? '<span><i class="mtstar sm">★</i>おすすめ</span>' : ''}</span></div>`; };
+  /* 区域のくわしい情報（今ある画面を使う）：区域係は区域のカルテ（KM.openKarte）、伝道者は「この区域のようす」（kangaeru.js の openTerrInfo）。
+     どちらも、かんたん・くわしいの表示に合わせて出し分ける。閉じると、えらんでいる途中の地図にもどる */
+  const karteOk = () => isAdmin() && window.KM && KM.openKarte && !(typeof lkLocked === 'function' && lkLocked());
+  const infoOk = t => !!t && (karteOk() || !!window.openTerrInfo);
+  function openInfo(t) {
+    if (!t) return;
+    if (karteOk()) KM.openKarte(t.id);
+    else if (window.openTerrInfo) window.openTerrInfo(t.id);
+  }
   function tray(list) {
     let el = $('#mtTray');
     if (!el) {
@@ -192,7 +201,10 @@
         <div class="pp-b"><button type="button" class="btn" id="mtZoom">近づいて見る</button>${can ? `<button type="button" class="btn primary" id="mtAll">${can === rest.length ? `${can}つとも` : `${can}つ`}えらぶ</button>` : ''}</div></div>`;
     } else if (last) {
       const t = terrById(last);
-      if (t) info = `<p class="mtinfo"><b>区域${esc(t.no)}</b>${nameOf(t) ? '　' + esc(nameOf(t)) : ''}　${esc(stateTxt(t))}${stars.has(t.id) ? '・★おすすめ' : ''}${sel.includes(t.id) ? '（えらびました）' : ''}</p>`;
+      // えらべない区域（使用中など）も、タップするとここに出す。［くわしく］：区域係はカルテ、伝道者は「この区域のようす」
+      const can1 = sel.includes(t && t.id) || list.some(x => x.id === (t && t.id));
+      const st = !t ? '' : can1 ? stateTxt(t) : isLent(t) ? `使用中${t.lentAt ? '・' + fmtDay(t.lentAt) + 'から' : ''}（えらべません）` : askedAll().has(t.id) ? '申し込みあり（えらべません）' : 'えらべません';
+      if (t) info = `<div class="mtinfo mtinfo2"><p><b>区域${esc(t.no)}</b>${nameOf(t) ? '　' + esc(nameOf(t)) : ''}　${esc(st)}${can1 && stars.has(t.id) ? '・★おすすめ' : ''}${sel.includes(t.id) ? '（えらびました）' : ''}</p>${infoOk(t) ? '<button type="button" class="btn small" id="mtInfo">くわしく</button>' : ''}</div>`;
     }
     const nos = sel.map(terrById).filter(Boolean).sort(byNo);
     el.innerHTML = `<button type="button" class="wfx" id="mtClose" aria-label="閉じる">×</button>
@@ -207,6 +219,7 @@
     $('#mtClose').onclick = leave;
     $('#mtBack').onclick = () => { const o = opt, keep = sel.slice(); leave(); if (!o.lend) { if (window.reqSelSet) reqSelSet(keep); reqForGroup = o.G; reqUse = o.use; window.openRequestSheet(); } };
     $('#mtGo').onclick = () => (opt.lend ? lendSheet() : confirmSheet());
+    if ($('#mtInfo')) $('#mtInfo').onclick = () => openInfo(terrById(last));
     $$('[data-mtx]', el).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtx); paint(); }; });
     if ($('#mtZoom')) $('#mtZoom').onclick = () => {
       const ts = list.filter(t => pKey(t) === parent), pts = ts.flatMap(t => t.polygon);
@@ -352,6 +365,7 @@
 .mtbox{flex:1 1 100%;border:3px solid var(--terr);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .mtbox small{color:var(--ink2)}
 .mtinfo{flex:1 1 100%;margin:0;background:var(--bg,#F4F1E8);border-radius:10px;padding:4px 10px;font-size:13px}
+.mtinfo2{display:flex;align-items:center;gap:8px}.mtinfo2 p{margin:0;flex:1}
 .mtroom{font-weight:700;font-size:13px;color:var(--ink2);margin-left:8px}.mtroom.full{color:#C2410C}
 .mtrow{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
 .mtrow>div{flex:1;min-width:0;display:flex;flex-direction:column}.mtrow small{color:var(--ink2)}
