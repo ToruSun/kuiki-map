@@ -3199,7 +3199,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.429', items: [
-    ['区', '地図でまとめてえらぶとき、近づいて家の印を押すと、そのあと区域をえらべなくなっていたのを直しました。家の印を押すと、その家のある区域が「見ている区域」に出ます']
+    ['区', '地図でまとめてえらぶとき、家の印が見えるまで近づくと、そのあと区域をえらべなくなっていたのを直しました。家の印を押したときも、その家のある区域が「見ている区域」に出ます']
   ] },
   { v: '2026.13.428', items: [
     ['区', '地図でまとめてえらぶとき、区域を押しても、すぐにはえらばず、下の帯の「見ている区域」にようすを出すようにしました。［えらぶ］でえらび、えらんだ区域は［外す］で外せます。いくつも押して見比べてからえらべます。1枚までのときは［これに入れかえる］で、えらんだ区域を入れかえられます']
@@ -5171,6 +5171,9 @@ function initMap() {
   map.getPane('dotPane').style.zIndex = 450;
   dotRenderer = L.canvas({ pane: 'dotPane', padding: 0.3, tolerance: 12 }); // 小さな点は、見た目より広い範囲で押せる
   map.on('click', e => {
+    // 地図でまとめてえらぶとき（matome.js）：押した場所の区域を「見ている区域」に出す。近づくと家の点の面（dotPane）が上にでき、
+    // 区域の線の図形に押されたことが届かなくなる（遠ざかっても面は残る）ので、場所から区域を調べる
+    if (document.body.classList.contains('mtpick')) { if (window.mtTapAt) window.mtTapAt(e.latlng); return; }
     if (moveHid) { moveHouseTo(e.latlng); return; } // 「この家の場所を直す」を押したあと（区域の線の中は、線の側で受け取る）
     if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; } // 集まりの場所を地図でえらぶ
     if (window.dncPickClick && window.dncPickClick(e.latlng)) return; // 区域係が尊重の家を地図でえらんでいるとき（kyohi.js）
