@@ -2372,9 +2372,8 @@ body.duemode .terr-label:not(.duelab){display:none}
     u.kids.forEach(k => { const q = labelPoint(k.polygon), d = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2; if (d < bd) { bd = d; best = q; } });
     return best || labelPoint(u.polygon);
   }
-  function labelPlan(ts, on) {
-    const mode = dmLabelMode(ts, on);
-    if (mode === 'full' || !ts.some(parNo)) return { mode, show: mode, units: null };
+  // 親の番号ごとのまとまり（札をまとめるときと、どの縮尺でも引く親の外まわりの線に使う）
+  function groupUnits(ts) {
     const pm = new Map(), units = [];
     ts.forEach(t => {
       const pn = parNo(t);
@@ -2389,6 +2388,12 @@ body.duemode .terr-label:not(.duelab){display:none}
       if (!u.polygon) u.polygon = u.kids.reduce((a, k) => (terrScreenArea(k) > terrScreenArea(a) ? k : a)).polygon;
       u.t = u.kids.slice().sort(byNo)[0];
     });
+    return units;
+  }
+  function labelPlan(ts, on) {
+    const mode = dmLabelMode(ts, on);
+    if (mode === 'full' || !ts.some(parNo)) return { mode, show: mode, units: null };
+    const units = groupUnits(ts);
     const um = dmLabelMode(units, on);
     return { mode, show: um === 'full' ? 'cp' : um, units }; // まとめの札は小さい札のまま
   }
@@ -2426,7 +2431,9 @@ body.duemode .terr-label:not(.duelab){display:none}
     return pbCache;
   }
   const mtPick = () => document.body.classList.contains('mtpick');
-  function paintParentBorders(units, on) {
+  // 親の外まわりの線の太さ：ふつうの区域の線（えらんだ区域の太さ）より太く
+  const parentLineWidth = () => (typeof terrLineWidth === 'function' ? terrLineWidth(true) : 5) + 1;
+  function paintParentBorders(units, on, lineOnly) {
     const groups = units.filter(u => u.par).slice().sort((a, b) => cmpNo(a.no, b.no));
     if (!groups.length) return;
     const pb = parentBorders(groups), b = map.getBounds().pad(0.2);
@@ -2434,8 +2441,13 @@ body.duemode .terr-label:not(.duelab){display:none}
       if (!g.kids.some(k => b.intersects(L.latLngBounds(k.polygon)))) return;
       // 親番号ごとの色分けはしない（太い外まわりの線で分かるため）。区域の色のうすい1色で塗る
       // 色分けの「入」のときは期限の色のまま。地図でまとめてえらぶとき（matome.js）は、返却からの日数の色だけにするので塗らない
-      if (!on && !mtPick()) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: '#0E7C66', fillOpacity: 0.12, interactive: false }).addTo(dueLayer));
-      if (pb.lines[i].length) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: 3.5, opacity: 0.95, interactive: false }).addTo(dueLayer);
+      if (!on && !mtPick() && !lineOnly) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: '#0E7C66', fillOpacity: 0.12, interactive: false }).addTo(dueLayer));
+      // 親の外まわりは、太さだけでなく、うすい紺のふち取りでも見分ける（拡大して家の印が出ても、区域の線を太くしても分かるように）
+      if (pb.lines[i].length) {
+        const w = parentLineWidth();
+        L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w + 8, opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
+        L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
+      }
     });
   }
   function paintDueMap() {
@@ -2490,7 +2502,9 @@ body.duemode .terr-label:not(.duelab){display:none}
       }
     }
     // 親の番号にまとめているとき：区域の色のうすい1色で塗り、まとまりの外まわりを太い線で囲む
+    // 拡大して番号の札を区域ごとに出すときも、親の外まわりの線は引く（塗りは縮めたときだけ）
     if (plan.units) paintParentBorders(plan.units, on);
+    else if (ts.some(parNo)) paintParentBorders(groupUnits(ts), on, true);
     // 番号の札：縮尺で出し分け、重なるものは優先順で残す
     // 縮めて番号を出さないとき（none）も、えらんだ区域の札だけは出す（色分けの「入」のときは今までどおり出さない）
     const sel = on ? null : selTerrId();
