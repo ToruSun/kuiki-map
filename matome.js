@@ -154,7 +154,10 @@
     });
     // 見ている区域（えらんではいない）：えらべない区域（使用中など）も、いちばん上に紺の点線で囲む
     const lt = last && !sel.includes(last) ? terrById(last) : null;
-    if (lt && okPoly(lt.polygon)) L.polygon(lt.polygon, { color: '#17324D', weight: 3.5, opacity: 1, dashArray: '7 5', fill: false, interactive: false }).addTo(layer);
+    const dash = t => L.polygon(t.polygon, { color: '#17324D', weight: 3.5, opacity: 1, dashArray: '7 5', fill: false, interactive: false }).addTo(layer);
+    if (lt && okPoly(lt.polygon)) dash(lt);
+    // 親番号の丸を押したとき：その中のえらべる区域（まだえらんでいないもの）を、同じ紺の点線で囲む
+    if (parent) list.filter(t => pKey(t) === parent && !sel.includes(t.id) && seen1(t)).forEach(dash);
     const b = map.getBounds().pad(0.1);
     const inView = list.filter(t => b.contains(center(t.polygon)));
     // 札が重ならないように：画面の上で近すぎる札は出さない（近づくと出る）
