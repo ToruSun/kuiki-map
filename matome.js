@@ -104,6 +104,12 @@
   };
   const toList = () => { if (window.reqSelSet) reqSelSet(sel); reqForGroup = opt.G; reqUse = opt.use; fromList = false; window.openRequestSheet(); };
   window.mtStop = () => { if (on) stop(); };
+  // 家の印を押したとき（app.js の onHouseTap）：その家のある区域を見る
+  window.mtLookHouse = h => {
+    if (!on || !h) return;
+    const t = terrById(h.terrId) || polyTerrs().find(x => inPoly(h.lat, h.lng, x.polygon));
+    if (t) look(t);
+  };
 
   function toggle(t) {
     const i = sel.indexOf(t.id);

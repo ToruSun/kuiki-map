@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.428';
+var APP_JS_VER = '2026.13.429';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.429', items: [
+    ['区', '地図でまとめてえらぶとき、近づいて家の印を押すと、そのあと区域をえらべなくなっていたのを直しました。家の印を押すと、その家のある区域が「見ている区域」に出ます']
+  ] },
   { v: '2026.13.428', items: [
     ['区', '地図でまとめてえらぶとき、区域を押しても、すぐにはえらばず、下の帯の「見ている区域」にようすを出すようにしました。［えらぶ］でえらび、えらんだ区域は［外す］で外せます。いくつも押して見比べてからえらべます。1枚までのときは［これに入れかえる］で、えらんだ区域を入れかえられます']
   ] },
@@ -6408,6 +6411,9 @@ function guardTerr(tid, keys, proceed) {
 }
 async function onHouseTap(id) {
   const h = houseById(id); if (!h) return;
+  // 地図でまとめてえらぶとき（matome.js）は、家の画面を開かず、その家のある区域を「見ている区域」に出す
+  // （家の画面の動きが始まると、そのあと区域をえらべなくなっていた）
+  if (document.body.classList.contains('mtpick')) { if (window.mtLookHouse) window.mtLookHouse(h); return; }
   if (window.spRange && spRange.busy()) return; // 特別区域の回る範囲をえらんでいるあいだは、家の画面を開かない（tokubetsu.js）
   if (window.dncPickHouse && window.dncPickHouse(id)) return; // 区域係が尊重の家を地図でえらんでいるとき（kyohi.js）
   if (mode === 'part') { // 回る範囲を分けている最中：記録の画面は出さない
