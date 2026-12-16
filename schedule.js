@@ -2443,9 +2443,10 @@ body.duemode .terr-label:not(.duelab){display:none}
       // 色分けの「入」のときは期限の色のまま。地図でまとめてえらぶとき（matome.js）は、返却からの日数の色だけにするので塗らない
       if (!on && !mtPick() && !lineOnly) g.kids.forEach(k => L.polygon(k.polygon, { stroke: false, fillColor: '#0E7C66', fillOpacity: 0.12, interactive: false }).addTo(dueLayer));
       // 親の外まわりは、太さだけでなく、うすい紺のふち取りでも見分ける（拡大して家の印が出ても、区域の線を太くしても分かるように）
+      // 遠くから見るとき（札をまとめる縮尺）は、線が区域をつぶさないように細くし、ふち取りは付けない
       if (pb.lines[i].length) {
-        const w = parentLineWidth();
-        L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w + 8, opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
+        const w = lineOnly ? parentLineWidth() : 3;
+        if (lineOnly) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w + 8, opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
         L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
       }
     });
