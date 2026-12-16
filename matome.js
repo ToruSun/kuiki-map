@@ -36,10 +36,11 @@
   // 親の番号：t.pno がなければ、番号の「-」より前（5-1 → 5）
   const pKey = t => String(t.pno || (/^[^-]+-/.test(String(t.no)) ? String(t.no).split('-')[0] : t.no));
   const daysSince = t => { const l = lastBackOf(t); return l ? (Date.now() - Date.parse(l)) / DAY : Infinity; };
-  // 色の段（だれでも回れる区域と同じ緑）：返却から 〜3か月・3〜6・6〜9・9か月〜（記録なしもいちばん濃い）
-  const tier = t => { const d = daysSince(t); return d > 270 ? 3 : d > 180 ? 2 : d > 90 ? 1 : 0; };
+  // 色の段（だれでも回れる区域と同じ緑）：返却から 〜m1か月・m1〜m2・m2〜m3・m3か月〜（記録なしもいちばん濃い）。
+  // 区切りの月は会衆の区域のようすから自動で決める（app.js の backCuts）
+  const tier = t => { const d = daysSince(t), c = backCuts(); return d > c[2] * 30 ? 3 : d > c[1] * 30 ? 2 : d > c[0] * 30 ? 1 : 0; };
   const PAL = ['#E4E7EB', '#BDEBDA', '#5DC4A0', '#0F6E56'], BD = ['#9CA3AF', '#2E9E7E', '#2E9E7E', '#0B5544'], FG = ['#374151', '#04342C', '#04342C', '#FFFFFF'];
-  const TIER_TXT = ['〜3か月', '3〜6', '6〜9', '9か月〜'];
+  const tierTxt = () => { const [a, b, c] = backCuts(); return [`〜${a}か月`, `${a}〜${b}`, `${b}〜${c}`, `${c}か月〜`]; };
   let stars = new Set(); // おすすめ順の上から3つ（★）
   const due = t => { const d = window.schDueInfo ? schDueInfo(t) : null; return d && d.left != null && d.left <= (window.schPinDays || 60) ? d : null; };
   function stateTxt(t) {
@@ -162,8 +163,8 @@
   }
 
   /* 色の見本（下の帯のいちばん上にいつも出す。地図の上のボタンと重ならないように） */
-  const legendHtml = () => `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TIER_TXT[k]}</span>`).join('')}</span>
-      <span class="mtlg"><span><i class="mtdue sm">急</i>年1回の期限が近い</span>${stars.size ? '<span><i class="mtstar sm">★</i>おすすめ</span>' : ''}</span></div>`;
+  const legendHtml = () => { const TX = tierTxt(); return `<div class="mtlegend" aria-label="色の見本"><span class="mtlg"><b>返却から</b>${[3, 2, 1, 0].map(k => `<span><i style="${colStyle(k, false, false)}"></i>${TX[k]}</span>`).join('')}</span>
+      <span class="mtlg"><span><i class="mtdue sm">急</i>年1回の期限が近い</span>${stars.size ? '<span><i class="mtstar sm">★</i>おすすめ</span>' : ''}</span></div>`; };
   function tray(list) {
     let el = $('#mtTray');
     if (!el) {

@@ -698,12 +698,13 @@ button.ktag{cursor:pointer}
     return ws.some(w => n === w || n.startsWith(w + '-') || (!/^[0-9-]+$/.test(w) && hay.includes(w)));
   };
   const hayOf = x => qNorm(`${x.t.no} ${x.t.name || ''} ${x.towns.join(' ')} ${(typeof terrAza === 'function' ? terrAza(x.t) : []).map(a => azaShow(a.n)).join(' ')}`);
-  const BACK_D = { 3: 90, 6: 180, 9: 270 };
+  // 返却からの区切り（1・2・3 番目）。月は会衆の区域のようすから自動で決める（app.js の backCuts。地図の色の段と同じ）
+  const BACK_D = k => backCuts()[k - 1] * 30;
   const backDays = x => (x.last ? (Date.now() - Date.parse(x.last)) / DAY : Infinity);
   const BLD_OK = { house: t => aptCardRank(t) >= 2, apt: t => aptCardRank(t) < 2, ev: t => aptCardRank(t) === 0 };
   const N_OK = { s: n => n < 30, m: n => n >= 30 && n < 60, l: n => n >= 60 };
   const contOf = t => { const c = typeof window.tsuzukiFree === 'function' ? window.tsuzukiFree(t) : null; return !!(c && c.done > 0); };
-  const BACK_NAME = { 3: '返却から3か月〜', 6: '返却から6か月〜', 9: '返却から9か月〜', none: 'まだ回ったことがない' };
+  const BACK_NAME = () => { const c = backCuts(); return { 1: `返却から${c[0]}か月〜`, 2: `返却から${c[1]}か月〜`, 3: `返却から${c[2]}か月〜`, none: 'まだ回ったことがない' }; };
   const BLD_NAME = { house: '家が中心', apt: '集合住宅', ev: 'エレベーターあり' };
   const N_NAME = { s: '〜30軒', m: '30〜60軒', l: '60軒〜' };
   const ETC_NAME = { urg: '急ぎ', cont: '続きから' };
@@ -713,7 +714,7 @@ button.ktag{cursor:pointer}
     const t = x.t, kk = x.kind === 'no' ? 'ask' : x.kind;
     if (!f.kind.includes(kk)) return false;
     if (f.town.length && !(x.towns.length ? x.towns : ['?']).some(w => f.town.includes(w))) return false;
-    if (f.back === 'none' ? !!x.last : f.back && backDays(x) < BACK_D[f.back]) return false;
+    if (f.back === 'none' ? !!x.last : f.back && backDays(x) < BACK_D(Number(f.back))) return false;
     if (f.bld && !BLD_OK[f.bld](t)) return false;
     if (f.n && !N_OK[f.n](x.n)) return false;
     if (f.etc.includes('urg') && !(x.sx && x.sx.pin)) return false;
@@ -730,7 +731,7 @@ button.ktag{cursor:pointer}
       if (f.kind.includes('use')) out.push({ l: '使用中も出す', x: g => { g.kind = g.kind.filter(k => k !== 'use'); } });
     }
     if (f.town.length) out.push({ l: f.town.map(w => (w === '?' ? '字がわからない' : w)).join('・'), x: g => { g.town = []; } });
-    if (f.back) out.push({ l: BACK_NAME[f.back], x: g => { g.back = ''; } });
+    if (f.back) out.push({ l: BACK_NAME()[f.back], x: g => { g.back = ''; } });
     if (f.bld) out.push({ l: BLD_NAME[f.bld], x: g => { g.bld = ''; } });
     if (f.n) out.push({ l: N_NAME[f.n], x: g => { g.n = ''; } });
     f.etc.forEach(k => out.push({ l: ETC_NAME[k], x: g => { g.etc = g.etc.filter(e => e !== k); } }));
@@ -973,7 +974,7 @@ button.ktag{cursor:pointer}
     setSheet(headHtml(null, '絞り込み', '') + `
       ${sec('どの区域を出すか', ['take', 'ask', 'use'].map(k => chipB('data-rfk', k, f.kind.includes(k), KIND_NAME[k])).join(''), '使用中の区域はえらべません。いつから使っているかだけを出します')}
       ${towns.length > 1 ? sec('町・字', towns.map(([w, n]) => chipB('data-rft', w, f.town.includes(w), w, n)).join('') + (tc.has('?') ? chipB('data-rft', '?', f.town.includes('?'), '字がわからない', tc.get('?')) : ''), '区域の字（自動で調べたもの）から作っています') : ''}
-      ${sec('返却からの日数', one('back', BACK_NAME))}
+      ${sec('返却からの日数', one('back', BACK_NAME()))}
       ${sec('建物', one('bld', BLD_NAME))}
       ${sec('軒数', one('n', N_NAME))}
       ${sec('そのほか', Object.keys(ETC_NAME).map(k => chipB('data-rfe', k, f.etc.includes(k), k === 'urg' ? '急ぎ（期限が近い）' : ETC_NAME[k])).join(''))}
