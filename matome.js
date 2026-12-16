@@ -113,6 +113,9 @@
     last = t.id; parent = null;
     paint();
   }
+  // 区域を押したとき：えらばずに、下の帯の「見ている区域」に出す（えらぶのは、そこの［えらぶ］）。
+  // 押すたびにえらぶと、枚数いっぱいのとき、ほかの区域のようすを見られなかった
+  function look(t) { last = t.id; parent = null; paint(); }
 
   function paint() {
     if (!on || !map) return;
@@ -127,12 +130,13 @@
     const lIds = new Set(list.map(t => t.id));
     // 白っぽく薄くして「えらべない」と分かるように。タップしても、ふだんの区域のタップにはしない
     polyTerrs().filter(t => !lIds.has(t.id) && seen1(t)).forEach(t => L.polygon(t.polygon, { color: '#B8BEC7', weight: 1, opacity: 0.6, fillColor: NG, fillOpacity: 0.65, bubblingMouseEvents: false })
-      .on('click', ev => { L.DomEvent.stop(ev); last = t.id; parent = null; paint(); }).addTo(layer)); // 下の帯に、その区域のようすと［くわしく］を出す
+      .on('click', ev => { L.DomEvent.stop(ev); look(t); }).addTo(layer)); // 下の帯に、その区域のようすと［くわしく］を出す
     // えらべる区域：返却からの日数を塗りの濃さで。境は塗りと同じ色の少し濃い細い線（白い線は濃い段だけ目立っていた。期限が近い区域はオレンジ、えらんだ区域は紺の太い線）
     list.filter(seen1).forEach(t => {
       const on1 = sel.includes(t.id), k = tier(t), d = due(t);
-      L.polygon(t.polygon, { color: on1 ? '#17324D' : d ? '#C2410C' : EDGE[k], weight: on1 ? 5 : d ? 2.5 : 1, opacity: on1 || d ? 1 : 0.7, fillColor: PAL[k], fillOpacity: 0.7, bubblingMouseEvents: false })
-        .on('click', ev => { L.DomEvent.stop(ev); toggle(t); }).addTo(layer);
+      const lk = t.id === last && !on1; // 見ている区域（えらんではいない）：紺の点線
+      L.polygon(t.polygon, { color: on1 || lk ? '#17324D' : d ? '#C2410C' : EDGE[k], weight: on1 ? 5 : lk ? 3.5 : d ? 2.5 : 1, opacity: on1 || d || lk ? 1 : 0.7, dashArray: lk ? '7 5' : null, fillColor: PAL[k], fillOpacity: 0.7, bubblingMouseEvents: false })
+        .on('click', ev => { L.DomEvent.stop(ev); look(t); }).addTo(layer);
     });
     const b = map.getBounds().pad(0.1);
     const inView = list.filter(t => b.contains(center(t.polygon)));
@@ -167,7 +171,7 @@
         if (!room1(pc, 70, 50)) return;
         const html = `<div class="mtk${!on1 && full ? ' dim' : ''}" style="${colStyle(tier(t), on1, !!d)}"><b>${on1 ? '✓' : ''}${esc(t.no)}</b><small>${on1 ? 'えらんだ' : esc(shortTxt(t))}</small>${!on1 && d ? '<i class="mtdue">急</i>' : ''}${!on1 && stars.has(t.id) ? '<i class="mtstar">★</i>' : ''}</div>`;
         L.marker(pc, { icon: L.divIcon({ className: 'wflabel', html, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' })
-          .on('click', ev => { L.DomEvent.stop(ev); toggle(t); }).addTo(layer);
+          .on('click', ev => { L.DomEvent.stop(ev); look(t); }).addTo(layer);
       });
     }
     tray(list);
@@ -236,11 +240,20 @@
       // えらべない区域（使用中など）も、タップするとここに出す。［くわしく］：区域係はカルテ、伝道者は「この区域のようす」
       const can1 = sel.includes(t && t.id) || list.some(x => x.id === (t && t.id));
       const st = !t ? '' : can1 ? stateTxt(t) : isLent(t) ? `使用中${t.lentAt ? '・' + fmtDay(t.lentAt) + 'から' : ''}（えらべません）` : askedAll().has(t.id) ? '申し込みあり（えらべません）' : 'えらべません';
-      if (t) info = `<div class="mtinfo mtinfo2"><p><b>区域${esc(t.no)}</b>${nameOf(t) ? '　' + esc(nameOf(t)) : ''}　${esc(st)}${can1 && stars.has(t.id) ? '・★おすすめ' : ''}${sel.includes(t.id) ? '（えらびました）' : ''}</p>${infoOk(t) ? '<button type="button" class="btn small" id="mtInfo">くわしく</button>' : ''}</div>`;
+      // 見ている区域のボタン：えらんだ区域は［外す］、空きがあれば［えらぶ］、1枚までで1枚えらんでいれば［これに入れかえる］、
+      // いっぱいなら押せない［えらぶ］と「外すと、えらべます」
+      let act = '', hint = '';
+      if (t && can1) {
+        if (sel.includes(t.id)) act = '<button type="button" class="btn small" id="mtPick" data-do="off">外す</button>';
+        else if (sel.length < r) act = '<button type="button" class="btn small primary" id="mtPick" data-do="on">えらぶ</button>';
+        else if (r === 1 && sel.length === 1) act = '<button type="button" class="btn small primary" id="mtPick" data-do="swap">これに入れかえる</button>';
+        else { act = '<button type="button" class="btn small" disabled>えらぶ</button>'; hint = `<p class="hint">${r}枚までです。えらんだ区域を外すと、えらべます</p>`; }
+      }
+      if (t) info = `<div class="mtlook"><p class="mtlookh">見ている区域</p><div class="mtinfo2"><p><b>${esc(t.no)}</b>${nameOf(t) ? '　' + esc(nameOf(t)) : ''}　${esc(st)}${can1 && stars.has(t.id) ? '・★おすすめ' : ''}${sel.includes(t.id) ? '（えらんでいます）' : ''}</p>${infoOk(t) ? '<button type="button" class="btn small" id="mtInfo">くわしく</button>' : ''}${act}</div>${hint}</div>`;
     }
     const nos = sel.map(terrById).filter(Boolean).sort(byNo);
     el.innerHTML = `<button type="button" class="wfx" id="mtClose" aria-label="閉じる">×</button>
-      <div class="pp-t"><b class="wfh">${opt.lend ? '貸し出す区域' : opt.G ? '集まりで使う区域' : '個人の区域'}をえらぶ</b><small>押すとえらび、もう一度押すと外します</small></div>
+      <div class="pp-t"><b class="wfh">${opt.lend ? '貸し出す区域' : opt.G ? '集まりで使う区域' : '個人の区域'}をえらぶ</b><small>区域を押すと、ようすが出ます。［えらぶ］でえらびます</small></div>
       ${legendHtml()}
       ${info}
       <div class="pp-t"><b class="wfh">えらんだ区域（${n}）<span class="mtroom${n >= r ? ' full' : ''}">${n >= r ? 'これ以上はえらべません' : `あと${r - n}枚えらべます`}</span></b></div>
@@ -252,6 +265,10 @@
     $('#mtBack').onclick = () => { const o = opt, keep = sel.slice(); leave(); if (!o.lend) { if (window.reqSelSet) reqSelSet(keep); reqForGroup = o.G; reqUse = o.use; window.openRequestSheet(); } };
     $('#mtGo').onclick = () => (opt.lend ? lendSheet() : confirmSheet());
     if ($('#mtInfo')) $('#mtInfo').onclick = () => openInfo(terrById(last));
+    if ($('#mtPick')) $('#mtPick').onclick = () => {
+      const t = terrById(last), d = $('#mtPick').dataset.do; if (!t) return;
+      if (d === 'swap') { sel = [t.id]; paint(); } else toggle(t);
+    };
     $$('[data-mtx]', el).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtx); paint(); }; });
     if ($('#mtZoom')) $('#mtZoom').onclick = () => {
       const ts = list.filter(t => pKey(t) === parent), pts = ts.flatMap(t => t.polygon);
@@ -377,7 +394,7 @@
   // 地図でえらんでいるあいだは、区域の中を押しても、えらぶ・外す（札が出ていない区域も）
   const _tap = window.onTerrTap;
   if (_tap) window.onTerrTap = function (t) {
-    if (on && (sel.includes(t.id) || cands().some(x => x.id === t.id))) { toggle(t); return; }
+    if (on && (sel.includes(t.id) || cands().some(x => x.id === t.id))) { look(t); return; }
     return _tap.apply(this, arguments);
   };
   const _peek = window.tgPeekOk;
@@ -397,7 +414,9 @@
 .mtbox{flex:1 1 100%;border:3px solid var(--terr);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .mtbox small{color:var(--ink2)}
 .mtinfo{flex:1 1 100%;margin:0;background:var(--bg,#F4F1E8);border-radius:10px;padding:4px 10px;font-size:13px}
-.mtinfo2{display:flex;align-items:center;gap:8px}.mtinfo2 p{margin:0;flex:1}
+.mtinfo2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mtinfo2 p{margin:0;flex:1 1 140px}
+.mtlook{flex:1 1 100%;border:2px dashed #17324D;border-radius:10px;padding:4px 10px 6px;background:#fff;font-size:13px}.mtlook .hint{margin:4px 0 0}
+.mtlookh{margin:0 0 2px;font-size:11px;font-weight:700;color:#17324D}
 .mtroom{font-weight:700;font-size:13px;color:var(--ink2);margin-left:8px}.mtroom.full{color:#C2410C}
 .mtrow{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
 .mtrow>div{flex:1;min-width:0;display:flex;flex-direction:column}.mtrow small{color:var(--ink2)}
