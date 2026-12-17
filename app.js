@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.438';
+var APP_JS_VER = '2026.13.439';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.439', items: [
+    ['地', '地図を遠くから見ているときに区域を押すと、地図は動かさずに、下に区域の番号と名前の小さなカードを出すようにしました。［この区域を見る］を押したときだけ、その区域まで寄せて、近くで押したときと同じ画面を出します。押した区域のふちは、一瞬太くなります（伝道者の地図）'],
+    ['地', 'ほかの人に貸し出し中の区域（灰色）を押すと、同じカードに「貸し出し中」とだけ出すようにしました。今までは押しても何も出ませんでした。中の家は今までどおり押せません'],
+    ['地', 'えらんだ区域を、かんたんにやめられるようにしました。カードや帯の右上の✕・地図の区域の外の所を押す・カードを出している区域をもう一度押す、のどれでもやめられます']
+  ] },
   { v: '2026.13.438', items: [
     ['地', '地図を遠くから見ているときに区域を押すと、その区域まで地図を寄せてから、近くで押したときと同じように区域のようすや帯を出すようにしました。今までは、遠くから押しても何も変わらないように見えていました（伝道者の地図）']
   ] },
@@ -4637,7 +4642,7 @@ document.addEventListener('click', e => {
 let sheetGuard = null; // 外側（#backdrop）を押して閉じる前に確かめる画面だけが入れる（setSheet・closeSheet で外れる）
 function setSheet(html) {
   sheetGuard = null;
-  if (partPeek || terrPeek) hidePartPeek(partPeek && partPeek.sheet); // 範囲の帯は、画面を出したら消す（範囲の画面のあいだは、範囲を濃くしたまま）
+  if (partPeek || terrPeek || terrCard) hidePartPeek(partPeek && partPeek.sheet); // 範囲の帯は、画面を出したら消す（範囲の画面のあいだは、範囲を濃くしたまま）
   const s = $('#sheet');
   document.body.classList.add('sheet-open');
   // ただのお知らせ（取り消すボタンのないもの）は、画面の下のボタンを隠さないように消す
@@ -4672,7 +4677,7 @@ function setSheet(html) {
 function hideWheel() { const w = document.getElementById('wheelPop'); if (w) w.hidden = true; document.body.classList.remove('wheel-open'); }
 function closeSheet() {
   sheetGuard = null;
-  if (partPeek || terrPeek) hidePartPeek();
+  if (partPeek || terrPeek || terrCard) hidePartPeek();
   hideWheel();
   qrWatching = false;
   tgWatch = false; if (window.tgStop) tgStop(); // 一緒に回る人のQR・カメラ（issho.js）
@@ -5216,7 +5221,7 @@ function initMap() {
       // 回る範囲の中なら、区域の線の外（範囲が区域からはみ出した所）でも範囲の帯を出す。長押し（道順）のあとのタップは見ない
       const ph = Date.now() - longPressAt < 800 ? null : partHitAt(e);
       if (ph) showPartPeek(ph);
-      else if (!terrTapAt(e)) hidePartPeek(); // 区域のタップ（terrTapAt）。区域の外なら範囲の帯を消す
+      else if (!terrTapAt(e)) { if (!isAdmin() && Date.now() - longPressAt >= 800) clearTerrSel(); else hidePartPeek(); } // 区域のタップ（terrTapAt）。区域の外なら範囲の帯を消す（伝道者は、えらんでいる区域もやめる）
     }
   });
   map.on('moveend', renderHouses);
@@ -5910,12 +5915,59 @@ function renderParents(cur) {
     L.polygon(despike(t.pp), { color: '#1E3A5F', weight: on ? 6 : 4.5, opacity: curT && !on ? 0.45 : 0.9, fill: false, interactive: false }).addTo(terrLayer);
   });
 }
-/* 遠くから見ているか：区域が画面の中で小さく、家の印がまだ出ない縮尺（区域に合わせた縮尺より1段階以上小さい）。
-   伝道者が遠くから区域を押すと、近くで押したときは家の印や帯が出るのに、遠くでは何も変わらないように見えていた。
-   そのときは、その区域まで寄せてから、近くで押したときと同じことをする（onTerrTap・terrTapAt） */
+/* 遠くから見ているか：区域が画面の中で小さく、家の印がまだ出ない縮尺（区域に合わせた縮尺より1段階以上小さい） */
 function terrFar(t) {
   if (typeof map === 'undefined' || !map || !t || !okPoly(t.polygon)) return false;
   try { return map.getZoom() < terrFitZoom(t) - 1; } catch (err) { return false; }
+}
+/* 押した区域の小さなカード（伝道者の地図・下の帯 #partPeek を使う）
+   ・遠くから区域を押したとき：番号と名前・［この区域を見る］。地図は、ボタンを押したときだけ区域まで寄せる（勝手に動くと戸惑うため）
+   ・ほかの人に貸し出し中など、えらべない（灰色の）区域を押したとき：「貸し出し中」とだけ出す（借りている人の名前は出さない）。中の家は今までどおり押せない
+   ・近くで、えらんでいる区域のすき間を押したとき：同じカードを出し、✕でえらぶのをやめられる（押しそこねで外れないように、すき間のタップでは外さない）
+   ・✕・地図の区域の外・カードを出している区域をもう一度押す、で閉じる（えらべる区域のカードは、えらぶのもやめる）
+   terrCard：{ id, sel（えらべる区域のカード） } */
+let terrCard = null, terrFlashLayer = null, terrFlashTimer = 0;
+function terrFlash(t) { // 押した区域のふちを一瞬太くし、カードを出しているあいだは点線で囲む
+  if (!map || !t || !okPoly(t.polygon)) return;
+  if (!terrFlashLayer) terrFlashLayer = L.layerGroup().addTo(map);
+  terrFlashLayer.clearLayers(); clearTimeout(terrFlashTimer);
+  const thick = L.polygon(t.polygon, { color: '#17324D', weight: 8, opacity: 0.95, fill: false, interactive: false }).addTo(terrFlashLayer);
+  terrFlashTimer = setTimeout(() => {
+    if (!terrFlashLayer) return;
+    terrFlashLayer.removeLayer(thick);
+    if (terrCard && terrCard.id === t.id) L.polygon(t.polygon, { color: '#17324D', weight: 3.5, opacity: 1, dashArray: '7 5', fill: false, interactive: false }).addTo(terrFlashLayer);
+  }, 700);
+}
+function terrFlashOff() { clearTimeout(terrFlashTimer); if (terrFlashLayer) terrFlashLayer.clearLayers(); }
+function showTerrCard(t, kind) { // kind：'far'（遠くから・えらべる区域）／'near'（えらんでいる区域）／'lent'（貸し出し中）／'ng'（ほかの理由でえらべない）
+  const el = $('#partPeek'); if (!el || !t) return;
+  partPeek = null; terrPeek = null;
+  terrCard = { id: t.id, sel: kind === 'far' || kind === 'near' };
+  el.classList.remove('tp'); el.classList.add('tc');
+  const nm = String(t.name || '').trim(), sub = nm && nm !== '区域' + t.no && nm !== String(t.no) ? esc(nm) : '';
+  const st = kind === 'lent' ? '貸し出し中' : kind === 'ng' ? '今はえらべない区域です' : '';
+  el.innerHTML = `<div class="pp-t"><b>区域${esc(t.no)}${sub ? '　' + sub : ''}</b>${st ? `<small>${st}</small>` : ''}</div>
+    <button type="button" class="tc-x" id="tcClose" aria-label="${terrCard.sel ? 'えらぶのをやめる' : '閉じる'}">✕</button>
+    ${terrCard.sel ? '<div class="pp-b"><button type="button" class="btn primary" id="tcLook">この区域を見る</button></div>' : ''}`;
+  el.hidden = false;
+  $('#tcClose').onclick = () => (terrCard && terrCard.sel ? clearTerrSel() : hidePartPeek());
+  if ($('#tcLook')) $('#tcLook').onclick = () => lookTerr(t.id);
+  terrFlash(t);
+}
+/* えらんでいる区域をやめる（カード・帯も閉じる） */
+function clearTerrSel() {
+  if (partPeek || terrPeek || terrCard) hidePartPeek();
+  if (curTerr || roundTerr) selectTerr(null);
+}
+/* カードの［この区域を見る］：区域まで寄せてから、近くで押したときと同じ帯・画面を出す */
+function lookTerr(id) {
+  const t = terrById(id); if (!t) return;
+  hidePartPeek();
+  fitTerr(id);
+  let done = false;
+  const go = () => { if (done) return; done = true; if (mode === 'normal' && terrById(id)) terrNearTap(t, false, true); };
+  map.once('moveend', () => setTimeout(go, 50));
+  setTimeout(go, 700); // 動かなかったとき（もう区域に合っていた）
 }
 /* 区域の線の中をタップしたとき */
 function onTerrTap(t, e, keep) {
@@ -5926,18 +5978,40 @@ function onTerrTap(t, e, keep) {
   if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; }
   // 今日わたした範囲の中（家の印に当たらなかったタップ）：下の帯にその範囲を出す（直せる人だけ）
   const ph = partHitAt(e); if (ph) { showPartPeek(ph); return; }
-  // 伝道者が遠くから押したとき：その区域まで寄せる。押した区域は外さず、近くで押したときと同じ帯・画面を出す
-  const far = !isAdmin() && terrFar(t);
-  if (far) fitTerr(t.id);
+  if (!isAdmin()) {
+    // カードを出している区域をもう一度押した：閉じる（えらべる区域なら、えらぶのもやめる）
+    if (terrCard && terrCard.id === t.id) { if (terrCard.sel) clearTerrSel(); else hidePartPeek(); return; }
+    // 遠くから押したとき：地図は動かさず、えらんで、下にカードを出す（寄せるのはカードの［この区域を見る］）
+    if (terrFar(t)) { if (t.id !== selTerrId()) selectTerr(t.id, { quiet: true }); showTerrCard(t, 'far'); return; }
+  }
+  terrNearTap(t, keep);
+}
+/* 近くで区域を押したとき（カードの［この区域を見る］のあとも）。fromCard：カードから来た（えらんだ区域を外さない） */
+function terrNearTap(t, keep, fromCard) {
   // 自分の区域（担当者・今日の司会）の中：下の帯に「一緒に回る人」を出す（issho.js）。えらんでいなければ、えらんでから
-  // 帯を出している区域をもう一度押したら閉じる（Google マップの場所のカードと同じ）。遠くから押したときは閉じない
-  if (window.tgPeekOk && tgPeekOk(t)) { if (terrPeek === t.id) { if (!far) hidePartPeek(); return; } if (t.id !== selTerrId()) selectTerr(t.id, { tap: true }); showTerrPeek(t); return; }
-  if (partPeek || terrPeek) hidePartPeek();
+  // 帯を出している区域をもう一度押したら閉じる（Google マップの場所のカードと同じ）
+  if (window.tgPeekOk && tgPeekOk(t)) { if (terrPeek === t.id) { if (!fromCard) hidePartPeek(); return; } if (t.id !== selTerrId()) selectTerr(t.id, { tap: true }); showTerrPeek(t); return; }
+  if (partPeek || terrPeek || terrCard) hidePartPeek();
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
   if (t.id === cur && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
-  if ((keep || far) && t.id === cur) return; // 家の印のそばを押しそこねたときに、えらんでいる区域（回る表示）が外れないように。遠くから押して寄せたときも外さない
+  if (fromCard && t.id === cur) return;
+  if (keep && t.id === cur) { // 家の印のそばを押しそこねたときに、えらんでいる区域（回る表示）が外れないように。伝道者には、✕でやめられるカードを出す
+    if (!isAdmin()) showTerrCard(t, 'near');
+    return;
+  }
   selectTerr(t.id === cur ? null : t.id, { toast: t.id !== cur, tap: true });
+}
+/* えらべない（灰色の）区域を押したとき：伝道者に「貸し出し中」などのカードを出す。上に描いた区域（枝番）を先に見る */
+function grayTerrAt(e) {
+  if (isAdmin() || !lockOn() || mode !== 'normal') return null;
+  const ok = new Set(terrTaps.map(t => t.id));
+  const list = polyTerrs().slice().sort((a, b) => (b.rest ? 1 : 0) - (a.rest ? 1 : 0));
+  for (let i = list.length - 1; i >= 0; i--) {
+    const t = list[i];
+    if (!ok.has(t.id) && !myTerr(t) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) return t;
+  }
+  return null;
 }
 /* 家の点の層（canvas）が区域の線より上にあり、区域の中のタップが線に届かない（に分かった）。
    家の印に当たらなかったタップ（map の click）は、ここで、その場所の区域のタップとして扱う。上に描いた区域（枝番）を先に見る */
@@ -5950,10 +6024,17 @@ function terrTapAt(e) {
     if (t && okPoly(t.polygon) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) {
       // 自分の区域を回っている間は、ほかの区域のすき間を押しても回る表示を切りかえない。
       // まだだれも持っていない区域なら、表示はそのままで、くわしい情報の画面だけ出す。
-      // 遠くから押したとき（伝道者）は、すき間を押しそこねたのではないので、その区域まで寄せて、ふつうの区域のタップにする（onTerrTap）
-      if (roundTerr && t.id !== roundTerr && !(!isAdmin() && terrFar(t))) { if (partPeek || terrPeek) hidePartPeek(); if (!isAdmin() && !t.holder && !myTerr(t) && window.openTerrPick) window.openTerrPick(t.id); return true; }
+      // 遠くから押したとき（伝道者）は、すき間を押しそこねたのではないので、ふつうの区域のタップにする（onTerrTap：下にカード）
+      if (roundTerr && t.id !== roundTerr && !(!isAdmin() && (terrFar(t) || (terrCard && terrCard.id === t.id)))) { if (partPeek || terrPeek || terrCard) hidePartPeek(); if (!isAdmin() && !t.holder && !myTerr(t) && window.openTerrPick) window.openTerrPick(t.id); return true; }
       onTerrTap(t, e, true); return true;
     }
+  }
+  const g = grayTerrAt(e);
+  if (g) {
+    if (moveTap(e)) return true;
+    if (terrCard && terrCard.id === g.id) hidePartPeek(); // もう一度押したら閉じる
+    else showTerrCard(g, isLent(g) ? 'lent' : 'ng');
+    return true;
   }
   return false;
 }
@@ -6009,6 +6090,7 @@ function selectTerr(id, opts) {
   syncTerrJump();
   renderTerrs(); renderHouses();
   if (t && o.fit) setTimeout(() => fitTerr(id), 80);
+  if (o.quiet) return; // 遠くから押してカードを出すとき：くわしい情報の画面・お知らせは出さない（カードの［この区域を見る］で出す）
   // 地図で区域をタップしたとき：まだだれも持っていない区域なら、くわしい情報と「受け取る・係に頼む」の画面を出す（schedule.js の openTerrPick）
   if (t && o.tap && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
   if (t && !isAdmin() && !myTerr(t) && !t.holder && isFree(t)) {
@@ -6511,7 +6593,7 @@ async function onHouseTap(id) {
 function setMode(m) {
   if (m !== 'normal' && typeof hideNextPanel === 'function') hideNextPanel();
   if (m !== 'part' && typeof penOff === 'function') penOff(); // えんぴつで囲むのをやめたら、地図をまた動かせるようにする
-  if (m !== 'normal' && (partPeek || terrPeek)) hidePartPeek();
+  if (m !== 'normal' && (partPeek || terrPeek || terrCard)) hidePartPeek();
   mode = m;
   if (m !== 'normal') clearTarget();
   $('#addBar').hidden = m !== 'add';
@@ -6853,7 +6935,8 @@ function partHitAt(e) {
 function showPartPeek(x) {
   const t0 = terrById(x.tid), po = partObjOf(x.tid, x.cid), el = $('#partPeek'); if (!t0 || !po || !el) return;
   partPeek = { tid: x.tid, cid: x.cid, pid: x.p.id };
-  terrPeek = null; el.classList.remove('tp');
+  terrPeek = null; el.classList.remove('tp', 'tc');
+  if (terrCard) { terrCard = null; terrFlashOff(); }
   const c = partContents(t0, x.p, x.cid ? po.keys : null, partsOf(po));
   el.innerHTML = `<div class="pp-t"><b>${esc(partName(x.p))}の範囲</b><small>${c.total ? `家・部屋 ${c.total}か所` : '家の印なし'}・今日の終わりまで</small></div>
     <button type="button" class="btn primary" id="ppEdit">${PEN_SVG}直す</button>`;
@@ -6863,7 +6946,8 @@ function showPartPeek(x) {
 }
 /* 範囲の帯を消す。keepHi なら、範囲を濃くしたまま（範囲の画面を出しているあいだ） */
 function hidePartPeek(keepHi) {
-  const el = document.getElementById('partPeek'); if (el) { el.hidden = true; el.classList.remove('tp'); }
+  const el = document.getElementById('partPeek'); if (el) { el.hidden = true; el.classList.remove('tp', 'tc'); }
+  if (terrCard) { terrCard = null; terrFlashOff(); } // 押した区域のカード（onTerrTap）も、同じ所で消す
   let re = !!terrPeek; terrPeek = null; // 一緒に回る人の帯（issho.js）も、同じ所で消す
   if (partPeek && !keepHi) { partPeek = null; re = true; }
   if (re && map) { renderTerrs(); renderHouses(); }

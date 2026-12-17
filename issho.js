@@ -20,13 +20,16 @@
     const el = $('#partPeek'); if (!el || !t) return;
     partPeek = null;
     terrPeek = t.id;
+    if (terrCard) { terrCard = null; terrFlashOff(); } // 押した区域のカード（app.js の showTerrCard）と入れかえる
     const hs = helpersOf(t);
-    el.classList.add('tp');
+    el.classList.remove('tc'); el.classList.add('tp');
     // 名前をそのまま並べる（×で外す・［＋ 加える］で足す）。範囲を分けるのも、この帯から
     el.innerHTML = `<div class="pp-t"><b>区域${esc(t.no)}　${esc(t.name || '')}</b><small>${tgWord(t)}（${hs.length}人・今日まで）</small></div>
+      <button type="button" class="tc-x" id="tpClose" aria-label="えらぶのをやめる">✕</button>
       <div class="tpnames">${hs.map(h => `<button type="button" class="tpname" data-tpdel="${esc(h.uid)}" aria-label="${esc(uname(h.uid))}さんを外す">${esc(uname(h.uid))}さん <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="tpname add" id="tpPeople">＋ 加える</button></div>
       <div class="pp-b"><button type="button" class="btn" id="tpQr">QRでわたす</button>${t.group ? '<button type="button" class="btn" id="tpParts">範囲を分ける</button>' : ''}</div>`;
     el.hidden = false;
+    $('#tpClose').onclick = () => clearTerrSel(); // ✕：帯を閉じて、えらんでいる区域もやめる（app.js）
     $('#tpPeople').onclick = () => openHelpers(t.id);
     $('#tpQr').onclick = () => openTgQr(t.id);
     if ($('#tpParts')) $('#tpParts').onclick = () => { hidePartPeek(); startPartSplit(t.id); };
