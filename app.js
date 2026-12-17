@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.437';
+var APP_JS_VER = '2026.13.438';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.438', items: [
+    ['地', '地図を遠くから見ているときに区域を押すと、その区域まで地図を寄せてから、近くで押したときと同じように区域のようすや帯を出すようにしました。今までは、遠くから押しても何も変わらないように見えていました（伝道者の地図）']
+  ] },
   { v: '2026.13.437', items: [
     ['地', '番号が親番号にまとまる縮尺では、枝番の境の線を細く・うすくして、ごちゃごちゃして見えないようにしました（えらんだ区域の線はそのまま。拡大して枝番の番号が出ると、ふつうの太さにもどります）']
   ] },
@@ -5907,6 +5910,13 @@ function renderParents(cur) {
     L.polygon(despike(t.pp), { color: '#1E3A5F', weight: on ? 6 : 4.5, opacity: curT && !on ? 0.45 : 0.9, fill: false, interactive: false }).addTo(terrLayer);
   });
 }
+/* 遠くから見ているか：区域が画面の中で小さく、家の印がまだ出ない縮尺（区域に合わせた縮尺より1段階以上小さい）。
+   伝道者が遠くから区域を押すと、近くで押したときは家の印や帯が出るのに、遠くでは何も変わらないように見えていた。
+   そのときは、その区域まで寄せてから、近くで押したときと同じことをする（onTerrTap・terrTapAt） */
+function terrFar(t) {
+  if (typeof map === 'undefined' || !map || !t || !okPoly(t.polygon)) return false;
+  try { return map.getZoom() < terrFitZoom(t) - 1; } catch (err) { return false; }
+}
 /* 区域の線の中をタップしたとき */
 function onTerrTap(t, e, keep) {
   if (document.body.classList.contains('mtpick')) return; // 地図でまとめてえらぶとき（matome.js）は、えらぶのは matome.js の線と札
@@ -5916,14 +5926,17 @@ function onTerrTap(t, e, keep) {
   if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; }
   // 今日わたした範囲の中（家の印に当たらなかったタップ）：下の帯にその範囲を出す（直せる人だけ）
   const ph = partHitAt(e); if (ph) { showPartPeek(ph); return; }
+  // 伝道者が遠くから押したとき：その区域まで寄せる。押した区域は外さず、近くで押したときと同じ帯・画面を出す
+  const far = !isAdmin() && terrFar(t);
+  if (far) fitTerr(t.id);
   // 自分の区域（担当者・今日の司会）の中：下の帯に「一緒に回る人」を出す（issho.js）。えらんでいなければ、えらんでから
-  // 帯を出している区域をもう一度押したら閉じる（Google マップの場所のカードと同じ）
-  if (window.tgPeekOk && tgPeekOk(t)) { if (terrPeek === t.id) { hidePartPeek(); return; } if (t.id !== selTerrId()) selectTerr(t.id, { tap: true }); showTerrPeek(t); return; }
+  // 帯を出している区域をもう一度押したら閉じる（Google マップの場所のカードと同じ）。遠くから押したときは閉じない
+  if (window.tgPeekOk && tgPeekOk(t)) { if (terrPeek === t.id) { if (!far) hidePartPeek(); return; } if (t.id !== selTerrId()) selectTerr(t.id, { tap: true }); showTerrPeek(t); return; }
   if (partPeek || terrPeek) hidePartPeek();
   const cur = selTerrId();
   // まだだれも持っていない区域は、もう一度押しても外さず、くわしい情報の画面をまた出す（閉じたあとに押し直す人のため）
   if (t.id === cur && !isAdmin() && !myTerr(t) && !t.holder && window.openTerrPick && window.openTerrPick(t.id)) return;
-  if (keep && t.id === cur) return; // 家の印のそばを押しそこねたときに、えらんでいる区域（回る表示）が外れないように
+  if ((keep || far) && t.id === cur) return; // 家の印のそばを押しそこねたときに、えらんでいる区域（回る表示）が外れないように。遠くから押して寄せたときも外さない
   selectTerr(t.id === cur ? null : t.id, { toast: t.id !== cur, tap: true });
 }
 /* 家の点の層（canvas）が区域の線より上にあり、区域の中のタップが線に届かない（に分かった）。
@@ -5936,8 +5949,9 @@ function terrTapAt(e) {
     const t = terrTaps[i];
     if (t && okPoly(t.polygon) && inPoly(e.latlng.lat, e.latlng.lng, t.polygon)) {
       // 自分の区域を回っている間は、ほかの区域のすき間を押しても回る表示を切りかえない。
-      // まだだれも持っていない区域なら、表示はそのままで、くわしい情報の画面だけ出す
-      if (roundTerr && t.id !== roundTerr) { if (partPeek || terrPeek) hidePartPeek(); if (!isAdmin() && !t.holder && !myTerr(t) && window.openTerrPick) window.openTerrPick(t.id); return true; }
+      // まだだれも持っていない区域なら、表示はそのままで、くわしい情報の画面だけ出す。
+      // 遠くから押したとき（伝道者）は、すき間を押しそこねたのではないので、その区域まで寄せて、ふつうの区域のタップにする（onTerrTap）
+      if (roundTerr && t.id !== roundTerr && !(!isAdmin() && terrFar(t))) { if (partPeek || terrPeek) hidePartPeek(); if (!isAdmin() && !t.holder && !myTerr(t) && window.openTerrPick) window.openTerrPick(t.id); return true; }
       onTerrTap(t, e, true); return true;
     }
   }
