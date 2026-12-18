@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.439';
+var APP_JS_VER = '2026.13.440';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.440', items: [
+    ['地', '地図の区域の線を、すっきりした見た目にしました。親番号の外まわりの線を細くし、紺の線の下に白い細いふちを付けて、地図の上でも見分けやすくしました。遠くから見るときの枝番の線は、さらに細く・うすくしました（えらんだ区域の線はそのまま）']
+  ] },
   { v: '2026.13.439', items: [
     ['地', '地図を遠くから見ているときに区域を押すと、地図は動かさずに、下に区域の番号と名前の小さなカードを出すようにしました。［この区域を見る］を押したときだけ、その区域まで寄せて、近くで押したときと同じ画面を出します。押した区域のふちは、一瞬太くなります（伝道者の地図）'],
     ['地', 'ほかの人に貸し出し中の区域（灰色）を押すと、同じカードに「貸し出し中」とだけ出すようにしました。今までは押しても何も出ませんでした。中の家は今までどおり押せません'],
@@ -5912,7 +5915,7 @@ function renderParents(cur) {
   const curT = cur ? terrById(cur) : null;
   ps.forEach((t, pno) => {
     const on = !!curT && curT.pno === pno;
-    L.polygon(despike(t.pp), { color: '#1E3A5F', weight: on ? 6 : 4.5, opacity: curT && !on ? 0.45 : 0.9, fill: false, interactive: false }).addTo(terrLayer);
+    L.polygon(despike(t.pp), { color: '#1E3A5F', weight: on ? 3 : 2, opacity: curT && !on ? 0.35 : 0.75, lineJoin: 'round', fill: false, interactive: false }).addTo(terrLayer); // 細く（太い線は schedule.js の paintParentBorders が拡大したときだけ）
   });
 }
 /* 遠くから見ているか：区域が画面の中で小さく、家の印がまだ出ない縮尺（区域に合わせた縮尺より1段階以上小さい） */
