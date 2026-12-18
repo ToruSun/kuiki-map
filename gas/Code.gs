@@ -622,6 +622,10 @@ function rewriteRowsWithout_(sh, rows) {
 const USER_HEAD = ['id', '名前 / Nombre', '役割 / Rol', '招待コード / Código', '有効 / Activo', '設定', '登録日 / Alta', 'グループ / Grupo', '監督 / Superint.', '司会者 / Conductor', 'よみ / Lectura', '家と拒否の管理 / Gestión'];
 const YOMI_COL = 11; // よみ（ひらがな）。区域係が入れる。名前の一覧をあいうえお順にし、ひらがなでも探せるようにする
 const MGR_COL = 12; // 家と尊重の管理（mgr）。区域係以外に、家の削除・尊重の削除・家の編集を任せる（指示書・よみの列の右）
+/* 13列目「招待リンクで最後に使った日」：招待リンク（?t=）で開いた日を、12時間に1回まで書く（共通リンクのスマホは devices の「最後に使った日時」）。
+   USER_HEAD には入れない（人の行をまとめて書く所の幅を変えないため）。見出しが空で下も空のときだけ作る（ほかの使い方の列は使わない） */
+const SEEN_COL = 13;
+const SEEN_HEAD = '招待リンクで最後に使った日 / Último uso (invitación)';
 
 function usersSheet_() {
   let sh = book_().getSheetByName(USERS);
@@ -679,6 +683,13 @@ function usersAll_() {
   const all = sh.getRange(1, 1, n, USER_HEAD.length).getValues();
   const yomiOk = String(all[0][YOMI_COL - 1]).trim() === USER_HEAD[YOMI_COL - 1]; // 11列目の見出しが「よみ」のときだけ、よみとして読む（ほかの使い方をしていた列を配らない・監査 よみ M-2）
   const mgrOk = String(all[0][MGR_COL - 1]).trim() === USER_HEAD[MGR_COL - 1]; // 12列目の見出しが「家と尊重の管理」のときだけ読む（ほかの使い方をしていた列で権限を広げない）
+  let seenCol = null; // 招待リンクで最後に使った日（見出しが合うときだけ読む）
+  try {
+    if (sh.getMaxColumns() >= SEEN_COL) {
+      const sc = sh.getRange(1, SEEN_COL, n, 1).getValues();
+      if (String(sc[0][0]).trim() === SEEN_HEAD) seenCol = sc;
+    }
+  } catch (eS) { seenCol = null; }
   const list = all.slice(1).map(function (r, i) {
     return {
       row: i + 2,
@@ -693,6 +704,7 @@ function usersAll_() {
       leader: r[9] === true,
       yomi: yomiOk ? normYomi_(r[YOMI_COL - 1]) : '',
       mgr: mgrOk && r[MGR_COL - 1] === true, // 家と尊重の管理（区域係以外に任せる。区域係本人には意味がない）
+      seen: seenCol ? seenIso_(seenCol[i + 1][0]) : '',
     };
   }).filter(function (u) { return u.id && u.name; });
   // 読んでいるあいだに名簿が書きかえられたときは、一時保存しない（古い名簿が30秒残り、画面の変更が元にもどって見えるのを防ぐ）
@@ -758,7 +770,7 @@ function findUser_(token) {
   const users = usersAll_();
   const key = userTokenKey_(t);
   const legacy = users.filter(function (u) { return u.active && userTokenMatch_(u.token, t, key); })[0];
-  if (legacy) return legacy;
+  if (legacy) { touchUserSeen_(legacy); return legacy; }
   const h = hash_(t);
   const d = devicesAll_().filter(function (x) { return x.hash === h && x.status === DEV_ACTIVE; })[0];
   if (!d) return null;
@@ -766,6 +778,38 @@ function findUser_(token) {
   if (!u) return null;
   touchDevice_(d);
   return u;
+}
+
+function seenIso_(v) {
+  if (v instanceof Date) return isFinite(v.getTime()) ? v.toISOString() : '';
+  const x = String(v == null ? '' : v).trim();
+  return isFinite(Date.parse(x)) ? x : '';
+}
+/** 招待リンクで開いたとき：その人の13列目に今の日時を書く（12時間に1回まで）。うまくいかなくても、ログインは止めない */
+function touchUserSeen_(u) {
+  try {
+    if (!u || !u.row) return;
+    const last = Date.parse(u.seen);
+    if (isFinite(last) && Date.now() - last < 12 * 3600000) return;
+    const c = CacheService.getScriptCache(), k = 'useen_' + u.id;
+    if (c.get(k)) return;
+    const sh = usersSheet_();
+    if (!seenHead_(sh)) return;
+    if (String(sh.getRange(u.row, 1).getValue()).trim() !== u.id) return; // 行がずれていたら書かない
+    sh.getRange(u.row, SEEN_COL).setNumberFormat('@').setValue(nowIso_());
+    c.put(k, '1', 12 * 3600);
+    cacheDrop_();
+  } catch (e) { console.warn('招待リンクの最後に使った日を書けませんでした：' + e); }
+}
+function seenHead_(sh) {
+  if (sh.getMaxColumns() < SEEN_COL) sh.insertColumnsAfter(sh.getMaxColumns(), SEEN_COL - sh.getMaxColumns());
+  const c = sh.getRange(1, SEEN_COL), h = String(c.getValue()).trim();
+  if (h === SEEN_HEAD) return true;
+  if (h !== '') return false;
+  const n = sh.getLastRow();
+  if (n >= 2 && sh.getRange(2, SEEN_COL, n - 1, 1).getValues().some(function (r) { return String(r[0]).trim() !== ''; })) return false;
+  c.setValue(SEEN_HEAD);
+  return true;
 }
 
 /* よみ：カタカナ・半角カナはひらがなに直し、ひらがなと「ー」だけを残す（空白やほかの文字は捨てる）。30文字まで */
@@ -1088,8 +1132,9 @@ function devicesFor_() {
   // 招待リンク（?t=）だけで使える人：共通リンクの登録が1台も無い人。この一覧には出ないので、人数だけ返す（古い画面は読まない）
   const withDev = {};
   list.forEach(function (d) { if (d.status === 'active' && d.uid) withDev[d.uid] = true; });
-  const linkOnly = usersAll_().filter(function (u) { return u.active && u.token && !withDev[u.id]; }).length;
-  return { ok: true, devices: list, joinUrl: joinUrl_(), linkOnly: linkOnly };
+  const lo = usersAll_().filter(function (u) { return u.active && u.token && !withDev[u.id]; });
+  const linkList = lo.map(function (u) { return { uid: u.id, name: u.name, seen: u.seen || '' }; });
+  return { ok: true, devices: list, joinUrl: joinUrl_(), linkOnly: lo.length, linkList: linkList };
 }
 
 function deviceAdminApi_(user, req) {
