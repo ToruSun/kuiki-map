@@ -2282,8 +2282,8 @@ body.duemode .terr-label:not(.duelab){display:none}
 .duelab.off span{border-color:var(--terr);color:var(--terr)}
 .duelab.off.grp span{border-color:#9C6BD1;color:#5B2E8C;background:#F7F2FC}
 .duelab.off.gray span{border-color:#9AA5A0;color:#7B8782}
-body.terr-far path.terr-base:not(.terr-on){stroke-width:1.2px;stroke-opacity:.55}
-body.terr-far path.terr-base.terr-dim{stroke-opacity:.25}`;
+body.terr-far path.terr-base:not(.terr-on){stroke-width:.8px;stroke-opacity:.45}
+body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
   document.head.appendChild(cssDm);
   const DMC = {
     ok: ['#0072B2', '✓', '4か月以内に回った'], mid: ['#F0E442', '！', '4〜8か月前'], long: ['#E69F00', '▲', '8か月〜1年前'],
@@ -2434,7 +2434,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.25}`;
   }
   const mtPick = () => document.body.classList.contains('mtpick');
   // 親の外まわりの線の太さ：ふつうの区域の線（えらんだ区域の太さ）より太く
-  const parentLineWidth = () => (typeof terrLineWidth === 'function' ? terrLineWidth(true) : 5) + 1;
+  const parentLineWidth = () => (typeof terrLineWidth === 'function' ? terrLineWidth(false) : 3) + 1.5;
   function paintParentBorders(units, on, lineOnly) {
     const groups = units.filter(u => u.par).slice().sort((a, b) => cmpNo(a.no, b.no));
     if (!groups.length) return;
@@ -2447,9 +2447,11 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.25}`;
       // 親の外まわりは、太さだけでなく、うすい紺のふち取りでも見分ける（拡大して家の印が出ても、区域の線を太くしても分かるように）
       // 遠くから見るとき（札をまとめる縮尺）は、線が区域をつぶさないように細くし、ふち取りは付けない
       if (pb.lines[i].length) {
-        const w = lineOnly ? parentLineWidth() : 3;
-        if (lineOnly) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w + 8, opacity: 0.22, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
-        L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
+        // 紺の線の下に白い細いふち（地図の色の上でもくっきり、でも重く見えないように）
+        const w = lineOnly ? parentLineWidth() : 2;
+        L.polyline(pb.lines[i], { color: '#FFFFFF', weight: w + 2.5, opacity: 0.7, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
+        if (lineOnly) L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w + 6, opacity: 0.1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
+        L.polyline(pb.lines[i], { color: '#1E3A5F', weight: w, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(dueLayer);
       }
     });
   }
