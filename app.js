@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.440';
+var APP_JS_VER = '2026.13.441';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.441', items: [
+    ['係', '係の画面の「登録済みのスマホ」を、人ごとにまとめました。2台以上ある人は、名前を押すと、新しく使った順に1台ずつ出ます。見出しには台数と人数の両方を出し、招待リンクだけで使える人の数も添えました']
+  ] },
   { v: '2026.13.440', items: [
     ['地', '地図の区域の線を、すっきりした見た目にしました。親番号の外まわりの線を細くし、紺の線の下に白い細いふちを付けて、地図の上でも見分けやすくしました。遠くから見るときの枝番の線は、さらに細く・うすくしました（えらんだ区域の線はそのまま）']
   ] },
@@ -13868,7 +13871,7 @@ function openQrSheet(title, sub, url, opts) {
 }
 
 /* ---------- 係の画面：スマホの承認と共通リンク（本番のときだけ） ---------- */
-const devState = { list: null, joinUrl: '', at: 0, busy: false, sig: '' };
+const devState = { list: null, joinUrl: '', at: 0, busy: false, sig: '', linkOnly: null }; // linkOnly：招待リンクだけで使える人の数（古いサーバーは返さないので null）
 let qrWatching = false; // 共通リンクのQRを見せているあいだは、読み取った人をすぐ出す
 const devFast = () => qrWatching || (currentView === 'admin' && adPane === 'inbox' && !document.hidden);
 const devPending = () => (devState.list || []).filter(d => d.status === 'pending');
@@ -13880,7 +13883,8 @@ async function fetchDevices(force) {
   try {
     const j = await api('devices');
     devState.list = j.devices || []; devState.joinUrl = j.joinUrl || ''; devState.at = Date.now();
-    const sig = JSON.stringify(devState.list);
+    devState.linkOnly = typeof j.linkOnly === 'number' ? j.linkOnly : null;
+    const sig = JSON.stringify([devState.list, devState.linkOnly]);
     changed = sig !== devState.sig; devState.sig = sig;
   } catch (e) { /* 次の機会に */ }
   finally { devState.busy = false; }
@@ -13898,6 +13902,7 @@ async function deviceAction(action, extra, okMsg) {
     try {
       const j = await api(action, extra);
       devState.list = j.devices || []; devState.joinUrl = j.joinUrl || ''; devState.at = Date.now();
+      devState.linkOnly = typeof j.linkOnly === 'number' ? j.linkOnly : null;
       toast(okMsg);
       break;
     } catch (e) {
@@ -13938,6 +13943,32 @@ async function devActClick(b) {
   deviceAction('device_decide', { id: d.id, decision: dec },
     dec === 'approve' ? `${d.name}さんのスマホを承認しました` : dec === 'deny' ? '申し込みを見送りました' : 'スマホを使えなくしました');
 }
+/* 登録済みのスマホを人ごとにまとめる：名前のかな順。1人の中は最後に使った日の新しい順（無ければ承認した日） */
+const devWhen = d => Date.parse(d.seen || d.decAt || '') || 0;
+const devYomi = uid => { try { return (userById(uid) || {}).yomi; } catch (e) { return ''; } }; // 名簿をまだ読んでいないときも並べられるように
+function devGroups(act) {
+  const by = new Map();
+  act.forEach(d => { const k = d.uid || 'id:' + d.id; if (!by.has(k)) by.set(k, []); by.get(k).push(d); });
+  return [...by.values()].map(ds => ds.sort((a, b) => devWhen(b) - devWhen(a)))
+    .sort((a, b) => byKana({ name: a[0].name, yomi: devYomi(a[0].uid) }, { name: b[0].name, yomi: devYomi(b[0].uid) }));
+}
+function devLineHtml(d, withName) {
+  return `<p>${withName ? `<b>${esc(d.name)}さん</b>　` : ''}${esc(d.label)}</p>
+      <p class="muted">${d.decAt ? `${fmtDay(d.decAt)}に承認` : ''}${d.seen ? `　最後に使った日 ${fmtDay(d.seen)}` : ''}</p>
+      <div class="actions"><button class="btn small danger" data-dev="revoke" data-id="${esc(d.id)}">使えなくする</button></div>`;
+}
+function devGroupHtml(ds) {
+  if (ds.length === 1) return `<article class="devrow">${devLineHtml(ds[0], true)}</article>`;
+  const last = ds.find(d => d.seen);
+  return `<details class="devrow devperson" data-uid="${esc(ds[0].uid || '')}"><summary><span><b>${esc(ds[0].name)}さん</b>　${ds.length}台${last ? `<br><span class="muted">いちばん最近 ${fmtDay(last.seen)}</span>` : ''}</span></summary>
+      <p class="hint">新しく使った順です。同じスマホを申し込み直したときの古い登録が残っていることがあります。使っていないものは「使えなくする」を押してください。</p>
+      ${ds.map(d => `<div class="devsub">${devLineHtml(d, false)}</div>`).join('')}</details>`;
+}
+function devPeopleLine(people, n) {
+  const lo = devState.linkOnly, base = n ? `${n}台を${people}人が使っています。` : '';
+  if (!lo) return base ? `<p class="hint">${base}</p>` : '';
+  return `<p class="hint">${base}このほか、招待リンクだけで使える人が${lo}人います（この一覧には出ません）。${n ? `合わせて${people + lo}人です。` : ''}</p>`;
+}
 function renderDevices() {
   const box = $('#adDevices');
   if (!LIVE && !devState.list) { box.innerHTML = ''; return; }
@@ -13945,7 +13976,8 @@ function renderDevices() {
   const act = devState.list.filter(d => d.status === 'active');
   const actCount = uid => act.filter(d => d.uid === uid).length;
   let html = '';
-  html += `<details class="more"><summary>共通リンクと、登録済みのスマホ（${act.length}台）</summary>
+  const groups = devGroups(act), people = groups.length;
+  html += `<details class="more" id="devAll"><summary>共通リンクと、登録済みのスマホ（${act.length}台・${people}人）</summary>
     <h3 class="sub">共通リンク</h3>
     ${devState.joinUrl ? `<div class="linkbox"><input type="text" id="joinUrl" readonly value="${esc(devState.joinUrl)}" aria-label="共通リンク"><button class="btn small" id="joinCopy">コピー</button></div>
       <p class="hint">会衆の全員に同じリンクを配れます。名前をえらんだあと、ここで承認したスマホだけが使えます。リンクが外に広まったときは「作り直す」を押してください（登録済みのスマホは、そのまま使えます）。</p>
@@ -13954,15 +13986,15 @@ function renderDevices() {
       : '<p class="muted">共通リンクがまだありません。スプレッドシートのメニュー「区域マップ」→「共通リンクを表示」で作れます。</p>'}
     <h3 class="sub">登録済みのスマホ</h3>
     <p class="hint">スマホをなくした・替えた・使わなくなった人は「使えなくする」を押してください。そのスマホの区域の情報は、次に開いたときに消えます。</p>
-    ${act.length ? act.slice().sort((a, b) => byKana(Object.assign({ name: a.name }, { yomi: (userById(a.uid) || {}).yomi }), Object.assign({ name: b.name }, { yomi: (userById(b.uid) || {}).yomi }))).map(d => `<article class="devrow">
-      <p><b>${esc(d.name)}さん</b>　${esc(d.label)}</p>
-      <p class="muted">${d.decAt ? `${fmtDay(d.decAt)}に承認` : ''}${d.seen ? `　最後に使った日 ${fmtDay(d.seen)}` : ''}</p>
-      <div class="actions"><button class="btn small danger" data-dev="revoke" data-id="${esc(d.id)}">使えなくする</button></div></article>`).join('')
+    ${devPeopleLine(people, act.length)}
+    ${act.length ? groups.map(devGroupHtml).join('')
       : '<p class="muted">共通リンクから登録したスマホは、まだありません。</p>'}
   </details>`;
-  const open = box.querySelector('details') && box.querySelector('details').open;
+  const open = !!(box.querySelector('#devAll') || {}).open;
+  const openUids = new Set($$('details.devperson[open]', box).map(x => x.dataset.uid)); // 読み直しても、開いていた人は開いたまま
   box.innerHTML = html;
-  if (open) box.querySelector('details').open = true;
+  if (open) box.querySelector('#devAll').open = true;
+  $$('details.devperson', box).forEach(x => { if (openUids.has(x.dataset.uid)) x.open = true; });
   $$('[data-dev]', box).forEach(b => b.onclick = () => devActClick(b));
   if ($('#joinCopy')) $('#joinCopy').onclick = async () => {
     const v = $('#joinUrl').value;

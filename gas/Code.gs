@@ -1085,7 +1085,11 @@ function devicesFor_() {
     return { id: d.id, uid: d.uid, name: d.uid ? (names[d.uid] || '（削除された人）') : '', status: d.status === DEV_ACTIVE ? 'active' : 'pending',
       label: d.label, reqAt: d.reqAt, decAt: d.decAt, seen: d.seen, code: checkCode_(d.hash), hint: d.hint };
   });
-  return { ok: true, devices: list, joinUrl: joinUrl_() };
+  // 招待リンク（?t=）だけで使える人：共通リンクの登録が1台も無い人。この一覧には出ないので、人数だけ返す（古い画面は読まない）
+  const withDev = {};
+  list.forEach(function (d) { if (d.status === 'active' && d.uid) withDev[d.uid] = true; });
+  const linkOnly = usersAll_().filter(function (u) { return u.active && u.token && !withDev[u.id]; }).length;
+  return { ok: true, devices: list, joinUrl: joinUrl_(), linkOnly: linkOnly };
 }
 
 function deviceAdminApi_(user, req) {
