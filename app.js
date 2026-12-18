@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.441';
+var APP_JS_VER = '2026.13.442';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.442', items: [
+    ['係', '係の画面の「登録済みのスマホ」の下に、招待リンクだけで使える人の名前と、最後に使った日を出しました。招待リンクで開いた日を、名簿に記録するようにしました（この版から）']
+  ] },
   { v: '2026.13.441', items: [
     ['係', '係の画面の「登録済みのスマホ」を、人ごとにまとめました。2台以上ある人は、名前を押すと、新しく使った順に1台ずつ出ます。見出しには台数と人数の両方を出し、招待リンクだけで使える人の数も添えました']
   ] },
@@ -13871,7 +13874,7 @@ function openQrSheet(title, sub, url, opts) {
 }
 
 /* ---------- 係の画面：スマホの承認と共通リンク（本番のときだけ） ---------- */
-const devState = { list: null, joinUrl: '', at: 0, busy: false, sig: '', linkOnly: null }; // linkOnly：招待リンクだけで使える人の数（古いサーバーは返さないので null）
+const devState = { list: null, joinUrl: '', at: 0, busy: false, sig: '', linkOnly: null, linkList: null }; // linkList：招待リンクだけの人の名前と最後に使った日（古いサーバーは返さない） // linkOnly：招待リンクだけで使える人の数（古いサーバーは返さないので null）
 let qrWatching = false; // 共通リンクのQRを見せているあいだは、読み取った人をすぐ出す
 const devFast = () => qrWatching || (currentView === 'admin' && adPane === 'inbox' && !document.hidden);
 const devPending = () => (devState.list || []).filter(d => d.status === 'pending');
@@ -13883,8 +13886,8 @@ async function fetchDevices(force) {
   try {
     const j = await api('devices');
     devState.list = j.devices || []; devState.joinUrl = j.joinUrl || ''; devState.at = Date.now();
-    devState.linkOnly = typeof j.linkOnly === 'number' ? j.linkOnly : null;
-    const sig = JSON.stringify([devState.list, devState.linkOnly]);
+    devState.linkOnly = typeof j.linkOnly === 'number' ? j.linkOnly : null; devState.linkList = Array.isArray(j.linkList) ? j.linkList : null;
+    const sig = JSON.stringify([devState.list, devState.linkOnly, devState.linkList]);
     changed = sig !== devState.sig; devState.sig = sig;
   } catch (e) { /* 次の機会に */ }
   finally { devState.busy = false; }
@@ -13902,7 +13905,7 @@ async function deviceAction(action, extra, okMsg) {
     try {
       const j = await api(action, extra);
       devState.list = j.devices || []; devState.joinUrl = j.joinUrl || ''; devState.at = Date.now();
-      devState.linkOnly = typeof j.linkOnly === 'number' ? j.linkOnly : null;
+      devState.linkOnly = typeof j.linkOnly === 'number' ? j.linkOnly : null; devState.linkList = Array.isArray(j.linkList) ? j.linkList : null;
       toast(okMsg);
       break;
     } catch (e) {
@@ -13969,6 +13972,16 @@ function devPeopleLine(people, n) {
   if (!lo) return base ? `<p class="hint">${base}</p>` : '';
   return `<p class="hint">${base}このほか、招待リンクだけで使える人が${lo}人います（この一覧には出ません）。${n ? `合わせて${people + lo}人です。` : ''}</p>`;
 }
+function devLinkHtml() {
+  const L = devState.linkList;
+  if (!L || !L.length) return '';
+  const rows = L.slice().sort((a, b) => byKana({ name: a.name, yomi: devYomi(a.uid) }, { name: b.name, yomi: devYomi(b.uid) }))
+    .map(u => `<article class="devrow"><p><b>${esc(u.name)}さん</b></p>
+      <p class="muted">${u.seen ? `最後に使った日 ${fmtDay(u.seen)}` : 'まだ記録がありません'}</p></article>`).join('');
+  return `<h3 class="sub">招待リンクだけで使える人（${L.length}人）</h3>
+    <p class="hint">共通リンクのスマホの登録が無く、その人だけの招待リンクで開く人です。最後に使った日は、この版からの記録です（12時間に1回まで書きます）。「まだ記録がありません」の人は、この版のあと一度も開いていません。</p>
+    ${rows}`;
+}
 function renderDevices() {
   const box = $('#adDevices');
   if (!LIVE && !devState.list) { box.innerHTML = ''; return; }
@@ -13989,6 +14002,7 @@ function renderDevices() {
     ${devPeopleLine(people, act.length)}
     ${act.length ? groups.map(devGroupHtml).join('')
       : '<p class="muted">共通リンクから登録したスマホは、まだありません。</p>'}
+    ${devLinkHtml()}
   </details>`;
   const open = !!(box.querySelector('#devAll') || {}).open;
   const openUids = new Set($$('details.devperson[open]', box).map(x => x.dataset.uid)); // 読み直しても、開いていた人は開いたまま
