@@ -2845,7 +2845,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
 .tfind button{min-height:54px}
 .tfind .tfbar{flex-basis:100%;display:flex;flex-direction:column;gap:6px}
 .tfind .tfbar button{min-height:44px}
-.adgrp{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px;padding:6px 10px;background:#fff;border:2px solid var(--line);border-radius:12px;font-weight:700;font-size:15px}
+.adgrp{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:15px;color:var(--ink2)}
 .adgrp>span{white-space:nowrap}.adgrp .seg button{white-space:nowrap;min-height:40px;padding:0 10px;font-size:15px}
 .adtray{position:sticky;bottom:0;z-index:4;margin:12px 0 0;padding:10px 12px 12px;background:var(--paper);border:2px solid var(--line);border-radius:14px;box-shadow:0 -4px 14px #17324D1f}
 .adtclr{border:0;background:none;color:var(--brand-ink);font:inherit;font-size:15px;font-weight:700;text-decoration:underline;min-height:40px;padding:0 4px}
@@ -2887,7 +2887,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
         'ほかの区域係がもう対応したことは、いちばん下に出ます。'],
       ['毎日（奉仕に出る前）：このタブを開いて、出ているものに対応する', '毎週：「受け取られていない留守宅カード」が出ていたら、紙を印刷して集まりで紹介する']],
     terr: ['「区域」でやること',
-      ['上の欄に、番号（例：53）・名前・字・持っている人の名前を入れると、すぐ見つかります。［絞り込み］で、状態（貸出中・空いている・返却の目安を過ぎた・年1回の期限が近い・特別区域など）・町・返却からの日数・建物・軒数で絞れます。［並べ方］で、おすすめ順・返却から長い順・貸し出してから長い順などに並べかえられます（枝番を親番号でまとめるかもえらべます）。空いている区域は左の□でえらび（親番号の［○つともえらぶ］でまとめて）、下の［貸し出す］で1人にまとめて貸し出せます。集まりで使う区域なら、付箋を書いてフォルダに入れて届けられます。',
+      ['上の欄に、番号（例：53）・名前・字・持っている人の名前を入れると、すぐ見つかります。［絞り込み］で、状態（貸出中・空いている・返却の目安を過ぎた・年1回の期限が近い・特別区域など）・町・返却からの日数・建物・軒数で絞れます。［並べ方］で、おすすめ順・返却から長い順・貸し出してから長い順などに並べかえられます（その下の切りかえで、どの並べ方でも枝番を親番号でまとめる・まとめないをえらべます）。空いている区域は左の□でえらび（親番号の［○つともえらぶ］でまとめて）、下の［貸し出す］で1人にまとめて貸し出せます。集まりで使う区域なら、付箋を書いてフォルダに入れて届けられます。',
         '区域の行を押すと、その区域の「カルテ」が開きます。貸し出し・担当を変える・返却・貸出中止・この区域だけの調整は、カルテにまとめています。',
         '一覧の上に、「区域の線・取り込み・書き出し」（線を引く・直す）、「区域割り当ての記録（S-13）」、「区域カード（S-12）」の3つのボタンがあります。',
         '上の「一覧」と「家の印」で切りかえます。「家の印」は、尊重や注意の家の印です。'],
@@ -2947,7 +2947,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
      「区域をもらう」の一覧（openRequestSheet）と同じ形：さがす欄・［絞り込み］と使っている条件の札（×で外す）・数・並べ方。
      絞り込みは1枚のシート（openAdFilter）。状態（すべて・貸出中…）もその中。町・返却からの日数・建物・軒数は、もらう一覧の部品を使う */
   let findQ = '', adSort = 'no', adGrp = true, adSel = [];
-  window.adTerrGrp = () => adGrp; // 番号順でないときも、枝番を親番号でまとめるか（app.js の renderTerrList）
+  window.adTerrGrp = () => adGrp; // 枝番を親番号でまとめるか（どの並べ方でも。並べ方の外の切りかえ。app.js の renderTerrList）
   /* えらんで貸し出す：えらべるのは空いている区域（matome.js の「地図でまとめて貸し出す」と同じ freeTerrs）。
      貸し出した・使われた区域は、描き直すときに外す。［貸し出す］は matome.js の mtLendIds（地図と同じ画面） */
   window.adSelState = () => { const ok = new Set(freeTerrs().map(t => t.id)); adSel = adSel.filter(id => ok.has(id)); return { ok, sel: new Set(adSel) }; };
@@ -2991,7 +2991,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
      ほかの区域（貸出中・紙の記録・留守宅カード・貸出中止）は、そのうしろに番号順。返却から長い順も、使っている区域はうしろ */
   const AD_SORT = { no: '番号順', reco: 'おすすめ順', long: '返却から長い順', lent: '貸し出してから長い順', many: '家が多い順', young: '若い世代が多い順' };
   const AD_TIPS = {
-    no: '区域の番号の順です。枝番は親の番号ごとにまとめます。',
+    no: '区域の番号の順です。',
     reco: `空いている区域を、次に出したい順に並べます（期限の近さ・若い世代の多さ・前回会えなかった家の多さ。「区域をもらう」と同じ）。期限まで${PIN_DAYS}日を切った区域はいちばん上。使っている区域はうしろです。`,
     long: '前回返却した日が古い区域から並べます（まだ回ったことがない区域が先）。使っている区域はうしろです。',
     lent: '貸し出した日（紙の記録は割り当てた日）が古い区域から並べます。貸し出していない区域はうしろです。',
@@ -3039,7 +3039,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     kids.forEach((el, i) => {
       const isP = el.classList.contains('pgrp'), isS = el.classList.contains('spgrp');
       if (!isP && !isS) return;
-      let any = (isP ? adSort === 'no' || adGrp : adSort === 'no') ? false : null; // 特別区域の組の見出しは番号順だけ
+      let any = (isP ? adGrp : adSort === 'no' && adGrp) ? false : null; // 特別区域の組の見出しは、番号順でまとめるときだけ
       for (let j = i + 1; any === false && j < kids.length; j++) {
         const k = kids[j];
         if (k.classList.contains('pgrp') || (isS && k.classList.contains('spgrp'))) break;
@@ -3049,7 +3049,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     });
     const nr = document.getElementById('spNewRow'); // 「＋ 特別区域をつくる」の行（tokubetsu.js）：さがしていない・番号順のとき、すべて・特別区域だけで出す
     const f0 = adChips(adF).filter(c => c.l !== TCHIPS[5][1]).length; // 特別区域の札のほかに条件があるか
-    if (nr) nr.hidden = !!q || adSort !== 'no' || f0 > 0;
+    if (nr) nr.hidden = !!q || adSort !== 'no' || !adGrp || f0 > 0;
     const out = document.getElementById('adTerrCnt');
     if (out) out.innerHTML = q || adChips(adF).length ? `<b>${hits.length}区域</b>（全${D().territories.length}）` : `全${D().territories.length}区域`;
     paintSel();
@@ -3120,8 +3120,8 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     bar.innerHTML = `<div class="rqfchips"><button type="button" class="chip rqfbtn" data-adf aria-pressed="${fc.length > 0}">絞り込み${fc.length ? ' ' + fc.length : ''}</button>${fc.map((c, i) => `<button type="button" class="chip on" data-adfx="${i}" aria-label="${esc(c.l)}を外す">${esc(c.l)} ×</button>`).join('')}</div>
       <div class="rqcount"><span id="adTerrCnt" aria-live="polite"></span><details class="ksort rqsort"><summary>並べ方：${AD_SORT[adSort]}</summary>
         <div class="sortchips" role="group" aria-label="並べ方">${Object.keys(AD_SORT).map(sc).join('')}</div>
-        ${adSort === 'no' ? '' : `<div class="adgrp"><span>親番号でまとめる</span><div class="seg" role="group" aria-label="親番号でまとめる"><button type="button" data-adgrp="1" aria-pressed="${adGrp}">まとめる</button><button type="button" data-adgrp="0" aria-pressed="${!adGrp}">まとめない</button></div></div>`}
-        <p class="hint">${esc(AD_TIPS[adSort])}${adSort === 'no' ? '' : adGrp ? 'まとめる：枝番は親番号の見出しの下に番号順で、まとまりは中でいちばん上に来る枝番の位置に出します。' : 'まとめない：1区域ずつ、並べ方のとおりに並べます。'}</p></details></div>`;
+        <p class="hint">${esc(AD_TIPS[adSort])}</p></details></div>
+      <div class="adgrp"><span>枝番を親番号で</span><div class="seg" role="group" aria-label="枝番を親番号でまとめる"><button type="button" data-adgrp="1" aria-pressed="${adGrp}">まとめる</button><button type="button" data-adgrp="0" aria-pressed="${!adGrp}">まとめない</button></div></div>`;
   }
   /* 絞り込み：1枚のシートで条件をえらぶ（「区域をもらう」の openReqFilter と同じ形）。押すたびに、合う区域の数を出し直す */
   function openAdFilter() {
