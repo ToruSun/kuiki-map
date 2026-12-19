@@ -677,7 +677,7 @@ button.ktag{cursor:pointer}
      ・絞り込み（reqF）は1枚のシート（openReqFilter）。使っている条件は一覧の上にチップで出し、×で外せる
      ・使用中の区域は「使用中も出す」のときだけ、灰色で「いつから」だけを出す（だれが使っているかは出さない）。えらべない
      ・枝番は、親の番号ごとにまとめ、［○つともえらぶ］で一度に（簡単モードはまとめない） */
-  let reqSel = [], reqQ = '';
+  let reqSel = [], reqQ = '', reqGrp = true; // reqGrp：枝番を親番号ごとにまとめる（係の区域一覧と同じ［親番号ごと］。簡単モードはまとめない）
   const REQF0 = () => ({ kind: ['take', 'ask'], town: [], back: '', bld: '', n: '', etc: [] });
   let reqF = REQF0();
   window.reqSelGet = () => reqSel.slice();
@@ -819,6 +819,7 @@ button.ktag{cursor:pointer}
     const grpRow = x => SIMPLE ? kRow(x) : rowHtml(x);
     let rowsHtml = '';
     if (SIMPLE) rowsHtml = shown.map(kRow).join('');
+    else if (!reqGrp) rowsHtml = shown.map(rowHtml).join('');
     else {
       const byP = new Map();
       shown.forEach(x => { const k = pKeyOf(x.t); if (!byP.has(k)) byP.set(k, []); byP.get(k).push(x); });
@@ -843,7 +844,8 @@ button.ktag{cursor:pointer}
       many: '家・部屋が多い区域から並べます。'
     };
     const chipHtml = (k, label) => `<button type="button" class="chip" data-rsort="${k}" aria-pressed="${reqSort === k}">${label}<span class="ctip" hidden>${TIPS[k]}</span></button>`;
-    const sortUi = `<details class="ksort rqsort"><summary>並べ方：${SORT_NAME[reqSort] || SORT_NAME.reco}</summary><div class="sortchips" role="group" aria-label="並べ方">
+    // 係の画面の区域一覧（paintTerrBar）と同じ形：［絞り込み］［⇅ 並べ方］［親番号ごと］を1段に
+    const sortUi = `<details class="ksort rqsort adsort"><summary aria-label="並べ方：${SORT_NAME[reqSort] || SORT_NAME.reco}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>${SORT_NAME[reqSort] || SORT_NAME.reco}</summary><div class="sortchips" role="group" aria-label="並べ方">
         ${chipHtml('reco', 'おすすめ順')}${chipHtml('near', '近い順')}${chipHtml('long', '返却から長い順')}${chipHtml('young', '若い世代が多い順')}${chipHtml('many', '家が多い順')}</div></details>`;
     const rainUi = !rain ? '' : SIMPLE
       ? `<p class="krain">${rainHit ? '雨のため、集合住宅を先に出しています' : '雨ですが、空いている区域に集合住宅の区域はありません'}<small>天気：Open-Meteo</small></p>`
@@ -852,10 +854,10 @@ button.ktag{cursor:pointer}
     const fc = reqFChips(reqF);
     const mapSeg = window.mtStart && !full ? `<div class="seg mtseg" role="group" aria-label="えらび方"><button type="button" aria-pressed="true">リスト</button><button type="button" data-mtmap aria-pressed="false">地図でえらぶ</button></div>` : '';
     const findUi = `<div class="rqfind">
-        <label class="rqq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-          <input type="search" id="reqQ" value="${esc(reqQ)}" placeholder="番号・町名でさがす（例：12、本町）" enterkeyhint="search" autocomplete="off" aria-label="番号・町名でさがす"></label>
-        <div class="rqfchips"><button type="button" class="chip rqfbtn" id="reqFilter" aria-pressed="${fc.length > 0}">絞り込み${fc.length ? ' ' + fc.length : ''}</button>${fc.map((c, i) => `<button type="button" class="chip on" data-rqfx="${i}" aria-label="${esc(c.l)}を外す">${esc(c.l)} ×</button>`).join('')}</div>
-        <div class="rqcount"><span id="reqCount"></span>${sortUi}</div></div>`;
+        <div class="rqqrow"><label class="rqq"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="reqQ" value="${esc(reqQ)}" placeholder="番号・町名でさがす" enterkeyhint="search" autocomplete="off" aria-label="番号・町名でさがす"></label><output id="reqCount" aria-live="polite"></output></div>
+        <div class="adtfrow"><button type="button" class="chip rqfbtn" id="reqFilter" aria-pressed="${fc.length > 0}">絞り込み${fc.length ? ' ' + fc.length : ''}</button>${sortUi}${SIMPLE ? '' : `<button type="button" class="chip adgrpb" id="reqGrp" aria-pressed="${reqGrp}" aria-label="枝番を親番号ごとにまとめる">${reqGrp ? '✓ ' : ''}親番号ごと</button>`}</div>
+        ${fc.length ? `<div class="rqfchips">${fc.map((c, i) => `<button type="button" class="chip on" data-rqfx="${i}" aria-label="${esc(c.l)}を外す">${esc(c.l)} ×</button>`).join('')}</div>` : ''}</div>`;
     setSheet(headHtml(null, G ? '集まりで使う区域をもらう' : '個人の区域をもらう', headSub) + `
       ${mapSeg}
       ${G ? `<p class="q">使う集まり</p>
@@ -913,7 +915,8 @@ button.ktag{cursor:pointer}
       let n = 0;
       $$('.rqrow[data-rid]', S).forEach(a => { const x = rowOf(a.dataset.rid); const h = !!x && qHit(a.dataset.q, a.dataset.no, reqQ); a.hidden = !h; if (h) n++; });
       $$('.rqgrp', S).forEach(s => { s.hidden = !$$('.rqrow[data-rid]', s).some(a => !a.hidden); });
-      const c = $('#reqCount', S); if (c) c.innerHTML = `全${all.length}区域のうち <b>${cut ? list.filter(hit).length : n}区域</b>`;
+      const m = cut ? list.filter(hit).length : n;
+      const c = $('#reqCount', S); if (c) c.innerHTML = m === all.length ? `全${all.length}区域` : `<b>${m}区域</b>（全${all.length}）`;
       const e = $('#reqEmpty', S); if (e) e.hidden = cut ? !!list.length : n > 0;
     }
     paintFind(); paintSel();
@@ -935,6 +938,7 @@ button.ktag{cursor:pointer}
       paintSel();
     });
     $('#reqFilter', S).onclick = () => openReqFilter();
+    if ($('#reqGrp', S)) $('#reqGrp', S).onclick = () => { reqGrp = !reqGrp; reopen(); };
     $$('[data-rqfx]', S).forEach(b => b.onclick = () => { const c = fc[+b.dataset.rqfx]; if (c) c.x(reqF); reopen(); });
     if ($('#reqNear')) $('#reqNear').onclick = () => locate(window.openRequestSheet);
     if ($('#reqMore')) $('#reqMore').onclick = () => { reqMore = true; reopen(); };
@@ -994,7 +998,10 @@ button.ktag{cursor:pointer}
     $('#rfGo', S).onclick = () => window.openRequestSheet();
   }
   cssK.textContent += `
-.rqfind{position:relative;display:flex;flex-direction:column;gap:8px;margin:10px 0 6px}
+.rqfind{position:relative;display:flex;flex-direction:column;gap:6px;margin:10px 0 6px}
+.rqqrow{display:flex;align-items:center;gap:6px}.rqqrow>.rqq{flex:1;min-width:0;min-height:46px}
+#reqCount{white-space:nowrap;font-size:15px;color:var(--ink2)}#reqCount b{color:var(--ink);font-size:16px}
+.rqfind .adtfrow .chip,.rqfind .rqfchips .chip{min-height:40px;padding:0 10px;font-size:15px;white-space:nowrap}
 .rqq{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:#F6F8F7;color:var(--ink2)}
 .rqq input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:17px;color:var(--ink);outline:none}
 .rqq:focus-within{border-color:var(--brand-ink)}
