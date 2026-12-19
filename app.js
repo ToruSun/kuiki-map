@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.446';
+var APP_JS_VER = '2026.13.447';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.447', role: 'admin', items: [
+    ['区', '係の画面の「区域」の一覧で、空いている区域を左の□でえらび（親番号の［○つともえらぶ］でまとめて）、下の［貸し出す］で1人にまとめて貸し出せるようにしました。集まりで使う区域なら、付箋を書いてフォルダに入れて届けられます（「地図でまとめて貸し出す」と同じ画面）'],
+    ['区', '［並べ方］で番号順以外をえらんだときも、「親番号でまとめる」で枝番を親番号ごとにまとめて出せるようにしました（まとまりは、中でいちばん上に来る枝番の位置に出ます）']
+  ] },
   { v: '2026.13.446', role: 'admin', items: [
     ['区', '係の画面の「区域」の一覧に、「区域をもらう」と同じ［絞り込み］（状態・町・返却からの日数・建物・軒数など）と［並べ方］（おすすめ順・返却から長い順・貸し出してから長い順など）を付けました。今まで一覧の上にあった状態のボタン（貸出中・空いている など）は、絞り込みの中に移しました']
   ] },
@@ -14702,14 +14706,22 @@ function renderTerrList(ts) {
   ts.forEach(t => { if (t.pno) pcount.set(t.pno, (pcount.get(t.pno) || 0) + 1); });
   const dueOfT = t => (window.KM && KM.dueInfo ? KM.dueInfo(t) : null);
   const unitsN = t => housesOf(t.id).reduce((a, h) => a + unitsIn(h, t).length, 0); // 家・部屋の数（特別区域で回る家は、その特別区域で数える）
-  // 並べ方（schedule.js の adTerrOrder）：番号順のときは null。ほかの並べ方では、親番号の見出しを出さない
+  // 並べ方（schedule.js の adTerrOrder）：番号順のときは null。
+  // ほかの並べ方で「親番号でまとめる」（adTerrGrp）のときは、枝番を親番号ごとにまとめ、まとまりはいちばん上に来る枝番の位置に出す（中は番号順）
   const ord = window.adTerrOrder ? window.adTerrOrder(ts) : null;
-  if (ord) ts = ord;
+  const grp = !ord || !!(window.adTerrGrp && window.adTerrGrp());
+  if (ord && grp) {
+    const by = new Map();
+    ord.forEach(t => { const k = t.pno ? 'p' + t.pno : 'i' + t.id; if (!by.has(k)) by.set(k, []); by.get(k).push(t); });
+    ts = [...by.values()].flatMap(xs => (xs.length > 1 ? xs.slice().sort(byNo) : xs));
+  } else if (ord) ts = ord;
+  // えらんで貸し出す（schedule.js）：えらべるのは空いている区域（「地図でまとめて貸し出す」と同じ freeTerrs）
+  const SL = window.adSelState ? window.adSelState() : null;
   let lastP = null;
   const head = '<div class="tlhead" aria-hidden="true"><span>番号</span><span>名前</span><span>状態</span><span>持っている人</span><span>貸し出した日</span><span>返却の目安</span><span>前回回り終えた日</span><span class="n">家・部屋</span><span></span></div>';
   $('#adTerrs').innerHTML = '<div class="tlist">' + head + ts.map(t => {
     // 親番号が変わるところに見出し（枝番の区域を親ごとにまとめて見せる）
-    const ph = !ord && t.pno && t.pno !== lastP ? `<div class="pgrp"><span class="stamp sm${noCls(t.pno)}">${esc(t.pno)}</span><b>区域 ${esc(t.pno)}</b><span class="muted">${t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${pcount.get(t.pno)}つ</span></div>` : '';
+    const ph = grp && t.pno && t.pno !== lastP ? `<div class="pgrp" data-pk="${esc(t.pno)}"><span class="stamp sm${noCls(t.pno)}">${esc(t.pno)}</span><b>区域 ${esc(t.pno)}</b><span class="muted">${t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${pcount.get(t.pno)}つ</span>${SL ? `<button type="button" class="btn small tgall" data-tgall="${esc(t.pno)}" hidden></button>` : ''}</div>` : '';
     lastP = t.pno || null;
     return ph + rowOf(t);
   }).join('') + '</div>';
@@ -14727,7 +14739,7 @@ function renderTerrList(ts) {
     const who = t.holder ? `${esc(uname(t.holder))}さん` : pp ? `紙の記録：${esc(pp.name || '名前なし')}` : pool ? '留守宅カード' : '—';
     const lentAt = t.holder ? t.lentAt : pp ? pp.a : '';
     const badges = `${t.group ? ` <span class="gbadge">${esc(useName(t))}</span>` : ''}${isSpecial(t) ? ' <span class="spbadge">特別区域</span>' : ''}`;
-    return `<button type="button" class="trow1" data-karte="${esc(t.id)}" data-tid="${esc(t.id)}">
+    const inner = `
       <span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
       <span class="tl-n"><b>${esc(t.name)}${badges}</b><small>${sub}${lendTag(t)}${late ? ' ' + lateTag : ''}</small></span>
       <span class="tl-st">${lendTag(t)}</span>
@@ -14736,7 +14748,12 @@ function renderTerrList(ts) {
       <span class="tl-c">${due ? `<span class="${over ? 'tag-warn' : ''}">${fmtDay(due)}</span>` : '—'}</span>
       <span class="tl-c">${lastDoneTxt(t)}${late ? '<br>' + lateTag : ''}</span>
       <span class="tl-c n">${unitsN(t)}</span>
-      <span class="tl-go" aria-hidden="true">›</span></button>`;
+      <span class="tl-go" aria-hidden="true">›</span>`;
+    if (!SL) return `<button type="button" class="trow1" data-karte="${esc(t.id)}" data-tid="${esc(t.id)}">${inner}</button>`;
+    // 左の□でえらぶ（空いている区域だけ）。行のほかの所を押すとカルテ
+    const ok = SL.ok.has(t.id), on = ok && SL.sel.has(t.id);
+    return `<div class="trow1 trw${on ? ' on' : ''}" data-tid="${esc(t.id)}" data-pk="${esc(t.pno || '')}"><button type="button" class="tck" data-tck="${esc(t.id)}" aria-pressed="${on}" aria-label="区域${esc(t.no)}をえらぶ"${ok ? '' : ' disabled'}><span aria-hidden="true"></span></button>
+      <button type="button" class="trgo" data-karte="${esc(t.id)}">${inner}</button></div>`;
   }
 }
 /* 係の画面「状況」の「全体の状況」：数字を押すと、その内訳を下から出す（閉じると元の画面のまま）

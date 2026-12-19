@@ -2845,6 +2845,10 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
 .tfind button{min-height:54px}
 .tfind .tfbar{flex-basis:100%;display:flex;flex-direction:column;gap:6px}
 .tfind .tfbar button{min-height:44px}
+.adgrp{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px;padding:6px 10px;background:#fff;border:2px solid var(--line);border-radius:12px;font-weight:700;font-size:15px}
+.adgrp>span{white-space:nowrap}.adgrp .seg button{white-space:nowrap;min-height:40px;padding:0 10px;font-size:15px}
+.adtray{position:sticky;bottom:0;z-index:4;margin:12px 0 0;padding:10px 12px 12px;background:var(--paper);border:2px solid var(--line);border-radius:14px;box-shadow:0 -4px 14px #17324D1f}
+.adtclr{border:0;background:none;color:var(--brand-ink);font:inherit;font-size:15px;font-weight:700;text-decoration:underline;min-height:40px;padding:0 4px}
 .adtop{display:flex;justify-content:flex-end;margin:-6px 0 2px}
 .adhelp{min-height:40px;border:0;background:none;color:var(--brand-ink);font:inherit;font-size:15px;font-weight:700;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
 .ahead{border:2px solid var(--line);background:#fff;border-radius:14px;padding:8px 12px;margin:-6px 0 14px;font-size:16px;line-height:1.6}
@@ -2883,7 +2887,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
         'ほかの区域係がもう対応したことは、いちばん下に出ます。'],
       ['毎日（奉仕に出る前）：このタブを開いて、出ているものに対応する', '毎週：「受け取られていない留守宅カード」が出ていたら、紙を印刷して集まりで紹介する']],
     terr: ['「区域」でやること',
-      ['上の欄に、番号（例：53）・名前・字・持っている人の名前を入れると、すぐ見つかります。［絞り込み］で、状態（貸出中・空いている・返却の目安を過ぎた・年1回の期限が近い・特別区域など）・町・返却からの日数・建物・軒数で絞れます。［並べ方］で、おすすめ順・返却から長い順・貸し出してから長い順などに並べかえられます。',
+      ['上の欄に、番号（例：53）・名前・字・持っている人の名前を入れると、すぐ見つかります。［絞り込み］で、状態（貸出中・空いている・返却の目安を過ぎた・年1回の期限が近い・特別区域など）・町・返却からの日数・建物・軒数で絞れます。［並べ方］で、おすすめ順・返却から長い順・貸し出してから長い順などに並べかえられます（枝番を親番号でまとめるかもえらべます）。空いている区域は左の□でえらび（親番号の［○つともえらぶ］でまとめて）、下の［貸し出す］で1人にまとめて貸し出せます。集まりで使う区域なら、付箋を書いてフォルダに入れて届けられます。',
         '区域の行を押すと、その区域の「カルテ」が開きます。貸し出し・担当を変える・返却・貸出中止・この区域だけの調整は、カルテにまとめています。',
         '一覧の上に、「区域の線・取り込み・書き出し」（線を引く・直す）、「区域割り当ての記録（S-13）」、「区域カード（S-12）」の3つのボタンがあります。',
         '上の「一覧」と「家の印」で切りかえます。「家の印」は、尊重や注意の家の印です。'],
@@ -2942,7 +2946,11 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
   /* ---------- （1）区域をさがす・絞り込む・並べる（一覧は1区域1行。行を押すとカルテ・改善案A4） ----------
      「区域をもらう」の一覧（openRequestSheet）と同じ形：さがす欄・［絞り込み］と使っている条件の札（×で外す）・数・並べ方。
      絞り込みは1枚のシート（openAdFilter）。状態（すべて・貸出中…）もその中。町・返却からの日数・建物・軒数は、もらう一覧の部品を使う */
-  let findQ = '', adSort = 'no';
+  let findQ = '', adSort = 'no', adGrp = true, adSel = [];
+  window.adTerrGrp = () => adGrp; // 番号順でないときも、枝番を親番号でまとめるか（app.js の renderTerrList）
+  /* えらんで貸し出す：えらべるのは空いている区域（matome.js の「地図でまとめて貸し出す」と同じ freeTerrs）。
+     貸し出した・使われた区域は、描き直すときに外す。［貸し出す］は matome.js の mtLendIds（地図と同じ画面） */
+  window.adSelState = () => { const ok = new Set(freeTerrs().map(t => t.id)); adSel = adSel.filter(id => ok.has(id)); return { ok, sel: new Set(adSel) }; };
   const ADF0 = () => ({ st: 'all', town: [], back: '', bld: '', n: '', etc: [] });
   let adF = ADF0();
   const TCHIPS = [
@@ -3031,7 +3039,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     kids.forEach((el, i) => {
       const isP = el.classList.contains('pgrp'), isS = el.classList.contains('spgrp');
       if (!isP && !isS) return;
-      let any = adSort === 'no' ? false : null;
+      let any = (isP ? adSort === 'no' || adGrp : adSort === 'no') ? false : null; // 特別区域の組の見出しは番号順だけ
       for (let j = i + 1; any === false && j < kids.length; j++) {
         const k = kids[j];
         if (k.classList.contains('pgrp') || (isS && k.classList.contains('spgrp'))) break;
@@ -3044,7 +3052,52 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     if (nr) nr.hidden = !!q || adSort !== 'no' || f0 > 0;
     const out = document.getElementById('adTerrCnt');
     if (out) out.innerHTML = q || adChips(adF).length ? `<b>${hits.length}区域</b>（全${D().territories.length}）` : `全${D().territories.length}区域`;
+    paintSel();
     return hits;
+  }
+  /* えらんだ区域：□・親番号の［○つともえらぶ］・下の帯を、作り直さずに書きかえる */
+  function paintSel() {
+    const list = document.getElementById('adTerrs');
+    if (!list) return;
+    const S = new Set(adSel);
+    $$('.trw[data-tid]', list).forEach(r => { const on = S.has(r.dataset.tid); r.classList.toggle('on', on); const b = r.querySelector('[data-tck]'); if (b) b.setAttribute('aria-pressed', on); });
+    $$('[data-tgall]', list).forEach(b => {
+      const ids = gIds(b.dataset.tgall);
+      b.hidden = !ids.length;
+      b.textContent = ids.length && ids.every(id => S.has(id)) ? '外す' : ids.length > 1 ? `${ids.length}つともえらぶ` : 'えらぶ';
+    });
+    let tr = document.getElementById('adTray');
+    if (!tr) {
+      tr = document.createElement('div'); tr.id = 'adTray'; tr.className = 'adtray'; tr.setAttribute('role', 'region'); tr.setAttribute('aria-label', 'えらんだ区域');
+      list.after(tr);
+      tr.addEventListener('click', e => {
+        const x = e.target.closest('[data-tx]');
+        if (x) { adSel = adSel.filter(id => id !== x.dataset.tx); paintSel(); return; }
+        if (e.target.closest('[data-tclr]')) { adSel = []; paintSel(); return; }
+        if (e.target.closest('[data-tlend]')) {
+          if (!window.mtLendIds) { toast('もう一度開いてください'); return; }
+          window.mtLendIds(adSel.slice(), ids => { adSel = ids; paintSel(); });
+        }
+      });
+    }
+    const ts = adSel.map(terrById).filter(Boolean).sort(byNo);
+    tr.hidden = !ts.length;
+    tr.innerHTML = ts.length ? `<div class="rqtrh"><b>${ts.length}区域えらんでいます</b><button type="button" class="adtclr" data-tclr>えらぶのをやめる</button></div>
+      <div class="rqtrb"><div class="tpnames">${ts.map(t => `<button type="button" class="tpname" data-tx="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">${esc(t.no)} ×</button>`).join('')}</div>
+      <button type="button" class="btn primary" data-tlend>貸し出す（${ts.length}）</button></div>` : '';
+  }
+  // 親番号の見出しの［○つともえらぶ］：その親番号の、今出ている・えらべる枝番
+  const gIds = pk => { const list = document.getElementById('adTerrs'); return list ? $$(`.trw[data-pk="${CSS.escape(pk)}"]`, list).filter(r => !r.hidden && !r.querySelector('[data-tck]').disabled).map(r => r.dataset.tid) : []; };
+  function bindSel() {
+    const list = document.getElementById('adTerrs');
+    if (!list || list.dataset.selbound) return;
+    list.dataset.selbound = '1';
+    list.addEventListener('click', e => {
+      const c = e.target.closest('[data-tck]');
+      if (c) { if (c.disabled) return; const id = c.dataset.tck; adSel = adSel.includes(id) ? adSel.filter(x => x !== id) : adSel.concat(id); paintSel(); return; }
+      const g = e.target.closest('[data-tgall]');
+      if (g) { const ids = gIds(g.dataset.tgall); adSel = ids.every(id => adSel.includes(id)) ? adSel.filter(id => !ids.includes(id)) : adSel.concat(ids.filter(id => !adSel.includes(id))); paintSel(); }
+    });
   }
   /* さがす欄の下：［絞り込み］・使っている条件の札・数・並べ方 */
   function paintTerrBar() {
@@ -3057,14 +3110,18 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
         const x = e.target.closest('[data-adfx]');
         if (x) { const c = adChips(adF)[+x.dataset.adfx]; if (c) c.x(adF); paintTerrBar(); applyFind(); return; }
         const s = e.target.closest('[data-adsort]');
-        if (s) { adSort = s.dataset.adsort; window.renderAdmin(); }
+        if (s) { adSort = s.dataset.adsort; window.renderAdmin(); return; }
+        const g = e.target.closest('[data-adgrp]');
+        if (g) { adGrp = g.dataset.adgrp === '1'; window.renderAdmin(); }
       });
     }
     const fc = adChips(adF);
     const sc = k => `<button type="button" class="chip" data-adsort="${k}" aria-pressed="${adSort === k}">${adSort === k ? '✓ ' : ''}${AD_SORT[k]}</button>`;
     bar.innerHTML = `<div class="rqfchips"><button type="button" class="chip rqfbtn" data-adf aria-pressed="${fc.length > 0}">絞り込み${fc.length ? ' ' + fc.length : ''}</button>${fc.map((c, i) => `<button type="button" class="chip on" data-adfx="${i}" aria-label="${esc(c.l)}を外す">${esc(c.l)} ×</button>`).join('')}</div>
       <div class="rqcount"><span id="adTerrCnt" aria-live="polite"></span><details class="ksort rqsort"><summary>並べ方：${AD_SORT[adSort]}</summary>
-        <div class="sortchips" role="group" aria-label="並べ方">${Object.keys(AD_SORT).map(sc).join('')}</div><p class="hint">${esc(AD_TIPS[adSort])}</p></details></div>`;
+        <div class="sortchips" role="group" aria-label="並べ方">${Object.keys(AD_SORT).map(sc).join('')}</div>
+        ${adSort === 'no' ? '' : `<div class="adgrp"><span>親番号でまとめる</span><div class="seg" role="group" aria-label="親番号でまとめる"><button type="button" data-adgrp="1" aria-pressed="${adGrp}">まとめる</button><button type="button" data-adgrp="0" aria-pressed="${!adGrp}">まとめない</button></div></div>`}
+        <p class="hint">${esc(AD_TIPS[adSort])}${adSort === 'no' ? '' : adGrp ? 'まとめる：枝番は親番号の見出しの下に番号順で、まとまりは中でいちばん上に来る枝番の位置に出します。' : 'まとめない：1区域ずつ、並べ方のとおりに並べます。'}</p></details></div>`;
   }
   /* 絞り込み：1枚のシートで条件をえらぶ（「区域をもらう」の openReqFilter と同じ形）。押すたびに、合う区域の数を出し直す */
   function openAdFilter() {
@@ -3114,6 +3171,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
       });
     }
     paintTerrBar();
+    bindSel();
     queueMicrotask(applyFind); // 特別区域の組の見出し（tokubetsu.js）が入ったあとで、さがす・絞り込みを当てる
   }
   /* 「区域」タブの上にある、区域の決まり：ボタンは設定（⚙）へ移した（KS-7）。
