@@ -55,15 +55,8 @@ window.Nafuda = (function () {
       w.onclick = e => { e.preventDefault(); open(); };
       w.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
     }
-    const lt = $('#liveTools');
-    if (lt && !$('#btnSlot')) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn small'; b.id = 'btnSlot'; b.textContent = '使う人を切りかえる（名札）';
-      b.onclick = open;
-      lt.insertBefore(b, lt.querySelector('.muted'));
-    }
   }
-  return { init, open };
+  return { init, open, can }; // can：設定の「この端末」に「使う人を切りかえる」を出すか（app.js の S_DEV）
 })();
 // このファイルが読みこまれる前に app.js の読みこみが終わっていたとき（端末に残したデータからすぐ開いたときなど）は、ここで始める
-try { if (typeof Store !== 'undefined' && Store.data && !$('#liveTools').hidden) Nafuda.init(); } catch (e) { /* 何もしない */ }
+try { if (typeof Store !== 'undefined' && Store.data && !$('#whoName').hidden) Nafuda.init(); } catch (e) { /* 何もしない */ }

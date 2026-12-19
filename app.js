@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.442';
+var APP_JS_VER = '2026.13.443';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1233,7 +1233,7 @@ function openHomeHelp() {
     <p>このアイコンは、作ってから時間がたったため使えません（15分以内に開く必要があります）。iPhoneでは、ホーム画面のアイコンとSafariで、保存した情報が別々に扱われるためです。</p>
     <ol style="padding-left:24px">
       <li>このアイコンを長押しして削除します。</li>
-      <li>Safariで区域マップを開き、「区域カード」画面の<b>「ホーム画面に追加」</b>を押して、出てくる手順で追加し直します。</li>
+      <li>Safariで区域マップを開き、設定の「この端末」の<b>「ホーム画面に追加する」</b>を押して、出てくる手順で追加し直します。</li>
     </ol>
     <a class="btn primary block" href="${esc(location.href)}" target="_blank" rel="noopener">ブラウザで開く</a>`);
 }
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.443', items: [
+    ['設', '「ホーム画面に追加する」「この端末から消す」「使う人を切りかえる（名札）」を、区域カードの画面のいちばん下から、設定の「この端末」に移しました。区域カードの下は「記録のきまり」だけになりました']
+  ] },
   { v: '2026.13.442', items: [
     ['係', '係の画面の「登録済みのスマホ」の下に、招待リンクだけで使える人の名前と、最後に使った日を出しました。招待リンクで開いた日を、名簿に記録するようにしました（この版から）']
   ] },
@@ -13376,7 +13379,12 @@ function openUiSheet() {
     // ①の対応：説明文つきの通常の見出し（headHtml）ではなく、タイトルだけのコンパクトな見出しにして画面を広く使う。
     // 閉じる✕ボタンはこれまでと同じ場所・同じ動きのまま（スクロールしても上に固定）。
     // 帯（見出しの行）はなし。下にスワイプすると、設定を残して閉じる（小さな「×」と、いちばん下の「閉じる」でも閉じられる）
-    let b = `<h2 id="sheetTitle" class="vh">設定</h2>` + (window.dougaSettingsRow ? dougaSettingsRow() : '') + (window.KI ? KI.picker(false) : '') + S_BASE + S_VIEW + S_FEAT;
+    // この端末：ホーム画面に追加・使う人を切りかえる（名札：区域係と名札2〜9だけ）・この端末から消す（招待リンクで使っているときだけ）
+    const S_DEV = LIVE ? `<h3 class="sub feathead">この端末</h3>
+      <button type="button" class="btn block" id="devHome">ホーム画面に追加する</button><p class="hint">アプリのように、アイコンから開けます</p>
+      ${window.Nafuda && Nafuda.can() ? `<button type="button" class="btn block" id="devSlot">使う人を切りかえる（名札）</button><p class="hint">このパソコンのこのブラウザの中だけの切りかえです</p>` : ''}
+      <button type="button" class="btn block danger" id="devLogout">この端末から消す</button><p class="muted" style="margin-top:4px">端末を人に渡すときや、使わなくなったときに押してください。</p>` : '';
+    let b = `<h2 id="sheetTitle" class="vh">設定</h2>` + (window.dougaSettingsRow ? dougaSettingsRow() : '') + (window.KI ? KI.picker(false) : '') + S_BASE + S_VIEW + S_FEAT + S_DEV;
     b += `<button class="btn block" id="uiReset">見え方を最初にもどす</button><button class="btn primary block" data-close>閉じる</button>`;
     // この端末で動いているアプリの版（更新が届いたかを、だれでも確かめられるように）
     b += `<p class="muted appver" style="text-align:center;margin-top:12px;font-size:15px">区域マップ 版 ${esc(APP_VERSION)}</p>`; // hint は「説明を出さない」で消えるので使わない
@@ -13385,6 +13393,9 @@ function openUiSheet() {
     $('#sheet').dataset.swipe = '1';
     if (keep) $('#sheet').scrollTop = top;
     if ($('#wheel')) bindWheel();
+    if ($('#devHome')) $('#devHome').onclick = openHomeGuide;
+    if ($('#devSlot')) $('#devSlot').onclick = () => Nafuda.open();
+    if ($('#devLogout')) $('#devLogout').onclick = logout;
     if ($('#uiSplash')) {
       const rs = $('#uiSplash');
       rs.oninput = () => { $('#uiSplashOut').textContent = rs.value + '秒'; };
@@ -18598,7 +18609,7 @@ function bindStatic() {
     else if ((x = q('[data-cmode]'))) setCardMode(x.dataset.cid, x.dataset.cmode);
     else if ((x = q('[data-cparts]'))) startCardSplit(x.dataset.cparts);
     else if (q('[data-homeadd]')) openHomeGuide();
-    else if (q('[data-homeoff]')) { lsSet(HOME_OFF, '1'); renderCards(); toast('「ホーム画面に追加する方法」は、いつでも下の「このスマホの操作」から開けます'); }
+    else if (q('[data-homeoff]')) { lsSet(HOME_OFF, '1'); renderCards(); toast('「ホーム画面に追加する方法」は、いつでも設定の「この端末」から開けます'); }
     else if ((x = q('[data-dguide]'))) openDummyGuide(x.dataset.dguide);
     else if ((x = q('[data-awayopen]'))) openAwayCard(x.dataset.awayopen);
     else if ((x = q('[data-awayend]'))) endAwayCard(x.dataset.awayend);
@@ -18970,10 +18981,7 @@ async function init() {
     if (NS) { $('#modePill').textContent = 'テスト版'; $('#modePill').style.background = '#C2410C'; $('#modePill').style.color = '#fff'; document.title = '【テスト】' + document.title; }
     $('#whoSel').hidden = true; $('#whoLabel').hidden = true;
     $('#whoName').hidden = false; $('#whoName').textContent = `${me().name}さん`;
-    $('#liveTools').hidden = false;
     $('#adReset').hidden = true;
-    $('#btnLogout').onclick = logout;
-    $('#btnHome').onclick = openHomeGuide;
     if (window.tgBoot) { try { tgBoot(); } catch (e) { console.error(e); } } // 地図の［QR］と、?g= のリンクから開いたとき（issho.js）
     if (window.Nafuda) Nafuda.init(); // 名札の切りかえ（区域係と、名札2〜9で開いているとき）
     // ほかの人の記録を取りに行く間隔：一緒に回っている間は約7秒、区域カード・地図を見ている間は約20秒、そのほかは約45秒
