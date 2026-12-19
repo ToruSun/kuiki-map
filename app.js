@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.445';
+var APP_JS_VER = '2026.13.446';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.446', role: 'admin', items: [
+    ['区', '係の画面の「区域」の一覧に、「区域をもらう」と同じ［絞り込み］（状態・町・返却からの日数・建物・軒数など）と［並べ方］（おすすめ順・返却から長い順・貸し出してから長い順など）を付けました。今まで一覧の上にあった状態のボタン（貸出中・空いている など）は、絞り込みの中に移しました']
+  ] },
   { v: '2026.13.445', items: [
     ['設', '「かんたん」の設定でも、「この端末」（ホーム画面に追加する・この端末から消す）が出るように直しました']
   ] },
@@ -14693,17 +14696,20 @@ function renderAdmin() {
 }
 /* 係の画面「区域」の一覧：1区域1行（番号・名前・持っている人か前回の返却日・状態）。行を押すとカルテが開く（改善案A4）。
    担当を変える・この区域の貸し出し・線を直す・番号と名前・字・条件・削除などの操作は、カルテにまとめてある。
-   一覧の幅が広いとき（パソコン）は、同じ行を表にする（CSS の .tlist）。上の「さがす」と絞り込みは schedule.js */
+   一覧の幅が広いとき（パソコン）は、同じ行を表にする（CSS の .tlist）。上の「さがす」・絞り込み・並べ方は schedule.js */
 function renderTerrList(ts) {
   const pcount = new Map();
   ts.forEach(t => { if (t.pno) pcount.set(t.pno, (pcount.get(t.pno) || 0) + 1); });
   const dueOfT = t => (window.KM && KM.dueInfo ? KM.dueInfo(t) : null);
   const unitsN = t => housesOf(t.id).reduce((a, h) => a + unitsIn(h, t).length, 0); // 家・部屋の数（特別区域で回る家は、その特別区域で数える）
+  // 並べ方（schedule.js の adTerrOrder）：番号順のときは null。ほかの並べ方では、親番号の見出しを出さない
+  const ord = window.adTerrOrder ? window.adTerrOrder(ts) : null;
+  if (ord) ts = ord;
   let lastP = null;
   const head = '<div class="tlhead" aria-hidden="true"><span>番号</span><span>名前</span><span>状態</span><span>持っている人</span><span>貸し出した日</span><span>返却の目安</span><span>前回回り終えた日</span><span class="n">家・部屋</span><span></span></div>';
   $('#adTerrs').innerHTML = '<div class="tlist">' + head + ts.map(t => {
     // 親番号が変わるところに見出し（枝番の区域を親ごとにまとめて見せる）
-    const ph = t.pno && t.pno !== lastP ? `<div class="pgrp"><span class="stamp sm${noCls(t.pno)}">${esc(t.pno)}</span><b>区域 ${esc(t.pno)}</b><span class="muted">${t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${pcount.get(t.pno)}つ</span></div>` : '';
+    const ph = !ord && t.pno && t.pno !== lastP ? `<div class="pgrp"><span class="stamp sm${noCls(t.pno)}">${esc(t.pno)}</span><b>区域 ${esc(t.pno)}</b><span class="muted">${t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${pcount.get(t.pno)}つ</span></div>` : '';
     lastP = t.pno || null;
     return ph + rowOf(t);
   }).join('') + '</div>';
