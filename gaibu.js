@@ -136,66 +136,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const gbSheet = html => { gbMark = true; window.setSheet(html); };
   const st = { data: null, tab: 'wait', q: '' };
 
-  /* ---------- 地図の上の「← 集合住宅の一覧」：一覧を閉じたり、ほかの家を開いたりしても、すぐ一覧にもどれる ----------
-     一覧から地図へ行ったとき（家を開く・地図で見る・確認・位置を直す）だけ出す（st.on に、行った時刻）。一覧にもどる・× ・FROM_MS たつと出さない。
-     「集合住宅」のタブを開いただけでは出さない（タブはよく開くので、地図を開くたびに出てじゃまになるため）。
-     もどると、前に見ていた所（タブ・検索・スクロール）から開く */
+  /* 地図の上の「← 集合住宅の一覧」は、なくした。一覧がタブになり、下の「係の画面」を押せば、さがす言葉・タブ・スクロールもそのままで
+     一覧にもどれるため。家の画面の「← 集合住宅の一覧にもどる」と、地図の帯の「一覧へ」は残す */
   /* 一覧は、係の画面「区域」タブの切りかえ「集合住宅」（#adAptPane）に描く。建物の画面などは、今までどおり下から出る画面 */
   const PANE = () => document.getElementById('adAptPane');
   const SCR = () => document.getElementById('view-admin');
   const sheetUp = () => { const S = document.getElementById('sheet'); return !!(S && !S.hidden); };
   const onTab = () => typeof currentView !== 'undefined' && currentView === 'admin' && typeof adPane !== 'undefined' && adPane === 'apt';
   const listTop = () => { const v = SCR(); return v ? v.scrollTop : 0; };
-  const listShown = () => onTab() && !sheetUp() && !!(PANE() && PANE().querySelector('#gbQ'));
-  const keepTop = () => { if (listShown()) st.listTop = listTop(); };
-  let backBtn = null;
-  function paintBack() {
-    const show = st.on && Date.now() - st.on < FROM_MS && typeof currentView !== 'undefined' && currentView === 'map' && !mapBar && !listShown() &&
-      !(document.body.classList.contains('gbwide') && document.body.classList.contains('sheet-open'));
-    if (!show) { if (backBtn) backBtn.hidden = true; return; }
-    if (!backBtn) {
-      backBtn = document.createElement('div');
-      backBtn.style.cssText = 'position:fixed;z-index:2050;display:flex;align-items:stretch;border-radius:24px;overflow:hidden;box-shadow:0 4px 14px #0005;background:var(--brand);zoom:var(--z,1)';
-      backBtn.innerHTML = '<button type="button" data-gbl="go" style="min-height:48px;border:0;background:transparent;color:#fff;font:inherit;font-size:16px;font-weight:700;padding:0 6px 0 16px;cursor:pointer">← 集合住宅の一覧</button>' +
-        '<button type="button" data-gbl="x" aria-label="このボタンを消す" style="min-width:44px;min-height:48px;border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer">×</button>';
-      backBtn.onclick = e => {
-        const a = e.target.closest('[data-gbl]'); if (!a) return;
-        if (a.dataset.gbl === 'x') { st.on = 0; paintBack(); return; }
-        st.from = null; st.restore = st.listTop != null ? st.listTop : null; open();
-      };
-      document.body.appendChild(backBtn);
-    }
-    const m = document.getElementById('map'), r = m ? m.getBoundingClientRect() : null;
-    const S = document.getElementById('sheet'), open1 = document.body.classList.contains('sheet-open') && S && !S.hidden;
-    const top0 = (r ? r.top : 60) + 64;
-    let top = top0;
-    if (open1) {
-      // 下から出た画面があるときは、その画面のすぐ上の、地図が見えている所に出す。
-      // 画面が高くて地図がほとんど見えない（スマホで大きく開いた）ときは、画面の見出しや × に重なるので出さない。
-      // 集合住宅の一覧から開いた画面には「← 集合住宅の一覧にもどる」があり、閉じればまたここに出る
-      const sr = S.getBoundingClientRect(), w = innerWidth;
-      const side = sr.left > 330 || w - sr.right > 330; // パソコンで横に出た画面（地図の上は空いている）
-      if (!side) {
-        top = Math.min(top0, sr.top - 48 - 12);
-        if (top < (r ? r.top : 60) + 8) { backBtn.hidden = true; return; }
-      }
-    }
-    backBtn.style.top = Math.round(top) + 'px';
-    backBtn.style.right = Math.round(r ? Math.max(10, innerWidth - r.right + 10) : 10) + 'px';
-    backBtn.hidden = false;
-  }
-  const paintSoon = () => setTimeout(() => { try { paintBack(); } catch (e) { /* 見た目だけ */ } }, 0);
-  { // 画面の出し入れ・タブの切りかえのたびに、出すか決め直す（一覧を離れる前に、見ていた所を覚える）
-    const s0 = window.setSheet, c0 = window.closeSheet, v0 = window.showView;
-    window.setSheet = function () { keepTop(); const r = s0.apply(this, arguments); paintSoon(); return r; };
-    window.closeSheet = function () { keepTop(); const r = c0.apply(this, arguments); paintSoon(); return r; };
-    if (typeof v0 === 'function') window.showView = function () { keepTop(); const r = v0.apply(this, arguments); paintSoon(); return r; };
-    window.addEventListener('resize', paintSoon);
-    // 画面を指で上下に動かしたときも、重ならない所に出し直す
-    const S0 = document.getElementById('sheet');
-    if (S0 && typeof ResizeObserver === 'function') new ResizeObserver(paintSoon).observe(S0);
-    if (S0) S0.addEventListener('transitionend', paintSoon);
-  }
   const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・･\-ー―‐－〜~()（）]/g, '');
   const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; };
   const hasPos = b => b && b.lat != null && b.lng != null && isFinite(b.lat) && isFinite(b.lng);
@@ -607,7 +555,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* 一覧へ：係の画面 ＞ 区域 ＞「集合住宅」に切りかえる（下から出ている画面は閉じる）。前に読んだものをすぐ出し、うしろで読み直す */
   function open() {
     if (!isAdmin()) { toast('区域係だけが使えます'); return; }
-    mapOff(); hlOff(); st.from = null; st.on = 0; st.enter = true;
+    mapOff(); hlOff(); st.from = null; st.enter = true;
     goTab();
   }
   function goTab() {
@@ -635,7 +583,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   function paint() {
     const P = PANE();
     if (!P || !isAdmin()) return;
-    st.on = 0; // 一覧にもどった：地図の「← 集合住宅の一覧」はもう出さない
+    if (mapLayer || mapBar) mapOff(); // 「係の画面」で一覧にもどった：地図に残った帯・印を片づける
     const enter = st.enter; st.enter = false;
     if (!st.data) {
       if (!P.querySelector('#gbLoad')) P.innerHTML = '<h2 class="sec">集合住宅</h2><p class="hint" id="gbLoad">読み込んでいます…</p>';
@@ -1309,7 +1257,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
      区域の確認は出さない（係が確かめるために開くので）。うしろの地図をその建物へ動かし、開いた画面に「集合住宅の一覧にもどる」を出す */
   function openHouse(h) {
     if (!h) return;
-    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     st.from = { hid: h.id, at: Date.now() };
     if (h.lat != null && typeof map !== 'undefined') {
       try { showView('map'); map.setView([h.lat, h.lng], Math.max(map.getZoom(), 18)); } catch (e) { /* 地図は動かなくてもよい */ }
@@ -1373,7 +1320,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* 地図で見る（地図の集合住宅）：その建物に印をつけて寄せ、下に「建物を開く」「一覧へ」 */
   function peekHouse(h) {
     if (!h || typeof L === 'undefined' || typeof map === 'undefined' || h.lat == null) return;
-    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     mapOff(); closeSheet(); showView('map');
     mapLayer = L.layerGroup();
     L.circleMarker([h.lat, h.lng], { radius: 20, color: '#1d3a5a', weight: 5, fillColor: '#5B8DEF', fillOpacity: .18 })
@@ -1726,7 +1672,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (mapLayer) { try { map.removeLayer(mapLayer); } catch (e) { /* もう無い */ } mapLayer = null; }
     if (mapBar) { mapBar.remove(); mapBar = null; }
     if (cross) { cross.remove(); cross = null; }
-    paintSoon();
   }
   /* 続けて確かめる次の仮：いま確かめた建物（の結んだ家）にいちばん近い仮。位置が分からないときは一覧の順 */
   function nextTmp(after) {
@@ -1741,7 +1686,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* listMode：一覧の「確認」から来たとき。確定・結ぶ・十字で結ぶ・「集」を置く のあとは、建物の画面ではなく一覧にもどる（一覧での作業を続けられるように） */
   function showOnMap(b, h, listMode) {
     if (typeof L === 'undefined' || typeof map === 'undefined' || !h || h.lat == null) return;
-    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     mapOff();
     if (document.getElementById('sheet') && !$('#sheet').hidden) closeSheet();
     showView('map');
@@ -2032,7 +1976,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
      onGo：あれば、結び始めたらすぐ（返事を待たずに）する（一覧の「確認」から：次の仮へ） */
   function fixPos(b, back, after, onGo) {
     if (typeof L === 'undefined' || typeof map === 'undefined') return;
-    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     mapOff();
     closeSheet();
     showView('map');
