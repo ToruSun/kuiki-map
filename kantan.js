@@ -183,13 +183,13 @@
     // 使う機能：奉仕時間・（タイマー）・再訪問だけを、「機能をふやす」の中に入れる
     const featH = kids.find(el => h3(el) === '使う機能');
     if (featH) {
-      const keep = [], drop = [], adm = []; // adm：「区域係だけ」の見出しと設定（かんたんでも、たたまずに出す）
+      const keep = [], drop = [], adm = []; // adm：「区域係だけ」と「この端末」の見出しと中身（かんたんでも、たたまずに出す）
       let inKeep = true, inAdm = false, on = false;
       for (const el of kids) {
         if (el === featH) { on = true; continue; }
         if (!on) continue;
         if (el.id === 'uiReset') break;
-        if (el.tagName === 'H3') { inKeep = false; inAdm = h3(el) === '区域係だけ'; (inAdm ? adm : drop).push(el); continue; }
+        if (el.tagName === 'H3') { inKeep = false; inAdm = h3(el) === '区域係だけ' || h3(el) === 'この端末'; (inAdm ? adm : drop).push(el); continue; }
         (inKeep ? keep : inAdm ? adm : drop).push(el);
       }
       drop.forEach(e => e.remove());
