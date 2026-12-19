@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.456';
+var APP_JS_VER = '2026.13.457';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -577,7 +577,7 @@ const IDB = {
       st.delete('cache'); // 以前の形の保存は使わない
     });
   },
-  clearCache() { return this.run('readwrite', st => { ['cache'].concat(CACHE_KEYS).forEach(k => st.delete(k)); }); }
+  clearCache() { return this.run('readwrite', st => { ['cache', 'gb_list'].concat(CACHE_KEYS).forEach(k => st.delete(k)); }); } // gb_list：集合住宅の一覧（gaibu.js）
 };
 
 /* 同じ物（区域・家など）は、入れかえずに中身だけを書きかえる。
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.457', role: 'admin', items: [
+    ['区', 'アプリを開き直したあとも、集合住宅の一覧は前に読んだものをすぐ出すようにしました（新しい内容はうしろで読み直して、変わっていれば入れかえます）。いつも「読み込んでいます…」で待つことはなくなります。']
+  ] },
   { v: '2026.13.456', role: 'admin', items: [
     ['区', '集合住宅の一覧の行から開いた建物の画面は、閉じる（×・外側をさわる・下にスワイプ）と、そのまま一覧の見ていた所にもどるようにしました。そのため「← 集合住宅の一覧にもどる」のボタンはなくしました。'],
     ['区', '集合住宅の一覧の「地図」は、下の帯（建物を開く・一覧へ）を出さず、建物に点滅する輪と名前を出すだけにしました。建物を開くのは地図の印を押す、一覧にもどるのは「係の画面」です。']

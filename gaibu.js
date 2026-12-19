@@ -526,12 +526,32 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     return cbRunning;
   }
 
+  /* 前に読んだ一覧を端末（IndexedDB）に取っておく。アプリを開き直したとき、まずこれを出して、うしろで読み直す
+     （毎回「読み込んでいます…」で待たないように）。端末から消す・通信できない日が続いたときは、ほかの保存といっしょに消える */
+  const GB_CACHE = 'gb_list';
+  let cacheP = null, cacheTried = false;
+  function saveCache() {
+    if (typeof LIVE === 'undefined' || !LIVE || !st.raw || typeof IDB === 'undefined') return;
+    IDB.set(GB_CACHE, st.raw).catch(() => 0);
+  }
+  function readCache() {
+    if (cacheP) return cacheP;
+    cacheP = (async () => {
+      if (typeof LIVE === 'undefined' || !LIVE || typeof IDB === 'undefined' || st.data) return;
+      const s = await IDB.get(GB_CACHE);
+      if (!s || st.data) return; // 読み直しが先に終わっていれば、そちらを使う
+      const d = JSON.parse(s);
+      if (!d || !Array.isArray(d.blds)) return;
+      st.raw = s; st.data = d; st.cached = true; prep();
+    })().catch(() => 0).finally(() => { cacheTried = true; });
+    return cacheP;
+  }
   async function load(quiet) {
     try {
       const d = await api('gb_list', {}, { timeout: 45000 });
       const old = new Map(((st.data && st.data.blds) || []).map(b => [b.id, b]));
       (d.blds || []).forEach(b => { const o = old.get(b.id); if (o) { if (o.cbDone) b.cbDone = true; if (o.far) b.far = o.far; } });
-      st.raw = JSON.stringify(d); st.data = d; prep(); lastLoad = Date.now(); return true;
+      st.raw = JSON.stringify(d); st.data = d; st.cached = false; prep(); lastLoad = Date.now(); saveCache(); return true;
     }
     catch (e) {
       if (!quiet || !st.data) { st.data = null; toast(e && e.code === 'unknown_action' ? 'サーバーがまだ新しくなっていません' : '読み込めませんでした。あとでもう一度ためしてください'); }
@@ -587,6 +607,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const enter = st.enter; st.enter = false;
     if (!st.data) {
       if (!P.querySelector('#gbLoad')) P.innerHTML = '<h2 class="sec">集合住宅</h2><p class="hint" id="gbLoad">読み込んでいます…</p>';
+      if (!cacheTried) { if (enter) st.enter = true; readCache().then(() => { if (onTab()) paint(); }); return; } // 前に読んだ一覧があれば、それをすぐ出す
       if (!loading) loading = load().then(() => {
         loading = null;
         if (onTab()) { draw(); restoreTop(); }
@@ -2097,10 +2118,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* ---------- 家や「集」の画面（区域係だけ）：結んでいる一覧の建物 ---------- */
   let preloading = null;
   function preload() {
-    if (preloading || st.data || typeof isAdmin !== 'function' || !isAdmin()) return;
-    preloading = api('gb_list', {}, { timeout: 45000 }).then(d => { if (d && d.ok) { st.raw = JSON.stringify(d); st.data = d; prep(); if (typeof renderHouses === 'function') renderHouses(); chibanPass().catch(() => 0); pendCheck().catch(() => 0); } }) // 住所から位置を調べておく・前に送った結びが終わったか確かめる
+    if (preloading || (st.data && !st.cached) || loading || typeof isAdmin !== 'function' || !isAdmin()) return;
+    preloading = api('gb_list', {}, { timeout: 45000 }).then(d => { if (d && d.ok) { const before = st.raw; st.raw = JSON.stringify(d); st.data = d; st.cached = false; prep(); lastLoad = Date.now(); saveCache(); if (before && before !== st.raw) redrawIfShown(); if (typeof renderHouses === 'function') renderHouses(); chibanPass().catch(() => 0); pendCheck().catch(() => 0); } }) // 住所から位置を調べておく・前に送った結びが終わったか確かめる
       .catch(() => { /* 古いサーバー・練習モード */ }).finally(() => { preloading = null; });
   }
+  setTimeout(() => { try { if (typeof LIVE !== 'undefined' && LIVE && typeof isAdmin === 'function' && isAdmin()) readCache().then(() => { if (typeof renderHouses === 'function' && st.cached) renderHouses(); }); } catch (e) { /* そのまま */ } }, 1500); // 取っておいた一覧を先に出しておく
   setTimeout(() => { try { if (typeof LIVE !== 'undefined' && LIVE) preload(); } catch (e) { /* そのまま */ } }, 8000);
   const backTo = h => () => { if (!houseById(h.id)) { closeSheet(); return; } if (h.type === 'apt') openBuilding(h.id); else openTarget(h.id, '', false); };
 
