@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.443';
+var APP_JS_VER = '2026.13.444';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.444', items: [
+    ['人', '係の画面の「人」で、名前の横に、その人の登録済みのスマホの台数（招待リンクだけで使う人は「リンク」）を出すようにしました。人の行を押して出る画面にも、その人のスマホの一覧と［使えなくする］を出します']
+  ] },
   { v: '2026.13.443', items: [
     ['設', '「ホーム画面に追加する」「この端末から消す」「使う人を切りかえる（名札）」を、区域カードの画面のいちばん下から、設定の「この端末」に移しました。区域カードの下は「記録のきまり」だけになりました']
   ] },
@@ -13904,7 +13907,7 @@ async function fetchDevices(force) {
   finally { devState.busy = false; }
   if (!changed && !force) return;
   badgeRev++; // スマホの登録の申し込みが変わった
-  if (currentView === 'admin') { renderDevices(); renderInbox(); }
+  if (currentView === 'admin') { renderDevices(); renderInbox(); if (adPane === 'people') renderPeople(); }
   renderQrPending();
   updateAdminBadge();
 }
@@ -13928,6 +13931,7 @@ async function deviceAction(action, extra, okMsg) {
   }
   badgeRev++;
   renderDevices(); renderInbox(); renderQrPending(); updateAdminBadge();
+  if (currentView === 'admin' && adPane === 'people') renderPeople();
 }
 /* スマホの登録の申し込み（番号を確かめて登録・見送る）。「今日」の行の［確かめる ▼］の下に出す（見出しなし） */
 function devPendHtml() {
@@ -13954,7 +13958,7 @@ async function devActClick(b) {
   if (dec === 'deny' && !await ask(`${d.name ? d.name + 'さんの' : 'このスマホの'}申し込みを見送ります。よろしいですか？`)) return;
   if (dec === 'revoke' && !await ask(`${d.name}さんのスマホ（${d.label}）を使えなくします。よろしいですか？`)) return;
   b.disabled = true;
-  deviceAction('device_decide', { id: d.id, decision: dec },
+  return deviceAction('device_decide', { id: d.id, decision: dec },
     dec === 'approve' ? `${d.name}さんのスマホを承認しました` : dec === 'deny' ? '申し込みを見送りました' : 'スマホを使えなくしました');
 }
 /* 登録済みのスマホを人ごとにまとめる：名前のかな順。1人の中は最後に使った日の新しい順（無ければ承認した日） */
@@ -13992,6 +13996,27 @@ function devLinkHtml() {
   return `<h3 class="sub">招待リンクだけで使える人（${L.length}人）</h3>
     <p class="hint">共通リンクのスマホの登録が無く、その人だけの招待リンクで開く人です。最後に使った日は、この版からの記録です（12時間に1回まで書きます）。「まだ記録がありません」の人は、この版のあと一度も開いていません。</p>
     ${rows}`;
+}
+/* 「人」から見る：その人の登録済みのスマホ（区域係だけ。まだ読んでいないときは null） */
+function devOfUser(uid) {
+  if (!devState.list) return null;
+  return devState.list.filter(d => d.status === 'active' && d.uid === uid).sort((a, b) => devWhen(b) - devWhen(a));
+}
+const devLinkOf = uid => (devState.linkList || []).find(u => u.uid === uid) || null;
+function devBadgeHtml(uid) {
+  const ds = devOfUser(uid); if (!ds) return '';
+  if (ds.length) return ` <span class="devbadge" aria-label="スマホ${ds.length}台">📱${ds.length}台</span>`;
+  if (devLinkOf(uid)) return ' <span class="devbadge lk">リンク</span>';
+  return ' <span class="devbadge none">📱なし</span>';
+}
+function devUserHtml(uid) {
+  const ds = devOfUser(uid); if (!ds) return '';
+  const lk = devLinkOf(uid);
+  return `<h3 class="sub">この人のスマホ（${ds.length}台）</h3>
+    ${ds.length ? `${ds.length > 1 ? '<p class="hint">新しく使った順です。同じスマホを申し込み直したときの古い登録が残っていることがあります。使っていないものは「使えなくする」を押してください。</p>' : ''}
+      ${ds.map(d => `<div class="devsub">${devLineHtml(d, false)}</div>`).join('')}`
+      : lk ? `<p class="muted">共通リンクの登録はありません。招待リンクで使っています（${lk.seen ? `最後に使った日 ${fmtDay(lk.seen)}` : 'まだ記録がありません'}）。</p>`
+      : '<p class="muted">登録済みのスマホはありません。</p>'}`;
 }
 function renderDevices() {
   const box = $('#adDevices');
@@ -16862,6 +16887,7 @@ function applyPeopleFilter() {
 function renderPeople() {
   const box = $('#adPeople'); if (!box) return;
   const admin = isAdmin();
+  if (admin) fetchDevices(); // スマホの台数を出すため（読んだばかりなら何もしない）
   const users = D().users.filter(u => !u.inactive && (admin || u.group === myGroup())).slice()
     .sort((a, b) => (a.group || '～').localeCompare(b.group || '～', 'ja') || byKana(a, b));
   const noGroup = admin ? D().users.filter(u => !u.inactive && !u.group).length : 0;
@@ -16880,7 +16906,7 @@ function renderPeople() {
       ${admin ? '<p class="hint">人の行を押すと、グループ・役割を直せます。</p>' : ''}</div>
     <div class="uplist">${users.map(u => {
       const who = `<span class="stamp sm" style="font-size:16px">${esc(u.group || '—')}</span>
-        <span class="tl-n"><b>${esc(u.name)}${u.role === 'admin' ? '（区域係）' : ''}${u.overseer ? ' <span class="gbadge">監督</span>' : ''}${u.leader ? ' <span class="gbadge">司会者</span>' : ''}${admin && u.mgr && u.role !== 'admin' ? ' <span class="gbadge">家の管理</span>' : ''}</b></span>`;
+        <span class="tl-n"><b>${esc(u.name)}${u.role === 'admin' ? '（区域係）' : ''}${u.overseer ? ' <span class="gbadge">監督</span>' : ''}${u.leader ? ' <span class="gbadge">司会者</span>' : ''}${admin && u.mgr && u.role !== 'admin' ? ' <span class="gbadge">家の管理</span>' : ''}</b>${admin ? devBadgeHtml(u.id) : ''}</span>`;
       const at = `data-name="${esc(u.name)}"${yomiAttr(u)} data-grp="${esc(u.group || '')}"`;
       // 区域係：1人1行。押すと下から出る画面で直す（改善案A5。押しまちがいでグループや役割が変わらないように）
       return admin ? `<button type="button" class="trow1" ${at} data-uedit="${esc(u.id)}">${who}<span class="tl-go" aria-hidden="true">›</span></button>` : `<div class="trow1 prow-ro" ${at}>${who}</div>`;
@@ -16925,6 +16951,7 @@ function openEditUser(id) {
       <p class="hint">家の削除・尊重の削除・家の編集ができます。記録のある家や尊重も消せます。信頼できる人にだけ任せてください。</p>`}
       <button class="btn primary block" id="euSave">保存する</button>
       <button class="btn block" id="euLink">リンク・QR</button>
+      <div class="eudev">${devUserHtml(u.id)}</div>
       ${u.id === me().id ? '' : '<div class="kops"><details><summary>この人が使うのをやめる</summary><p class="hint">この人のスマホでは、次に開いたときに区域の情報が消えます。</p><button class="btn block danger" id="euOff">使うのをやめる</button></details></div>'}
       <button class="btn block" data-close>やめる</button>`);
     const keep = () => { f.group = $('#euGroup').value; f.overseer = $('#euOver').checked; f.leader = $('#euLead').checked; if ($('#euYomi')) f.yomi = $('#euYomi').value; if ($('#euMgr')) f.mgr = $('#euMgr').checked; };
@@ -16946,6 +16973,7 @@ function openEditUser(id) {
       setUserGroup(u, g, f.overseer, f.leader, roleCh ? f.role : undefined, undefined, yomiCh ? y : undefined, mgrCh ? mgrNow : undefined);
     };
     $('#euLink').onclick = () => { const u = userById(id); if (u) openUserLink(u, false); };
+    $$('.eudev [data-dev]', $('#sheet')).forEach(b => b.onclick = async () => { keep(); await devActClick(b); if (!$('#sheet').hidden && $('#euSave')) { sheetKeep = true; paint(); } });
     if ($('#euOff')) $('#euOff').onclick = async () => {
       const u = userById(id); if (!u) return;
       if (!await ask('', { title: `${u.name}さんが区域マップを使うのをやめますか？`,
