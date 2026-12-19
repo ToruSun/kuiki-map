@@ -13,6 +13,7 @@ window.KUIKI_I18N.es = {
 "ほかの区域を見る": "Ver otros territorios",
 "記録のきまり": "Reglas para anotar",
 "この端末": "Este dispositivo",
+"「かんたん」の設定でも、「この端末」（ホーム画面に追加する・この端末から消す）が出るように直しました": "Ahora «Este dispositivo» (agregar a la pantalla de inicio y borrar de este teléfono) también aparece en los ajustes del modo sencillo.",
 "「ホーム画面に追加する」「この端末から消す」「使う人を切りかえる（名札）」を、区域カードの画面のいちばん下から、設定の「この端末」に移しました。区域カードの下は「記録のきまり」だけになりました": "«Agregar a la pantalla de inicio», «Borrar de este teléfono» y «Cambiar de usuario (gafete)» pasaron del final de la pantalla de tarjetas de territorio a «Este dispositivo», en Ajustes. Abajo de las tarjetas queda solo «Reglas para anotar».",
 "記録に残すのは「会えた・留守・尊重」だけです。住んでいる人の名前・電話番号・家族のこと・会話の内容は書かないでください。": "Solo se anota «En casa», «Ausente» o «No visitar». No escriba nombres, teléfonos, datos de la familia ni lo que conversaron.",
 "この端末から消す": "Borrar de este teléfono",
