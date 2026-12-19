@@ -137,7 +137,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const st = { data: null, tab: 'wait', q: '' };
 
   /* ---------- 地図の上の「← 集合住宅の一覧」：一覧を閉じたり、ほかの家を開いたりしても、すぐ一覧にもどれる ----------
-     一覧を開くと出す準備をし（st.on）、一覧が見えていないあいだ地図の画面に出す。× で出さなくする。
+     一覧から地図へ行ったとき（家を開く・地図で見る・確認・位置を直す）だけ出す（st.on に、行った時刻）。一覧にもどる・× ・FROM_MS たつと出さない。
+     「集合住宅」のタブを開いただけでは出さない（タブはよく開くので、地図を開くたびに出てじゃまになるため）。
      もどると、前に見ていた所（タブ・検索・スクロール）から開く */
   /* 一覧は、係の画面「区域」タブの切りかえ「集合住宅」（#adAptPane）に描く。建物の画面などは、今までどおり下から出る画面 */
   const PANE = () => document.getElementById('adAptPane');
@@ -149,7 +150,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const keepTop = () => { if (listShown()) st.listTop = listTop(); };
   let backBtn = null;
   function paintBack() {
-    const show = st.on && typeof currentView !== 'undefined' && currentView === 'map' && !mapBar && !listShown() &&
+    const show = st.on && Date.now() - st.on < FROM_MS && typeof currentView !== 'undefined' && currentView === 'map' && !mapBar && !listShown() &&
       !(document.body.classList.contains('gbwide') && document.body.classList.contains('sheet-open'));
     if (!show) { if (backBtn) backBtn.hidden = true; return; }
     if (!backBtn) {
@@ -159,7 +160,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         '<button type="button" data-gbl="x" aria-label="このボタンを消す" style="min-width:44px;min-height:48px;border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer">×</button>';
       backBtn.onclick = e => {
         const a = e.target.closest('[data-gbl]'); if (!a) return;
-        if (a.dataset.gbl === 'x') { st.on = false; paintBack(); return; }
+        if (a.dataset.gbl === 'x') { st.on = 0; paintBack(); return; }
         st.from = null; st.restore = st.listTop != null ? st.listTop : null; open();
       };
       document.body.appendChild(backBtn);
@@ -606,7 +607,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* 一覧へ：係の画面 ＞ 区域 ＞「集合住宅」に切りかえる（下から出ている画面は閉じる）。前に読んだものをすぐ出し、うしろで読み直す */
   function open() {
     if (!isAdmin()) { toast('区域係だけが使えます'); return; }
-    mapOff(); hlOff(); st.from = null; st.on = true; st.enter = true;
+    mapOff(); hlOff(); st.from = null; st.on = 0; st.enter = true;
     goTab();
   }
   function goTab() {
@@ -634,7 +635,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   function paint() {
     const P = PANE();
     if (!P || !isAdmin()) return;
-    st.on = true;
+    st.on = 0; // 一覧にもどった：地図の「← 集合住宅の一覧」はもう出さない
     const enter = st.enter; st.enter = false;
     if (!st.data) {
       if (!P.querySelector('#gbLoad')) P.innerHTML = '<h2 class="sec">集合住宅</h2><p class="hint" id="gbLoad">読み込んでいます…</p>';
@@ -1308,6 +1309,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
      区域の確認は出さない（係が確かめるために開くので）。うしろの地図をその建物へ動かし、開いた画面に「集合住宅の一覧にもどる」を出す */
   function openHouse(h) {
     if (!h) return;
+    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     st.from = { hid: h.id, at: Date.now() };
     if (h.lat != null && typeof map !== 'undefined') {
       try { showView('map'); map.setView([h.lat, h.lng], Math.max(map.getZoom(), 18)); } catch (e) { /* 地図は動かなくてもよい */ }
@@ -1371,6 +1373,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* 地図で見る（地図の集合住宅）：その建物に印をつけて寄せ、下に「建物を開く」「一覧へ」 */
   function peekHouse(h) {
     if (!h || typeof L === 'undefined' || typeof map === 'undefined' || h.lat == null) return;
+    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     mapOff(); closeSheet(); showView('map');
     mapLayer = L.layerGroup();
     L.circleMarker([h.lat, h.lng], { radius: 20, color: '#1d3a5a', weight: 5, fillColor: '#5B8DEF', fillOpacity: .18 })
@@ -1738,6 +1741,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* listMode：一覧の「確認」から来たとき。確定・結ぶ・十字で結ぶ・「集」を置く のあとは、建物の画面ではなく一覧にもどる（一覧での作業を続けられるように） */
   function showOnMap(b, h, listMode) {
     if (typeof L === 'undefined' || typeof map === 'undefined' || !h || h.lat == null) return;
+    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     mapOff();
     if (document.getElementById('sheet') && !$('#sheet').hidden) closeSheet();
     showView('map');
@@ -2028,6 +2032,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
      onGo：あれば、結び始めたらすぐ（返事を待たずに）する（一覧の「確認」から：次の仮へ） */
   function fixPos(b, back, after, onGo) {
     if (typeof L === 'undefined' || typeof map === 'undefined') return;
+    st.on = Date.now(); // 一覧から地図へ：地図の上に「← 集合住宅の一覧」を出す
     mapOff();
     closeSheet();
     showView('map');
