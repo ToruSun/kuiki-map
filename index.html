@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.446"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.447"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -348,6 +348,18 @@ button.leadchip:active{background:#FFE4BF}
 .trow1 .tl-go{font-size:26px;line-height:1;color:var(--ink2)}
 .trow1[hidden],.tlist>[hidden]{display:none}
 .tlist>.pgrp,.tlist>.spgrp{border-top:1px solid var(--line);margin:0;border-radius:0}
+.pgrp .tgall{margin-left:auto;flex:none}
+/* 左の□でえらぶ行（schedule.js の paintSel）：□とカルテを開くボタンを横に並べる */
+.trow1.trw{display:flex;align-items:stretch;padding:0;gap:0;min-height:0;cursor:default}
+.trow1.trw.on{background:var(--terr-soft)}
+.trw>.tck{flex:none;width:48px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.trw>.tck>span{width:26px;height:26px;box-sizing:border-box;border:2.5px solid var(--ink2);border-radius:7px;background:#fff;display:grid;place-items:center}
+.trw>.tck[aria-pressed="true"]>span{background:var(--terr);border-color:var(--terr)}
+.trw>.tck[aria-pressed="true"]>span::after{content:'';width:12px;height:7px;border:solid #fff;border-width:0 0 3px 3px;transform:translate(0,-2px) rotate(-45deg)}
+.trw>.tck:disabled{cursor:default}
+.trw>.tck:disabled>span{border-style:dashed;border-color:#9CA3AF;background:#F3F4F6}
+.trw>.trgo{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 12px;min-height:64px;margin:0;padding:10px 12px 10px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.trw>.trgo:focus-visible{outline:3px solid var(--terr);outline-offset:-3px}
 /* 係の画面「人」の一覧：1人1行。押すと下から出る画面で直す（改善案A5）。区域の一覧と同じ行の形 */
 .uplist{background:#fff;border:2px solid var(--line);border-radius:12px;overflow:hidden;margin-top:8px}
 .uplist>.trow1:first-child{border-top:0}
@@ -361,6 +373,9 @@ button.leadchip:active{background:#FFE4BF}
   .trow1 .tl-n small{display:none}
   .trow1 .tl-st,.trow1 .tl-c{display:block;font-size:15px;overflow-wrap:anywhere;min-width:0}
   .trow1 .tl-c.n{text-align:right}
+  .trow1.trw{display:flex;padding:0;min-height:0}
+  .trw>.trgo{grid-template-columns:64px minmax(140px,2fr) 150px minmax(110px,1.3fr) 104px 128px 140px 72px 24px;gap:0 10px;min-height:56px;padding:6px 12px 6px 0}
+  .tlist:has(.trw) .tlhead{padding-left:48px}
 }
 .tcard.away{border-color:#F0C4AC}
 .tcard.away .progress>i{background:var(--draw)}

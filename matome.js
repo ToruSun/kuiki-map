@@ -12,6 +12,7 @@
      係に頼む区域は、同じまとめ番号（bt）の申し込みにする（係の「今日の対応」で1つのかたまり。上限の件数では1件）
    ・申し込むときは、フォルダはえらばない（受け取ってから、いつものようにフォルダに入れる）
    ・区域係：区域の一覧の［地図でまとめて貸し出す］（#adLendMany）。同じ地図でえらび、1人に貸し出す。
+     区域の一覧の□でえらんだときは、地図を開かずに同じ［貸し出す］の画面（mtLendIds）。
      貸し出す人のえらび方はカルテの［貸し出す］と同じ。付箋は、いつもの「新しいフォルダ」の画面（folder.js の folNote）をそのまま開き、
      書くか、集まりで使う区域を2枚以上なら、相手のフォルダ（fr:'k' 区域係から）に入れて届ける
    ========================================================= */
@@ -94,6 +95,16 @@
     if (window.repaintTerrLabels) repaintTerrLabels();
   }
   window.mtStart = start;
+  /* 係の区域一覧でえらんだ区域を貸し出す（schedule.js）：地図を開かずに、同じ［貸し出す］の画面を出す。back（えらんだ区域）で一覧にもどる */
+  let admBack = null;
+  window.mtLendIds = function (ids, back) {
+    if (!isAdmin()) return;
+    if (on) stop();
+    opt = { G: false, use: 'grp', lend: true };
+    lend = { uid: '', use: 'p', note: null };
+    sel = (ids || []).slice(); admBack = back || null;
+    lendSheet();
+  };
   /* リストでえらんだ区域の［決める］：地図を開かずに、同じ確かめの画面を出す（もどるとリストへ） */
   window.mtConfirm = function (o) {
     if (on) stop();
@@ -380,21 +391,21 @@
             <button type="button" class="btn small" id="mtNote">${n ? '書きかえる' : '書く'} ›</button>${n ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
           <p class="hint">${esc(u.name)}さんの区域カードの画面に、フォルダに入って届きます（2枚以上のとき。付箋はメモ書きで、書かなければ「区域係から」）。</p>` : ''}` : ''}
       <button class="btn block primary" id="mtLend"${u ? '' : ' disabled'}>${u ? `${esc(u.name)}さんに${ts.length}区域を貸し出す` : '貸し出す'}</button>
-      <button class="btn block" id="mtMap">地図にもどる</button>`);
+      <button class="btn block" id="mtMap">${on ? '地図にもどる' : '一覧にもどる'}</button>`);
     const S = $('#sheet');
     $('#mtWho').onchange = e => { lend.uid = e.target.value; lendSheet(); };
     $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; lendSheet(); }; });
-    $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) lendSheet(); else closeSheet(); }; });
+    $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) lendSheet(); else { closeSheet(); if (!on && admBack) admBack([]); } }; });
     if ($('#mtNote')) $('#mtNote').onclick = () => window.folNote && folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; lendSheet(); } });
     if ($('#mtNoteX')) $('#mtNoteX').onclick = () => { lend.note = null; lendSheet(); };
-    $('#mtMap').onclick = () => { closeSheet(); paint(); };
+    $('#mtMap').onclick = () => { closeSheet(); if (on) paint(); else if (admBack) admBack(sel.slice()); };
     $('#mtLend').onclick = () => doLend(ts);
   }
   function doLend(ts) {
     const u = userById(lend.uid); if (!u) return;
     const g = canGroupUser(u) && lend.use !== 'p' ? u.group : null;
     const note = g ? lend.note : null;
-    closeSheet(); stop(); showView('admin');
+    closeSheet(); stop(); showView('admin'); admBack = null;
     commit(`区域${ts.map(t => t.no).join('・')}を${u.name}さんに貸し出しました${note ? `（フォルダ「${window.folTag ? folTag(note) : ''}」）` : ''}`, () => {
       const now = new Date().toISOString();
       ts.forEach(t => {
