@@ -3002,29 +3002,32 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
   }
   /* 並べ方。番号順のときだけ、親番号・特別区域の組の見出しを出す（ほかの並べ方では枝番がばらばらになるため）
      おすすめ順：空いている区域を「区域をもらう」と同じ点数で（期限の近さ・若い世代・前回会えなかった家。グループの中心は入れない）。
-     ほかの区域（貸出中・紙の記録・留守宅カード・貸出中止）は、そのうしろに番号順。返却から長い順も、使っている区域はうしろ */
+     ほかの区域（貸出中・紙の記録・留守宅カード・貸出中止）は、そのうしろに番号順。返却から長い順も、貸し出せない区域はうしろ。
+     だれでも回れる区域（daredemo.js）は貸し出さないので、番号順のほかは、どの並べ方でもいちばんうしろ */
   const AD_SORT = { no: '番号順', reco: 'おすすめ順', long: '返却から長い順', lent: '貸し出してから長い順', many: '家が多い順', young: '若い世代が多い順' };
   const AD_TIPS = {
     no: '区域の番号の順です。',
-    reco: `空いている区域を、次に出したい順に並べます（期限の近さ・若い世代の多さ・前回会えなかった家の多さ。「区域をもらう」と同じ）。期限まで${PIN_DAYS}日を切った区域はいちばん上。使っている区域はうしろです。`,
-    long: '前回返却した日が古い区域から並べます（まだ回ったことがない区域が先）。使っている区域はうしろです。',
+    reco: `空いている区域を、次に出したい順に並べます（期限の近さ・若い世代の多さ・前回会えなかった家の多さ。「区域をもらう」と同じ）。期限まで${PIN_DAYS}日を切った区域はいちばん上。使っている・貸出中止の区域はうしろです。`,
+    long: '前回返却した日が古い区域から並べます（まだ回ったことがない区域が先）。使っている・貸出中止の区域はうしろです。',
     lent: '貸し出した日（紙の記録は割り当てた日）が古い区域から並べます。貸し出していない区域はうしろです。',
     many: '家・部屋が多い区域から並べます。',
     young: '若い世代の割合が多い区域から並べます。'
   };
-  const inUse = t => isLent(t) || !!t.awayPoolAt;
+  Object.keys(AD_TIPS).forEach(k => { if (k !== 'no') AD_TIPS[k] += 'だれでも回れる区域は、いちばんうしろです。'; });
+  const dsOpen = t => !!(window.DS && DS.isOpen(t));
   const lentFrom = t => (t.holder ? t.lentAt : (paperHoldOf(t) || {}).a) || '';
   window.adTerrOrder = function (ts) {
     adRowC = new Map();
     if (!AD_SORT[adSort] || adSort === 'no') { adSort = 'no'; return null; }
+    const free = new Set(freeTerrs().map(t => t.id)), nf = t => (free.has(t.id) ? 0 : 1); // 今すぐ貸し出せる区域が先
     const by = {
       reco: (() => { const o = new Map(scoreList(freeTerrs(), null).map((x, i) => [x.t.id, i])); const r = t => (o.has(t.id) ? o.get(t.id) : Infinity); return (a, b) => (r(a) - r(b)); })(),
-      long: (a, b) => (inUse(a) - inUse(b)) || (adRow(a).last < adRow(b).last ? -1 : adRow(a).last > adRow(b).last ? 1 : 0),
+      long: (a, b) => (nf(a) - nf(b)) || (adRow(a).last < adRow(b).last ? -1 : adRow(a).last > adRow(b).last ? 1 : 0),
       lent: (a, b) => { const p = lentFrom(a), q = lentFrom(b); return (!p - !q) || (p < q ? -1 : p > q ? 1 : 0); },
       many: (a, b) => adRow(b).n - adRow(a).n,
       young: (a, b) => { const p = youngPct(a), q = youngPct(b); return (q == null ? -1 : q) - (p == null ? -1 : p); }
     }[adSort];
-    return ts.slice().sort((a, b) => by(a, b) || byNo(a, b));
+    return ts.slice().sort((a, b) => (dsOpen(a) - dsOpen(b)) || by(a, b) || byNo(a, b));
   };
   function terrHay(t) {
     const h = userById(t.holder);
