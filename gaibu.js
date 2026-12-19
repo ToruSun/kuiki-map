@@ -1314,31 +1314,38 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     }
     hlTimer = setTimeout(hlOff, HL_MS);
   }
-  const FROM_MS = 30 * 60000; // 一覧から開いてこの時間のあいだは、その家の画面に「一覧にもどる」を出す
+  const FROM_MS = 30 * 60000; // 一覧から開いてこの時間のあいだは、その家の画面を閉じると一覧にもどる
   const fromList = h => !!(st.from && st.from.hid === h.id && Date.now() - st.from.at < FROM_MS);
+  /* 一覧の行から開いた建物の画面を、人が閉じた（×・外側をさわる・下にスワイプ・Esc）ときは、そのまま一覧にもどる（見ていた所へ）。
+     画面の中のボタンで地図の作業に移るとき（位置を直す など。プログラムが閉じる）は、地図に残る */
+  let userClose = false;
+  const markUser = () => { userClose = true; setTimeout(() => { userClose = false; }, 0); };
+  document.addEventListener('click', e => { if (e.target.closest && (e.target.closest('#sheet [data-close]') || e.target.closest('#backdrop'))) markUser(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetUp()) markUser(); }, true);
+  { let ty = null;
+    document.addEventListener('touchstart', e => { const S = document.getElementById('sheet'); ty = S && !S.hidden && e.touches && e.touches[0] && S.contains(e.target) ? e.touches[0].clientY : null; }, { capture: true, passive: true });
+    document.addEventListener('touchend', e => { const t = e.changedTouches && e.changedTouches[0]; if (ty != null && t && t.clientY - ty > 90) markUser(); ty = null; }, { capture: true, passive: true });
+  }
+  { const c1 = window.closeSheet;
+    window.closeSheet = function () {
+      const back = userClose && sheetUp() && st.from && Date.now() - st.from.at < FROM_MS && typeof currentView !== 'undefined' && currentView === 'map';
+      if (!userClose && sheetUp() && st.from) st.from = null; // 画面の中のボタンで地図の作業に移った：あとで別の家を閉じても一覧にはもどさない
+      userClose = false;
+      const r = c1.apply(this, arguments);
+      if (back) { st.restore = st.back; setTimeout(() => { if (!sheetUp() && currentView === 'map' && isAdmin()) open(); }, 0); }
+      return r;
+    };
+  }
 
-  /* 地図で見る（地図の集合住宅）：その建物に印をつけて寄せ、下に「建物を開く」「一覧へ」 */
+  /* 地図で見る（地図の集合住宅）：地図に切りかえて建物に寄せ、点滅する輪と名前を出す（一覧から家を開いたときと同じ印）。
+     下の帯は出さない（建物を開くのは地図の印を押す、一覧にもどるのは「係の画面」）。輪は地図をさわる・HL_MS たつと消える */
   function peekHouse(h) {
     if (!h || typeof L === 'undefined' || typeof map === 'undefined' || h.lat == null) return;
     mapOff(); closeSheet(); showView('map');
-    mapLayer = L.layerGroup();
-    L.circleMarker([h.lat, h.lng], { radius: 20, color: '#1d3a5a', weight: 5, fillColor: '#5B8DEF', fillOpacity: .18 })
-      .bindTooltip(esc(h.label || '名前のない集合住宅'), { permanent: true, direction: 'top', offset: [0, -14], className: 'gb-pin-h', opacity: 1 }).addTo(mapLayer);
-    mapLayer.addTo(map);
-    const go = () => { try { map.invalidateSize(); } catch (e) { /* そのまま */ } map.setView([h.lat, h.lng], 19); };
+    const go = () => { try { map.invalidateSize(); map.setView([h.lat, h.lng], 19); } catch (e) { /* そのまま */ } };
     setTimeout(go, 200); setTimeout(go, 700);
-    mapBar = document.createElement('div');
-    mapBar.className = 'gb-mapbar';
-    mapBar.innerHTML = `<button type="button" class="x" data-a="x" aria-label="閉じる">×</button>
-      <p class="t"><b>${esc(h.label || '名前のない集合住宅')}</b></p>
-      <div class="acts"><button type="button" class="btn primary" data-a="open">建物を開く</button><button type="button" class="btn" data-a="list">一覧へ</button></div>`;
-    document.getElementById('map').parentElement.appendChild(mapBar);
-    mapBar.onclick = e => {
-      const a = e.target.closest('[data-a]'); if (!a) return;
-      if (a.dataset.a === 'x') { mapOff(); return; }
-      if (a.dataset.a === 'open') { mapOff(); openHouse(h); return; }
-      if (a.dataset.a === 'list') { mapOff(); st.restore = st.back; open(); }
-    };
+    hlShow(h);
+    setTimeout(() => { if (hl && !hlTap && typeof map !== 'undefined') { hlTap = () => hlOff(); map.on('click', hlTap); } }, 900); // 寄せ終わってから、地図をさわったら消す
   }
 
   /* 同じらしい組をまとめる：チェックした組を結ぶ（地図のアパート）・同じ建物にする（地図にまだ無いものどうし） */
@@ -2126,12 +2133,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   }
   // 地図の「？」（app.js の provBuild）：外の一覧と仮に結んだ建物。一覧を読んでいないときは空
   window.gaibuTmpHids = () => (st.data ? (st.data.blds || []).filter(b => b.hid && !b.skip && stOf(b) === 'tmp').map(b => b.hid) : []);
-  window.gaibuNotice = (h, short) => (h && fromList(h) && typeof isAdmin === 'function' && isAdmin() ? '<button type="button" class="btn block" data-gbback="1">← 集合住宅の一覧にもどる</button>' : '') + houseNotice(h, short);
+  window.gaibuNotice = (h, short) => houseNotice(h, short); // 一覧から開いた建物は、閉じれば一覧にもどる（下の closeSheet の包み）ので、もどるボタンは出さない
 
-  document.addEventListener('click', e => {
-    if (!e.target || !e.target.closest || !e.target.closest('[data-gbback]')) return;
-    st.from = null; st.restore = st.back; open();
-  });
   document.addEventListener('click', async e => {
     const a = e.target && e.target.closest ? e.target.closest('[data-gbn]') : null;
     if (!a) return;
