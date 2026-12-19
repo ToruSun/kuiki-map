@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.452';
+var APP_JS_VER = '2026.13.453';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.453', role: 'admin', items: [
+    ['区', '係の画面の「区域」タブの切りかえに「集合住宅」を足しました（一覧｜家の印｜集合住宅｜編集）。集合住宅の一覧は、下から出る画面ではなく、このタブの中に出ます。「＋ 登録」「選んで直す」は上に、まとめて結ぶ・外すと外の一覧の取り込み（鍵）は「⋯ そのほか」に入れました。タグの並びの「タグを作る・直す」から、建物のタグも開けます。地図で確かめたあと「一覧へ」を押すと、このタブの見ていた所にもどります。']
+  ] },
   { v: '2026.13.452', role: 'admin', items: [
     ['区', '係の画面の「区域」タブの切りかえに「編集」を足しました（一覧｜家の印｜編集）。前の「区域の線・取り込み・書き出し」の中身（線を引く・直す・消す、ファイルから、ファイルへ、特別区域をつくる）と「建物のタグ」は、ここにまとめました。一覧の上のボタンは、そのぶん減りました。']
   ] },
@@ -14686,6 +14689,7 @@ function renderAdmin() {
   if (adPane === 'set') { renderDataSet(); renderAwayRules(); if (window.renderWipe) window.renderWipe(); } // 区域の決まりは設定タブだけに出す（kimari.js）
   if (adPane === 'status') { renderAwayAdmin(); renderMeetAdmin(); }
   if (adPane === 'dnc') { if (window.renderDncAdmin) window.renderDncAdmin(); return; } // 尊重の一覧（kyohi.js）
+  if (adPane === 'apt') { if (window.gaibu && gaibu.paint) gaibu.paint(); return; } // 区域タブ ＞ 集合住宅（gaibu.js）
   if (adPane === 'make') { if (window.torikomi && torikomi.paint) torikomi.paint(); return; } // 区域タブ ＞ 編集（torikomi.js）
   if (adPane !== 'status' && adPane !== 'terr') return;
   const now = Date.now();
@@ -18512,10 +18516,10 @@ function retapView(name) {
 /* 係の画面の中のタブ（区域係は今日・区域・状況・人・設定。監督は「人」だけ） */
 let adPane = 'inbox';
 function setAdPane(v) {
-  const allowed = isAdmin() ? ['inbox', 'terr', 'status', 'dnc', 'make', 'people', 'set'] : ['people'];
+  const allowed = isAdmin() ? ['inbox', 'terr', 'status', 'dnc', 'apt', 'make', 'people', 'set'] : ['people'];
   adPane = allowed.includes(v) ? v : allowed[0];
-  // 上のタブは5つ（今日・区域・状況・人・設定）。「家の印」「編集」は「区域」タブの中の切りかえ。予定の入口はホーム（集まりの予定を入れる・月の予定を印刷）
-  const tabOf = p => (p === 'dnc' || p === 'make' ? 'terr' : p);
+  // 上のタブは5つ（今日・区域・状況・人・設定）。「家の印」「集合住宅」「編集」は「区域」タブの中の切りかえ。予定の入口はホーム（集まりの予定を入れる・月の予定を印刷）
+  const tabOf = p => (p === 'dnc' || p === 'apt' || p === 'make' ? 'terr' : p);
   $$('#adTabs [data-ap]').forEach(b => { b.hidden = !allowed.includes(b.dataset.ap); b.setAttribute('aria-pressed', String(b.dataset.ap === tabOf(adPane))); });
   const sub = $('#adTerrSub');
   if (sub) { sub.hidden = tabOf(adPane) !== 'terr' || !isAdmin(); $$('[data-ap]', sub).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ap === adPane))); }

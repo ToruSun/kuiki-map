@@ -6,7 +6,7 @@
 
    会衆が別に使っている一覧（アパート・オートロックの訪問の記録など）を、移行のあいだ、何度でもアプリに入れるための画面。
    一覧を読んで送るのは、区域係が別に用意するプログラム（取り込み用のスプレッドシートの Apps Script）。サーバーの受け口は gas/gaibu.gs
-   ・入口：係の画面 ＞ 区域 ＞ 一覧の上の「集合住宅の一覧」
+   ・入口：係の画面 ＞ 区域 ＞ 切りかえの「集合住宅」（一覧はこのタブの中に描く。建物の画面などは下から出る画面）
    ・取り込みの鍵：作る（1回だけ表示）・止める。鍵は、外のプログラムのスクリプトのプロパティに入れる
    ・建物の結びつき：一覧の建物を、アプリのアパート（または家）に結ぶ。結んだ建物の記録だけが入る
        候補：場所の近い家（アパートを先に）と、名前が同じ家。「候補が1つの建物をまとめて結ぶ」もできる
@@ -35,6 +35,12 @@
 
   const css = document.createElement('style');
   css.textContent = `
+.gb-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gb-head .sec{margin-bottom:0}
+.gb-cnt{font-size:14px;color:var(--ink2)}
+.gb-acts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px}
+.gb-acts .btn{flex:1 1 auto;min-height:44px}
+.gb-taglink{display:block;margin:4px 0 0 auto;min-height:44px;border:0;background:none;color:var(--brand-ink,#1d3a5a);font:inherit;font-size:14px;font-weight:700;text-decoration:underline;cursor:pointer;padding:0 4px}
 .gb-row{display:flex;gap:10px;align-items:center;width:100%;min-height:58px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:8px 12px;margin:6px 0;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
 .gb-row .tx{flex:1;min-width:0;line-height:1.35}
 .gb-row .tx b{display:block;font-size:16px}
@@ -133,8 +139,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   /* ---------- 地図の上の「← 集合住宅の一覧」：一覧を閉じたり、ほかの家を開いたりしても、すぐ一覧にもどれる ----------
      一覧を開くと出す準備をし（st.on）、一覧が見えていないあいだ地図の画面に出す。× で出さなくする。
      もどると、前に見ていた所（タブ・検索・スクロール）から開く */
-  const listShown = () => { const S = document.getElementById('sheet'); return !!(S && !S.hidden && S.querySelector('#gbQ')); };
-  const keepTop = () => { if (listShown()) st.listTop = document.getElementById('sheet').scrollTop; };
+  /* 一覧は、係の画面「区域」タブの切りかえ「集合住宅」（#adAptPane）に描く。建物の画面などは、今までどおり下から出る画面 */
+  const PANE = () => document.getElementById('adAptPane');
+  const SCR = () => document.getElementById('view-admin');
+  const sheetUp = () => { const S = document.getElementById('sheet'); return !!(S && !S.hidden); };
+  const onTab = () => typeof currentView !== 'undefined' && currentView === 'admin' && typeof adPane !== 'undefined' && adPane === 'apt';
+  const listTop = () => { const v = SCR(); return v ? v.scrollTop : 0; };
+  const listShown = () => onTab() && !sheetUp() && !!(PANE() && PANE().querySelector('#gbQ'));
+  const keepTop = () => { if (listShown()) st.listTop = listTop(); };
   let backBtn = null;
   function paintBack() {
     const show = st.on && typeof currentView !== 'undefined' && currentView === 'map' && !mapBar && !listShown() &&
@@ -570,7 +582,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       const d = await api('gb_list', {}, { timeout: 45000 });
       const old = new Map(((st.data && st.data.blds) || []).map(b => [b.id, b]));
       (d.blds || []).forEach(b => { const o = old.get(b.id); if (o) { if (o.cbDone) b.cbDone = true; if (o.far) b.far = o.far; } });
-      st.raw = JSON.stringify(d); st.data = d; prep(); return true;
+      st.raw = JSON.stringify(d); st.data = d; prep(); lastLoad = Date.now(); return true;
     }
     catch (e) {
       if (!quiet || !st.data) { st.data = null; toast(e && e.code === 'unknown_action' ? 'サーバーがまだ新しくなっていません' : '読み込めませんでした。あとでもう一度ためしてください'); }
@@ -582,26 +594,68 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const before = st.raw;
     if (!await load(true)) return;
     if (st.raw === before) return;
-    if ($('#gbQ')) { st.restore = $('#sheet').scrollTop; sheetKeep = true; render(); }
+    redrawIfShown();
   }
 
   /* 一覧の画面を開いたあと、地番の地図で位置を調べる。見つかったら知らせて描き直す */
   async function cbAfter() {
     const n = await chibanPass().catch(() => 0);
-    if (n) { toast(`住所から、${n}棟の位置が分かりました`); if ($('#gbQ')) { st.restore = $('#sheet').scrollTop; sheetKeep = true; render(); } }
+    if (n) { toast(`住所から、${n}棟の位置が分かりました`); redrawIfShown(); }
   }
 
-  /* 一覧の画面：前に読んだものをすぐ出し、うしろで読み直す */
-  async function open() {
+  /* 一覧へ：係の画面 ＞ 区域 ＞「集合住宅」に切りかえる（下から出ている画面は閉じる）。前に読んだものをすぐ出し、うしろで読み直す */
+  function open() {
     if (!isAdmin()) { toast('区域係だけが使えます'); return; }
-    mapOff(); st.from = null; st.on = true;
-    if (st.data) { render(); refresh().then(() => { pendCheck().catch(() => 0); return cbAfter(); }); return; }
-    gbSheet(headHtml(null, '集合住宅の一覧', '読み込み中…') + '<p class="hint">読み込んでいます…</p>');
-    await load();
-    render();
-    pendCheck().catch(() => 0);
-    cbAfter();
+    mapOff(); hlOff(); st.from = null; st.on = true; st.enter = true;
+    goTab();
   }
+  function goTab() {
+    if (sheetUp()) closeSheet();
+    setAdPane('apt');
+    if (currentView !== 'admin') showView('admin'); else renderAdmin(); // どちらも renderAdmin → paint
+  }
+  /* 見ていた所（st.restore）にもどす。タブを出した直後は大きさが決まっていないことがあるので、もう一度 */
+  function restoreTop() {
+    if (st.restore == null) return;
+    const t = st.restore; st.restore = null;
+    const v = SCR(); if (!v) return;
+    v.scrollTop = t;
+    requestAnimationFrame(() => { if (onTab() && Math.abs(v.scrollTop - t) > 2) v.scrollTop = t; });
+  }
+  const typing = () => { const a = document.activeElement, P = PANE(); return !!(a && P && P.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); };
+  /* 一覧が出ていれば、描き直す（見ていた所はそのまま。さがす欄に入力中は行だけ） */
+  function redrawIfShown() {
+    if (!onTab() || !PANE() || !PANE().querySelector('#gbQ')) return;
+    if (typing()) { reRowsIfOpen(); return; }
+    const t = listTop(); draw(); const v = SCR(); if (v) v.scrollTop = t;
+  }
+  let loading = null, lastLoad = 0;
+  /* app.js の renderAdmin が、このタブを出すたびに呼ぶ（データが変わったときも）。読み直すのは、タブに来たときと1分ごとだけ */
+  function paint() {
+    const P = PANE();
+    if (!P || !isAdmin()) return;
+    st.on = true;
+    const enter = st.enter; st.enter = false;
+    if (!st.data) {
+      if (!P.querySelector('#gbLoad')) P.innerHTML = '<h2 class="sec">集合住宅</h2><p class="hint" id="gbLoad">読み込んでいます…</p>';
+      if (!loading) loading = load().then(() => {
+        loading = null;
+        if (onTab()) { draw(); restoreTop(); }
+        pendCheck().catch(() => 0); cbAfter();
+      });
+      return;
+    }
+    if (typing() && P.querySelector('#gbQ')) { reRowsIfOpen(); return; } // さがす欄に入力中・並びをえらんでいる最中は、こわさない
+    // 同期のたびに呼ばれるので、一覧・家・タグが変わっていなければ描き直さない（スクロールの途中で動かないように）
+    const same = !enter && st.restore == null && P.querySelector('#gbQ') && st.sig && sigNow().every((x, i) => x === st.sig[i]);
+    if (!same) { draw(); restoreTop(); }
+    if (!loading && (enter || Date.now() - lastLoad > 60000)) {
+      lastLoad = Date.now();
+      refresh().then(() => { pendCheck().catch(() => 0); return cbAfter(); });
+    }
+  }
+  // 「集合住宅」のタブを押したとき：読み直す
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adTerrSub [data-ap="apt"]')) { st.enter = true; hlOff(); } }, true);
 
   /* ---------- 集合住宅の一覧 ----------
      行：{ k: 'm'（地図の集合住宅）, h, links: 結んでいる外の一覧の建物 } ・ { k: 'r'（地図にまだ無い建物）, b, alias: 同じ建物とまとめた行 } */
@@ -829,20 +883,34 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     return out;
   }
 
+  /* 一覧にもどる：下から出ている画面を閉じ、「集合住宅」のタブを出して描き直す（st.restore があれば、その所へ） */
   function render() {
     hlOff(); // 一覧にもどったら、開いていた建物の印は消す
-    const d = st.data;
-    if (!d) { gbSheet(headHtml(null, '集合住宅の一覧', '') + '<p class="hint">読み込めませんでした。</p><button class="btn block" data-close>閉じる</button>'); return; }
-    const blds = d.blds || [];
-    const rows = uniRows();
-    const cnt = { all: 0, map: 0, reg: 0, tmp: 0, ext: 0, te: 0, skip: 0, gone: 0 };
-    const nKara = rows.filter(karaRow).length;
-    rows.forEach(r => Object.keys(cnt).forEach(t => { if (rowIn(r, t)) cnt[t]++; }));
+    if (!onTab() || sheetUp()) { goTab(); return; }
+    draw(); restoreTop();
+  }
+  /* まとめて結ぶ・外すの数（「そのほか」の画面で使う） */
+  function bulk() {
+    const blds = (st.data && st.data.blds) || [];
     // 結ぶ相手のいない建物：まだ と、家がない（結んだ家が消えた。家を消したあとの「外す」が途中で止まったときなど）
     const wait = blds.filter(b => (stOf(b) === 'wait' || stOf(b) === 'lost') && !b.same);
     const nLost = wait.filter(b => stOf(b) === 'lost').length;
     const tmpB = blds.filter(b => stOf(b) === 'tmp');
     const sure = wait.map(b => ({ b, h: sureMatch(b) })).filter(x => x.h);
+    return { wait, nLost, tmpB, sure };
+  }
+  // 一覧の中身を決めるもの（外の一覧・家の索引 HID は app.js の buildIndex で作り直される・タグ）
+  const sigNow = () => [st.raw, typeof HID !== 'undefined' ? HID : null, (D().settings || {}).htags];
+  /* 「集合住宅」のタブの中身（#adAptPane） */
+  function draw() {
+    const P = PANE(); if (!P) return;
+    st.sig = sigNow();
+    const d = st.data;
+    if (!d) { P.innerHTML = '<h2 class="sec">集合住宅</h2><p class="hint">読み込めませんでした。少しして、もう一度「集合住宅」を押してください。</p>'; return; }
+    const rows = uniRows();
+    const cnt = { all: 0, map: 0, reg: 0, tmp: 0, ext: 0, te: 0, skip: 0, gone: 0 };
+    const nKara = rows.filter(karaRow).length;
+    rows.forEach(r => Object.keys(cnt).forEach(t => { if (rowIn(r, t)) cnt[t]++; }));
     const prs = pairsOf();
     /* タブと条件は、次にアプリを開いたときも同じにする（さがす言葉は残さない）。
        残したタブ・条件が今は無い（仮が0棟・やめた一覧 など）ときは「全部」「条件なし」にもどす */
@@ -855,65 +923,74 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     lsSet(TAGF_LS, st.tagF.join(','));
     const tf = st.tagF;
     const tab = (k, t) => `<button type="button" data-gbt="${k}" class="${st.utab === k ? 'on' : ''}">${t}</button>`;
-    gbSheet(headHtml(null, '集合住宅の一覧', `${cnt.map}棟が地図に・${cnt.reg}棟がまだ`) + `
+    P.innerHTML = `
+      <div class="gb-head"><h2 class="sec">集合住宅</h2><span class="gb-cnt">${cnt.map}棟が地図に・${cnt.reg}棟がまだ</span></div>
+      <div class="gb-acts"><button type="button" class="btn small" id="gbAdd">＋ 登録</button><button type="button" class="btn small${st.sel ? ' primary' : ''}" id="gbSelOn">${st.sel ? '選ぶのをやめる' : '選んで直す'}</button><button type="button" class="btn small" id="gbMore">⋯ そのほか</button></div>
       <p class="notice" id="gbProg"${st.prog ? '' : ' hidden'}>${esc(st.prog || '')}</p>
-      <p class="hint">地図の集合住宅と、外の一覧（スプレッドシート）から届いた建物の一覧です。外の一覧の建物を地図の集合住宅に<b>結ぶ</b>と1行にまとまり、次の取り込みから記録が入ります。一軒家は載せません。</p>
-      <button type="button" class="btn block" id="gbAdd">＋ 集合住宅を登録（地図にまだ置かない）</button>
       ${prs.length ? `<button type="button" class="btn primary block" id="gbPairs">同じらしい組をまとめる（${prs.length}組）</button>` : ''}
-      <details class="gb-more"><summary>まとめて結ぶ・外す</summary>
-        ${sure.length ? `<button type="button" class="btn block" id="gbSure">候補が1つの建物をまとめて結ぶ（${sure.length}棟）</button>` : ''}
-        ${wait.length ? `<button type="button" class="btn block" id="gbKari">まだ${nLost ? '・家がない' : ''}の ${wait.length}棟を全部、仮で結ぶ</button>` : ''}
-        ${tmpB.length ? `<button type="button" class="btn block" id="gbKariOff">仮 ${tmpB.length}棟をまとめて外す</button>` : ''}
-        ${!sure.length && !wait.length && !tmpB.length ? '<p class="hint">ありません</p>' : ''}
-      </details>
-      <details class="gb-more"><summary>外の一覧の取り込み（鍵・届いた一覧）</summary>
-        <p class="gb-src">取り込みの鍵：${d.key && d.key.has ? `あり（${esc(day(d.key.at))} に作成）` : 'まだありません'}</p>
-        <div class="row"><button type="button" class="btn small" id="gbKey">${d.key && d.key.has ? '作り直す' : '鍵を作る'}</button>${d.key && d.key.has ? '<button type="button" class="btn small" id="gbKeyDel">止める</button>' : ''}</div>
-        ${(d.srcs || []).length ? d.srcs.sort((a, b) => String(a.label).localeCompare(String(b.label), 'ja')).map(x => `<div class="row" style="align-items:center;justify-content:space-between;margin:4px 0"><span class="gb-src">${esc(x.label || x.src)}：${x.n}棟・${esc(day(x.at))}</span><button type="button" class="btn small" data-srcdel="${esc(x.src)}">やめる</button></div>`).join('') + '<p class="hint">取り込み用のスプレッドシートから外した一覧は、もう届かないので、ここで「やめる」を押すと、その一覧の建物と取り込んだ記録が消えます。</p>' : '<p class="hint">まだ一覧が届いていません。取り込み用のスプレッドシートで「今すぐ取り込む」をためしてください。</p>'}
-      </details>
+      <input type="search" id="gbQ" value="${esc(st.q)}" placeholder="名前・住所・区域番号でさがす" aria-label="集合住宅をさがす" style="width:100%;min-height:50px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:17px;margin:4px 0 2px">
       <div class="gb-tabs">${tab('all', `全部 ${cnt.all}`)}${tab('map', `地図にある ${cnt.map}`)}${tab('reg', `地図にまだ無い ${cnt.reg}`)}${cnt.tmp ? tab('tmp', `仮 ${cnt.tmp}`) : ''}${tab('ext', `外の一覧から ${cnt.ext}`)}${cnt.te ? tab('te', `手で登録 ${cnt.te}`) : ''}${cnt.skip ? tab('skip', `取り込まない ${cnt.skip}`) : ''}${cnt.gone ? tab('gone', `一覧にない ${cnt.gone}`) : ''}</div>
-      ${tagList().length ? `<div class="gb-tagf"><b>タグ</b><div class="tgpick"><button type="button" class="tgchip" data-gbtf="" aria-pressed="${!tf.length}"><span>すべて</span></button>${tagList().map(x => `<button type="button" class="tgchip" data-gbtf="${esc(x.id)}" aria-pressed="${tf.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}<button type="button" class="tgchip" data-gbtf="-" aria-pressed="${tf.includes('-')}"><span>どれにも入っていない</span></button></div></div>` : ''}
+      ${tagList().length ? `<div class="gb-tagf"><b>タグ</b><div class="tgpick"><button type="button" class="tgchip" data-gbtf="" aria-pressed="${!tf.length}"><span>すべて</span></button>${tagList().map(x => `<button type="button" class="tgchip" data-gbtf="${esc(x.id)}" aria-pressed="${tf.includes(x.id)}">${tagSvg()}<span>${esc(x.name)}</span></button>`).join('')}<button type="button" class="tgchip" data-gbtf="-" aria-pressed="${tf.includes('-')}"><span>どれにも入っていない</span></button></div><button type="button" class="gb-taglink" id="gbTagAdm">タグを作る・直す ›</button></div>` : ''}
       ${nKara ? `<label class="check" style="margin:2px 0 6px"><input type="checkbox" id="gbKara"${showKara() ? ' checked' : ''}>空の集も出す（${nKara}件。名前も部屋も無く、外の一覧とも結んでいない集）</label>` : ''}
-      <input type="search" id="gbQ" value="${esc(st.q)}" placeholder="名前・住所・区域番号でさがす" aria-label="集合住宅をさがす" style="width:100%;min-height:50px;border-radius:12px;border:2px solid var(--ink2);padding:0 12px;font-size:17px;margin:4px 0 8px">
       <div class="row" style="align-items:center;margin:0 0 8px;gap:8px"><select id="gbOrder" aria-label="並び" style="flex:1;min-height:48px;border-radius:12px;border:2px solid var(--line);padding:0 10px;font-size:16px;background:#fff">${[['name', '並び：名前の順'], ['near', '並び：位置の近い順（となりの行が近い）'], ['terr', '並び：区域番号の順（区域の中は近い順）']].map(([v, t]) => `<option value="${v}"${orderOf() === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${orderOf() !== 'name' ? `<button type="button" class="btn small" id="gbReorder">${orderOf() === 'near' ? '地図の真ん中から<br>並べ直す' : '並べ直す'}</button>` : ''}</div>
       ${orderOf() === 'near' ? '<p class="hint" style="margin:0 0 8px">地図の真ん中に近い建物から始めて、近い建物を順につないでいます。結んでも順は変わりません。ほかの所から始めるときは、地図を動かしてから「並べ直す」を押してください。位置の分からない建物は最後です。</p>' : orderOf() === 'terr' ? '<p class="hint" style="margin:0 0 8px">区域番号の順です。区域の中は、はしの建物から近い順につないでいます。まだ地図に無い建物は、位置（リンクのピン・住所から調べた位置・手で直した位置）がどの区域の線の中かで決めています。結んでも順は変わりません。区域の線を直したあとは「並べ直す」を押してください。</p>' : ''}
       <select id="gbCond" aria-label="条件でしぼる" style="width:100%;min-height:48px;border-radius:12px;border:2px solid var(--line);padding:0 10px;font-size:16px;margin:0 0 8px;background:#fff">${condOpts().map(([v, t]) => `<option value="${esc(v)}"${(st.cond || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <button type="button" class="btn block" id="gbSelOn">${st.sel ? '選ぶのをやめる' : tagList().length ? '選んで、まとめて直す（タグ・空にする・消す）' : '選んで、まとめて空にする・消す'}</button>
       <div id="gbSelBar">${selBar()}</div>
-      <div id="gbRows">${listRows()}</div>
-      <button type="button" class="btn block" data-close>閉じる</button>`);
-    const S = $('#sheet');
-    $$('[data-gbt]', S).forEach(x => x.onclick = () => { st.utab = x.dataset.gbt; sheetKeep = true; render(); });
+      <div id="gbRows">${listRows()}</div>`;
+    const S = P;
+    $$('[data-gbt]', S).forEach(x => x.onclick = () => { st.utab = x.dataset.gbt; st.restore = listTop(); render(); });
     $$('[data-gbtf]', S).forEach(x => x.onclick = () => {
       const v = x.dataset.gbtf;
       st.tagF = !v ? [] : v === '-' ? (tf.includes('-') ? [] : ['-']) : tagToggle(tf.filter(y => y !== '-'), v);
-      lsSet(TAGF_LS, st.tagF.join(',')); st.restore = S.scrollTop; sheetKeep = true; render();
+      lsSet(TAGF_LS, st.tagF.join(',')); st.restore = listTop(); render();
     });
+    if ($('#gbTagAdm')) $('#gbTagAdm').onclick = () => { if (window.openTagAdmin) window.openTagAdmin(); }; // 「編集」の「建物のタグ」へのちかみち
     bindRows();
+    const reRows = () => { const el = $('#gbRows'); if (el) { el.innerHTML = listRows(); bindRows(); } const sb = $('#gbSelBar'); if (sb) { sb.innerHTML = selBar(); bindSel(); } };
+    bindSearch($('#gbQ'), v => { st.q = v; reRows(); });
+    $('#gbCond').onchange = e => { st.cond = e.target.value; lsSet(COND_LS, st.cond); reRows(); };
+    $('#gbOrder').onchange = e => { lsSet(ORDER_LS, e.target.value); st.rank = null; st.restore = listTop(); e.target.blur(); render(); };
+    if ($('#gbReorder')) $('#gbReorder').onclick = () => { st.rank = null; st.restore = listTop(); render(); toast(orderOf() === 'near' ? '地図の真ん中から並べ直しました' : '並べ直しました'); };
+    if ($('#gbKara')) $('#gbKara').onchange = e => { lsSet(KARA_LS, e.target.checked ? '1' : '0'); st.restore = listTop(); e.target.blur(); render(); };
+    $('#gbSelOn').onclick = () => { st.sel = st.sel ? null : new Set(); st.restore = listTop(); render(); };
+    bindSel();
+    $('#gbAdd').onclick = () => { st.back = listTop(); regForm(null); };
+    $('#gbMore').onclick = () => { st.back = listTop(); openMore(); };
+    if ($('#gbPairs')) $('#gbPairs').onclick = () => { st.back = listTop(); confirmPairs(prs); };
+  }
+
+  /* 「⋯ そのほか」：めったに使わないもの（まとめて結ぶ・外す、外の一覧の取り込みの鍵・届いた一覧）。一覧の説明もここに */
+  function openMore() {
+    const d = st.data; if (!d) return;
+    const { wait, nLost, tmpB, sure } = bulk();
+    gbSheet(headHtml(null, '集合住宅：そのほか', '') + `
+      <div id="gbMoreSheet"></div>
+      <p class="hint">地図の集合住宅と、外の一覧（スプレッドシート）から届いた建物の一覧です。外の一覧の建物を地図の集合住宅に<b>結ぶ</b>と1行にまとまり、次の取り込みから記録が入ります。一軒家は載せません。</p>
+      <h3 class="sub">まとめて結ぶ・外す</h3>
+      ${sure.length ? `<button type="button" class="btn block" id="gbSure">候補が1つの建物をまとめて結ぶ（${sure.length}棟）</button>` : ''}
+      ${wait.length ? `<button type="button" class="btn block" id="gbKari">まだ${nLost ? '・家がない' : ''}の ${wait.length}棟を全部、仮で結ぶ</button>` : ''}
+      ${tmpB.length ? `<button type="button" class="btn block" id="gbKariOff">仮 ${tmpB.length}棟をまとめて外す</button>` : ''}
+      ${!sure.length && !wait.length && !tmpB.length ? '<p class="hint">ありません</p>' : ''}
+      <h3 class="sub">外の一覧の取り込み（鍵・届いた一覧）</h3>
+      <p class="gb-src">取り込みの鍵：${d.key && d.key.has ? `あり（${esc(day(d.key.at))} に作成）` : 'まだありません'}</p>
+      <div class="row"><button type="button" class="btn small" id="gbKey">${d.key && d.key.has ? '作り直す' : '鍵を作る'}</button>${d.key && d.key.has ? '<button type="button" class="btn small" id="gbKeyDel">止める</button>' : ''}</div>
+      ${(d.srcs || []).length ? d.srcs.slice().sort((a, b) => String(a.label).localeCompare(String(b.label), 'ja')).map(x => `<div class="row" style="align-items:center;justify-content:space-between;margin:4px 0"><span class="gb-src">${esc(x.label || x.src)}：${x.n}棟・${esc(day(x.at))}</span><button type="button" class="btn small" data-srcdel="${esc(x.src)}">やめる</button></div>`).join('') + '<p class="hint">取り込み用のスプレッドシートから外した一覧は、もう届かないので、ここで「やめる」を押すと、その一覧の建物と取り込んだ記録が消えます。</p>' : '<p class="hint">まだ一覧が届いていません。取り込み用のスプレッドシートで「今すぐ取り込む」をためしてください。</p>'}
+      <button type="button" class="btn block" id="gbMoreBack">← 集合住宅の一覧にもどる</button>`);
+    const S = $('#sheet');
     $$('[data-srcdel]', S).forEach(x => x.onclick = () => {
       const sc = x.dataset.srcdel, it = ((st.data && st.data.srcs) || []).find(y => y.src === sc);
       srcDel(sc, (it && it.label) || sc);
     });
-    if (st.restore != null) { S.scrollTop = st.restore; st.restore = null; }
-    const reRows = () => { const el = $('#gbRows'); if (el) { el.innerHTML = listRows(); bindRows(); } const sb = $('#gbSelBar'); if (sb) { sb.innerHTML = selBar(); bindSel(); } };
-    bindSearch($('#gbQ'), v => { st.q = v; reRows(); });
-    $('#gbCond').onchange = e => { st.cond = e.target.value; lsSet(COND_LS, st.cond); reRows(); };
-    $('#gbOrder').onchange = e => { lsSet(ORDER_LS, e.target.value); st.rank = null; st.restore = 0; sheetKeep = true; render(); };
-    if ($('#gbReorder')) $('#gbReorder').onclick = () => { st.rank = null; st.restore = 0; sheetKeep = true; render(); toast(orderOf() === 'near' ? '地図の真ん中から並べ直しました' : '並べ直しました'); };
-    if ($('#gbKara')) $('#gbKara').onchange = e => { lsSet(KARA_LS, e.target.checked ? '1' : '0'); st.restore = S.scrollTop; sheetKeep = true; render(); };
-    $('#gbSelOn').onclick = () => { st.sel = st.sel ? null : new Set(); st.restore = S.scrollTop; sheetKeep = true; render(); };
-    bindSel();
     $('#gbKey').onclick = makeKey;
     if ($('#gbKeyDel')) $('#gbKeyDel').onclick = async () => {
       if (!await ask('取り込みの鍵を止めます。取り込み用のプログラムからは送れなくなります（入れた記録は残ります）。よろしいですか？', { ok: '止める' })) return;
       try { await api('gb_key_del', {}, { timeout: 30000 }); toast('鍵を止めました'); } catch (e) { toast('止められませんでした'); }
-      await load(); sheetKeep = true; render();
+      await load(); redrawIfShown(); openMore();
     };
-    $('#gbAdd').onclick = () => { st.back = S.scrollTop; regForm(null); };
-    if ($('#gbPairs')) $('#gbPairs').onclick = () => confirmPairs(prs);
     if ($('#gbSure')) $('#gbSure').onclick = () => confirmSure(sure);
     if ($('#gbKari')) $('#gbKari').onclick = () => confirmKari(wait);
     if ($('#gbKariOff')) $('#gbKariOff').onclick = () => kariOff(tmpB);
+    $('#gbMoreBack').onclick = () => { st.restore = st.back; render(); };
   }
 
   /* 一覧の行（タブ・条件・検索で しぼる。名前の順か、位置の近い順。多すぎるときは先頭だけ）。選ぶときは、行にチェックを出す */
@@ -964,25 +1041,25 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     return (html || '<div class="empty">ありません</div>') + (shown.length > LIST_MAX ? `<p class="hint">ほかに ${shown.length - LIST_MAX}棟あります。${st.sel ? '「表示中を全部選ぶ」で、見えていない分も選べます。' : 'さがして しぼってください。'}</p>` : '');
   }
   function bindRows() {
-    const S = $('#sheet');
+    const S = PANE();
     $$('#gbRows [data-sk]', S).forEach(x => x.onchange = () => {
       if (!st.sel) return;
       if (x.checked) st.sel.add(x.dataset.sk); else st.sel.delete(x.dataset.sk);
       const sb = $('#gbSelBar'); if (sb) { sb.innerHTML = selBar(); bindSel(); }
     });
-    $$('#gbRows [data-gb]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; openBld(x.dataset.gb); });
-    $$('#gbRows [data-um]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; openHouse(houseById(x.dataset.um)); });
-    $$('#gbRows [data-uz]', S).forEach(x => x.onclick = () => { st.back = S.scrollTop; peekHouse(houseById(x.dataset.uz)); });
+    $$('#gbRows [data-gb]', S).forEach(x => x.onclick = () => { st.back = listTop(); openBld(x.dataset.gb); });
+    $$('#gbRows [data-um]', S).forEach(x => x.onclick = () => { st.back = listTop(); openHouse(houseById(x.dataset.um)); });
+    $$('#gbRows [data-uz]', S).forEach(x => x.onclick = () => { st.back = listTop(); peekHouse(houseById(x.dataset.uz)); });
     $$('#gbRows [data-gbck]', S).forEach(x => x.onclick = () => {
       const b = (st.data.blds || []).find(y => y.id === x.dataset.gbck), h = b && b.hid && houseById(b.hid); if (!b) return;
-      st.back = S.scrollTop;
-      const toList = () => { st.restore = st.back; sheetKeep = true; render(); };
+      st.back = listTop();
+      const toList = () => { st.restore = st.back; render(); };
       if (h) showOnMap(b, h, true); else fixPos(b, toList, toList, toList); // 一覧の「確認」から：結び始めたら一覧にもどる（返事は待たない。行は「処理中」）
     });
     $$('#gbRows [data-gbfx]', S).forEach(x => x.onclick = () => {
       const b = (st.data.blds || []).find(y => y.id === x.dataset.gbfx); if (!b) return;
-      st.back = S.scrollTop;
-      const toList = () => { st.restore = st.back; sheetKeep = true; render(); };
+      st.back = listTop();
+      const toList = () => { st.restore = st.back; render(); };
       fixPos(b, toList, toList, toList); // 結び始めたら一覧にもどる（返事は待たない。行は「処理中」）
     });
   }
@@ -1062,7 +1139,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     });
     else toast(`${bs.length}件${on ? 'に' : 'から'}タグ「${nm}」を${on ? '付けました' : '外しました'}`);
     st.sel = new Set(); // 終わったら選んだのを外す（ほかの「まとめて」と同じ。しぼり方を変えて続けても、前に選んだ建物がまざらないように）
-    st.restore = $('#sheet') ? $('#sheet').scrollTop : 0; sheetKeep = true; render();
+    st.restore = listTop(); render();
   }
   /* タグを消すときの片づけ（tags.js）：外の一覧の建物からタグを外す。読んでいなければ読む。数か null（できなかった） */
   async function tagDropB(id) {
@@ -1100,7 +1177,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       toast(e && e.code === 'busy' ? 'サーバーが前の操作を続けています。少し待って、もう一度' : 'できませんでした（途中まで消えたかもしれません）。もう一度押すと、残りを消します');
     }
     await load(true);
-    if ($('#gbQ')) { st.restore = $('#sheet').scrollTop; sheetKeep = true; render(); }
+    redrawIfShown();
   }
   /* まとめて直す前に、スプレッドシートを丸ごとバックアップする（サーバーは、1時間以内にバックアップがあれば作らない） */
   async function selBackup() {
@@ -1150,7 +1227,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (bad) toast(`外の一覧の建物 ${bad}件を外せませんでした。あとで一覧で確かめてください`);
     }
     await load(true);
-    if ($('#gbQ')) { st.restore = $('#sheet').scrollTop; sheetKeep = true; render(); }
+    redrawIfShown();
   }
   /* 選んだ地図の集を、ふつうの家の印にもどす（自動で集になった・空の集など） */
   async function selToHouse(list) {
@@ -1161,7 +1238,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (!await selBackup()) return;
     st.sel = new Set();
     await toHouses(hids);
-    if ($('#gbQ')) { st.restore = $('#sheet').scrollTop; sheetKeep = true; render(); }
+    redrawIfShown();
   }
   /* 集を、ふつうの家の印にもどす。結んでいる外の一覧の建物は外す（結んだままだと、次の取り込みでまた集合住宅になる）。
      集合住宅の画面のボタン（app.js）からも使う（window.gaibuToHouses） */
@@ -1214,7 +1291,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const whyText = Object.keys(why).map(w => `${why[w]}件：${WHY[w] || '通信できませんでした。もう一度'}`).join('。');
     toast(bad ? `${list.length - bad}件を消しました。消せなかった ${whyText}` : `${list.length}件を消しました`);
     st.sel = new Set();
-    await load(true); sheetKeep = true; render();
+    await load(true); render();
   }
   async function selSkip(list) {
     if (!list.length) return;
@@ -1224,7 +1301,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const bad = await gbItems(items);
     toast(bad ? `${items.length - bad}件を取り込まないにしました（${bad}件はできませんでした）` : `${items.length}件を取り込まないにしました`);
     st.sel = new Set();
-    await load(true); sheetKeep = true; render();
+    await load(true); render();
   }
 
   /* 地図の集合住宅を開く：地図で「集」を押したときと同じ画面（部屋があれば部屋ごとに入れる画面、なければ建物の画面）。
@@ -1342,7 +1419,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         } catch (e) { toast(e && e.code === 'unknown_action' ? 'サーバーがまだ新しくなっていません' : 'まとめられませんでした'); }
       }
       if (bm.length) await link(bm.map(x => fit ? { id: x.b.id, hid: x.h.id, apply: true } : { id: x.b.id, hid: x.h.id }), `${on.length}組をまとめました`);
-      else { toast(`${on.length}組をまとめました`); await load(true); sheetKeep = true; render(); }
+      else { toast(`${on.length}組をまとめました`); await load(true); render(); }
     };
   }
 
@@ -1359,7 +1436,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       <div class="notice warn">この鍵は、この画面を閉じると二度と表示されません。チャット・メール・ファイルには貼らないでください。なくしたときは作り直します。</div>
       <button type="button" class="btn block" id="gbBack">もどる</button>`);
     $('#gbCopy').onclick = async () => { try { await navigator.clipboard.writeText(key); toast('コピーしました'); } catch (e) { toast('コピーできませんでした。長押しで選んでください'); } };
-    $('#gbBack').onclick = async () => { key = ''; await load(); render(); };
+    $('#gbBack').onclick = async () => { key = ''; await load(); redrawIfShown(); openMore(); };
   }
 
   function confirmSure(list) {
@@ -1417,7 +1494,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       toast(`${ok}棟を仮で結びました${bad ? `（${bad}棟は結べませんでした）` : ''}。次の取り込みで記録が入ります`);
       st.utab = 'tmp';
       if (bad) await load(); else prep(); // うまくいかなかった分があるときだけ、一覧を読み直す
-      await linkAliases(); sheetKeep = true; render();
+      await linkAliases(); render();
     };
   }
 
@@ -1426,7 +1503,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     if (!list.length) return;
     if (!await ask(`仮で結んだ ${list.length}棟を、まとめて外します（まだ にもどします）。その建物から入れた記録は、次の取り込みで消えます。「これでよい」を押した建物はそのままです。よろしいですか？`, { ok: '外す' })) return;
     list.forEach(b => Object.assign(b, { hid: '', tmp: false }));
-    st.utab = 'reg'; sheetKeep = true; render();
+    st.utab = 'reg'; render();
     let bad = 0;
     for (let i = 0; i < list.length; i += 100) {
       toast(`外しています… ${i}／${list.length}（終わるまで、アプリを閉じずにお待ちください）`);
@@ -1500,10 +1577,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   const busyIds = () => new Set(pendGet().filter(p => inflight.has(p.key)).map(p => String(p.id)));
   /* 一覧を開いていれば、行だけを描き直す（結び終わったとき「処理中」を外す） */
   function reRowsIfOpen() {
-    const el = $('#gbRows'), S = $('#sheet');
-    if (!el || !S || S.hidden) return;
-    const top = S.scrollTop;
-    el.innerHTML = listRows(); bindRows(); S.scrollTop = top;
+    const el = $('#gbRows'), v = SCR();
+    if (!el || !v || !onTab()) return;
+    const top = v.scrollTop;
+    el.innerHTML = listRows(); bindRows(); v.scrollTop = top;
+    const sb = $('#gbSelBar'); if (sb) { sb.innerHTML = selBar(); bindSel(); }
   }
   async function pendCheck() {
     const ps = pendGet().filter(p => !inflight.has(p.key));
@@ -1563,7 +1641,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   }
 
   async function link(items, msg, next, info) {
-    const go = next || (() => { st.restore = st.back; sheetKeep = true; render(); });
+    const go = next || (() => { st.restore = st.back; render(); });
     // 同じ建物とまとめた行（same）も、一緒に結ぶ・外す。新しく置くときは、置いた家の id が分かってから
     const bl = (st.data && st.data.blds) || [], later = [];
     items = items.flatMap(it => {
@@ -1821,18 +1899,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       if (!await ask(`「${b.name || '（名前なし）'}」の登録を、集合住宅の一覧から消します。${b.hid && houseById(b.hid) ? '結んでいる地図の家は、そのまま残ります。' : ''}よろしいですか？`, { ok: '消す' })) return;
       try { await api('gb_del', { id: b.id }, { timeout: 30000 }); toast('消しました'); }
       catch (e) { toast('消せませんでした。あとでもう一度ためしてください'); return; }
-      await load(true); st.restore = st.back; sheetKeep = true; render();
+      await load(true); st.restore = st.back; render();
     };
     lookupThen(b, () => { if ($('#gbEdit') && $('#sheet').dataset.gbBld === b.id) openBld(b.id); });
     $('#sheet').dataset.gbBld = b.id;
-    $('#gbBack').onclick = () => { st.restore = st.back; sheetKeep = true; render(); };
+    $('#gbBack').onclick = () => { st.restore = st.back; render(); };
   }
 
   /* ---------- 手で登録する（区域係）：アプリで集合住宅を作るときと同じ画面（apt-wizard.js）で、地図には置かずに一覧へ ----------
      b：直すときの行（無ければ新しく） */
   function regForm(b) {
     if (!window.openAptWizard) { toast('この画面では登録できません。アプリを読み込み直してください'); return; }
-    const back = () => b ? openBld(b.id) : (st.restore = st.back, sheetKeep = true, render());
+    const back = () => b ? openBld(b.id) : (st.restore = st.back, render());
     const v = b ? { name: b.oname || b.name, addr: b.oaddr || b.addr, rooms: b.rooms || [], lock: !!b.lock, ac: b.ac || '', bn: b.bn || '', ban: b.ban || '', tg: Array.isArray(b.tg) ? b.tg.slice() : [] } : null;
     window.openAptWizard(null, { reg: {
       v,
@@ -2369,7 +2447,6 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     });
     return out;
   }
-  window.gaibu = { open, pickNew, dropOldAfter, openWithTag, tagCountB, tagDropB, namesOf, load: () => (st.data ? Promise.resolve() : load(true)) };
-  // 入口：係の画面の「区域」タブのボタン
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#adGaibu')) open(); });
+  window.gaibu = { open, paint, pickNew, dropOldAfter, openWithTag, tagCountB, tagDropB, namesOf, load: () => (st.data ? Promise.resolve() : load(true)) };
+  // 入口：係の画面 ＞ 区域 ＞ 切りかえの「集合住宅」（app.js の renderAdmin が paint を呼ぶ）
 })();

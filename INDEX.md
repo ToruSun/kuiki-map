@@ -58,7 +58,7 @@
 | `shirushi.js` | 印だけの取り込み（尊重・注意・訪問しない・外国語）。サーバーは `gas/marks-in.gs` |
 | `kyohi.js` | 係の画面の「尊重」（一覧・取り込み・住所しらべ） |
 | `gaikokugo.js` | 外国語の家（`D().langs`）の一覧 |
-| `gaibu.js` | 集合住宅の一覧と外の一覧の取り込み（サーバーは `gas/gaibu.gs`） |
+| `gaibu.js` | 集合住宅の一覧と外の一覧の取り込み（サーバーは `gas/gaibu.gs`）。一覧は係の画面「区域」タブの切りかえ「集合住宅」（`adPane` が `apt`・`#adAptPane`）に `draw` で描く。app.js の `renderAdmin` が `paint` を呼ぶ。`open()`／`render()` は「一覧へもどる」（下から出ている画面を閉じ、このタブへ。`st.restore` の所へ）。建物の画面などは今までどおり下から出る画面。めったに使わないもの（まとめて結ぶ・外す、取り込みの鍵）は「⋯ そのほか」（`openMore`） |
 | `apt-import.js` | アパートの登録（リセット・③ CSV/KML の取り込み） |
 | `apt-heya.js` | ④ 旧区域カードの部屋を入れる |
 | `tokubetsu.js` | 特別区域を決めた件数ずつのカードに分ける |
