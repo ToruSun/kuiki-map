@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.447';
+var APP_JS_VER = '2026.13.448';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3198,6 +3198,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.448', role: 'admin', items: [
+    ['区', '係の画面の「区域」の一覧で、「枝番を親番号で［まとめる｜まとめない］」を並べ方の外に出し、番号順もふくめて、どの並べ方でもすぐ切りかえられるようにしました']
+  ] },
   { v: '2026.13.447', role: 'admin', items: [
     ['区', '係の画面の「区域」の一覧で、空いている区域を左の□でえらび（親番号の［○つともえらぶ］でまとめて）、下の［貸し出す］で1人にまとめて貸し出せるようにしました。集まりで使う区域なら、付箋を書いてフォルダに入れて届けられます（「地図でまとめて貸し出す」と同じ画面）'],
     ['区', '［並べ方］で番号順以外をえらんだときも、「親番号でまとめる」で枝番を親番号ごとにまとめて出せるようにしました（まとまりは、中でいちばん上に来る枝番の位置に出ます）']
@@ -14707,9 +14710,9 @@ function renderTerrList(ts) {
   const dueOfT = t => (window.KM && KM.dueInfo ? KM.dueInfo(t) : null);
   const unitsN = t => housesOf(t.id).reduce((a, h) => a + unitsIn(h, t).length, 0); // 家・部屋の数（特別区域で回る家は、その特別区域で数える）
   // 並べ方（schedule.js の adTerrOrder）：番号順のときは null。
-  // ほかの並べ方で「親番号でまとめる」（adTerrGrp）のときは、枝番を親番号ごとにまとめ、まとまりはいちばん上に来る枝番の位置に出す（中は番号順）
+  // 「親番号でまとめる」（adTerrGrp。どの並べ方でも切りかえられる）のときは、親番号の見出しを出し、番号順以外では枝番を親番号ごとにまとめ、まとまりはいちばん上に来る枝番の位置に出す（中は番号順）
   const ord = window.adTerrOrder ? window.adTerrOrder(ts) : null;
-  const grp = !ord || !!(window.adTerrGrp && window.adTerrGrp());
+  const grp = window.adTerrGrp ? !!window.adTerrGrp() : true;
   if (ord && grp) {
     const by = new Map();
     ord.forEach(t => { const k = t.pno ? 'p' + t.pno : 'i' + t.id; if (!by.has(k)) by.set(k, []); by.get(k).push(t); });
