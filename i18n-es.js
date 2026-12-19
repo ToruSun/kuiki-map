@@ -3281,4 +3281,11 @@ window.KUIKI_I18N.es = {
 "この範囲は、もうありません": "Esta zona ya no existe",
 "この区域の担当者（今日の司会）だけが直せます": "Solo el responsable del territorio (o quien dirige hoy) puede corregirla",
 "えらんだ回る範囲": "Zona seleccionada",
+"📱{0}台": "📱{0}",
+"スマホ{0}台": "{0} teléfonos",
+"📱なし": "📱 ninguno",
+"この人のスマホ（{0}台）": "Teléfonos de esta persona ({0})",
+"共通リンクの登録はありません。招待リンクで使っています（{0}）。": "No tiene teléfono registrado con el enlace común. Usa su enlace de invitación ({0}).",
+"登録済みのスマホはありません。": "No tiene teléfonos registrados.",
+"係の画面の「人」で、名前の横に、その人の登録済みのスマホの台数（招待リンクだけで使う人は「リンク」）を出すようにしました。人の行を押して出る画面にも、その人のスマホの一覧と［使えなくする］を出します": "En «Personas» de la pantalla del encargado, junto a cada nombre se muestra cuántos teléfonos tiene registrados («Enlace» si usa solo el enlace de invitación). Al tocar a la persona, también se ven sus teléfonos y el botón «Inhabilitar».",
 };
