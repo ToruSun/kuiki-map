@@ -459,10 +459,40 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
     const el = document.getElementById('gbProg');
     if (el) { el.textContent = t; el.hidden = !t; }
   }
+  /* 住所から調べて、正確な位置が分からなかった建物を端末に覚えておく（{ 建物id: { s: 住所と位置の種類, t: 調べた時, far } }）。
+     アプリを開き直すたびに同じ建物を調べ直して「地番参考図で調べています…」が毎回出ないように。
+     住所を直した・CB_DAYS 日たった建物は、また調べる（地番参考図を入れかえたときも、そのうち調べ直す） */
+  const CB_MEMO = 'gb_cb', CB_DAYS = 30;
+  let cbMemo = null;
+  const cbSig = b => (b.ed && b.ed.addr ? [b.ed.addr] : [b.laddr, b.addr]).filter(Boolean).join('|') + '#' + ((b.fix && b.fix.lat != null && b.fix.from) || '');
+  async function cbMemoGet() {
+    if (cbMemo) return cbMemo;
+    let m = null;
+    try { if (typeof LIVE !== 'undefined' && LIVE && typeof IDB !== 'undefined') m = await IDB.get(CB_MEMO); } catch (e) { m = null; }
+    cbMemo = m && typeof m === 'object' ? m : {};
+    return cbMemo;
+  }
+  function cbMemoPut(list) {
+    if (!cbMemo) return;
+    const now = Date.now(), ids = new Set((st.data.blds || []).map(b => b.id));
+    Object.keys(cbMemo).forEach(id => { if (!ids.has(id) || now - (cbMemo[id].t || 0) > CB_DAYS * 864e5) delete cbMemo[id]; }); // 一覧から消えた建物・古いものは捨てる
+    list.forEach(b => {
+      if (!b.cbDone) return; // サーバーに送れなかった：次にまた調べる
+      if (b.fix && b.fix.from === 'chiban') { delete cbMemo[b.id]; return; } // 分かった：もう調べる対象にならない
+      cbMemo[b.id] = { s: cbSig(b), t: now, far: b.far || 0 };
+    });
+    try { if (typeof LIVE !== 'undefined' && LIVE && typeof IDB !== 'undefined') IDB.set(CB_MEMO, cbMemo).catch(() => 0); } catch (e) { /* そのまま */ }
+  }
   function chibanPass() {
     if (cbRunning) return cbRunning;
     if (typeof window.chibanFind !== 'function' || typeof window.chibanAddr !== 'function' || !st.data) return Promise.resolve(0);
     cbRunning = (async () => {
+      const memo = await cbMemoGet();
+      if (!st.data) return 0;
+      (st.data.blds || []).forEach(b => { // 前に調べて分からなかった建物は、住所が同じなら、しばらく調べ直さない
+        const m = memo[b.id];
+        if (!b.cbDone && m && m.s === cbSig(b) && Date.now() - (m.t || 0) < CB_DAYS * 864e5) { b.cbDone = true; if (m.far && !b.far) b.far = m.far; }
+      });
       // 調べるもの：位置を直していない建物と、地番の住所を国土地理院で調べた「おおよそ」の位置の建物（地番の地図で正確な位置にできるかもしれない）
       const roughFix = b => b.fix && b.fix.from === 'addr' && !/丁目/.test([b.ed && b.ed.addr, b.laddr, b.addr].filter(Boolean).join(' '));
       const todo = (st.data.blds || []).filter(b => !b.gone && !b.cbDone && (b.laddr || b.addr) && (!(b.fix && b.fix.lat != null) || roughFix(b)));
@@ -521,6 +551,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
         });
       }
       await flushSave();
+      cbMemoPut(todo);
       return found;
     })().finally(() => { cbRunning = null; setProg(''); });
     return cbRunning;

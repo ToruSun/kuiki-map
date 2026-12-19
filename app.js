@@ -577,7 +577,7 @@ const IDB = {
       st.delete('cache'); // 以前の形の保存は使わない
     });
   },
-  clearCache() { return this.run('readwrite', st => { ['cache', 'gb_list'].concat(CACHE_KEYS).forEach(k => st.delete(k)); }); } // gb_list：集合住宅の一覧（gaibu.js）
+  clearCache() { return this.run('readwrite', st => { ['cache', 'gb_list', 'gb_cb'].concat(CACHE_KEYS).forEach(k => st.delete(k)); }); } // gb_list・gb_cb：集合住宅の一覧と、住所から位置を調べた控え（gaibu.js）
 };
 
 /* 同じ物（区域・家など）は、入れかえずに中身だけを書きかえる。
@@ -3199,7 +3199,8 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.457', role: 'admin', items: [
-    ['区', 'アプリを開き直したあとも、集合住宅の一覧は前に読んだものをすぐ出すようにしました（新しい内容はうしろで読み直して、変わっていれば入れかえます）。いつも「読み込んでいます…」で待つことはなくなります。']
+    ['区', 'アプリを開き直したあとも、集合住宅の一覧は前に読んだものをすぐ出すようにしました（新しい内容はうしろで読み直して、変わっていれば入れかえます）。いつも「読み込んでいます…」で待つことはなくなります。'],
+    ['区', '住所から位置を調べて分からなかった建物は、30日のあいだ（住所を直したときをのぞく）調べ直さないようにしました。アプリを開くたびに「地番参考図で調べています…」が出ることはなくなります。']
   ] },
   { v: '2026.13.456', role: 'admin', items: [
     ['区', '集合住宅の一覧の行から開いた建物の画面は、閉じる（×・外側をさわる・下にスワイプ）と、そのまま一覧の見ていた所にもどるようにしました。そのため「← 集合住宅の一覧にもどる」のボタンはなくしました。'],
