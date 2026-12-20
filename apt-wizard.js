@@ -488,7 +488,11 @@
     }
     if (lost) toast(`部屋 ${lost}件が、置きかわりました。まちがえたら「取り消す」でもどせます`);
     if (s.add && !s.h) { addCount++; updateAddBar(); return; } // 地図で家を足しているとき：続けて足せるよう、画面は閉じたまま
-    setTimeout(() => { if (s.edit) openBuilding(hid); else openAptSeq(hid); }, 300);
+    setTimeout(() => {
+      // 尊重の一戸建てを集合住宅に変えたとき：尊重は「建物ごと」のまま残るので、区域係にどの部屋かをえらんでもらう（kyohi.js）
+      if (!s.edit && s.h && window.dncPickRoom && window.dncPickRoom(hid)) return;
+      if (s.edit) openBuilding(hid); else openAptSeq(hid);
+    }, 300);
   }
 
   /* ---------- 家の画面・建物の画面から入るボタン ---------- */
