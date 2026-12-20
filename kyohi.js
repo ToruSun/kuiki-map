@@ -709,23 +709,54 @@
     applyHouse(h, '');
     return true;
   }
+  /* 建物の名前がまだ無い「集」に尊重の部屋を記録するとき：住所のメモの、部屋番号より前を建物の名前の案にする。
+     住所らしい前の部分は外す。人の名前らしい（様・さん・方）・名前らしい部分が無いときは空（係が見て入れる） */
+  let bldName = null; // { hid, name }：chooseUnit で係が決めた名前（記録の保存と一緒に入れる）
+  function guessBldName(a) {
+    let t = nfkc(a).replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    t = t.replace(/[\s　]*[0-9][0-9A-Za-z]*(?:-[0-9A-Za-z]+)?\s*号室?\s*$/, '').trim();
+    if (!t || /様|さん|方$|氏/.test(t)) return '';
+    if (/[都道府県市区町村]|丁目|番地|[0-9]-[0-9]/.test(t)) { // 住所が前に付いている：最後の番地のあとを名前にする
+      const m = t.match(/^.*(?:[0-9]+(?:丁目|番地|番|号)?|[0-9]+(?:-[0-9]+)+)[\s　,、・]*(.*)$/);
+      t = m ? m[1].trim() : '';
+      if (/[都道府県市区町村]|丁目|番地/.test(t)) t = t.split(' ').pop();
+    }
+    t = t.replace(/^[\s　,、・\-]+|[\s　,、・\-]+$/g, '');
+    if (t.length < 2 || t.length > 30 || /^[0-9\-]+$/.test(t)) return '';
+    return t;
+  }
+  /* 建物（h）の尊重を保存する：係が決めた建物の名前があれば、同じ保存で入れる（名前の無い建物だけ） */
+  function cmB(h, msg, fn) {
+    const nm = bldName && bldName.hid === h.id ? bldName.name : '';
+    bldName = null;
+    const go = () => { fn(); if (nm && !h.label) h.label = nm; };
+    const m2 = nm && !h.label ? `${msg}。建物の名前を「${nm}」にしました` : msg;
+    return typeof commitIn === 'function' ? commitIn([h.id], m2, go) : commit(m2, go);
+  }
   function chooseUnit(h) {
     const skip = pick && pick.kind === 'skipimp', none = !h.units.length;
     const cv = pick && pick.cur ? D().dnc[pick.cur] : null;
     const guess = (cv && typeof cv === 'object' && (cv.room || memoRoom(cv.a))) || (pick && memoRoom(pick.a)) || '';
+    bldName = null;
+    const nm0 = !skip && !h.label ? guessBldName((cv && typeof cv === 'object' && cv.a) || (pick && pick.a) || '') : null;
+    const nameF = nm0 === null ? '' : `<label class="field"><span>建物の名前（まだ入っていません）</span><input type="text" id="duName" maxlength="30" value="${esc(nm0)}" placeholder="例：〇〇ハイツ"><small>住所のメモから入れています。ちがうときは直すか、空にしてください。住んでいる人の名前は書かないでください。</small></label>`;
     const wait = skip ? '' : `<div class="notice dncwait"><b>${none ? 'この建物には、まだ部屋が入っていません。' : '部屋がまだ無い番号のときは'}</b><br>部屋番号を入れて記録しておくと、あとで建物にその部屋を入れたとき、その部屋の尊重になります。
         <label class="field"><span>部屋番号</span><input type="text" id="duRoom" maxlength="20" inputmode="text" value="${esc(guess)}" placeholder="例：202"></label>
         <button type="button" class="btn primary block" id="duWait">この部屋番号で記録する</button></div>`;
     setSheet(headHtml(terrById(h.terrId), esc(h.label || '集合住宅'), skip ? '訪問しない部屋をえらんでください' : '尊重の部屋をえらんでください') + `
       ${none ? '' : `<div class="dnc-unit">${h.units.map(u => `<button type="button" data-du="${esc(u)}"${D().dnc[K(h.id, u)] && !(pick && pick.cur === K(h.id, u)) ? ' disabled' : ''}>${esc(uName(h, u))}</button>`).join('')}</div>
       <p class="hint">赤い部屋は、もう尊重になっています。</p>`}
+      ${nameF}
       ${wait}
       <button type="button" class="btn block" data-close>やめる</button>`);
-    $$('[data-du]', $('#sheet')).forEach(b => b.onclick = () => { closeSheet(); applyHouse(h, b.dataset.du); });
+    const takeName = () => { const el = $('#duName'); const v = el ? el.value.replace(/\s+/g, ' ').trim().slice(0, 30) : ''; bldName = v ? { hid: h.id, name: v } : null; };
+    $$('[data-du]', $('#sheet')).forEach(b => b.onclick = () => { takeName(); closeSheet(); applyHouse(h, b.dataset.du); });
     const wb = $('#duWait');
     if (wb) wb.onclick = () => {
       const r = normRoom($('#duRoom').value).slice(0, 20);
       if (!r) { toast('部屋番号を入れてください'); return; }
+      takeName();
       closeSheet();
       const u = roomUnit(h, r);
       if (u) applyHouse(h, u); else applyRoomWait(h, r);
@@ -734,7 +765,7 @@
   /* 部屋待ちの尊重（部屋がまだ無い集合住宅の部屋）：場所だけの尊重に room・h を付けて、建物のそばに置く。
      部屋が入ったら promoteRooms（この端末）・サーバーの dncRoomPromote_ が、普通の尊重（家id|部屋）に移す */
   function applyRoomWait(h, room) {
-    const name = `${h.label || '集合住宅'} ${roomLab(room)}`;
+    const name = `${h.label || (bldName && bldName.hid === h.id && bldName.name) || '集合住宅'} ${roomLab(room)}`;
     const dup = Object.keys(D().dnc).find(k => { const v = D().dnc[k]; return isPinKey(k) && v && v.h === h.id && normRoom(v.room) === room && k !== (pick && pick.cur); });
     const put = (base, key) => {
       const o = Object.assign({}, base);
@@ -746,7 +777,7 @@
     if (pick.kind === 'review') {
       const from = pick.cur;
       if (!from || !D().dnc[from]) { reviewNext(false); return; }
-      cmI(`${name}として記録しました（部屋を入れると、その部屋の尊重になります）`, () => {
+      cmB(h, `${name}として記録しました（部屋を入れると、その部屋の尊重になります）`, () => {
         const v = D().dnc[from], o = v && typeof v === 'object' ? v : {};
         if (dup) { const d = D().dnc[dup]; if (d && typeof d === 'object' && !d.a && o.a) d.a = o.a; delete D().dnc[from]; return; } // 同じ部屋の印がもうある
         if (isPinKey(from)) put(o, from); else { delete D().dnc[from]; put(o, 'pin:' + uid()); }
@@ -756,12 +787,12 @@
     }
     if (dup) { toast('この部屋は、もう尊重として記録しています'); return; }
     askAddr(`${esc(name)}を尊重にしますか？`, pick.a, '尊重にする', a => {
-      cmI(`${name}として記録しました（部屋を入れると、その部屋の尊重になります）`, () => put(Object.assign({ s: 'adm', at: now() }, a ? { a } : {}), 'pin:' + uid()));
+      cmB(h, `${name}として記録しました（部屋を入れると、その部屋の尊重になります）`, () => put(Object.assign({ s: 'adm', at: now() }, a ? { a } : {}), 'pin:' + uid()));
       afterAdd();
     }, terrById(h.terrId), 'この建物には、まだこの部屋がありません。建物のそばに印を置き、建物の画面に「尊重の部屋」として出します。');
   }
   function applyHouse(h, unit) {
-    const k = K(h.id, unit), name = h.type === 'apt' ? `${h.label || '集合住宅'} ${unitTitle(h, unit)}` : (h.label || 'この家');
+    const k = K(h.id, unit), name = h.type === 'apt' ? `${h.label || (bldName && bldName.hid === h.id && bldName.name) || '集合住宅'} ${unitTitle(h, unit)}` : (h.label || 'この家');
     if (pick.kind === 'skipimp') { if (pick.it) skDo(h, unit); return; }
     if (pick.kind === 'review') {
       const from = pick.cur;
@@ -772,14 +803,14 @@
         reviewNext(true);
         return;
       }
-      cmI(`${name}を尊重の家にしました`, () => moveTo(from, h, unit));
+      cmB(h, `${name}を尊重の家にしました`, () => moveTo(from, h, unit));
       reviewNext(true);
       return;
     }
     // 追加
     if (D().dnc[k]) { toast(isSkipV(D().dnc[k]) ? 'この家は「訪問しない」の家です。尊重にするときは「訪問しない」の一覧から変えてください' : 'この家は、もう尊重になっています'); return; }
     askAddr(`${esc(name)}を尊重にしますか？`, pick.a, '尊重にする', a => {
-      cmI(`${name}を尊重にしました`, () => {
+      cmB(h, `${name}を尊重にしました`, () => {
         D().dnc[k] = Object.assign({ s: 'adm', at: now(), lat: r6(h.lat), lng: r6(h.lng) }, a ? { a } : {});
         delete D().follows[k]; delete D().released[k];
       });
