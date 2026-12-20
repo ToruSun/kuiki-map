@@ -859,12 +859,23 @@
     return out.sort((a, b) => a.room.localeCompare(b.room, 'ja', { numeric: true }));
   }
   window.langWaitRooms = h => (h && h.type === 'apt' ? langWaitRooms(h) : []);
-  window.langWaitNote = h => {
+  window.langWaitNote = h => { // 訪問する言語と、係の設定で訪問しない言語に分けて、目立つように出す
     if (!h || h.type !== 'apt') return '';
     const w = langWaitRooms(h);
     if (!w.length) return '';
     const lab = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
-    return `<div class="notice"><b>外国語の部屋：</b><span data-notr>${w.map(x => esc(lab(x.room)) + (typeof langName === 'function' && langName(x.l) ? '（' + esc(langName(x.l)) + '）' : '')).join('・')}</span>${isAdmin() ? '<br><small>建物にまだこの部屋がありません。部屋番号を入れると、その部屋の外国語の印になります。</small>' : ''}</div>`;
+    const nm = l => (typeof langName === 'function' ? langName(l) : '');
+    const no = x => (typeof langNo === 'function' ? langNo(x.k) : false);
+    const line = x => `<li style="margin:2px 0"><b style="font-size:1.1em">${esc(lab(x.room))}</b>${nm(x.l) ? `　<span style="background:#AD1457;color:#fff;border-radius:4px;padding:0 6px;font-weight:bold">${esc(nm(x.l))}</span>` : ''}</li>`;
+    const go = w.filter(x => !no(x)), skip = w.filter(no);
+    const adm = isAdmin() ? '<br><small>建物にまだこの部屋がありません。部屋番号を入れると、その部屋の外国語の印になります。</small>' : '';
+    let out = '';
+    if (go.length) out += `<div class="notice" style="border:2px solid #AD1457;border-left-width:8px;background:#FCE4EC;color:#4A0E25">
+      <b style="font-size:1.1em">外国語の部屋があります</b><ul data-notr style="margin:4px 0 4px 1.2em;padding:0">${go.map(line).join('')}</ul>
+      <span>${go.length > 1 ? 'それぞれの言語' : esc(nm(go[0].l) || 'その言語')}の準備をしてから訪ねてください。</span>${adm}</div>`;
+    if (skip.length) out += `<div class="notice skipnote"><b>外国語の部屋（訪問しない）</b><ul data-notr style="margin:4px 0 4px 1.2em;padding:0">${skip.map(line).join('')}</ul>
+      <span>区域係の設定で、この言語の部屋は区域カードでは訪問しません。</span>${go.length ? '' : adm}</div>`;
+    return out;
   };
   window.dncWaitHas = h => { if (wholeDnc(h)) return true; const m = D().dnc || {}; for (const k in m) { const v = m[k]; if (isPinKey(k) && v && v.room && v.h === h.id && !isSkipV(v)) return true; } return false; }; // 建物の印（集）の小さな「尊」
   function moveTo(from, h, unit) {
