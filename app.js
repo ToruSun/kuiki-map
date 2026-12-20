@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.459';
+var APP_JS_VER = '2026.13.460';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.460', role: 'admin', items: [
+    ['外', '外国語の取り込みで、近くの集合住宅にまだその部屋が無いときも、部屋番号のまま記録しておけるようにしました（近くの集合住宅が1つのとき）。あとで建物にその部屋を入れると（だれが入れても）、その部屋の外国語の印に移ります。'],
+    ['外', 'まだ部屋の無い外国語の部屋は、建物の画面に「外国語の部屋：202号室（スペイン語）」と出ます。外国語の一覧にも「（まだ部屋が無い番号）」として出て、そこから外せます。']
+  ] },
   { v: '2026.13.459', role: 'admin', items: [
     ['尊', '尊重の「地図で家をえらぶ」で、名前がまだ無い「集」をえらんだときは、住所のメモの部屋番号より前（例：〇〇ハイツ202号室 →「〇〇ハイツ」）を建物の名前の案として出します。確かめて記録すると、建物の名前も入ります（直す・空にするもできます）。']
   ] },
@@ -5390,7 +5394,8 @@ const BAN_TEXT = { no: ['禁', '立入禁止'], letter: ['手', '手紙のみ'] 
 const banBadge = h => (h.type === 'apt' && BAN_TEXT[h.ban] ? `<b class="ban${h.ban === 'letter' ? ' letter' : ''}" title="${BAN_TEXT[h.ban][1]}">${BAN_TEXT[h.ban][0]}</b>` : '');
 const banNotice = h => (h && h.type === 'apt' && h.ban === 'no' ? '<div class="notice warn"><b>立入禁止の建物です。</b>中には入らないでください。</div>'
   : h && h.type === 'apt' && h.ban === 'letter' ? '<div class="notice warn"><b>手紙のみの建物です。</b>訪問はせず、手紙を入れてください。</div>' : '')
-  + (window.dncRoomNote ? window.dncRoomNote(h) : ''); // 備考から取り込んだ、部屋ごとの尊重（kyohi.js）
+  + (window.dncRoomNote ? window.dncRoomNote(h) : '') // 備考から取り込んだ、部屋ごとの尊重（kyohi.js）
+  + (window.langWaitNote ? window.langWaitNote(h) : ''); // 部屋待ちの外国語（kyohi.js）
 /* 建物のメモ（備考）と、エレベーター・縦階段（2026.13.25）。部屋を入力する画面の上に出す */
 const AC_NAME = { ev: 'エレベーターあり', no: 'エレベーターなし（階段だけ）', st: 'エレベーターなし（縦階段：階段ごとに上り下り）' };
 /* カードのエレベーター（集合住宅の特別区域だけ）。高齢の方がカードをえらびやすいように、文字で出す
@@ -8513,7 +8518,7 @@ function openBuilding(hid, startSel) {
   if (isSimple()) {
     if (h0.units.length) { openAptSeq(hid); return; }
     setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + tagLine(h0) + `${banNotice(h0)}${bldMemoHtml(h0)}${window.dncCheckNotice ? window.dncCheckNotice(h0, '') : ''}${window.provMarkNotice ? window.provMarkNotice(h0, '', 'bld') : ''}${window.aptAutoNotice ? window.aptAutoNotice(h0) : ''}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
-      <p class="notice">部屋がまだ登録されていません。</p>${window.dncRoomNote ? window.dncRoomNote(h0) : ''}<button class="btn primary block" data-close>閉じる</button>`);
+      <p class="notice">部屋がまだ登録されていません。</p><button class="btn primary block" data-close>閉じる</button>`);
     return;
   }
   const st = { sel: startSel && h0.units.includes(startSel) ? startSel : null, ren: false };

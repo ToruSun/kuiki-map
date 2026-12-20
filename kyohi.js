@@ -833,9 +833,35 @@
       if (isSkipV(m[K(h.id, u)])) { delete m[k]; n++; return; } // 訪問しないの部屋：そのまま（場所だけの尊重だけ消す）
       moveTo(k, h, u); n++;
     });
+    // 部屋待ちの外国語（家id|~部屋番号）：その部屋に移す（中身はそのまま。その部屋にもう印があれば、部屋待ちのほうを消すだけ）
+    const lg = D().langs || {};
+    Object.keys(lg).forEach(k => {
+      const i = k.indexOf('|');
+      if (i <= 0 || k.charAt(i + 1) !== LANG_WAIT) return;
+      const h = houseById(k.slice(0, i));
+      if (!h || h.type !== 'apt') return;
+      const u = roomUnit(h, k.slice(i + 2));
+      if (!u) return;
+      if (!lg[K(h.id, u)]) lg[K(h.id, u)] = lg[k];
+      delete lg[k]; n++;
+    });
     return n;
   }
   window.dncRoomPromote = promoteRooms;
+  /* 部屋待ちの外国語：建物の画面に「外国語の部屋：202号室（スペイン語）」 */
+  function langWaitRooms(h) {
+    const out = [], lg = D().langs || {}, pre = h.id + '|' + LANG_WAIT;
+    for (const k in lg) { const v = lg[k]; if (k.indexOf(pre) === 0 && v && v.l) out.push({ k, room: k.slice(pre.length), l: v.l }); }
+    return out.sort((a, b) => a.room.localeCompare(b.room, 'ja', { numeric: true }));
+  }
+  window.langWaitRooms = h => (h && h.type === 'apt' ? langWaitRooms(h) : []);
+  window.langWaitNote = h => {
+    if (!h || h.type !== 'apt') return '';
+    const w = langWaitRooms(h);
+    if (!w.length) return '';
+    const lab = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
+    return `<div class="notice"><b>外国語の部屋：</b><span data-notr>${w.map(x => esc(lab(x.room)) + (typeof langName === 'function' && langName(x.l) ? '（' + esc(langName(x.l)) + '）' : '')).join('・')}</span>${isAdmin() ? '<br><small>建物にまだこの部屋がありません。部屋番号を入れると、その部屋の外国語の印になります。</small>' : ''}</div>`;
+  };
   window.dncWaitHas = h => { const m = D().dnc || {}; for (const k in m) { const v = m[k]; if (isPinKey(k) && v && v.room && v.h === h.id && !isSkipV(v)) return true; } return false; }; // 建物の印（集）の小さな「尊」
   function moveTo(from, h, unit) {
     const src = D().dnc[from], k = K(h.id, unit);
@@ -1098,6 +1124,10 @@
       return out.sort((a, b) => a[1] - b[1]);
     };
   }
+  const LANG_WAIT = '~'; // 部屋待ちの外国語のキーの印（家id|~202。サーバーの LANG_WAIT と同じ）
+  window.LANG_WAIT = LANG_WAIT;
+  window.roomUnitOf = (h, room) => roomUnit(h, room);
+  window.normRoomNo = r => normRoom(r);
   const PIN_ONLY = ['p', 'room', 'h', 't', 'appx', 'auto', 'no', 'cid', 'dk'];
   const nfkc = x => { try { return String(x == null ? '' : x).normalize('NFKC'); } catch (e) { return String(x == null ? '' : x); } };
   const normRoom = r => nfkc(r).replace(/\s+/g, '').replace(/号室?$/, '');

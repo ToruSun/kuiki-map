@@ -1619,7 +1619,9 @@ function ruleLang_(ctx, old, v) {
   if (i <= 0) return null;
   const h = houseData_(ctx, key.slice(0, i)), u = key.slice(i + 1);
   if (!h) return null; // ない家には付けない
-  if (u ? !(h.type === 'apt' && Array.isArray(h.units) && h.units.map(String).indexOf(u) >= 0) : h.type === 'apt') return null; // ない部屋・建物ぜんたいには付けない
+  if (u.charAt(0) === LANG_WAIT) { // 部屋待ちの外国語（家id|~部屋番号）：まだ部屋の無い集合住宅の部屋。作るのは区域係だけ（部屋が入ったら langRoomPromote_ が移す）
+    if (h.type !== 'apt' || u.length < 2 || u.length > 21 || (!ctx.admin && !old) || dncRoomUnit_(h, u.slice(1))) return null;
+  } else if (u ? !(h.type === 'apt' && Array.isArray(h.units) && h.units.map(String).indexOf(u) >= 0) : h.type === 'apt') return null; // ない部屋・建物ぜんたいには付けない
   // 取り込みの目印（区域係だけが付け・見る）：a＝元の書きこみ・住所のメモ、s＝取り込みの番号、u＝自動でつないだ（まだ確かめていない）。
   // 係以外がえらび直したときは、今の目印をそのまま残す。係の送信は、送ってきたとおり（ないものは外す）
   const prev = old && typeof old === 'object' ? old : {};
@@ -1983,11 +1985,33 @@ function dncRoomUnit_(hd, room) {
   }
   return '';
 }
+const LANG_WAIT = '~'; // 部屋待ちの外国語のキーの印（家id|~202）
+/* 部屋待ちの外国語：その建物にその部屋が入ったら、家id|部屋 に移す（中身はそのまま。その部屋にもう印があれば、部屋待ちのほうを消すだけ） */
+function langRoomPromote_(ctx, want) {
+  const m = ctx.col('langs'), ups = [], dels = [], put = {};
+  m.forEach(function (x, id) {
+    id = String(id);
+    const i = id.indexOf('|');
+    if (i <= 0 || id.charAt(i + 1) !== LANG_WAIT || !want[id.slice(0, i)]) return;
+    const hid = id.slice(0, i), hd = houseData_(ctx, hid);
+    if (!hd || hd.type !== 'apt') return;
+    const u = dncRoomUnit_(hd, id.slice(i + 2));
+    if (!u) return;
+    const k = hid + '|' + u;
+    if (!put[k] && !m.get(k) && x && x.data && typeof x.data === 'object') put[k] = x.data;
+    dels.push(id);
+  });
+  Object.keys(put).forEach(function (k) { ups.push([k, put[k]]); });
+  if (!ups.length && !dels.length) return 0;
+  writeCol_('langs', m, ups, dels, 'srv');
+  return dels.length;
+}
 const DNC_PIN_ONLY = ['p', 'room', 'h', 't', 'appx', 'no', 'cid', 'dk', 'auto'];
 function dncRoomPromote_(ctx, hids) {
   const want = {};
   (hids || []).forEach(function (h) { if (h) want[String(h)] = true; });
   if (!Object.keys(want).length) return 0;
+  try { langRoomPromote_(ctx, want); } catch (e) { console.warn('部屋待ちの外国語を移せませんでした', e); }
   const m = ctx.col('dnc'), ups = [], dels = [], put = {};
   m.forEach(function (x, id) {
     const v = x && x.data;
