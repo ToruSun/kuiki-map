@@ -184,7 +184,7 @@
   function placeName(e) {
     if (!e.h) return '';
     const h = e.h;
-    if (h.type === 'apt') return `${h.label || (h.units.length > 1 ? '集合住宅' : '建物')}　${e.unit ? unitTitle(h, e.unit) : ''}`.trim();
+    if (h.type === 'apt') return `${h.label || (h.units.length > 1 ? '集合住宅' : '建物')}　${e.unit ? unitTitle(h, e.unit) : '（建物ごと・部屋が決まっていません）'}`.trim();
     return h.label || '一戸建て';
   }
   const roomLab = r => (/\d$/.test(r) ? r + '号室' : r);
@@ -736,6 +736,7 @@
   }
   function chooseUnit(h) {
     const skip = pick && pick.kind === 'skipimp', none = !h.units.length;
+    const keepW = !!(pick && pick.kind === 'review' && pick.cur === K(h.id, '')); // 建物ごと尊重（一戸建てだったときの印）から部屋をえらぶとき
     const cv = pick && pick.cur ? D().dnc[pick.cur] : null;
     const guess = (cv && typeof cv === 'object' && (cv.room || memoRoom(cv.a))) || (pick && memoRoom(pick.a)) || '';
     bldName = null;
@@ -745,11 +746,14 @@
         <label class="field"><span>部屋番号</span><input type="text" id="duRoom" maxlength="20" inputmode="text" value="${esc(guess)}" placeholder="例：202"></label>
         <button type="button" class="btn primary block" id="duWait">この部屋番号で記録する</button></div>`;
     setSheet(headHtml(terrById(h.terrId), esc(h.label || '集合住宅'), skip ? '訪問しない部屋をえらんでください' : '尊重の部屋をえらんでください') + `
+      ${keepW ? '<div class="notice">この建物は「建物ごと尊重」になっています（一戸建てだったときの印など）。どの部屋の尊重かをえらんでください。</div>' : ''}
       ${none ? '' : `<div class="dnc-unit">${h.units.map(u => `<button type="button" data-du="${esc(u)}"${D().dnc[K(h.id, u)] && !(pick && pick.cur === K(h.id, u)) ? ' disabled' : ''}>${esc(uName(h, u))}</button>`).join('')}</div>
       <p class="hint">赤い部屋は、もう尊重になっています。</p>`}
       ${nameF}
       ${wait}
+      ${keepW ? '<button type="button" class="btn block" id="duKeep">建物ごと尊重のままにする</button>' : ''}
       <button type="button" class="btn block" data-close>やめる</button>`);
+    if (keepW) $('#duKeep').onclick = () => { closeSheet(); reviewNext(false); };
     const takeName = () => { const el = $('#duName'); const v = el ? el.value.replace(/\s+/g, ' ').trim().slice(0, 30) : ''; bldName = v ? { hid: h.id, name: v } : null; };
     $$('[data-du]', $('#sheet')).forEach(b => b.onclick = () => { takeName(); closeSheet(); applyHouse(h, b.dataset.du); });
     const wb = $('#duWait');
@@ -862,7 +866,7 @@
     const lab = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
     return `<div class="notice"><b>外国語の部屋：</b><span data-notr>${w.map(x => esc(lab(x.room)) + (typeof langName === 'function' && langName(x.l) ? '（' + esc(langName(x.l)) + '）' : '')).join('・')}</span>${isAdmin() ? '<br><small>建物にまだこの部屋がありません。部屋番号を入れると、その部屋の外国語の印になります。</small>' : ''}</div>`;
   };
-  window.dncWaitHas = h => { const m = D().dnc || {}; for (const k in m) { const v = m[k]; if (isPinKey(k) && v && v.room && v.h === h.id && !isSkipV(v)) return true; } return false; }; // 建物の印（集）の小さな「尊」
+  window.dncWaitHas = h => { if (wholeDnc(h)) return true; const m = D().dnc || {}; for (const k in m) { const v = m[k]; if (isPinKey(k) && v && v.room && v.h === h.id && !isSkipV(v)) return true; } return false; }; // 建物の印（集）の小さな「尊」
   function moveTo(from, h, unit) {
     const src = D().dnc[from], k = K(h.id, unit);
     const o = src && typeof src === 'object' ? Object.assign({}, src) : {};
@@ -1864,6 +1868,23 @@
     return rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
   }
   window.dncWaitRooms = h => dncWaitRooms(h).map(r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r));
+  /* 集合住宅に、部屋の決まっていない尊重（家id|）が残っているか。一戸建ての尊重の家を集合住宅に変えたときなど。
+     部屋の画面・部屋の印には出ないので、建物の画面と建物の印（集）に出し、区域係が部屋をえらべるようにする */
+  const wholeDnc = h => !!(h && h.type === 'apt' && D().dnc && D().dnc[K(h.id, '')] && !isSkipV(D().dnc[K(h.id, '')]));
+  window.dncWholeHas = wholeDnc;
+  function wholeNote(h) {
+    if (!wholeDnc(h)) return '';
+    return `<div class="notice refnote"><b>建物ごと尊重：</b>この建物には、部屋の決まっていない尊重の印があります（一戸建てだったときの印など）。訪ねる前に区域係に確かめてください。${isAdmin() ? `<br><small>どの部屋の尊重かを決めると、その部屋の印になります。部屋がまだ無いときは、部屋番号だけ記録しておけます。</small>
+      <div class="actions"><button type="button" class="btn small primary" data-dncn="room" data-k="${esc(K(h.id, ''))}" data-h="${esc(h.id)}">尊重の部屋をえらぶ</button></div>` : ''}</div>`;
+  }
+  window.dncPickRoom = hid => { // 建物ごと尊重の部屋をえらぶ（apt-wizard.js：一戸建てを集合住宅に変えたあと）
+    const h = houseById(hid), k = K(hid, '');
+    if (!h || !wholeDnc(h) || !isAdmin()) return false;
+    startReview([k], 0, () => { if (typeof openBuilding === 'function' && houseById(hid)) openBuilding(hid); });
+    pick.cur = k;
+    chooseUnit(h);
+    return true;
+  };
   function dncRoomNote(h) {
     if (!h || h.type !== 'apt') return '';
     const rooms = [], m = D().dnc || {};
@@ -1872,10 +1893,11 @@
       if (v && v.room && ((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid)) && !rooms.includes(v.room)) rooms.push(v.room);
       else if (k.indexOf(h.id + '|') === 0 && v && !isSkipV(v)) { const u = k.slice(h.id.length + 1); if (u && !h.units.includes(u) && !rooms.includes(u)) rooms.push(u); } // 部屋を消した（取り消した）あとも残っている尊重
     }
-    if (!rooms.length) return '';
+    const whole = wholeNote(h);
+    if (!rooms.length) return whole;
     rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
     const lab = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
-    return `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。${isAdmin() && rooms.some(r => !roomUnit(h, r)) ? '<br><small>まだ無い部屋は、建物にその部屋番号を入れると、その部屋の尊重になります。</small>' : ''}</div>`;
+    return whole + `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。${isAdmin() && rooms.some(r => !roomUnit(h, r)) ? '<br><small>まだ無い部屋は、建物にその部屋番号を入れると、その部屋の尊重になります。</small>' : ''}</div>`;
   }
   window.dncRoomNote = dncRoomNote;
   /* 家・建物の画面に出す「要確認の尊重」（区域係だけ）。app.js の家の画面・建物の画面から呼ぶ
@@ -1922,6 +1944,7 @@
     }
     if (act === 'pick') { const e0 = entryOf(k); startReview([k], 0, () => { if (e0 && e0.lat != null) offerNext([e0.lat, e0.lng], k); }); return; }
     if (act === 'pickall') { startReview(k.split('\n'), 0); return; }
+    if (act === 'room') { closeSheet(); window.dncPickRoom(b.dataset.h); return; } // 建物ごと尊重の部屋をえらぶ
     if (act === 'here') { // 家：この家につなぐ。集合住宅：部屋をえらんでつなぐ
       const h = houseById(b.dataset.h); if (!h || !D().dnc[k]) return;
       if (h.type === 'apt') { startReview([k], 0, () => offerNext([h.lat, h.lng], k)); pick.cur = k; dncPickHouse(h.id); return; }
