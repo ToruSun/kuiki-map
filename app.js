@@ -3206,7 +3206,7 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 const CHANGELOG = [
   { v: '2026.13.460', role: 'admin', items: [
     ['外', '外国語の取り込みで、近くの集合住宅にまだその部屋が無いときも、部屋番号のまま記録しておけるようにしました（近くの集合住宅が1つのとき）。あとで建物にその部屋を入れると（だれが入れても）、その部屋の外国語の印に移ります。'],
-    ['外', 'まだ部屋の無い外国語の部屋は、建物の画面に「外国語の部屋：202号室（スペイン語）」と出ます。外国語の一覧にも「（まだ部屋が無い番号）」として出て、そこから外せます。']
+    ['外', 'まだ部屋の無い外国語の部屋は、建物の画面に「外国語の部屋：202号室（スペイン語）」と出ます。外国語の一覧にも「（まだ部屋が無い番号）」として出て、そこから外せます。S-12 の印刷では、集合住宅の名前の横に「外国語の部屋：202号室（ス）」と出ます。']
   ] },
   { v: '2026.13.459', role: 'admin', items: [
     ['尊', '尊重の「地図で家をえらぶ」で、名前がまだ無い「集」をえらんだときは、住所のメモの部屋番号より前（例：〇〇ハイツ202号室 →「〇〇ハイツ」）を建物の名前の案として出します。確かめて記録すると、建物の名前も入ります（直す・空にするもできます）。']
@@ -18275,7 +18275,7 @@ function s12BackHtml(c, S, fs) {
       : groups.length > 1 ? groups.map(([g, us]) => `<div class="fl"><span class="fn">${esc(g || 'そのほか')}</span><span class="rs">${us.map(u => room(h, u)).join('')}</span></div>`).join('')
       : `<div class="fl one"><span class="rs">${h.units.map(u => room(h, u)).join('')}</span></div>`;
     const info = [kindOf(h) !== 'home' ? kindName(kindOf(h)) : '', h.lock ? 'オートロック' : '', h.ac === 'ev' ? 'エレベーターあり' : h.ac === 'no' || h.ac === 'st' ? 'エレベーターなし' : '', `${h.units.length}部屋`].filter(Boolean).join('・');
-    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}${(() => { const w = window.dncWaitRooms ? window.dncWaitRooms(h) : []; return w.length ? `<b class="rm x wr">尊重の部屋：${w.map(esc).join('・')}</b>` : ''; })()}</p>${rows}</div>`; // 部屋待ちの尊重（まだ部屋の無い番号）は、建物の名前の横に
+    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}${(() => { const w = window.dncWaitRooms ? window.dncWaitRooms(h) : []; return w.length ? `<b class="rm x wr">尊重の部屋：${w.map(esc).join('・')}</b>` : ''; })()}${(() => { const w = window.langWaitRooms ? window.langWaitRooms(h) : []; return w.length ? `<b class="rm wr">外国語の部屋：${w.map(x => esc(/^[0-9\-]+$/.test(x.room) && /\d$/.test(x.room) ? x.room + '号室' : x.room) + (LANG_IDX[x.l] >= 0 ? '（' + esc(LANGS[LANG_IDX[x.l]][2]) + '）' : '')).join('・')}</b>` : ''; })()}</p>${rows}</div>`; // 部屋待ちの尊重（まだ部屋の無い番号）は、建物の名前の横に
   }).join('');
   return `<div class="s12card back">
     <p class="s12bh"><b>区域番号 ${esc(t.no)}</b>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}${c.part ? '<span class="nm">分けた範囲の部屋だけ</span>' : ''}<span class="r">集合住宅（番号は表の地図）</span></p>
