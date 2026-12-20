@@ -1192,6 +1192,7 @@
     return `<div class="notice warn" data-pvbox><b>${where}${what}の印を、取り込みで自動でつなぎました。</b> <span class="sr-tag u">未確認</span>${sub ? `<br><small>${sub}</small>` : ''}
       <div class="actions"><button type="button" class="btn small primary" data-pv="ok" ${d}>合っている</button>
       <button type="button" class="btn small" data-pv="other" ${d}>${apt ? 'ちがう部屋をえらぶ' : 'ちがう家をえらぶ'}</button>
+      ${apt ? `<button type="button" class="btn small" data-pv="otherb" ${d}>ちがう建物をえらぶ</button>` : ''}
       ${x.kind === 'lang' ? `<button type="button" class="btn small" data-pv="lang" ${d}>言語を直す</button>` : ''}
       ${apt ? '' : `<button type="button" class="btn small" data-pv="del" ${d}>印を外す</button>`}</div></div>`;
   }
@@ -1226,7 +1227,7 @@
   }
   document.addEventListener('click', async ev => {
     const b = ev.target.closest && ev.target.closest('[data-pv]'); if (!b) return;
-    const act = b.dataset.pv, h = houseById(b.dataset.h), unit = b.dataset.u || '', ctx = b.dataset.ctx || 'house';
+    let act = b.dataset.pv; const h = houseById(b.dataset.h), unit = b.dataset.u || '', ctx = b.dataset.ctx || 'house';
     if (!h) return;
     if (act === 'allok') {
       const list = provMarksOf(h).filter(x => (x.unit || '') !== unit); // 今の部屋より外（今の部屋は、上のお知らせで）
@@ -1255,9 +1256,15 @@
       return;
     }
     if (act === 'other') {
-      if (h.type === 'apt' && (h.units || []).length) { chooseUnit(h, unit, u => { moveMark(x, h, u); provReopen(h.id, u, ctx); }); return; }
+      if (h.type === 'apt' && ((h.units || []).length || x.kind === 'lang')) { chooseUnit(h, unit, u => { moveMark(x, h, u); provReopen(h.id, u, ctx); }, x.kind === 'lang'); return; }
+      act = 'otherb';
+    }
+    if (act === 'otherb') { // 地図で別の家・建物をえらぶ（集合住宅なら、続けて部屋をえらぶ）
       const I = info(x);
-      pickOnMap(I && I.p ? { lat: I.p[0], lng: I.p[1] } : h, nh => { moveMark(x, nh); }, () => provReopen(h.id, unit, ctx));
+      pickOnMap(I && I.p ? { lat: I.p[0], lng: I.p[1] } : h, nh => {
+        if (nh && nh.type === 'apt' && x.kind !== 'lang' && (nh.units || []).length) chooseUnit(nh, '', u => moveMark(x, nh, u));
+        else moveMark(x, nh);
+      }, () => provReopen(h.id, unit, ctx));
     }
   });
 
