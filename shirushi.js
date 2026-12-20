@@ -524,8 +524,10 @@
       const cand = near(pos.lat, pos.lng, APT_M);
       if (r.room) {
         const a = cand.find(([x, d]) => x.type === 'apt' && d <= APT_M * R && window.kyohiApi.unitMatch(x, r.room));
+        const apts = a ? [] : cand.filter(([x, d]) => x.type === 'apt' && d <= APT_M * R);
         if (a) { h = a[0]; unit = window.kyohiApi.unitMatch(a[0], r.room); }
-        else if (cand.some(([x, d]) => x.type === 'apt' && d <= APT_M * R)) { r.st = 'pick'; r.why = `近くの集合住宅に${r.room}号室がない`; return; }
+        else if (r.kind === 'lang' && apts.length === 1 && waitKey(r.room)) { h = apts[0][0]; unit = waitKey(r.room); } // 外国語：近くの集合住宅が1つで、その部屋がまだ無い → 部屋待ち（家id|~202）。部屋が入ったら移る
+        else if (apts.length) { r.st = 'pick'; r.why = `近くの集合住宅に${r.room}号室がない`; return; }
       } else {
         const hs = cand.filter(([x, d]) => x.type !== 'apt' && d <= HOUSE_M * R);
         if (hs.length === 1 || (hs.length > 1 && ((hs[0][1] <= 6 && hs[1][1] > hs[0][1] + 6) || (pos.exact && hs[0][1] <= 2 && hs[1][1] >= 4)))) h = hs[0][0]; // ピンが家の真上（2m 以内）なら、その家
@@ -562,7 +564,7 @@
       <div class="row" style="gap:6px;flex-wrap:wrap">${kinds.map(k => `<span class="sr-tag" style="background:${k === 'lang' ? '#AD1457' : '#E8590C'};color:#fff">${KIND[k].name}</span>`).join('')}</div>
       <div class="sr-sum">
         <div><b class="n">${nL}</b><span style="flex:1">近くに家が1軒だけ。自動でつなぐ</span><span class="sr-tag u">未確認</span></div>
-        <div><b class="n">${nU}</b><span style="flex:1">集合住宅の部屋につなぐ（${APT_M}m 以内）</span><span class="sr-tag u">未確認</span></div>
+        <div><b class="n">${nU}</b><span style="flex:1">集合住宅の部屋につなぐ（${APT_M}m 以内）${(() => { const w = R.filter(r => r.st === 'link' && String(r.u).charAt(0) === '~').length; return w ? `<small class="muted" style="display:block">うち${w}件は、まだ部屋の無い番号（建物に部屋番号を入れると、その部屋に移ります）</small>` : ''; })()}</span><span class="sr-tag u">未確認</span></div>
         <div><b class="n">${nPick}</b><span style="flex:1">近くに2軒以上・場所が「だいたい」。係がえらぶ</span><span class="sr-tag">まだ</span></div>
         <div><b class="n">${nNo}</b><span style="flex:1">家が無い。${nLangNo || !nCauNo ? (opt.prov ? '外国語は仮の家を置く' : '外国語は一覧に残す') : ''}${(nLangNo || !nCauNo) && (nCauNo || kinds.includes('cau')) ? '・' : ''}${nCauNo || kinds.includes('cau') ? '注意は場所だけの印' : ''}</span><span class="sr-tag">家が無い</span></div>
         <div><b class="n">${nPos}</b><span style="flex:1">場所が分からない。入れずに残す</span><span class="sr-tag x">分からない</span></div>
@@ -821,7 +823,7 @@
   function placePending(x, h, unit) {
     const at = new Date().toISOString();
     const r = { kind: x.kind, l: x.l, addr: x.addr, memo: x.memo, date: x.date, pos: { lat: x.lat, lng: x.lng } };
-    if (h && h.type === 'apt' && !unit && x.kind === 'lang') { chooseUnit(h, x.room, u => placePending(x, h, u)); return; }
+    if (h && h.type === 'apt' && !unit && x.kind === 'lang') { chooseUnit(h, x.room, u => placePending(x, h, u), true); return; }
     dropPending(x);
     commitIn(h ? [h.id] : [], '入れました', () => {
       const v = markVal(r, x.s, at);
@@ -843,7 +845,11 @@
     const plan = list.map(x => {
       const cand = near(x.lat, x.lng, APT_M);
       let h = null, u = '';
-      if (x.room) { const a = cand.find(([y]) => y.type === 'apt' && window.kyohiApi.unitMatch(y, x.room)); if (a) { h = a[0]; u = window.kyohiApi.unitMatch(a[0], x.room); } }
+      if (x.room) {
+        const a = cand.find(([y]) => y.type === 'apt' && window.kyohiApi.unitMatch(y, x.room));
+        if (a) { h = a[0]; u = window.kyohiApi.unitMatch(a[0], x.room); }
+        else if (x.kind === 'lang') { const ap = cand.filter(([y]) => y.type === 'apt'); if (ap.length === 1 && waitKey(x.room)) { h = ap[0][0]; u = waitKey(x.room); } } // 部屋待ち
+      }
       if (!h) { const hs = cand.filter(([y, d]) => y.type !== 'apt' && d <= HOUSE_M); if (hs.length) h = hs[0][0]; }
       if (h) { const key = x.kind + K(h.id, u); if (used.has(key) || (x.kind === 'lang' ? L[K(h.id, u)] : Cs[K(h.id, u)])) h = null; else used.add(key); }
       return { x, h, u };
@@ -959,7 +965,7 @@
       if (act === 'list') { mapOff(); openList(); return; }
       if (act === 'next') { check(seq, i + 1); return; }
       if (act === 'ok') { confirmMark(x); toast('次の件です'); setTimeout(() => check(seq, i + 1), 300); return; }
-      if (act === 'room') { chooseUnit(I.h, I.u, u => { moveMark(x, I.h, u); setTimeout(() => check(seq, i), 300); }); return; }
+      if (act === 'room') { chooseUnit(I.h, I.u, u => { moveMark(x, I.h, u); setTimeout(() => check(seq, i), 300); }, x.kind === 'lang'); return; }
       if (act === 'other') pickOnMap(I.p ? { lat: I.p[0], lng: I.p[1] } : I.h, h => { moveMark(x, h); setTimeout(() => check(seq, i), 300); }, () => check(seq, i));
     };
   }
@@ -1013,7 +1019,7 @@
   /* 印を別の家へ（h が無ければ、えらんだ場所に仮の家）。動かした印は確かめずみ */
   function moveMark(x, h, unit) {
     const I = info(x); if (!I) return;
-    if (h && h.type === 'apt' && unit === undefined && x.kind === 'lang') { chooseUnit(h, '', u => moveMark(x, h, u)); return; }
+    if (h && h.type === 'apt' && unit === undefined && x.kind === 'lang') { chooseUnit(h, x.room || '', u => moveMark(x, h, u), true); return; }
     const old = I.h, at = new Date().toISOString();
     commitIn([old && old.id, h && h.id].filter(Boolean), '家をえらび直しました', () => {
       const v = Object.assign({}, I.v, { at }); delete v.u; delete v.ck;
@@ -1029,13 +1035,27 @@
       if (o && !houseHasRec(o) && !Object.keys(D().langs || {}).some(k => parseKey(k)[0] === o.id)) { const copy = clone(o); deleteHouseData(o.id); Store.pushHouse(copy, true); buildIndex(); renderHouses(); }
     }, 200);
   }
-  function chooseUnit(h, cur, done) {
+  /* 部屋待ちの外国語のキーの部屋（~202）。番号が無ければ空 */
+  const waitKey = room => { const r = window.normRoomNo ? window.normRoomNo(room) : String(room || '').trim(); return r ? (window.LANG_WAIT || '~') + r.slice(0, 20) : ''; };
+  /* wait：外国語のとき、まだ部屋の無い番号でも入れられる（部屋待ち。done('~202')） */
+  function chooseUnit(h, cur, done, wait) {
     const us = (h.units || []).slice();
-    if (!us.length) { done(''); return; }
+    if (!us.length && !wait) { done(''); return; }
+    const cur0 = String(cur || '').replace(/^~/, '');
     setSheet(headHtml(null, '部屋をえらぶ', esc(h.label || '集合住宅')) + `
+      ${!us.length ? '<p class="notice">この建物には、まだ部屋が入っていません。</p>' : ''}
+      ${wait ? `<div class="notice"><b>部屋がまだ無い番号のときは</b><br>部屋番号を入れて記録しておくと、あとで建物にその部屋を入れたとき、その部屋の外国語の印になります。
+        <label class="field"><span>部屋番号</span><input type="text" id="sruRoom" maxlength="20" value="${esc(cur0)}" placeholder="例：202"></label>
+        <button type="button" class="btn primary block" id="sruWait">この部屋番号で記録する</button></div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${us.map(u => `<button type="button" class="btn${String(u) === String(cur) ? ' primary' : ''}" data-sru="${esc(u)}">${esc(String(uName(h, u)))}</button>`).join('')}</div>
       <button type="button" class="btn block" data-close>やめる</button>`);
     $$('[data-sru]').forEach(b => b.onclick = () => { closeSheet(); done(b.dataset.sru); });
+    const wb = $('#sruWait');
+    if (wb) wb.onclick = () => {
+      const v = $('#sruRoom').value, u = window.roomUnitOf ? window.roomUnitOf(h, v) : '', k = waitKey(v);
+      if (!k) { toast('部屋番号を入れてください'); return; }
+      closeSheet(); done(u || k);
+    };
   }
   /* 地図の十字で家をえらぶ。done(h) ― 家の印が無い所なら null（外国語は、その場所に仮の家を置く） */
   function pickOnMap(at, done, back) {

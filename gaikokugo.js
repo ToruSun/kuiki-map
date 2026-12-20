@@ -53,8 +53,9 @@
     for (const k in m) {
       const v = m[k]; if (!v || !v.l || LANG_IDX[v.l] === undefined) continue;
       const [hid, unit] = parseKey(k), h = houseById(hid);
-      if (!h || (unit ? !(h.type === 'apt' && h.units.includes(unit)) : h.type === 'apt')) continue;
-      out.push({ k, l: v.l, at: v.at, a: v.a || '', s: v.s || '', u: !!v.u, h, unit, tid: h.terrId || null });
+      const wait = !!h && h.type === 'apt' && String(unit).charAt(0) === (window.LANG_WAIT || '~') && unit.length > 1; // 部屋待ち（まだ部屋の無い番号）
+      if (!h || (!wait && (unit ? !(h.type === 'apt' && h.units.includes(unit)) : h.type === 'apt'))) continue;
+      out.push({ k, l: v.l, at: v.at, a: v.a || '', s: v.s || '', u: !!v.u, h, unit: wait ? '' : unit, wait: wait ? unit.slice(1) : '', tid: h.terrId || null });
     }
     return out;
   }
@@ -62,6 +63,7 @@
 
   const nameOf = e => {
     const h = e.h;
+    if (h.type === 'apt' && e.wait) return `${h.label || '集合住宅'}　${/\d$/.test(e.wait) ? e.wait + '号室' : e.wait}（まだ部屋が無い番号）`;
     if (h.type === 'apt') return `${h.label || '集合住宅'}　${unitTitle(h, e.unit)}`;
     return h.label || '一戸建て';
   };
@@ -134,7 +136,7 @@
     const e = langEntries().find(x => x.k === k);
     if (!e) { toast('この印は、もうありません'); renderAll(); return; }
     const t = e.tid ? terrById(e.tid) : null;
-    setSheet(headHtml(t, '外国語の' + (e.unit ? '部屋' : '家'), t ? esc(t.name || '') : '') + `
+    setSheet(headHtml(t, '外国語の' + (e.unit || e.wait ? '部屋' : '家'), t ? esc(t.name || '') : '') + `
       <p><b data-notr>${esc(nameOf(e))}</b></p>
       <p>言語：<b>${esc(langName(e.l))}</b>${e.at ? `<small class="muted">（${fmtDay(e.at)}）</small>` : ''}</p>
       ${e.s ? `<p>取り込み：<b data-notr>${esc(e.s)}</b>${e.u ? '　<b>未確認</b>（自動で近くの家につないだ印です）' : '　確かめずみ'}</p>` : ''}
@@ -144,10 +146,15 @@
       ${e.u ? '<button type="button" class="btn primary block" id="lgOk">これでよい</button>' : ''}
       ${seq && seq.indexOf(k) < seq.length - 1 ? '<button type="button" class="btn block" id="lgNext">次の件へ（あとで確かめる）</button>' : ''}
       <button type="button" class="btn block" id="lgMap">地図で見る</button>
+      ${e.wait ? '<div class="notice">建物にまだこの部屋がありません。建物に部屋番号を入れると、その部屋の外国語の印になります。</div><button type="button" class="btn block danger" id="lgDel">この印を外す</button>' : ''}
       <p class="hint">言語を変える・外すときは、家の画面の「この家を編集」（部屋は「この部屋の編集」）の種別で変えます。</p>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     addrOf(e).then(a => { const el = $('#lgAd'); if (el) el.textContent = a ? '住所（地番）：' + a : '住所は分かりません'; });
     $('#lgMap').onclick = () => { closeSheet(); goTo(e.h.id, e.unit); };
+    const dl = $('#lgDel'); if (dl) dl.onclick = async () => {
+      if (!await ask('この外国語の印を外しますか？', { title: 'この外国語の印を外しますか？', body: 'まだ部屋の無い番号の印です。まちがえたときは、お知らせの「取り消す」でもどせます。', ok: '外す' })) return;
+      closeSheet(); commitIn([e.h.id], '外国語の印を外しました', () => { delete D().langs[k]; });
+    };
     const nextOf = () => (seq ? seq[seq.indexOf(k) + 1] : null);
     const ok = $('#lgOk'); if (ok) ok.onclick = () => { window.langConfirm(k); const nx = nextOf(); if (nx) setTimeout(() => openLangDetail(nx, seq), 300); else closeSheet(); };
     const nb = $('#lgNext'); if (nb) nb.onclick = () => openLangDetail(nextOf(), seq);
@@ -160,7 +167,7 @@
     const lines = [];
     for (const e of es) {
       const t = e.tid ? terrById(e.tid) : null, a = await addrOf(e);
-      lines.push(`・${t ? '区域' + t.no + '　' : ''}${a || '住所不明'}${e.h.type === 'apt' ? '　' + (e.h.label || '集合住宅') + ' ' + unitTitle(e.h, e.unit) : ''}\n  ${mapUrl(e.h)}`);
+      lines.push(`・${t ? '区域' + t.no + '　' : ''}${a || '住所不明'}${e.h.type === 'apt' ? '　' + (e.h.label || '集合住宅') + ' ' + (e.wait ? (/\d$/.test(e.wait) ? e.wait + '号室' : e.wait) : unitTitle(e.h, e.unit)) : ''}\n  ${mapUrl(e.h)}`);
     }
     const text = `${langName(l)}の家（${es.length}件）\n${lines.join('\n')}`;
     if (navigator.share) { navigator.share({ title: `${langName(l)}の家`, text }).catch(() => {}); return; }
