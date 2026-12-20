@@ -913,6 +913,7 @@
      ========================================================= */
   let bar = null, layer = null, cross = null;
   function mapOff() {
+    tapPickOff();
     if (bar) { bar.remove(); bar = null; }
     paintSoon(); // 帯を閉じたら「← 取り込んだ印の一覧」を出し直す
     if (cross) { cross.remove(); cross = null; }
@@ -1057,17 +1058,60 @@
       closeSheet(); done(u || k);
     };
   }
-  /* 地図の十字で家をえらぶ。done(h) ― 家の印が無い所なら null（外国語は、その場所に仮の家を置く） */
+  /* 地図で家・建物をえらぶ。done(h)。家の印をタップしてえらぶ（尊重のつなぎ直しと同じ。app.js の onHouseTap から srPickHouse）。
+     印が無い所は「印が無い所にする」で十字にして、その場所（外国語は仮の家を置く・注意は場所だけの印） */
+  let tapPick = null; // { done, back }：家の印のタップを待っている
+  function tapPickOff() {
+    if (!tapPick) return;
+    tapPick = null;
+    document.body.classList.remove('focusmode');
+    const mt = document.getElementById('mapTools'); if (mt) mt.hidden = false;
+    setTimeout(() => { try { map.invalidateSize(); } catch (e) { /* そのまま */ } }, 30);
+  }
+  window.srPickHouse = id => {
+    if (!tapPick) return false;
+    const h = houseById(id); if (!h) return true;
+    const d = tapPick.done;
+    mapOff();
+    d(h);
+    return true;
+  };
   function pickOnMap(at, done, back) {
     if (typeof L === 'undefined' || typeof map === 'undefined') return;
     mapOff(); closeSheet(); showView('map');
+    if (mode !== 'normal' && typeof setMode === 'function') setMode('normal');
+    const tid = at && at.lat != null && typeof terrOf === 'function' ? terrOf(at.lat, at.lng) : null; // その区域の家の印を出す
+    if (tid && typeof selectTerr === 'function' && typeof selTerrId === 'function' && selTerrId() !== tid) selectTerr(tid);
+    document.body.classList.add('focusmode');
+    const mt = document.getElementById('mapTools'); if (mt) mt.hidden = true;
+    tapPick = { done, back };
+    if (at && at.lat != null) {
+      layer = L.layerGroup([L.circleMarker([at.lat, at.lng], { radius: 14, color: '#C2410C', weight: 3, dashArray: '5 4', fillColor: '#C2410C', fillOpacity: .18, interactive: false })]).addTo(map);
+    }
     const go = () => { try { map.invalidateSize(); if (at && at.lat != null) map.setView([at.lat, at.lng], 19); } catch (e) { /* そのまま */ } };
     setTimeout(go, 200); setTimeout(go, 700);
+    const host = document.getElementById('map').parentElement;
+    bar = document.createElement('div'); bar.className = 'gb-mapbar';
+    bar.innerHTML = `<button type="button" class="x" data-a="x" aria-label="やめる">×</button>
+      <p class="t"><b>つなぐ家・建物の印をタップしてください</b><br><small>オレンジの点線は元の位置です。集合住宅は、そのあと部屋をえらびます。</small></p>
+      <div class="acts"><button type="button" class="btn" data-a="cross">印が無い所にする</button><button type="button" class="btn" data-a="x">もどる</button></div>`;
+    host.appendChild(bar);
+    bar.onclick = e => {
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'x') { mapOff(); if (back) back(); else openList(); return; }
+      if (a.dataset.a === 'cross') crossPick(done, back);
+    };
+  }
+  /* 十字で場所をえらぶ（家の印が無い所）。十字の下に家の印があれば、その家 */
+  function crossPick(done, back) {
+    const c0 = map.getCenter();
+    mapOff();
+    try { map.setView(c0, Math.max(map.getZoom(), 19)); } catch (e) { /* そのまま */ }
     const host = document.getElementById('map').parentElement;
     cross = document.createElement('div'); cross.className = 'sr-cross'; host.appendChild(cross);
     bar = document.createElement('div'); bar.className = 'gb-mapbar';
     bar.innerHTML = `<button type="button" class="x" data-a="x" aria-label="やめる">×</button>
-      <p class="t"><b>家をえらぶ</b><br>地図を動かして、家の印を十字の真ん中に合わせてください。<br><small>印が無い所なら、そこに仮の家を置きます（外国語）・場所だけの印にします（注意）。</small></p>
+      <p class="t"><b>場所をえらぶ</b><br>地図を動かして、十字の真ん中を合わせてください。<br><small>外国語はそこに仮の家を置きます・注意は場所だけの印にします。</small></p>
       <div class="acts"><button type="button" class="btn primary" data-a="set">ここにする</button><button type="button" class="btn" data-a="x">もどる</button></div>`;
     host.appendChild(bar);
     bar.onclick = async e => {

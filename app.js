@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.462';
+var APP_JS_VER = '2026.13.463';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.463', role: 'admin', items: [
+    ['外', '取り込んだ外国語・注意をつなぐ家や建物をえらぶとき、十字を合わせるのではなく、尊重のつなぎ直しと同じように地図の家・建物の印をタップしてえらぶようにしました。印が無い所は「印が無い所にする」で、これまでどおり十字でえらべます。'],
+  ] },
   { v: '2026.13.462', role: 'admin', items: [
     ['外', '取り込みで自動でつないだ外国語・注意（部屋のボタンの「？」）が集合住宅についているとき、お知らせに「ちがう建物をえらぶ」を足しました。地図で別の建物や家をえらんでつなぎ直せます（集合住宅なら続けて部屋をえらびます）。「ちがう部屋をえらぶ」では、外国語は部屋がまだ無い番号でも記録できるようにしました。'],
   ] },
@@ -6625,6 +6628,7 @@ async function onHouseTap(id) {
   if (document.body.classList.contains('mtpick')) { if (window.mtLookHouse) window.mtLookHouse(h); return; }
   if (window.spRange && spRange.busy()) return; // 特別区域の回る範囲をえらんでいるあいだは、家の画面を開かない（tokubetsu.js）
   if (window.dncPickHouse && window.dncPickHouse(id)) return; // 区域係が尊重の家を地図でえらんでいるとき（kyohi.js）
+  if (window.srPickHouse && window.srPickHouse(id)) return; // 取り込んだ印（外国語・注意）をつなぐ家を地図でえらんでいるとき（shirushi.js）
   if (mode === 'part') { // 回る範囲を分けている最中：記録の画面は出さない
     if (partDraw && window.heyaWake && window.heyaWake.can(h)) { window.heyaWake.open(h.id); return; } // 集合住宅：部屋ごとに分ける（heya-wake.js）
     if (partDraw && partDraw.tool !== 'pen') partTap(L.latLng(h.lat, h.lng));
