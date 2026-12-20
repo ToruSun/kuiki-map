@@ -787,10 +787,9 @@
     }, terrById(h.terrId));
   }
   /* 尊重を、ほかの家（部屋）に移す。移す先にもう尊重があれば、住所などをまぜる */
-  /* 部屋待ちの尊重を、部屋の入った建物の、その部屋の尊重に移す（区域係の端末。commit・commitIn が保存の前に呼ぶ）。
-     係以外の端末では何もしない（サーバーの dncRoomPromote_ が移し、次の読み込みで届く） */
+  /* 部屋待ちの尊重を、部屋の入った建物の、その部屋の尊重に移す（commit・commitIn が保存の前に呼ぶ）。
+     どの端末でも移す（電波のない所で部屋を入れても、すぐにその部屋が尊重に見えるように）。サーバーの dncRoomPromote_ も、送られてきた尊重より先に同じように移す */
   function promoteRooms() {
-    if (typeof isAdmin !== 'function' || !isAdmin()) return 0;
     const m = D().dnc || {};
     let n = 0;
     Object.keys(m).forEach(k => {
@@ -806,6 +805,7 @@
     return n;
   }
   window.dncRoomPromote = promoteRooms;
+  window.dncWaitHas = h => { const m = D().dnc || {}; for (const k in m) { const v = m[k]; if (isPinKey(k) && v && v.room && v.h === h.id && !isSkipV(v)) return true; } return false; }; // 建物の印（集）の小さな「尊」
   function moveTo(from, h, unit) {
     const src = D().dnc[from], k = K(h.id, unit);
     const o = src && typeof src === 'object' ? Object.assign({}, src) : {};
@@ -1796,6 +1796,7 @@
     for (const k in m) {
       const v = m[k];
       if (v && v.room && ((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid)) && !rooms.includes(v.room)) rooms.push(v.room);
+      else if (k.indexOf(h.id + '|') === 0 && v && !isSkipV(v)) { const u = k.slice(h.id.length + 1); if (u && !h.units.includes(u) && !rooms.includes(u)) rooms.push(u); } // 部屋を消した（取り消した）あとも残っている尊重
     }
     if (!rooms.length) return '';
     rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));

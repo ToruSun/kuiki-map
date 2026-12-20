@@ -2011,7 +2011,7 @@ function dncRoomPromote_(ctx, hids) {
   });
   Object.keys(put).forEach(function (k) { ups.push([k, put[k]]); });
   if (!ups.length && !dels.length) return 0;
-  writeCol_('dnc', m, ups, dels, ctx.me);
+  writeCol_('dnc', m, ups, dels, 'srv'); // 書いた人はサーバー（係以外が「取り消す」で、移した尊重を消せないように）
   return dels.length;
 }
 function ruleDnc_(ctx, old, v) {
@@ -2319,15 +2319,16 @@ function applyChanges_(user, ch, opt) {
     });
   }
   if (ctx.mgrGone && ch.dnc && Array.isArray(ch.dnc.del) && ch.dnc.del.length) mgrUnitPins_(ctx, ch.dnc);
+  if (ch.houses && Array.isArray(ch.houses.up) && ch.houses.up.length) { // 部屋の入った集合住宅：部屋待ちの尊重を、その部屋の尊重に移す。
+    // 送られてきた尊重より先に移す（端末も同じように移して送ってくる。係以外の端末の「家id|部屋」は、ここで書いた中身のまま残り、場所だけの印の削除は、もう無いので何もしない）
+    try { dncRoomPromote_(ctx, ch.houses.up.map(function (x) { return x && x.id; })); }
+    catch (e) { console.warn('部屋待ちの尊重を移せませんでした（次に部屋を直したときに移します）', e); }
+  }
   const deletedDnc = applySet_(ctx, 'dnc', ch.dnc, ruleDnc_, function (c, id) {
     if (houseStopKey_(ctx, id)) return false; // 消さなかった家の尊重（点検M-1）
     if (!ctx.admin && isDncQ_(c.data)) return false; // 訪問しない印を外せるのは区域係だけ（HS-9）
     return ctx.mgr || (c.by === me && Date.now() - new Date(c.at).getTime() < DAY_MS) || dncLeaderDel_(ctx, c, id);
   }, reject);
-  if (ch.houses && Array.isArray(ch.houses.up) && ch.houses.up.length) { // 部屋の入った集合住宅：部屋待ちの尊重を、その部屋の尊重に移す
-    try { dncRoomPromote_(ctx, ch.houses.up.map(function (x) { return x && x.id; })); }
-    catch (e) { console.warn('部屋待ちの尊重を移せませんでした（次に部屋を直したときに移します）', e); }
-  }
   if (ch.caution && !admin && Array.isArray(ch.caution.up)) { // 場所だけの注意（pin:…）は区域係だけが作れる
     ch.caution.up = ch.caution.up.filter(function (x) {
       if (x && String(x.id).indexOf('|') > 0) return true;

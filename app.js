@@ -5655,7 +5655,7 @@ function houseIcon(h, ff, locked) {
       if (ks.length && ks.every(k => pinState(k, since) !== 'plain')) st = 'done';
     }
     const left = aptTodo(h, since);
-    const rj = targets(h).some(u => { const k = K(h.id, u); return D().dnc[k] && !dncSkip(k); }) ? '<b class="rj">尊</b>' : '';
+    const rj = targets(h).some(u => { const k = K(h.id, u); return D().dnc[k] && !dncSkip(k); }) || (h.type === 'apt' && window.dncWaitHas && window.dncWaitHas(h)) ? '<b class="rj">尊</b>' : ''; // 部屋待ちの尊重（kyohi.js）も
     const sk = targets(h).some(u => skipAt(K(h.id, u))) ? '<b class="sk" title="訪問しない">ー</b>' : ''; // 訪問しない部屋（灰色の「ー」）
     const cau = !locked && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
     const ak = aptKind(h);
