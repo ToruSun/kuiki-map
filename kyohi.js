@@ -669,7 +669,7 @@
       btns = '<button type="button" class="btn small primary" data-dncb="ok">合っている</button>';
       setRing(e.lat, e.lng, 0);
       map.setView([e.lat, e.lng], 19);
-    } else if (e.state === 'pin' || (e.state === 'ok' && pick.keys.length === 1)) {
+    } else if (e.state === 'pin' || ((e.state === 'ok' || e.state === 'room') && pick.keys.length === 1)) { // 1件だけ（つなぎ直し）：部屋番号だけの尊重も、元の場所から
       msg = '<b>尊重の家の印をタップしてください。</b><br><small class="muted">' + (e.state === 'pin' && e.v.appx ? '点線の円は、住所から調べただいたいの場所です。' : '') + '家の印がないときは、その場所をタップすると印を動かせます。</small>';
       btns = '';
       setRing(e.lat, e.lng, e.v.appx ? 60 : 0);
@@ -1898,17 +1898,18 @@
   };
   function dncRoomNote(h) {
     if (!h || h.type !== 'apt') return '';
-    const rooms = [], m = D().dnc || {};
+    const rooms = [], keys = {}, m = D().dnc || {}; // keys：部屋番号 → その尊重のキー（区域係が部屋・建物をえらび直す）
     for (const k in m) {
       const v = m[k];
-      if (v && v.room && ((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid)) && !rooms.includes(v.room)) rooms.push(v.room);
-      else if (k.indexOf(h.id + '|') === 0 && v && !isSkipV(v)) { const u = k.slice(h.id.length + 1); if (u && !h.units.includes(u) && !rooms.includes(u)) rooms.push(u); } // 部屋を消した（取り消した）あとも残っている尊重
+      if (v && v.room && ((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid)) && !rooms.includes(v.room)) { rooms.push(v.room); keys[v.room] = k; }
+      else if (k.indexOf(h.id + '|') === 0 && v && !isSkipV(v)) { const u = k.slice(h.id.length + 1); if (u && !h.units.includes(u) && !rooms.includes(u)) { rooms.push(u); keys[u] = k; } } // 部屋を消した（取り消した）あとも残っている尊重
     }
     const whole = wholeNote(h);
     if (!rooms.length) return whole;
     rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
     const lab = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
-    return whole + `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。${isAdmin() && rooms.some(r => !roomUnit(h, r)) ? '<br><small>まだ無い部屋は、建物にその部屋番号を入れると、その部屋の尊重になります。</small>' : ''}</div>`;
+    const fix = !isAdmin() ? '' : rooms.map(r => keys[r] ? `<div class="actions">${rooms.length > 1 ? `<span data-notr>${esc(lab(r))}：</span>` : ''}<button type="button" class="btn small" data-dncn="here" data-k="${esc(keys[r])}" data-h="${esc(h.id)}">部屋番号をえらび直す</button><button type="button" class="btn small" data-dncn="pick" data-k="${esc(keys[r])}">ちがう建物をえらぶ</button></div>` : '').join('');
+    return whole + `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。${isAdmin() && rooms.some(r => !roomUnit(h, r)) ? '<br><small>まだ無い部屋は、建物にその部屋番号を入れると、その部屋の尊重になります。</small>' : ''}${fix}</div>`;
   }
   window.dncRoomNote = dncRoomNote;
   /* 家・建物の画面に出す「要確認の尊重」（区域係だけ）。app.js の家の画面・建物の画面から呼ぶ
