@@ -3206,7 +3206,8 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 const CHANGELOG = [
   { v: '2026.13.458', role: 'admin', items: [
     ['尊', '部屋がまだ入っていない集合住宅でも、尊重の「地図で家をえらぶ」で建物をえらび、部屋番号（例：202）を入れて記録できるようにしました。建物の画面と編集の画面に「尊重の部屋」として出ます。'],
-    ['尊', 'あとで建物にその部屋を入れると（だれが入れても・外の一覧の取り込みでも）、その部屋の普通の尊重に移り、建物のそばの場所だけの印は消えます。']
+    ['尊', 'あとで建物にその部屋を入れると（だれが入れても・外の一覧の取り込みでも）、その部屋の普通の尊重に移り、建物のそばの場所だけの印は消えます。'],
+    ['尊', '部屋がまだ無い尊重の部屋は、「集」の地図の印に小さな「尊」を出し、S-12 の印刷（裏の集合住宅）では建物の名前の横に「尊重の部屋：202号室」と出します。']
   ] },
   { v: '2026.13.457', role: 'admin', items: [
     ['区', 'アプリを開き直したあとも、集合住宅の一覧は前に読んだものをすぐ出すようにしました（新しい内容はうしろで読み直して、変わっていれば入れかえます）。いつも「読み込んでいます…」で待つことはなくなります。'],
@@ -18266,7 +18267,7 @@ function s12BackHtml(c, S, fs) {
       : groups.length > 1 ? groups.map(([g, us]) => `<div class="fl"><span class="fn">${esc(g || 'そのほか')}</span><span class="rs">${us.map(u => room(h, u)).join('')}</span></div>`).join('')
       : `<div class="fl one"><span class="rs">${h.units.map(u => room(h, u)).join('')}</span></div>`;
     const info = [kindOf(h) !== 'home' ? kindName(kindOf(h)) : '', h.lock ? 'オートロック' : '', h.ac === 'ev' ? 'エレベーターあり' : h.ac === 'no' || h.ac === 'st' ? 'エレベーターなし' : '', `${h.units.length}部屋`].filter(Boolean).join('・');
-    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}</p>${rows}</div>`;
+    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}${(() => { const w = window.dncWaitRooms ? window.dncWaitRooms(h) : []; return w.length ? `<b class="rm x wr">尊重の部屋：${w.map(esc).join('・')}</b>` : ''; })()}</p>${rows}</div>`; // 部屋待ちの尊重（まだ部屋の無い番号）は、建物の名前の横に
   }).join('');
   return `<div class="s12card back">
     <p class="s12bh"><b>区域番号 ${esc(t.no)}</b>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}${c.part ? '<span class="nm">分けた範囲の部屋だけ</span>' : ''}<span class="r">集合住宅（番号は表の地図）</span></p>

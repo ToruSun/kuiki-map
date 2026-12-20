@@ -1790,6 +1790,19 @@
     dncState: k => { const e = entryOf(k); return e ? e.state : ''; }, dncConfirm: k => confirmAuto(k), dncReview: (keys, onEnd) => startReview(keys, 0, onEnd), dncDetail: k => openDetail(k) }; // kml-koushin.js・torikomi.js・shirushi.js で使う
   window.chibanSrc = () => cbSrc(); // apt-import.js の出典の表示に使う
   /* 建物の画面に出す「尊重の部屋」（備考から取り込んだ、部屋ごとの尊重）。index.html の banNotice から呼ぶ */
+  /* 建物の「尊重の部屋」：部屋待ちの尊重（場所だけの尊重に room・h）と、部屋を消したあとも残っている尊重の部屋。S-12 の印刷でも使う */
+  function dncWaitRooms(h) {
+    if (!h || h.type !== 'apt') return [];
+    const rooms = [], m = D().dnc || {};
+    for (const k in m) {
+      const v = m[k];
+      if (!v || isSkipV(v)) continue;
+      if (isPinKey(k)) { if (v.room && ((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid)) && !roomUnit(h, v.room) && !rooms.includes(String(v.room))) rooms.push(String(v.room)); }
+      else if (k.indexOf(h.id + '|') === 0) { const u = k.slice(h.id.length + 1); if (u && !h.units.includes(u) && !rooms.includes(u)) rooms.push(u); }
+    }
+    return rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
+  }
+  window.dncWaitRooms = h => dncWaitRooms(h).map(r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r));
   function dncRoomNote(h) {
     if (!h || h.type !== 'apt') return '';
     const rooms = [], m = D().dnc || {};
