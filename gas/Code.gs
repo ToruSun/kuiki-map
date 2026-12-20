@@ -1966,6 +1966,54 @@ function ruleCaution_(ctx, old, v) {
 }
 
 /** 伝道者は、家に尊重の印を付けるだけ（係が入れた住所などは、そのまま残す）。区域係は住所・場所も保存できる */
+/* 部屋待ちの尊重：部屋がまだ無い集合住宅の部屋を、区域係が「場所だけの尊重」（pin:…）に room（部屋番号）・h（建物の id）を付けて記録したもの。
+   その建物にその部屋が入ったら（だれが入れても・外の一覧の取り込みでも）、普通の尊重（家id|部屋）に移し、場所だけの印は消す。
+   移した尊重には、場所だけの印のための項目（p・room・h・t・appx・no・cid・dk・auto）を残さない。合う部屋がまだ無い印は、そのまま待つ */
+function dncRoomNorm_(r) {
+  let s = String(r == null ? '' : r);
+  try { s = s.normalize('NFKC'); } catch (e) { /* そのまま */ }
+  return s.replace(/\s+/g, '').replace(/号室?$/, '');
+}
+function dncRoomUnit_(hd, room) {
+  const r = dncRoomNorm_(room), units = hd && Array.isArray(hd.units) ? hd.units : [];
+  if (!r) return '';
+  for (let i = 0; i < units.length; i++) {
+    const u = String(units[i]), n = hd.ul && hd.ul[u] ? String(hd.ul[u]) : u;
+    if (dncRoomNorm_(u) === r || dncRoomNorm_(n) === r) return u;
+  }
+  return '';
+}
+const DNC_PIN_ONLY = ['p', 'room', 'h', 't', 'appx', 'no', 'cid', 'dk', 'auto'];
+function dncRoomPromote_(ctx, hids) {
+  const want = {};
+  (hids || []).forEach(function (h) { if (h) want[String(h)] = true; });
+  if (!Object.keys(want).length) return 0;
+  const m = ctx.col('dnc'), ups = [], dels = [], put = {};
+  m.forEach(function (x, id) {
+    const v = x && x.data;
+    if (String(id).indexOf('pin:') !== 0 || !v || typeof v !== 'object' || !v.room || !v.h || v.q || !want[String(v.h)]) return;
+    const hd = houseData_(ctx, String(v.h));
+    if (!hd || hd.type !== 'apt') return;
+    const u = dncRoomUnit_(hd, v.room);
+    if (!u) return; // まだその部屋が無い：待つ
+    const k = String(v.h) + '|' + u, cur0 = put[k] || (m.get(k) ? m.get(k).data : null);
+    const o = Object.assign({}, v);
+    DNC_PIN_ONLY.forEach(function (f) { delete o[f]; });
+    const la = Number(hd.lat), ln = Number(hd.lng);
+    if (hd.lat != null && hd.lng != null && isFinite(la) && isFinite(ln)) { o.lat = Math.round(la * 1e6) / 1e6; o.lng = Math.round(ln * 1e6) / 1e6; }
+    else { delete o.lat; delete o.lng; }
+    let nv;
+    if (cur0 && typeof cur0 === 'object' && cur0.q) nv = null; // 訪問しないの部屋：そのまま（場所だけの尊重だけ消す）
+    else if (cur0 && typeof cur0 === 'object') nv = Object.assign({}, o, cur0, cur0.a ? {} : (o.a ? { a: o.a } : {}));
+    else nv = cleanDnc_(o);
+    if (nv) { DNC_PIN_ONLY.forEach(function (f) { if (nv && typeof nv === 'object') delete nv[f]; }); put[k] = nv; }
+    dels.push(String(id));
+  });
+  Object.keys(put).forEach(function (k) { ups.push([k, put[k]]); });
+  if (!ups.length && !dels.length) return 0;
+  writeCol_('dnc', m, ups, dels, 'srv'); // 書いた人はサーバー（係以外が「取り消す」で、移した尊重を消せないように）
+  return dels.length;
+}
 function ruleDnc_(ctx, old, v) {
   if (!ctx.admin) {
     if (old != null && old !== false) {
@@ -2271,6 +2319,11 @@ function applyChanges_(user, ch, opt) {
     });
   }
   if (ctx.mgrGone && ch.dnc && Array.isArray(ch.dnc.del) && ch.dnc.del.length) mgrUnitPins_(ctx, ch.dnc);
+  if (ch.houses && Array.isArray(ch.houses.up) && ch.houses.up.length) { // 部屋の入った集合住宅：部屋待ちの尊重を、その部屋の尊重に移す。
+    // 送られてきた尊重より先に移す（端末も同じように移して送ってくる。係以外の端末の「家id|部屋」は、ここで書いた中身のまま残り、場所だけの印の削除は、もう無いので何もしない）
+    try { dncRoomPromote_(ctx, ch.houses.up.map(function (x) { return x && x.id; })); }
+    catch (e) { console.warn('部屋待ちの尊重を移せませんでした（次に部屋を直したときに移します）', e); }
+  }
   const deletedDnc = applySet_(ctx, 'dnc', ch.dnc, ruleDnc_, function (c, id) {
     if (houseStopKey_(ctx, id)) return false; // 消さなかった家の尊重（点検M-1）
     if (!ctx.admin && isDncQ_(c.data)) return false; // 訪問しない印を外せるのは区域係だけ（HS-9）

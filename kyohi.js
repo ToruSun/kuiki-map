@@ -188,7 +188,7 @@
     return h.label || '一戸建て';
   }
   const roomLab = r => (/\d$/.test(r) ? r + '号室' : r);
-  const titleOf = e => (e.v.a || placeName(e) || '（住所の記録なし）') + (e.v.room ? '　' + roomLab(String(e.v.room)) : ''); // 部屋番号も出す
+  const titleOf = e => (e.v.a || placeName(e) || '（住所の記録なし）') + (e.v.room && !(e.v.a && memoRoom(e.v.a) === normRoom(e.v.room)) ? '　' + roomLab(String(e.v.room)) : ''); // 部屋番号も出す（住所のメモの終わりと同じ番号なら出さない）
   function srcText(e) {
     const s = SRC[e.v.s] || '訪問で記録';
     return e.at ? `${s}・${fmtDay(e.at)}` : s;
@@ -420,6 +420,9 @@
         : e.state === 'nopos'
           ? `<div class="notice warn"><b>住所から場所が分かりませんでした。</b><br>地図には出ていません。地図で家をえらんでください。
             <div class="actions"><button class="btn small primary" id="ddPick">地図で家をえらぶ</button></div></div>`
+          : e.state === 'room' ? (() => { const bh = e.v.h ? houseById(e.v.h) : null; return bh
+        ? `<div class="notice"><b><span data-notr>${esc(bh.label || '集合住宅')}</span> の <span data-notr>${esc(roomLab(String(e.v.room)))}</span> として記録しています。</b><br>建物にまだこの部屋が無いので、建物のそばに印を出しています。建物の画面にも「尊重の部屋」として出ます。<br>建物にこの部屋を入れると、その部屋の尊重になり、この印は消えます。</div><button type="button" class="btn block" id="ddPick">ちがう建物・部屋をえらぶ</button>`
+        : '<p class="hint">アパートの部屋ごとの尊重です（建物のそばに印を出しています）。建物の画面にも「尊重の部屋」として出ます。</p><button type="button" class="btn block" id="ddPick">地図で建物をえらぶ</button>'; })()
           : '';
     setSheet(headHtml(t, '尊重の家', t ? esc(t.name) : e.no ? `区域${esc(e.no)}` : '') + `
       <div class="dnchead"><i class="pin st-dnc${isPinKey(k) ? ' dncpin' : ''}">尊</i><div><b data-notr>${esc(titleOf(e))}</b>${e.v.a && e.h ? `<small data-notr>${esc(placeName(e))}</small>` : ''}</div></div>
@@ -432,7 +435,6 @@
       <label class="field"><span>住所（メモ）</span><input type="text" id="ddA" maxlength="120" value="${esc(e.v.a || '')}" placeholder="例：${esc(CFG_AREA.addrEx)}"></label>
       <button type="button" class="btn block" id="ddSaveA" hidden>住所を保存する</button>
       ${e.lat != null ? '<button type="button" class="btn block" id="ddMap">地図で見る</button>' : ''}
-      ${e.state === 'room' ? '<p class="hint">アパートの部屋ごとの尊重です（部屋は階ごとに登録しているため、建物のそばに印を出しています）。建物の画面にも「尊重の部屋」として出ます。</p>' : ''}
       ${e.state === 'ok' ? '<button type="button" class="btn block" id="ddPick">ちがう家につなぎ直す</button>' : ''}
       <button type="button" class="btn block" id="ddCau"><i class="pin st-cau" style="width:24px;height:24px;font-size:13px;display:inline-grid;vertical-align:-6px;margin-right:6px">！</i>注意（！）に変える</button>
       <button type="button" class="btn block danger" id="ddDel">尊重を外す</button>
@@ -702,17 +704,61 @@
   function dncPickHouse(id) {
     if (!pick) return false;
     const h = houseById(id); if (!h) return true;
-    if (h.type === 'apt' && h.units.length) { chooseUnit(h); return true; }
-    if (h.type === 'apt') { toast('部屋のない建物です。建物の編集で部屋を入れてから、えらんでください'); return true; }
+    if (h.type === 'apt' && pick.kind === 'skipimp' && !h.units.length) { toast('部屋のない建物です。建物の編集で部屋を入れてから、えらんでください'); return true; }
+    if (h.type === 'apt') { chooseUnit(h); return true; }
     applyHouse(h, '');
     return true;
   }
   function chooseUnit(h) {
-    setSheet(headHtml(terrById(h.terrId), esc(h.label || '集合住宅'), pick && pick.kind === 'skipimp' ? '訪問しない部屋をえらんでください' : '尊重の部屋をえらんでください') + `
-      <div class="dnc-unit">${h.units.map(u => `<button type="button" data-du="${esc(u)}"${D().dnc[K(h.id, u)] && !(pick && pick.cur === K(h.id, u)) ? ' disabled' : ''}>${esc(uName(h, u))}</button>`).join('')}</div>
-      <p class="hint">赤い部屋は、もう尊重になっています。</p>
+    const skip = pick && pick.kind === 'skipimp', none = !h.units.length;
+    const cv = pick && pick.cur ? D().dnc[pick.cur] : null;
+    const guess = (cv && typeof cv === 'object' && (cv.room || memoRoom(cv.a))) || (pick && memoRoom(pick.a)) || '';
+    const wait = skip ? '' : `<div class="notice dncwait"><b>${none ? 'この建物には、まだ部屋が入っていません。' : '部屋がまだ無い番号のときは'}</b><br>部屋番号を入れて記録しておくと、あとで建物にその部屋を入れたとき、その部屋の尊重になります。
+        <label class="field"><span>部屋番号</span><input type="text" id="duRoom" maxlength="20" inputmode="text" value="${esc(guess)}" placeholder="例：202"></label>
+        <button type="button" class="btn primary block" id="duWait">この部屋番号で記録する</button></div>`;
+    setSheet(headHtml(terrById(h.terrId), esc(h.label || '集合住宅'), skip ? '訪問しない部屋をえらんでください' : '尊重の部屋をえらんでください') + `
+      ${none ? '' : `<div class="dnc-unit">${h.units.map(u => `<button type="button" data-du="${esc(u)}"${D().dnc[K(h.id, u)] && !(pick && pick.cur === K(h.id, u)) ? ' disabled' : ''}>${esc(uName(h, u))}</button>`).join('')}</div>
+      <p class="hint">赤い部屋は、もう尊重になっています。</p>`}
+      ${wait}
       <button type="button" class="btn block" data-close>やめる</button>`);
     $$('[data-du]', $('#sheet')).forEach(b => b.onclick = () => { closeSheet(); applyHouse(h, b.dataset.du); });
+    const wb = $('#duWait');
+    if (wb) wb.onclick = () => {
+      const r = normRoom($('#duRoom').value).slice(0, 20);
+      if (!r) { toast('部屋番号を入れてください'); return; }
+      closeSheet();
+      const u = roomUnit(h, r);
+      if (u) applyHouse(h, u); else applyRoomWait(h, r);
+    };
+  }
+  /* 部屋待ちの尊重（部屋がまだ無い集合住宅の部屋）：場所だけの尊重に room・h を付けて、建物のそばに置く。
+     部屋が入ったら promoteRooms（この端末）・サーバーの dncRoomPromote_ が、普通の尊重（家id|部屋）に移す */
+  function applyRoomWait(h, room) {
+    const name = `${h.label || '集合住宅'} ${roomLab(room)}`;
+    const dup = Object.keys(D().dnc).find(k => { const v = D().dnc[k]; return isPinKey(k) && v && v.h === h.id && normRoom(v.room) === room && k !== (pick && pick.cur); });
+    const put = (base, key) => {
+      const o = Object.assign({}, base);
+      ['auto', 'appx', 'no', 'dk', 'cid'].forEach(f => delete o[f]);
+      Object.assign(o, { p: 1, room, h: h.id, lat: r6(h.lat), lng: r6(h.lng) });
+      if (h.terrId) o.t = h.terrId; else delete o.t;
+      D().dnc[key] = o;
+    };
+    if (pick.kind === 'review') {
+      const from = pick.cur;
+      if (!from || !D().dnc[from]) { reviewNext(false); return; }
+      cmI(`${name}として記録しました（部屋を入れると、その部屋の尊重になります）`, () => {
+        const v = D().dnc[from], o = v && typeof v === 'object' ? v : {};
+        if (dup) { const d = D().dnc[dup]; if (d && typeof d === 'object' && !d.a && o.a) d.a = o.a; delete D().dnc[from]; return; } // 同じ部屋の印がもうある
+        if (isPinKey(from)) put(o, from); else { delete D().dnc[from]; put(o, 'pin:' + uid()); }
+      });
+      reviewNext(true);
+      return;
+    }
+    if (dup) { toast('この部屋は、もう尊重として記録しています'); return; }
+    askAddr(`${esc(name)}を尊重にしますか？`, pick.a, '尊重にする', a => {
+      cmI(`${name}として記録しました（部屋を入れると、その部屋の尊重になります）`, () => put(Object.assign({ s: 'adm', at: now() }, a ? { a } : {}), 'pin:' + uid()));
+      afterAdd();
+    }, terrById(h.terrId), 'この建物には、まだこの部屋がありません。建物のそばに印を置き、建物の画面に「尊重の部屋」として出します。');
   }
   function applyHouse(h, unit) {
     const k = K(h.id, unit), name = h.type === 'apt' ? `${h.label || '集合住宅'} ${unitTitle(h, unit)}` : (h.label || 'この家');
@@ -741,13 +787,33 @@
     }, terrById(h.terrId));
   }
   /* 尊重を、ほかの家（部屋）に移す。移す先にもう尊重があれば、住所などをまぜる */
+  /* 部屋待ちの尊重を、部屋の入った建物の、その部屋の尊重に移す（commit・commitIn が保存の前に呼ぶ）。
+     どの端末でも移す（電波のない所で部屋を入れても、すぐにその部屋が尊重に見えるように）。サーバーの dncRoomPromote_ も、送られてきた尊重より先に同じように移す */
+  function promoteRooms() {
+    const m = D().dnc || {};
+    let n = 0;
+    Object.keys(m).forEach(k => {
+      const v = m[k];
+      if (!isPinKey(k) || !v || typeof v !== 'object' || !v.room || !v.h || isSkipV(v)) return;
+      const h = houseById(v.h);
+      if (!h || h.type !== 'apt') return;
+      const u = roomUnit(h, v.room);
+      if (!u) return;
+      if (isSkipV(m[K(h.id, u)])) { delete m[k]; n++; return; } // 訪問しないの部屋：そのまま（場所だけの尊重だけ消す）
+      moveTo(k, h, u); n++;
+    });
+    return n;
+  }
+  window.dncRoomPromote = promoteRooms;
+  window.dncWaitHas = h => { const m = D().dnc || {}; for (const k in m) { const v = m[k]; if (isPinKey(k) && v && v.room && v.h === h.id && !isSkipV(v)) return true; } return false; }; // 建物の印（集）の小さな「尊」
   function moveTo(from, h, unit) {
     const src = D().dnc[from], k = K(h.id, unit);
     const o = src && typeof src === 'object' ? Object.assign({}, src) : {};
-    ['p', 'appx', 'auto', 't', 'no'].forEach(x => delete o[x]);
+    PIN_ONLY.forEach(x => delete o[x]); // 場所だけの印のための項目は、家につないだら残さない
     o.lat = r6(h.lat); o.lng = r6(h.lng);
     const cur = D().dnc[k];
     D().dnc[k] = cur && typeof cur === 'object' && !isSkipV(cur) ? Object.assign({}, o, cur, { a: cur.a || o.a }) : (Object.keys(o).length ? o : true); // 訪問しないの家に移したら、尊重にする
+    if (D().dnc[k] && typeof D().dnc[k] === 'object') PIN_ONLY.forEach(x => delete D().dnc[k][x]);
     if (from !== k) delete D().dnc[from];
     delete D().follows[k]; delete D().released[k];
   }
@@ -1001,6 +1067,11 @@
       return out.sort((a, b) => a[1] - b[1]);
     };
   }
+  const PIN_ONLY = ['p', 'room', 'h', 't', 'appx', 'auto', 'no', 'cid', 'dk'];
+  const nfkc = x => { try { return String(x == null ? '' : x).normalize('NFKC'); } catch (e) { return String(x == null ? '' : x); } };
+  const normRoom = r => nfkc(r).replace(/\s+/g, '').replace(/号室?$/, '');
+  const memoRoom = a => { const mm = nfkc(a).replace(/\s+/g, '').match(/([0-9][0-9A-Za-z]*(?:-[0-9A-Za-z]+)?)号室?$/); return mm ? mm[1] : ''; };
+  const roomUnit = (h, room) => { const r = normRoom(room); return (r && h && h.units && h.units.find(u => normRoom(u) === r || normRoom(uName(h, u)) === r)) || ''; };
   const unitMatch = (h, unit) => h.units.find(u => u === unit || uName(h, u) === unit || String(uName(h, u)).replace(/号室?$/, '') === unit);
 
   /* 1件の行き先を決める：家につなぐ（自動）／場所だけ／場所が分からない */
@@ -1719,17 +1790,31 @@
     dncState: k => { const e = entryOf(k); return e ? e.state : ''; }, dncConfirm: k => confirmAuto(k), dncReview: (keys, onEnd) => startReview(keys, 0, onEnd), dncDetail: k => openDetail(k) }; // kml-koushin.js・torikomi.js・shirushi.js で使う
   window.chibanSrc = () => cbSrc(); // apt-import.js の出典の表示に使う
   /* 建物の画面に出す「尊重の部屋」（備考から取り込んだ、部屋ごとの尊重）。index.html の banNotice から呼ぶ */
+  /* 建物の「尊重の部屋」：部屋待ちの尊重（場所だけの尊重に room・h）と、部屋を消したあとも残っている尊重の部屋。S-12 の印刷でも使う */
+  function dncWaitRooms(h) {
+    if (!h || h.type !== 'apt') return [];
+    const rooms = [], m = D().dnc || {};
+    for (const k in m) {
+      const v = m[k];
+      if (!v || isSkipV(v)) continue;
+      if (isPinKey(k)) { if (v.room && ((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid)) && !roomUnit(h, v.room) && !rooms.includes(String(v.room))) rooms.push(String(v.room)); }
+      else if (k.indexOf(h.id + '|') === 0) { const u = k.slice(h.id.length + 1); if (u && !h.units.includes(u) && !rooms.includes(u)) rooms.push(u); }
+    }
+    return rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
+  }
+  window.dncWaitRooms = h => dncWaitRooms(h).map(r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r));
   function dncRoomNote(h) {
     if (!h || h.type !== 'apt') return '';
     const rooms = [], m = D().dnc || {};
     for (const k in m) {
       const v = m[k];
       if (v && v.room && ((v.h && v.h === h.id) || (v.cid && h.cid && v.cid === h.cid)) && !rooms.includes(v.room)) rooms.push(v.room);
+      else if (k.indexOf(h.id + '|') === 0 && v && !isSkipV(v)) { const u = k.slice(h.id.length + 1); if (u && !h.units.includes(u) && !rooms.includes(u)) rooms.push(u); } // 部屋を消した（取り消した）あとも残っている尊重
     }
     if (!rooms.length) return '';
     rooms.sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
     const lab = r => (/^[0-9\-]+$/.test(r) && /\d$/.test(r) ? r + '号室' : r);
-    return `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。</div>`;
+    return `<div class="notice refnote"><b>尊重の部屋：</b><span data-notr>${rooms.map(r => esc(lab(r))).join('・')}</span><br>この部屋は訪問しないでください。${isAdmin() && rooms.some(r => !roomUnit(h, r)) ? '<br><small>まだ無い部屋は、建物にその部屋番号を入れると、その部屋の尊重になります。</small>' : ''}</div>`;
   }
   window.dncRoomNote = dncRoomNote;
   /* 家・建物の画面に出す「要確認の尊重」（区域係だけ）。app.js の家の画面・建物の画面から呼ぶ

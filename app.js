@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.457';
+var APP_JS_VER = '2026.13.458';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2305,10 +2305,15 @@ const canDelHouse = h => isAdmin() || h.createdBy === me().id;
    （そのあいだに届いた、ほかの人の記録や変更は消さない） */
 /* opt.noUndo：「取り消す」を出さない（区域の受け取り・返却・留守宅カードの返却。取り消すと返却の記録だけが消え、
    S-13 の記録が食いちがっていた。サーバーも伝道者の返却の記録の削除を断る。まちがえたときは区域係が直す・H3・2026.13.102） */
+/* 部屋待ちの尊重（kyohi.js）：部屋を入れた建物の、その部屋の尊重に移す。保存の前に呼ぶので、同じ「取り消す」でもどる */
+function promoteRoomDnc() {
+  try { if (window.dncRoomPromote) window.dncRoomPromote(); } catch (e) { console.warn('部屋待ちの尊重を移せませんでした', e); }
+}
 function commit(msg, fn, onUndo, opt) {
   const snapOf = () => JSON.stringify(Object.assign({}, D(), { visits: undefined, currentUser: undefined }));
   const preJson = snapOf(), vArr = D().visits, vLen = vArr.length, preVisits = vArr.slice();
   fn();
+  promoteRoomDnc();
   // ほとんどの編集（区域・家・予定など）は記録を変えない。そのときは記録の調べ直しと索引の作り直しをはぶく
   const vSame = D().visits === vArr && vArr.length === vLen;
   Store.save(vSame); renderAll(vSame ? 'houses' : undefined);
@@ -2335,6 +2340,7 @@ function commitIn(hids, msg, fn, onUndo) {
   const snapOf = () => JSON.stringify(Object.assign({}, D(), { visits: undefined, currentUser: undefined, houses: pick() }));
   const preJson = snapOf(), vArr = D().visits, vLen = vArr.length, preVisits = vArr.slice();
   fn();
+  promoteRoomDnc();
   const vSame = D().visits === vArr && vArr.length === vLen;
   if (D().houses !== hArr || hArr.length < hLen) { // 家の一覧を置きかえた・家を消した（この関数を使わない操作）：全部を比べて送る
     console.error('commitIn：家の一覧が置きかわりました。全部を比べて送ります', msg);
@@ -3198,6 +3204,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.458', role: 'admin', items: [
+    ['尊', '部屋がまだ入っていない集合住宅でも、尊重の「地図で家をえらぶ」で建物をえらび、部屋番号（例：202）を入れて記録できるようにしました。建物の画面と編集の画面に「尊重の部屋」として出ます。'],
+    ['尊', 'あとで建物にその部屋を入れると（だれが入れても・外の一覧の取り込みでも）、その部屋の普通の尊重に移り、建物のそばの場所だけの印は消えます。'],
+    ['尊', '部屋がまだ無い尊重の部屋は、「集」の地図の印に小さな「尊」を出し、S-12 の印刷（裏の集合住宅）では建物の名前の横に「尊重の部屋：202号室」と出します。']
+  ] },
   { v: '2026.13.457', role: 'admin', items: [
     ['区', 'アプリを開き直したあとも、集合住宅の一覧は前に読んだものをすぐ出すようにしました（新しい内容はうしろで読み直して、変わっていれば入れかえます）。いつも「読み込んでいます…」で待つことはなくなります。'],
     ['区', '住所から位置を調べて分からなかった建物は、30日のあいだ（住所を直したときをのぞく）調べ直さないようにしました。アプリを開くたびに「地番参考図で調べています…」が出ることはなくなります。']
@@ -5645,7 +5656,7 @@ function houseIcon(h, ff, locked) {
       if (ks.length && ks.every(k => pinState(k, since) !== 'plain')) st = 'done';
     }
     const left = aptTodo(h, since);
-    const rj = targets(h).some(u => { const k = K(h.id, u); return D().dnc[k] && !dncSkip(k); }) ? '<b class="rj">尊</b>' : '';
+    const rj = targets(h).some(u => { const k = K(h.id, u); return D().dnc[k] && !dncSkip(k); }) || (h.type === 'apt' && window.dncWaitHas && window.dncWaitHas(h)) ? '<b class="rj">尊</b>' : ''; // 部屋待ちの尊重（kyohi.js）も
     const sk = targets(h).some(u => skipAt(K(h.id, u))) ? '<b class="sk" title="訪問しない">ー</b>' : ''; // 訪問しない部屋（灰色の「ー」）
     const cau = !locked && window.chuiHas && window.chuiHas(h) ? '<b class="cau" title="注意">！</b>' : ''; // 注意（chui.js）
     const ak = aptKind(h);
@@ -8499,7 +8510,7 @@ function openBuilding(hid, startSel) {
   if (isSimple()) {
     if (h0.units.length) { openAptSeq(hid); return; }
     setSheet(spBanner(h0) + headHtml(terrById(h0.terrId), esc(h0.label || '集合住宅'), '') + tagLine(h0) + `${banNotice(h0)}${bldMemoHtml(h0)}${window.dncCheckNotice ? window.dncCheckNotice(h0, '') : ''}${window.provMarkNotice ? window.provMarkNotice(h0, '', 'bld') : ''}${window.aptAutoNotice ? window.aptAutoNotice(h0) : ''}${window.chuiNotice ? window.chuiNotice(h0, '') : ''}
-      <p class="notice">部屋がまだ登録されていません。</p><button class="btn primary block" data-close>閉じる</button>`);
+      <p class="notice">部屋がまだ登録されていません。</p>${window.dncRoomNote ? window.dncRoomNote(h0) : ''}<button class="btn primary block" data-close>閉じる</button>`);
     return;
   }
   const st = { sel: startSel && h0.units.includes(startSel) ? startSel : null, ren: false };
@@ -18256,7 +18267,7 @@ function s12BackHtml(c, S, fs) {
       : groups.length > 1 ? groups.map(([g, us]) => `<div class="fl"><span class="fn">${esc(g || 'そのほか')}</span><span class="rs">${us.map(u => room(h, u)).join('')}</span></div>`).join('')
       : `<div class="fl one"><span class="rs">${h.units.map(u => room(h, u)).join('')}</span></div>`;
     const info = [kindOf(h) !== 'home' ? kindName(kindOf(h)) : '', h.lock ? 'オートロック' : '', h.ac === 'ev' ? 'エレベーターあり' : h.ac === 'no' || h.ac === 'st' ? 'エレベーターなし' : '', `${h.units.length}部屋`].filter(Boolean).join('・');
-    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}</p>${rows}</div>`;
+    return `<div class="ab"><p class="an"><i>${i + 1}</i>${esc(s12AptName(c, h))}<small>${info}</small>${s12Ref(dnc, K(h.id, '')) ? '<b class="rm x">建物ごと尊重</b>' : ''}${(() => { const w = window.dncWaitRooms ? window.dncWaitRooms(h) : []; return w.length ? `<b class="rm x wr">尊重の部屋：${w.map(esc).join('・')}</b>` : ''; })()}</p>${rows}</div>`; // 部屋待ちの尊重（まだ部屋の無い番号）は、建物の名前の横に
   }).join('');
   return `<div class="s12card back">
     <p class="s12bh"><b>区域番号 ${esc(t.no)}</b>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}${c.part ? '<span class="nm">分けた範囲の部屋だけ</span>' : ''}<span class="r">集合住宅（番号は表の地図）</span></p>
