@@ -3205,7 +3205,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.471', role: 'admin', items: [
-    ['係', '区域係の画面：S-13 の「すべてひらく」「すべてたたむ」を、「区域番号」の ▶・▼ から、「選択」の横のボタンに移しました（表の見出しは印刷と同じ形にもどりました）。']
+    ['係', '区域係の画面：S-13 の「すべてひらく」「すべてたたむ」を、「区域番号」の ▶・▼ から、「選択」の横のボタンに移しました（表の見出しは印刷と同じ形にもどりました）。▶ と ▼ の大きさをそろえました。']
   ] },
   { v: '2026.13.470', role: 'admin', items: [
     ['係', '区域係の画面：S-13 の表の上の「区域番号」の ▶・▼ で、親番号をすべてひらく・すべてたたむができるようにしました。「選択」のボタンと表の間をあけました。']
@@ -17389,10 +17389,10 @@ function s13Group(data) {
 const s13PickKey = (x, t) => (!x ? '' : x.src === 'app' ? (x.pool ? 'pool:' + t.id : x.cur ? 'cur:' + t.id : x.rid || '') : x.cur && x.id ? 'pap:' + x.id : '');
 const s13Keys = c => String(c.dataset.s13k || '').split(' ').filter(Boolean);
 const s13KinRange = kin => (kin.length > 2 ? `${kin[0].t.no}〜${kin[kin.length - 1].t.no}` : kin.map(r => r.t.no).join('・'));
-/* 親番号の見出し（画面だけ）：細い1行。押すと、ひらく・たたむ（▼＝ひらいている・▶＝たたんでいる。設定の画面の ▶ と同じ形） */
+/* 親番号の見出し（画面だけ）：細い1行。押すと、ひらく・たたむ（▼＝ひらいている・▶＝たたんでいる。三角は CSS で描き、▼ は ▶ を回して同じ大きさにする） */
 function s13GrpHead(u) {
   const open = u.k === 'grp' && u.open;
-  return `<tbody class="s13ghd" data-s13gt="${esc(u.key)}"><tr><td colspan="10"><span class="s13tri">${open ? '▼' : '▶'}</span><b>区域 ${esc(u.key)}</b>
+  return `<tbody class="s13ghd" data-s13gt="${esc(u.key)}"><tr><td colspan="10"><span class="s13tri${open ? ' open' : ''}" aria-hidden="true"></span><b>区域 ${esc(u.key)}</b>
     <span class="muted">枝番 ${u.kin.length}つ（${esc(s13KinRange(u.kin))}）・${u.same ? '記録は全部同じです' : '枝番ごとに記録がちがいます'}</span></td></tr></tbody>`;
 }
 function s13UnitsHtml(units) {
@@ -17450,7 +17450,7 @@ function s13BlockHtml(r, print) {
     const prevCls = !print && r.prevPaper && ci === 0 ? ' s13-paper' : '';
     // 親番号でたたんだ行：番号は親番号。画面では番号の前に ▶（番号のマスを押すと、ひらく。ほかの所を押すと、枝番すべてをまとめて直す）
     const fold = !!r.gkey && !print && !ci;
-    const noCell = !r.gkey ? esc(r.t.no) : (fold ? '<span class="s13tri">▶</span>' : '') + esc(r.gkey);
+    const noCell = !r.gkey ? esc(r.t.no) : (fold ? '<span class="s13tri" aria-hidden="true"></span>' : '') + esc(r.gkey);
     return `<tbody class="s13blk"${print ? '' : ` data-s13t="${esc(r.t.id)}"${r.gkey ? ` data-s13g="${esc(r.gkey)}"` : ''}`}>
       <tr><td rowspan="2" class="no${fold ? ' s13fold' : ''}"${fold ? ` data-s13gt="${esc(r.gkey)}"` : ''}>${noCell}</td><td rowspan="2" class="prev${prevCls}">${ci === 0 ? s13Fmt(r.prev) : (print ? '' : '<small>続き</small>')}</td>
         ${slots.map(x => `<td colspan="2"${cls(x, true)}>${x ? esc(x.name) : ''}</td>`).join('')}</tr>

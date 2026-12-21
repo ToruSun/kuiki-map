@@ -1224,7 +1224,8 @@ nav.tabs{grid-template-columns:repeat(var(--tabs,4),minmax(0,1fr))}
 .s13tbl.screen tbody.s13ghd td{text-align:left;height:auto;padding:4px 8px;white-space:normal;font-size:14px}
 .s13tbl.screen tbody.s13ghd:hover td{background-color:#F4F8F6}
 .s13tbl.screen tbody.s13ghd .muted{font-size:12px;margin-left:8px}
-.s13tbl .s13tri{display:inline-block;font-size:11px;margin-right:6px;color:var(--ink);vertical-align:2px}
+.s13tbl .s13tri{display:inline-block;width:0;height:0;border-left:9px solid var(--ink);border-top:5.5px solid transparent;border-bottom:5.5px solid transparent;margin:0 7px 0 1px;vertical-align:1px}
+.s13tbl .s13tri.open{transform:rotate(90deg)}
 .s13tbl td.no.s13fold{cursor:pointer}
 .s13pickp{margin:4px 0 14px;display:flex;flex-wrap:wrap;gap:8px}
 .s13pickhint{margin-bottom:14px}

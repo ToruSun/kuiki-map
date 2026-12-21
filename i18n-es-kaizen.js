@@ -238,5 +238,5 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "枝番の記録が全部同じ親番号は、1行（親番号）にまとめています。ちがう親番号は、枝番ごとに並べています。▶ を押すとひらき、▼ を押すとたたみます。「すべてひらく」「すべてたたむ」で、まとめて切りかえられます。印刷も表のとおりに出ます。": "Los territorios cuyas subdivisiones tienen los mismos registros se muestran en una sola fila (número principal). Si los registros son distintos, se muestran por subdivisión. Pulse ▶ para abrir y ▼ para plegar; con «Abrir todos» y «Plegar todos» se cambian todos a la vez. La impresión sale como en la tabla.",
 "すべてひらく": "Abrir todos",
 "すべてたたむ": "Plegar todos",
-"区域係の画面：S-13 の「すべてひらく」「すべてたたむ」を、「区域番号」の ▶・▼ から、「選択」の横のボタンに移しました（表の見出しは印刷と同じ形にもどりました）。": "Pantalla del encargado: en el S-13, «Abrir todos» y «Plegar todos» pasaron de ▶ ▼ en «Número de territorio» a un botón junto a «Seleccionar» (el encabezado de la tabla vuelve a ser igual al impreso).",
+"区域係の画面：S-13 の「すべてひらく」「すべてたたむ」を、「区域番号」の ▶・▼ から、「選択」の横のボタンに移しました（表の見出しは印刷と同じ形にもどりました）。▶ と ▼ の大きさをそろえました。": "Pantalla del encargado: en el S-13, «Abrir todos» y «Plegar todos» pasaron de ▶ ▼ en «Número de territorio» a un botón junto a «Seleccionar» (el encabezado de la tabla vuelve a ser igual al impreso). ▶ y ▼ ahora tienen el mismo tamaño.",
 });
