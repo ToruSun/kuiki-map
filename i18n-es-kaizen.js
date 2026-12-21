@@ -227,9 +227,10 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 /* S-13 を親番号でまとめる */
 "枝番 {0}つ（{1}）・記録は全部同じです": "{0} subdivisiones ({1}) · los registros son iguales",
 "枝番 {0}つ（{1}）・枝番ごとに記録がちがいます": "{0} subdivisiones ({1}) · los registros son distintos en cada subdivisión",
-"枝番の記録が全部同じ親番号は、1行（親番号）にまとめています。ちがう親番号は、枝番ごとに並べています。［ひらく］［たたむ］で切りかえられ、印刷も表のとおりに出ます。": "Los territorios cuyas subdivisiones tienen los mismos registros se muestran en una sola fila (número principal). Si los registros son distintos, se muestran por subdivisión. Puede cambiarlo con [Abrir] [Plegar]; la impresión sale como en la tabla.",
+"枝番の記録が全部同じ親番号は、1行（親番号）にまとめています。ちがう親番号は、枝番ごとに並べています。▶ を押すとひらき、▼ を押すとたたみます。印刷も表のとおりに出ます。": "Los territorios cuyas subdivisiones tienen los mismos registros se muestran en una sola fila (número principal). Si los registros son distintos, se muestran por subdivisión. Pulse ▶ para abrir y ▼ para plegar; la impresión sale como en la tabla.",
 "枝番すべて（{0}）をまとめて直します。枝番の記録は、今は全部同じです。": "Se modifican juntas todas las subdivisiones ({0}). Ahora sus registros son iguales.",
-"アプリの記録（貸出中・返却）は枝番ごとに直します。表で区域{0}の［ひらく］を押してから、枝番の行を押してください。": "Los registros de la aplicación (asignado o devuelto) se modifican por subdivisión. En la tabla, pulse [Abrir] en el territorio {0} y luego la fila de la subdivisión.",
+"アプリの記録（貸出中・返却）は枝番ごとに直します。表で区域{0}の ▶ を押してひらいてから、枝番の行を押してください。": "Los registros de la aplicación (asignado o devuelto) se modifican por subdivisión. En la tabla, pulse ▶ en el territorio {0} para abrirlo y luego la fila de la subdivisión.",
 "{0}さん（{1}）の記録を、区域{2}から消します。よろしいですか？": "Se borrará el registro de {0} ({1}) de los territorios {2}. ¿Continuar?",
 "区域係の画面：区域割り当ての記録（S-13）を親番号でまとめるようにしました。枝番の記録が全部同じ親番号は1行（親番号）に、ちがう親番号は「区域○」の見出しの下に枝番を並べます。［ひらく］［たたむ］で切りかえられ、印刷も表のとおりに出ます。たたんだ行を押すと、枝番すべてをまとめて転記・直す・消すができます。": "Pantalla del encargado: el Registro de asignación de territorio (S-13) ahora se agrupa por número principal. Si todas las subdivisiones tienen los mismos registros, se muestra una sola fila; si no, las subdivisiones aparecen bajo el título «Territorio …». Se cambia con [Abrir] [Plegar] y la impresión sale como en la tabla. Al pulsar una fila plegada, puede copiar, corregir o borrar registros en todas las subdivisiones a la vez.",
+"区域係の画面：S-13 の親番号でまとめた行を、ほかの行と同じ見た目にしました。ボタンをやめ、番号の前の ▶ を押すとひらき、見出しの ▼ を押すとたたみます。": "Pantalla del encargado: en el S-13, las filas agrupadas por número principal ahora se ven igual que las demás. Ya no hay botones: pulse ▶ delante del número para abrir y ▼ en el título para plegar.",
 });

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.468';
+var APP_JS_VER = '2026.13.469';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,8 +3204,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.469', role: 'admin', items: [
+    ['係', '区域係の画面：S-13 の親番号でまとめた行を、ほかの行と同じ見た目にしました。ボタンをやめ、番号の前の ▶ を押すとひらき、見出しの ▼ を押すとたたみます。']
+  ] },
   { v: '2026.13.468', role: 'admin', items: [
-    ['係', '区域係の画面：区域割り当ての記録（S-13）を親番号でまとめるようにしました。枝番の記録が全部同じ親番号は1行（親番号）に、ちがう親番号は「区域○」の見出しの下に枝番を並べます。［ひらく］［たたむ］で切りかえられ、印刷も表のとおりに出ます。たたんだ行を押すと、枝番すべてをまとめて転記・直す・消すができます。']
+    ['係', '区域係の画面：区域割り当ての記録（S-13）を親番号でまとめるようにしました。枝番の記録が全部同じ親番号は1行（親番号）に、ちがう親番号は「区域○」の見出しの下に枝番を並べます。▶・▼ で、ひらく・たたむを切りかえられ、印刷も表のとおりに出ます。たたんだ行を押すと、枝番すべてをまとめて転記・直す・消すができます。']
   ] },
   { v: '2026.13.467', role: 'admin', items: [
     ['保守', '「テストの記録をまとめて消す」で訪問記録を消すとき、外の一覧から同期した記録を残せるようにしました（ふだんは残します）。「外の一覧から同期した記録も消す」に印を付けたときだけ消します。アプリで入れた記録と同期した記録の件数、同期した記録のうち30日より前の件数も出ます。']
@@ -17380,12 +17383,11 @@ function s13Group(data) {
 const s13PickKey = (x, t) => (!x ? '' : x.src === 'app' ? (x.pool ? 'pool:' + t.id : x.cur ? 'cur:' + t.id : x.rid || '') : x.cur && x.id ? 'pap:' + x.id : '');
 const s13Keys = c => String(c.dataset.s13k || '').split(' ').filter(Boolean);
 const s13KinRange = kin => (kin.length > 2 ? `${kin[0].t.no}〜${kin[kin.length - 1].t.no}` : kin.map(r => r.t.no).join('・'));
-/* 開いた親番号の見出し（画面だけ） */
+/* 親番号の見出し（画面だけ）：細い1行。押すと、ひらく・たたむ（▼＝ひらいている・▶＝たたんでいる。設定の画面の ▶ と同じ形） */
 function s13GrpHead(u) {
   const open = u.k === 'grp' && u.open;
-  return `<tbody class="s13ghd"><tr><td colspan="10"><span class="stamp sm${noCls(u.key)}">${esc(u.key)}</span><b>区域 ${esc(u.key)}</b>
-    <span class="muted">枝番 ${u.kin.length}つ（${esc(s13KinRange(u.kin))}）・${u.same ? '記録は全部同じです' : '枝番ごとに記録がちがいます'}</span>
-    <button type="button" class="btn small" data-s13gt="${esc(u.key)}">${open ? 'たたむ' : 'ひらく'}</button></td></tr></tbody>`;
+  return `<tbody class="s13ghd" data-s13gt="${esc(u.key)}"><tr><td colspan="10"><span class="s13tri">${open ? '▼' : '▶'}</span><b>区域 ${esc(u.key)}</b>
+    <span class="muted">枝番 ${u.kin.length}つ（${esc(s13KinRange(u.kin))}）・${u.same ? '記録は全部同じです' : '枝番ごとに記録がちがいます'}</span></td></tr></tbody>`;
 }
 function s13UnitsHtml(units) {
   return units.map(u => u.k === 'one' ? s13BlockHtml(u.r, false)
@@ -17438,10 +17440,11 @@ function s13BlockHtml(r, print) {
       return x.cur ? '<small>貸出中</small>' : x.pool ? '<small>留守宅カードで回っています</small>' : x.ret ? `<small>返却 ${s13Fmt(x.ret)}${x.lw ? '（記録が少なく途中扱い）' : ''}</small>` : '';
     };
     const prevCls = !print && r.prevPaper && ci === 0 ? ' s13-paper' : '';
-    // 親番号でたたんだ行：番号は親番号。画面では下に枝番と［ひらく］
-    const noCell = !r.gkey ? esc(r.t.no) : esc(r.gkey) + (print || ci ? '' : `<br><small>${esc(s13KinRange(r.kin))}</small><br><button type="button" class="btn small" data-s13gt="${esc(r.gkey)}">ひらく</button>`);
+    // 親番号でたたんだ行：番号は親番号。画面では番号の前に ▶（番号のマスを押すと、ひらく。ほかの所を押すと、枝番すべてをまとめて直す）
+    const fold = !!r.gkey && !print && !ci;
+    const noCell = !r.gkey ? esc(r.t.no) : (fold ? '<span class="s13tri">▶</span>' : '') + esc(r.gkey);
     return `<tbody class="s13blk"${print ? '' : ` data-s13t="${esc(r.t.id)}"${r.gkey ? ` data-s13g="${esc(r.gkey)}"` : ''}`}>
-      <tr><td rowspan="2" class="no">${noCell}</td><td rowspan="2" class="prev${prevCls}">${ci === 0 ? s13Fmt(r.prev) : (print ? '' : '<small>続き</small>')}</td>
+      <tr><td rowspan="2" class="no${fold ? ' s13fold' : ''}"${fold ? ` data-s13gt="${esc(r.gkey)}"` : ''}>${noCell}</td><td rowspan="2" class="prev${prevCls}">${ci === 0 ? s13Fmt(r.prev) : (print ? '' : '<small>続き</small>')}</td>
         ${slots.map(x => `<td colspan="2"${cls(x, true)}>${x ? esc(x.name) : ''}</td>`).join('')}</tr>
       <tr>${slots.map(x => `<td${cls(x)}>${x ? s13Fmt(x.a) : ''}</td><td${cls(x)}>${cdate(x)}</td>`).join('')}</tr></tbody>`;
   }).join('');
@@ -17460,7 +17463,7 @@ function openS13(y) {
     <div class="s13body"><div class="wrap" style="max-width:none">
       <h2 class="sec" style="margin-top:6px">区域割り当ての記録（S-13）</h2>
       <p class="hint">${s13Y - 1}年9月1日〜${s13Y}年8月31日。アプリの貸し出し・返却の記録と、紙から転記した記録（${nPaper}件${nImp ? `。うち区域記録の表から取り込み ${nImp}件` : ''}）を合わせて表示しています。<br>
-        <b>区域の行を押すと</b>、紙の記録を転記したり、前回完了した日付を入れたりできます。${nGrp ? '<br>枝番の記録が全部同じ親番号は、1行（親番号）にまとめています。ちがう親番号は、枝番ごとに並べています。［ひらく］［たたむ］で切りかえられ、印刷も表のとおりに出ます。' : ''}</p>
+        <b>区域の行を押すと</b>、紙の記録を転記したり、前回完了した日付を入れたりできます。${nGrp ? '<br>枝番の記録が全部同じ親番号は、1行（親番号）にまとめています。ちがう親番号は、枝番ごとに並べています。▶ を押すとひらき、▼ を押すとたたみます。印刷も表のとおりに出ます。' : ''}</p>
       <p class="s13keys"><span class="k s13-app">アプリの記録</span><span class="k s13-paper">紙から転記</span><span class="k s13-cur">いま貸出中</span></p>
       ${s13Pick ? '<p class="hint s13pickhint"><b>名前のマスを押して、記録をえらんでください。</b>もう一度押すと外れます。えらんだあと、下の「返却する」か「削除する」を押します。</p>'
         : '<p><button class="btn small" id="s13PickOn">選択</button></p>'}
@@ -17488,7 +17491,7 @@ function openS13(y) {
   if ($('#s13PickGo')) $('#s13PickGo').onclick = async () => after(await s13DelMany([...s13Pick].filter(canDel)));
   if ($('#s13PickRet')) $('#s13PickRet').onclick = async () => after(await s13RetMany([...s13Pick].filter(canRet)));
   $('#s13Print').onclick = () => printS13(s13Rows(s13Y), s13Y);
-  // 親番号の［ひらく］［たたむ］（区域の行を押したときの画面は開かない）
+  // 親番号の ▶・▼（ひらく・たたむ。区域の行を押したときの画面は開かない）
   $$('[data-s13gt]', el).forEach(b => b.onclick = e => {
     e.stopPropagation();
     const k = b.dataset.s13gt, u = units.find(x => x.key === k); if (!u) return;
@@ -17875,7 +17878,7 @@ function openS13Edit(tid, editId, g) {
   setSheet(headHtml(G ? { no: g } : t, G ? `区域${esc(g)}の記録` : `区域${esc(t.no)}の記録`, `${y}奉仕年度（${y - 1}年9月〜${y}年8月）`) + `
     ${G ? `<p class="hint-strong">枝番すべて（${kinTxt}）をまとめて直します。枝番の記録は、今は全部同じです。</p>` : ''}
     <h3 class="sub">この年度の割り当て</h3>
-    ${G && r.rows.some(x => x.src === 'app') ? '<p class="hint">アプリの記録（貸出中・返却）は枝番ごとに直します。表で区域' + esc(g) + 'の［ひらく］を押してから、枝番の行を押してください。</p>' : ''}
+    ${G && r.rows.some(x => x.src === 'app') ? '<p class="hint">アプリの記録（貸出中・返却）は枝番ごとに直します。表で区域' + esc(g) + 'の ▶ を押してひらいてから、枝番の行を押してください。</p>' : ''}
     ${r.rows.length ? r.rows.map(x => `<div class="setrow"><span><b>${esc(x.name)}</b>　${s13Fmt(x.a)} 〜 ${x.c ? s13Fmt(x.c) + ' 完了' : x.cur ? '貸出中' : x.pool ? '留守宅カードで回っています' : x.ret ? '返却 ' + s13Fmt(x.ret) : '（完了日なし）'}
         <br><small class="hint">${x.src === 'paper' ? (x.imp ? '区域記録の表から取り込み（次の取り込みで表の内容になります）' : '紙から転記') : 'アプリの記録'}</small></span>
         ${x.src === 'paper' ? `<span class="actions" style="margin:0"><button class="btn small" data-s13ed="${esc(x.id)}">直す</button><button class="btn small danger" data-s13del="${esc(x.id)}">消す</button></span>`
