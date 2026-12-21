@@ -288,7 +288,7 @@
         const t = TID.get(x.h.terrId);
         return `<article class="ritem k-new"><div>
           <p class="rt"><span class="stamp xs${t ? noCls(t.no) : ''}">${t ? esc(t.no) : '-'}</span> ${targetName(x.h, x.u)}</p>
-          <p class="muted">留守 ${visitsOf(x.k).length}回・試した時間帯 ${slotCount(tr(x))}つ（${slotList(tr(x)).map(slotShort).join('、')}）</p>
+          <p class="muted">留守 ${visitsOf(x.k).length}回・試した時間帯 ${slotCount(tr(x))}通り（${slotList(tr(x)).map(slotShort).join('、')}）</p>
         </div><button class="btn small" data-go="${esc(x.h.id)}" data-unit="${esc(x.u)}">地図で見る</button></article>`;
       }).join('') + (hard.length > 30 ? `<p class="muted">ほか ${hard.length - 30}件</p>` : '')
         : '<div class="empty">今はありません。</div>');
@@ -1595,7 +1595,7 @@ button.ktag{cursor:pointer}
     const none = q.n.filter(x => !x).length, few = q.n.filter(x => x > 0 && x < SL_FEW).length;
     return `<table class="slots slotnew" aria-label="曜日と時間帯ごとの会えた割合"><tr><th></th>${SLC.map(x => `<th>${x}</th>`).join('')}</tr>${rows}</table>
       <p class="hint">期間：<b>${periodLabel(per)}</b>（今月をふくむ${per}か月）　記録 ${q.n.reduce((a, b) => a + b, 0)}件${kind ? `（${SL_KINDS[kind]}だけ）` : ''}</p>
-      ${emph && none ? `<p class="hint-strong">未試行の枠が${none}つあります。留守宅カードや訪問の計画で、その曜日・時間帯を試してみてください。</p>` : ''}
+      ${emph && none ? `<p class="hint-strong">未試行の枠が${none}か所あります。留守宅カードや訪問の計画で、その曜日・時間帯を試してみてください。</p>` : ''}
       ${few ? `<p class="hint">「データ少」は、記録が${SL_FEW}件に満たない枠です。割合は出していません。</p>` : ''}`;
   }
   function slotBoxHtml() {
@@ -2216,7 +2216,7 @@ button.ktag{cursor:pointer}
   function candRow(x, prov) {
     const isApt = x.h.type === 'apt';
     return `<div class="duerow" style="border-left-color:#8A6D00"><div><p><b>${candName(x)}</b></p>
-      <p class="muted">${prov ? 'まだ一度も訪ねていない仮の家です' : `留守 ${x.s.awayN}回（${slotCount(x.s.awaySlots)}つの時間帯）・${showDay(dstr(x.first))}〜${showDay(dstr(x.s.last.at))}`}${x.letter ? '<span class="tag-warn">手紙の候補にも入っています</span>' : ''}</p></div>
+      <p class="muted">${prov ? 'まだ一度も訪ねていない仮の家です' : `留守 ${x.s.awayN}回（時間帯 ${slotCount(x.s.awaySlots)}通り）・${showDay(dstr(x.first))}〜${showDay(dstr(x.s.last.at))}`}${x.letter ? '<span class="tag-warn">手紙の候補にも入っています</span>' : ''}</p></div>
       <div class="duebtns"><button type="button" class="btn small" data-cmap="${esc(x.h.id)}">地図で見る</button>
         ${isApt ? '<span class="muted">部屋は地図で確かめてください</span>' : `<button type="button" class="btn small danger" data-cgone="${esc(x.h.id)}">空き家だった</button>`}
         <button type="button" class="btn small primary" data-clive="${esc(x.k)}">人が住んでいた</button>

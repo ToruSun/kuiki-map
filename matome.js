@@ -331,7 +331,7 @@
     const all = take.concat(ask).sort(byNo); // 番号の順（抜けがないか確かめやすい）
     const ALL = G && opt.use === 'all';
     const goTxt = take.length && ask.length ? `${take.length}区域を受け取って、${ask.length}区域を係に頼む` : take.length ? `${take.length}区域を受け取る` : '係に頼む';
-    setSheet(headHtml(null, S1 ? `この${take.length + ask.length}つの区域をもらいます` : `えらんだ${take.length + ask.length}区域`,
+    setSheet(headHtml(null, S1 ? `この${take.length + ask.length}区域をもらいます` : `えらんだ${take.length + ask.length}区域`,
         `持てるのは${holdMax(G)}枚まで（今 ${heldOf(G)}枚${pendingOf(G).length ? `・申し込み中 ${pendingOf(G).length}枚` : ''}）`) + `
       <p class="hint">番号の順に並べています。${take.length && ask.length ? '' : take.length ? 'どれもすぐ受け取れます。' : 'どれも係に頼みます。'}</p>
       ${all.map(row).join('')}
