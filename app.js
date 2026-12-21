@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.471';
+var APP_JS_VER = '2026.13.472';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.472', role: 'admin', items: [
+    ['区', '係の画面「区域」の一覧で、［親番号ごと］のとき、枝番の状態（状態・持っている人・貸し出した日・返却の目安・前回回り終えた日）が全部同じ親番号は1行にたたむようにしました（S-13 と同じ考え方）。ちがう親番号は「区域○」の見出しの下に枝番を並べます。見出しやたたんだ行を押すと、ひらく・たたむを切りかえられ、［すべてひらく］［すべてたたむ］もあります。□でえらぶときは、たたんだ行の□で枝番すべてをえらびます。さがす・絞り込みで一部の枝番だけが合うときは、ひらいて合う枝番だけを出します。']
+  ] },
   { v: '2026.13.471', role: 'admin', items: [
     ['係', '区域係の画面：S-13 の「すべてひらく」「すべてたたむ」を、「区域番号」の ▶・▼ から、「選択」の横のボタンに移しました（表の見出しは印刷と同じ形にもどりました）。▶ と ▼ の大きさをそろえました。']
   ] },
@@ -14791,7 +14794,7 @@ function renderAdmin() {
    一覧の幅が広いとき（パソコン）は、同じ行を表にする（CSS の .tlist）。上の「さがす」・絞り込み・並べ方は schedule.js */
 function renderTerrList(ts) {
   // 親番号：区域の pno、なければ番号の「-」より前（12-1 → 12。「区域をもらう」の一覧の pKeyOf と同じ）。枝番が2つ以上の親だけ見出しを出す
-  const pk = t => String(t.pno || (/^[^-]+-/.test(String(t.no)) ? String(t.no).split('-')[0] : ''));
+  const pk = t => (isSpecial(t) ? '' : String(t.pno || (/^[^-]+-/.test(String(t.no)) ? String(t.no).split('-')[0] : ''))); // 特別区域は親番号でまとめない
   const pcount = new Map();
   ts.forEach(t => { const k = pk(t); if (k) pcount.set(k, (pcount.get(k) || 0) + 1); });
   const pOf = t => { const k = pk(t); return k && pcount.get(k) > 1 ? k : ''; };
@@ -14808,22 +14811,57 @@ function renderTerrList(ts) {
   } else if (ord) ts = ord;
   // えらんで貸し出す（schedule.js）：えらべるのは空いている区域（「地図でまとめて貸し出す」と同じ freeTerrs）
   const SL = window.adSelState ? window.adSelState() : null;
+  /* 親番号でたたむ（S-13 と同じ考え方）：枝番の状態（状態・持っている人・貸し出した日・返却の目安・前回回り終えた日）が全部同じ親番号は、
+     1行（たたんだ行 .tfold）にまとめる。ちがう親番号は、細い見出しの下に枝番。見出し・たたんだ行を押すと、ひらく・たたむ。
+     ひらいているかは schedule.js の adFoldOpen（親番号 → true/false。無ければ、同じ＝たたむ・ちがう＝ひらく）。
+     どれを見せるか（さがす・絞り込みで一部の枝番だけが合うときは、ひらいて合う枝番だけ）は schedule.js の applyFind が決める */
+  const FO = window.adFoldOpen || new Map();
+  const kinOf = new Map();
+  if (grp) ts.forEach(t => { const k = pOf(t); if (k) { if (!kinOf.has(k)) kinOf.set(k, []); kinOf.get(k).push(t); } });
+  const sigOf = t => { const c = cellsOf(t); return JSON.stringify([c.st, c.who, c.lentAt, c.due, c.over, c.last, c.badges, c.late]); };
+  const range = xs => { const ns = xs.slice().sort(byNo).map(x => x.no); return ns.length > 2 ? `${ns[0]}〜${ns[ns.length - 1]}` : ns.join('・'); };
   let lastP = null;
   const head = '<div class="tlhead" aria-hidden="true"><span>番号</span><span>名前</span><span>状態</span><span>持っている人</span><span>貸し出した日</span><span>返却の目安</span><span>前回回り終えた日</span><span class="n">家・部屋</span><span></span></div>';
-  $('#adTerrs').innerHTML = '<div class="tlist">' + head + ts.map(t => {
+  $('#adTerrs').innerHTML = `<div class="tlist${kinOf.size ? ' tgrp' : ''}">` + head + ts.map(t => {
     // 親番号が変わるところに見出し（枝番の区域を親ごとにまとめて見せる）
     const p = pOf(t);
-    const ph = grp && p && p !== lastP ? `<div class="pgrp" data-pk="${esc(p)}"><span class="stamp sm${noCls(p)}">${esc(p)}</span><b>区域 ${esc(p)}</b><span class="muted">${t.pno && t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${pcount.get(p)}つ</span>${SL ? `<button type="button" class="btn small tgall" data-tgall="${esc(p)}" hidden></button>` : ''}</div>` : '';
+    let ph = '';
+    if (grp && p && p !== lastP) {
+      const kin = kinOf.get(p) || [t], sig = sigOf(kin[0]), same = kin.every(x => sigOf(x) === sig);
+      const open = FO.has(p) ? !!FO.get(p) : !same;
+      ph = `<div class="pgrp pg2" data-pk="${esc(p)}" data-fold="${esc(p)}" data-same="${same ? 1 : 0}" data-open="${open ? 1 : 0}"><span class="tri" aria-hidden="true"></span><b>区域 ${esc(p)}</b><span class="muted">${t.pno && t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${kin.length}つ（${esc(range(kin))}）・${same ? '状態は全部同じです' : '枝番ごとに状態がちがいます'}</span>${SL ? `<button type="button" class="btn small tgall" data-tgall="${esc(p)}" hidden></button>` : ''}</div>`
+        + (same ? foldOf(p, kin) : '');
+    }
     lastP = p || null;
     return ph + rowOf(t);
   }).join('') + '</div>';
-  function rowOf(t) {
+  /* たたんだ行：番号は親番号、名前はマイマップの親の名前（無ければ「区域 ○」）、ほかは1つめの枝番（全部同じ）、家・部屋は合計。押すと、ひらく */
+  function foldOf(p, kin) {
+    const f = kin.slice().sort(byNo)[0], c = cellsOf(f), ids = kin.map(x => x.id);
+    const name = f.pno && f.pnm ? esc(f.pnm) : `区域 ${esc(p)}`;
+    const inner = `<span class="tri at" aria-hidden="true"></span>
+      <span class="stamp sm${noCls(p)}">${esc(p)}</span>
+      <span class="tl-n"><b>${name}${c.badges}</b><small>枝番 ${kin.length}つ（${esc(range(kin))}）・${c.sub}${c.late ? ' ' + c.lateTag : ''}</small></span>
+      <span class="tl-st">${c.st}</span>
+      <span class="tl-c">${c.who}</span>
+      <span class="tl-c">${c.lentAt ? fmtDay(c.lentAt) : '—'}</span>
+      <span class="tl-c">${c.due ? `<span class="${c.over ? 'tag-warn' : ''}">${fmtDay(c.due)}</span>` : '—'}</span>
+      <span class="tl-c">${c.last}${c.late ? '<br>' + c.lateTag : ''}</span>
+      <span class="tl-c n">${kin.reduce((a, x) => a + unitsN(x), 0)}</span>
+      <span class="tl-go" aria-hidden="true">›</span>`;
+    if (!SL) return `<button type="button" class="trow1 tfold" data-fk="${esc(p)}" data-fold="${esc(p)}" hidden>${inner}</button>`;
+    // □：枝番すべてをえらぶ（全部えらべるときだけ）
+    const ok = ids.every(id => SL.ok.has(id)), on = ok && ids.every(id => SL.sel.has(id));
+    return `<div class="trow1 trw tfold${on ? ' on' : ''}" data-fk="${esc(p)}" data-tids="${esc(ids.join(' '))}" hidden><button type="button" class="tck" data-tckg="${esc(ids.join(' '))}" aria-pressed="${on}" aria-label="区域${esc(p)}の枝番すべてをえらぶ"${ok ? '' : ' disabled'}><span aria-hidden="true"></span></button>
+      <button type="button" class="trgo" data-fold="${esc(p)}">${inner}</button></div>`;
+  }
+  /* 1区域の行に出す中身（たたむときに、枝番が全部同じかをくらべるのにも使う） */
+  function cellsOf(t) {
     const pp = paperHoldOf(t), pool = !t.holder && !pp && t.awayPoolAt, due = t.holder && t.lentAt ? dueOf(t) : pp ? paperDueOf(t) : '';
     const over = t.holder ? !!due && Date.parse(due) < Date.now() : !!pp && paperOver(t); // 紙の記録は「返却の目安を過ぎた」のしぼり込みと同じ判定
     const retAt = t.holder || pp || t.awayPoolAt ? '' : (t.completedAt && (!t.returnedAt || t.completedAt >= t.returnedAt) ? t.completedAt : '');
-    const di = dueOfT(t), late = di && (di.st === 'over' || di.st === 'warn');
+    const di = dueOfT(t), late = di && (di.st === 'over' || di.st === 'warn') ? di.st : '';
     const lateTag = late ? `<span class="tag-warn">${di.st === 'over' ? '年1回の期限を過ぎています' : `年1回の期限まで${di.left}日`}</span>` : '';
-    // スマホの2行目：持っている人、または前回の返却
     const sub = t.holder ? `${esc(uname(t.holder))}さん${t.lentAt ? `・${daysSince(t.lentAt)}日目` : ''}${over ? '　<span class="tag-warn">返却の目安を過ぎています</span>' : ''}`
       : pp ? `紙の記録：${esc(pp.name || '名前なし')}${paperOver(t) ? '　<span class="tag-warn">返却の目安を過ぎています</span>' : ''}`
       : pool ? '留守宅カードで回っています'
@@ -14831,17 +14869,22 @@ function renderTerrList(ts) {
     const who = t.holder ? `${esc(uname(t.holder))}さん` : pp ? `紙の記録：${esc(pp.name || '名前なし')}` : pool ? '留守宅カード' : '—';
     const lentAt = t.holder ? t.lentAt : pp ? pp.a : '';
     const badges = `${t.group ? ` <span class="gbadge">${esc(useName(t))}</span>` : ''}${isSpecial(t) ? ' <span class="spbadge">特別区域</span>' : ''}`;
+    return { st: lendTag(t), who, lentAt, due, over, last: lastDoneTxt(t), sub: sub + lendTag(t), badges, late, lateTag };
+  }
+  function rowOf(t) {
+    // スマホの2行目（sub）：持っている人、または前回の返却
+    const { st, who, lentAt, due, over, last, sub, badges, late, lateTag } = cellsOf(t);
     const inner = `
       <span class="stamp sm${noCls(t.no)}">${esc(t.no)}</span>
-      <span class="tl-n"><b>${esc(t.name)}${badges}</b><small>${sub}${lendTag(t)}${late ? ' ' + lateTag : ''}</small></span>
-      <span class="tl-st">${lendTag(t)}</span>
+      <span class="tl-n"><b>${esc(t.name)}${badges}</b><small>${sub}${late ? ' ' + lateTag : ''}</small></span>
+      <span class="tl-st">${st}</span>
       <span class="tl-c">${who}</span>
       <span class="tl-c">${lentAt ? fmtDay(lentAt) : '—'}</span>
       <span class="tl-c">${due ? `<span class="${over ? 'tag-warn' : ''}">${fmtDay(due)}</span>` : '—'}</span>
-      <span class="tl-c">${lastDoneTxt(t)}${late ? '<br>' + lateTag : ''}</span>
+      <span class="tl-c">${last}${late ? '<br>' + lateTag : ''}</span>
       <span class="tl-c n">${unitsN(t)}</span>
       <span class="tl-go" aria-hidden="true">›</span>`;
-    if (!SL) return `<button type="button" class="trow1" data-karte="${esc(t.id)}" data-tid="${esc(t.id)}">${inner}</button>`;
+    if (!SL) return `<button type="button" class="trow1" data-karte="${esc(t.id)}" data-tid="${esc(t.id)}"${pOf(t) ? ` data-pk="${esc(pOf(t))}"` : ''}>${inner}</button>`;
     // 左の□でえらぶ（空いている区域だけ）。行のほかの所を押すとカルテ
     const ok = SL.ok.has(t.id), on = ok && SL.sel.has(t.id);
     return `<div class="trow1 trw${on ? ' on' : ''}" data-tid="${esc(t.id)}" data-pk="${esc(pOf(t))}"><button type="button" class="tck" data-tck="${esc(t.id)}" aria-pressed="${on}" aria-label="区域${esc(t.no)}をえらぶ"${ok ? '' : ' disabled'}><span aria-hidden="true"></span></button>
