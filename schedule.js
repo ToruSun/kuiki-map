@@ -1467,12 +1467,16 @@ button.ktag{cursor:pointer}
      ・「会えた＋尊重」を会えた側、「留守」を会えなかった側として数える
      ・祝日は日曜に数える（祝日の判定は index.html の holidayOf。この表の中だけで使い、
        留守宅カード・おすすめ・会える見込みの時間帯の判定 slotOf は変えない）
-     ・全区域／字ごと／区域ごと、直近4か月／1年（月単位）
+     ・全区域／字ごと／区域ごと、建物の種類（ぜんぶ／一戸建て／アパート／オートロック）、直近4か月／1年（月単位）
      ・集計は係の端末の中で、直近12か月の記録を1周して作る（サーバーには何も保存しない）
      ========================================================= */
   const SLB = ['朝', '昼', '午後', '夕方', '夜'], SLC = ['平日', '土曜', '日曜'];
   const SL_FEW = 5, SL_BEST = 10, SL_AZA_MIN = 10;
-  const slotState = { scope: 'all', sel: '', period: 4 };
+  const slotState = { scope: 'all', sel: '', period: 4, kind: 0 };
+  /* 建物の種類で分ける（0 ぜんぶ・1 一戸建て〈店などもふくむ〉・2 アパート〈オートロックなし〉・3 オートロック） */
+  const SL_KINDS = ['ぜんぶ', '一戸建て', 'アパート（オートロックなし）', 'オートロック'];
+  const SL_KIND_BTN = ['ぜんぶ', '一戸建て', 'アパート', 'オートロック'];
+  const slKindOf = h => (h.type === 'apt' ? (h.lock ? 3 : 2) : 1);
   const css3 = document.createElement('style');
   css3.textContent = `.slscope{font-size:23px;font-weight:700;margin:10px 0 4px;line-height:1.4}
 .slscope small{display:block;font-size:15px;font-weight:400;color:var(--ink2)}
@@ -1486,10 +1490,11 @@ button.ktag{cursor:pointer}
 .slotnew td.sl-few b{font-size:14px}
 .slpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .slpick select{min-height:50px;border-radius:10px;border:2px solid var(--ink);padding:0 8px;background:#fff;font-size:17px;max-width:100%}
+.slkind button{padding:0 10px;font-size:15px}
 .slpriv{background:#F4F4F4;border-radius:12px;padding:14px;margin:8px 0}`;
   document.head.appendChild(css3);
 
-  /* 記録を1周して、区域×月（今月からの数）×（時間帯・曜日）に足し込む。n は 0〜14、m は 15〜29 の場所 */
+  /* 記録を1周して、区域×建物の種類（SL_KINDS）×月（今月からの数）×（時間帯・曜日）に足し込む。種類 k・月 off の場所は k*360+off*30。n は 0〜14、m は 15〜29 */
   function buildSlotAgg() {
     const now = new Date(), base = now.getFullYear() * 12 + now.getMonth();
     const cut = new Date(now.getFullYear(), now.getMonth() - 11, 1).toISOString();
@@ -1509,9 +1514,9 @@ button.ktag{cursor:pointer}
       const col = w === 0 ? 2 : w === 6 ? 1 : (holidayOf(ymd(d)) ? 2 : 0); // 祝日は日曜に数える
       const c = SLB.indexOf(bandOf(d)) * 3 + col;
       let a = by.get(h.terrId);
-      if (!a) by.set(h.terrId, a = new Int32Array(12 * 30));
-      a[off * 30 + c]++;
-      if (v.result === 'met' || v.result === 'refused') a[off * 30 + 15 + c]++;
+      if (!a) by.set(h.terrId, a = new Int32Array(4 * 12 * 30));
+      const hit = v.result === 'met' || v.result === 'refused';
+      [0, slKindOf(h) * 360].forEach(k => { a[k + off * 30 + c]++; if (hit) a[k + off * 30 + 15 + c]++; });
     }
     return by;
   }
@@ -1548,12 +1553,12 @@ button.ktag{cursor:pointer}
     }
     return { sc: 'all', hasAza, terrs: all, title: '全区域', sub: `${all.length}区域のぜんぶ` };
   }
-  function slotQuery(terrs, p) {
-    const agg = slotAgg(), n = new Array(15).fill(0), m = new Array(15).fill(0);
+  function slotQuery(terrs, p, kind) {
+    const agg = slotAgg(), n = new Array(15).fill(0), m = new Array(15).fill(0), k0 = (kind || 0) * 360;
     terrs.forEach(t => {
       const a = agg.get(t.id);
       if (!a) return;
-      for (let o = 0; o < p; o++) for (let c = 0; c < 15; c++) { n[c] += a[o * 30 + c]; m[c] += a[o * 30 + 15 + c]; }
+      for (let o = 0; o < p; o++) for (let c = 0; c < 15; c++) { n[c] += a[k0 + o * 30 + c]; m[c] += a[k0 + o * 30 + 15 + c]; }
     });
     return { n, m };
   }
@@ -1563,13 +1568,16 @@ button.ktag{cursor:pointer}
       ? `${a.getFullYear()}年${a.getMonth() + 1}月〜${now.getMonth() + 1}月`
       : `${a.getFullYear()}年${a.getMonth() + 1}月〜${now.getFullYear()}年${now.getMonth() + 1}月`;
   }
-  function slotTableHtml(scopeOv, perOv) {
-    const s = scopeOv || slotScope(), per = perOv || slotState.period, q = slotQuery(s.terrs, per), emph = s.sc !== 'all';
+  /* その範囲の、その種類の家・部屋の数（種類でしぼったとき、少なすぎれば表を出さない） */
+  const slKindHomes = (terrs, kind) => terrs.reduce((a, t) => a + housesOf(t.id).reduce((b, h) => b + (slKindOf(h) === kind ? targets(h).length : 0), 0), 0);
+  function slotTableHtml(scopeOv, perOv, kindOv) {
+    const s = scopeOv || slotScope(), per = perOv || slotState.period, kind = scopeOv ? (kindOv || 0) : slotState.kind;
+    const q = slotQuery(s.terrs, per, kind), emph = s.sc !== 'all';
     // いちばん会えている欄（10件以上ある欄だけ）
     let best = -1, bp = -1;
     for (let c = 0; c < 15; c++) if (q.n[c] >= SL_BEST && q.m[c] / q.n[c] > bp) { bp = q.m[c] / q.n[c]; best = c; }
     // 1つの区域の表では、まだ試していない枠・記録の少ない枠から、その時間帯の留守宅カードを「重点」にできる（区域係だけ）
-    const one = s.terrs.length === 1 && isAdmin() ? s.terrs[0] : null;
+    const one = s.terrs.length === 1 && isAdmin() && !kind ? s.terrs[0] : null; // 種類でしぼっているときは「出す」を出さない（留守宅カードは種類で分けない）
     const fBtn = c => {
       if (!one) return '';
       const slot = cardSlotOf(c), on = focusSlots(one).includes(slot);
@@ -1586,7 +1594,7 @@ button.ktag{cursor:pointer}
     const rows = SLB.map((b, bi) => `<tr><th>${b}<br><small>${BAND_HINT[b]}</small></th>${[0, 1, 2].map(ci => cell(bi * 3 + ci)).join('')}</tr>`).join('');
     const none = q.n.filter(x => !x).length, few = q.n.filter(x => x > 0 && x < SL_FEW).length;
     return `<table class="slots slotnew" aria-label="曜日と時間帯ごとの会えた割合"><tr><th></th>${SLC.map(x => `<th>${x}</th>`).join('')}</tr>${rows}</table>
-      <p class="hint">期間：<b>${periodLabel(per)}</b>（今月をふくむ${per}か月）　記録 ${q.n.reduce((a, b) => a + b, 0)}件</p>
+      <p class="hint">期間：<b>${periodLabel(per)}</b>（今月をふくむ${per}か月）　記録 ${q.n.reduce((a, b) => a + b, 0)}件${kind ? `（${SL_KINDS[kind]}だけ）` : ''}</p>
       ${emph && none ? `<p class="hint-strong">未試行の枠が${none}つあります。留守宅カードや訪問の計画で、その曜日・時間帯を試してみてください。</p>` : ''}
       ${few ? `<p class="hint">「データ少」は、記録が${SL_FEW}件に満たない枠です。割合は出していません。</p>` : ''}`;
   }
@@ -1597,6 +1605,9 @@ button.ktag{cursor:pointer}
       : s.sc === 'terr'
         ? `<select id="slSel" aria-label="区域をえらぶ">${s.all.map(t => `<option value="${esc(t.id)}"${s.t && t.id === s.t.id ? ' selected' : ''}>区域${esc(t.no)}　${esc(t.name || '')}</option>`).join('')}</select>` : '';
     const tiny = s.sc === 'aza' && s.g.homes < SL_AZA_MIN;
+    const kn = st.kind ? slKindHomes(s.terrs, st.kind) : 0, ktiny = !tiny && st.kind && kn < SL_AZA_MIN;
+    const kseg = `<div class="seg slkind" role="group" aria-label="建物の種類">${SL_KIND_BTN.map((x, i) => `<button type="button" data-skind="${i}" aria-pressed="${st.kind === i}">${x}</button>`).join('')}</div>
+      <p class="hint">「アパート」はオートロックのない集合住宅、「オートロック」はオートロックの集合住宅です。「一戸建て」には店などもふくみます。</p>`;
     return `<h2 class="sec">曜日と時間帯ごとの「会えた」割合（尊重を含む）</h2>
       <p class="hint">「会えた」と「尊重」を会えた側、「留守」を会えなかった側として数えています。</p>
       <div class="seg" role="group" aria-label="見る範囲">
@@ -1605,8 +1616,9 @@ button.ktag{cursor:pointer}
         <button type="button" data-ssc="terr" aria-pressed="${s.sc === 'terr'}">区域ごと</button></div>
       <div class="slpick">${sel}
         <div class="seg" role="group" aria-label="期間"><button type="button" data-sper="4" aria-pressed="${st.period === 4}">直近4か月</button><button type="button" data-sper="12" aria-pressed="${st.period === 12}">1年</button></div></div>
-      <p class="slscope">いま見ているのは：${esc(s.title)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</p>
-      ${tiny ? `<div class="slpriv"><b>この字は、家・部屋が${SL_AZA_MIN}軒に満たないため、表を出しません。</b><br>少ない軒数では、特定の家の様子が推測できてしまうためです。「区域ごと」か「全区域」で見てください。</div>` : slotTableHtml()}
+      ${kseg}
+      <p class="slscope">いま見ているのは：${esc(s.title)}${st.kind ? `　${esc(SL_KINDS[st.kind])}` : ''}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</p>
+      ${ktiny ? `<div class="slpriv"><b>この範囲の${esc(SL_KINDS[st.kind])}は、家・部屋が${SL_AZA_MIN}軒に満たない（${kn}軒）ため、表を出しません。</b><br>少ない軒数では、特定の家の様子が推測できてしまうためです。範囲を広げるか、「ぜんぶ」で見てください。</div>` : tiny ? `<div class="slpriv"><b>この字は、家・部屋が${SL_AZA_MIN}軒に満たないため、表を出しません。</b><br>少ない軒数では、特定の家の様子が推測できてしまうためです。「区域ごと」か「全区域」で見てください。</div>` : slotTableHtml()}
       <p class="hint">祝日は日曜に含みます。時間は、記録を入力した時刻で数えています（あとからまとめて入力した記録は、実際の訪問時間とずれます）。留守宅カードの時間帯（平日／土日）とは、土曜と日曜を分けて数える点がちがいます。</p>`;
   }
   /* 係の画面「状況」の、古い表（直近180日）を隠して、新しい表を出す */
@@ -1621,8 +1633,9 @@ button.ktag{cursor:pointer}
       box.id = 'adSlotBox';
       (h2 || wrap).parentNode.insertBefore(box, h2 || wrap);
       box.addEventListener('click', e => {
-        const a = e.target.closest('[data-ssc]'), b = e.target.closest('[data-sper]');
-        if (a) { slotState.scope = a.dataset.ssc; slotState.sel = ''; paintSlotBox(); }
+        const a = e.target.closest('[data-ssc]'), b = e.target.closest('[data-sper]'), k = e.target.closest('[data-skind]');
+        if (k) { slotState.kind = Number(k.dataset.skind); paintSlotBox(); }
+        else if (a) { slotState.scope = a.dataset.ssc; slotState.sel = ''; paintSlotBox(); }
         else if (b) { slotState.period = Number(b.dataset.sper); paintSlotBox(); }
       });
       box.addEventListener('change', e => { if (e.target.id === 'slSel') { slotState.sel = e.target.value; paintSlotBox(); } });
