@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.476';
+var APP_JS_VER = '2026.13.477';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2358,6 +2358,7 @@ function commitIn(hids, msg, fn, onUndo) {
     Store.save(); renderAll(); toast('取り消しました');
   });
 }
+const terrLendSig = x => ['holder', 'lentAt', 'returnedAt', 'completedAt', 'awayPoolAt'].map(k => String(x && x[k] != null ? x[k] : '')).join('|');
 function undoChange(pre, post, preVisits, postIds) {
   const d = D(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   ARR_COLS.forEach(c => {
@@ -2367,7 +2368,14 @@ function undoChange(pre, post, preVisits, postIds) {
     b.forEach((x, id) => { if (!a.has(id)) changed.add(id); });
     if (!changed.size) return;
     const keep = (d[c] || []).filter(x => !changed.has(x.id));
-    changed.forEach(id => { if (a.has(id)) keep.push(a.get(id)); });
+    changed.forEach(id => {
+      if (!a.has(id)) return;
+      const x = a.get(id);
+      // 区域の貸し出しの状態をもどすとき：取り消す操作のあとの状態（ulk）を添える。サーバーは、今の状態がそれと同じときだけ、
+      // 版が古くても受け付ける（ulk が無いと、古い変更の送り直しとみなされて断られていた。gas の terrLendSig_ と同じ形）
+      if (c === 'territories' && b.has(id) && terrLendSig(x) !== terrLendSig(b.get(id))) keep.push(Object.assign({}, x, { ulk: terrLendSig(b.get(id)) }));
+      else keep.push(x);
+    });
     d[c] = keep;
   });
   MAP_COLS.forEach(c => {
@@ -3204,6 +3212,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.477', role: 'admin', items: [
+    ['係', '区域係が区域の貸し出しを消したあと（S-13 の「消す」など）に「取り消す」を押しても、サーバーに断られて、少しすると貸し出しなしにもどっていたのを直しました。']
+  ] },
   { v: '2026.13.476', role: 'admin', items: [
     ['係', 'S-13 の「区域の記録」で、アプリの記録を「消す」のあとに「取り消す」を押しても、表が前のまま見えていたのを直しました（記録はもどっていました）。'],
     ['係', '親番号でまとめた行から開く「区域の記録」でも、アプリの記録（貸出中・返却）を「消す」で消せるようにしました。枝番すべての同じ記録をまとめて消します。'],

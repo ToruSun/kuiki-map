@@ -3100,6 +3100,11 @@ function contOk_(s, old) {
  * 上書きしてしまうのを防ぐ。版が合わない係の保存は受け付けず、今の内容を返す（端末が読み直す）。
  * 版を送ってこない古い端末は、これまでどおり受け付ける。
  */
+/* 貸し出しの状態の目印（担当者・受け取った日・返した日・完了日・留守宅カード）。画面の「取り消す」（undoChange の ulk）と同じ形 */
+const TERR_LEND_KEYS_ = ['holder', 'lentAt', 'returnedAt', 'completedAt', 'awayPoolAt'];
+function terrLendSig_(x) {
+  return TERR_LEND_KEYS_.map(function (k) { return String(x && x[k] != null ? x[k] : ''); }).join('|');
+}
 function ruleTerritory_(ctx, old, t) {
   const oldRev = old ? (Number(old.rev) || 0) : 0;
   const o0 = old ? Object.assign({}, old) : old;
@@ -3107,6 +3112,9 @@ function ruleTerritory_(ctx, old, t) {
   const t0 = Object.assign({}, t);
   const trev = t0.rev;
   delete t0.rev; delete t0.revBy;
+  // ulk：係の「取り消す」で送る、取り消す操作のあとの貸し出しの状態。今のサーバーの状態がそれと同じなら（間にほかの変更がない）、
+  // 版が古くても貸し出しの状態を前にもどしてよい（下の B-RE-1 の決まりで、取り消しが断られていた）。データには残さない
+  const ulk = t0.ulk != null ? String(t0.ulk) : ''; delete t0.ulk;
   // 版が合わなくても、直前に書いたのが本人(同じ係)なら、続けて保存した自分の変更なので受け付ける
   if (ctx.admin && old && trev !== undefined && trev !== null && (Number(trev) || 0) !== oldRev && old.revBy !== ctx.me) {
     // 版が古くても、送られた内容が今の内容と同じなら受け付ける（2人の区域係が同時に同じ印を付けたときなど。上書きは起きない・H2）
@@ -3117,8 +3125,7 @@ function ruleTerritory_(ctx, old, t) {
   // 今の内容とちがう送信は受け付けない。続けて保存した変更なら、端末は前の保存の結果（その状態）をもう持っているので同じになる。
   // ちがうのは、前の保存より前に作られた古い変更（「送れない変更」を次に開いたときに送り直した等）で、通すと間の貸し出しが古い内容で消えた（総合監査 B-RE-1）
   if (ctx.admin && old && trev !== undefined && trev !== null && (Number(trev) || 0) !== oldRev && old.revBy === ctx.me) {
-    const LEND_KEYS = ['holder', 'lentAt', 'returnedAt', 'completedAt', 'awayPoolAt'];
-    if (LEND_KEYS.some(function (k) { return String(t0[k] == null ? '' : t0[k]) !== String(o0[k] == null ? '' : o0[k]); })) return null;
+    if (terrLendSig_(t0) !== terrLendSig_(o0) && !(ulk && ulk === terrLendSig_(o0))) return null;
   }
   const r = ruleTerritory0_(ctx, o0, t0);
   if (!r) return null;
