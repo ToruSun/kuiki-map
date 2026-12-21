@@ -3084,7 +3084,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     kids.forEach((el, i) => {
       const isP = el.classList.contains('pgrp'), isS = el.classList.contains('spgrp');
       if (!isP && !isS) return;
-      if (isP && adGrp && el.dataset.fold != null) { paintFold(list, el); return; }
+      if (isP && adGrp && el.dataset.tfold != null) { paintFold(list, el); return; }
       let any = (isP ? adGrp : adSort === 'no' && adGrp) ? false : null; // 特別区域の組の見出しは、番号順でまとめるときだけ
       for (let j = i + 1; any === false && j < kids.length; j++) {
         const k = kids[j];
@@ -3097,7 +3097,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     const f0 = adChips(adF).filter(c => c.l !== TCHIPS[5][1]).length; // 特別区域の札のほかに条件があるか
     if (nr) nr.hidden = !!q || adSort !== 'no' || !adGrp || f0 > 0;
     const fa = document.querySelector('[data-adfoldall]'); // ［すべてひらく］［すべてたたむ］：今たたんでいる親番号があれば「ひらく」
-    if (fa) { const shut = $$('.pgrp[data-fold]', list).some(h => h.dataset.open !== '1'); fa.dataset.adfoldall = shut ? '1' : '0'; fa.textContent = shut ? 'すべてひらく' : 'すべてたたむ'; fa.hidden = !list.querySelector('.pgrp[data-fold]'); }
+    if (fa) { const shut = $$('.pgrp[data-tfold]', list).some(h => h.dataset.fopen !== '1'); fa.dataset.adfoldall = shut ? '1' : '0'; fa.textContent = shut ? 'すべてひらく' : 'すべてたたむ'; fa.hidden = !list.querySelector('.pgrp[data-tfold]'); }
     const out = document.getElementById('adTerrCnt');
     if (out) out.innerHTML = q || adChips(adF).length ? `<b>${hits.length}区域</b>（全${D().territories.length}）` : `全${D().territories.length}区域`;
     paintSel();
@@ -3109,9 +3109,9 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
      ・全部合う・たたんでいる・状態がちがう → 見出しだけ（▶）
      ・ひらいている、または一部の枝番だけが合う → 見出し（▼）と、合う枝番 */
   function paintFold(list, h) {
-    const k = h.dataset.fold, sel = `[data-pk="${CSS.escape(k)}"]`;
+    const k = h.dataset.tfold, sel = `[data-pk="${CSS.escape(k)}"]`;
     const kin = $$(`.trow1:not(.tfold)${sel}`, list), hit = kin.filter(r => !r.hidden), fold = list.querySelector(`.tfold[data-fk="${CSS.escape(k)}"]`);
-    const all = hit.length === kin.length, open = h.dataset.open === '1' || !all;
+    const all = hit.length === kin.length, open = h.dataset.fopen === '1' || !all;
     const showFold = !!fold && !!hit.length && all && !open;
     if (fold) fold.hidden = !showFold;
     h.hidden = !hit.length || showFold;
@@ -3121,7 +3121,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
   function setFold(k, open) {
     const list = document.getElementById('adTerrs'); if (!list) return;
     adFoldOpen.set(k, open);
-    $$(`.pgrp[data-fold="${CSS.escape(k)}"]`, list).forEach(h => { h.dataset.open = open ? '1' : '0'; });
+    $$(`.pgrp[data-tfold="${CSS.escape(k)}"]`, list).forEach(h => { h.dataset.fopen = open ? '1' : '0'; });
   }
   /* えらんだ区域：□・親番号の［○つともえらぶ］・下の帯を、作り直さずに書きかえる */
   function paintSel() {
@@ -3166,8 +3166,8 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
       const cg = e.target.closest('[data-tckg]');
       if (cg) { if (cg.disabled) return; const ids = cg.dataset.tckg.split(' '); adSel = ids.every(id => adSel.includes(id)) ? adSel.filter(id => !ids.includes(id)) : adSel.concat(ids.filter(id => !adSel.includes(id))); paintSel(); return; }
       // 親番号の見出し・たたんだ行を押す：ひらく・たたむ（見出しの［○つともえらぶ］は除く）
-      const fd = !e.target.closest('[data-tgall]') && e.target.closest('[data-fold]');
-      if (fd) { const h = list.querySelector(`.pgrp[data-fold="${CSS.escape(fd.dataset.fold)}"]`); setFold(fd.dataset.fold, fd.classList.contains('pgrp') ? !(h && h.classList.contains('open')) : true); applyFind(); return; }
+      const fd = !e.target.closest('[data-tgall]') && e.target.closest('[data-tfold]');
+      if (fd) { const h = list.querySelector(`.pgrp[data-tfold="${CSS.escape(fd.dataset.tfold)}"]`); setFold(fd.dataset.tfold, fd.classList.contains('pgrp') ? !(h && h.classList.contains('open')) : true); applyFind(); return; }
       const c = e.target.closest('[data-tck]');
       if (c) { if (c.disabled) return; const id = c.dataset.tck; adSel = adSel.includes(id) ? adSel.filter(x => x !== id) : adSel.concat(id); paintSel(); return; }
       const g = e.target.closest('[data-tgall]');
@@ -3189,7 +3189,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
         const g = e.target.closest('[data-adgrp]');
         if (g) { adGrp = g.dataset.adgrp === '1'; window.renderAdmin(); return; }
         const fa = e.target.closest('[data-adfoldall]');
-        if (fa) { const open = fa.dataset.adfoldall === '1', list = document.getElementById('adTerrs'); if (list) $$('.pgrp[data-fold]', list).forEach(h => setFold(h.dataset.fold, open)); applyFind(); }
+        if (fa) { const open = fa.dataset.adfoldall === '1', list = document.getElementById('adTerrs'); if (list) $$('.pgrp[data-tfold]', list).forEach(h => setFold(h.dataset.tfold, open)); applyFind(); }
       });
     }
     const fc = adChips(adF);
