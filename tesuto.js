@@ -14,7 +14,9 @@
   ];
   let W = null; // えらんでいる内容（開くたびに作り直す）
 
-  const fresh = () => ({ kinds: Object.fromEntries(KINDS.map(x => [x.k, x.on])), pub: false, mode: 'all', pick: new Set(), text: '' });
+  // 外の一覧から同期した記録（gaibu.gs。src が imp・impt）。ふだんは残す（シートの整理で消えた古い記録は、アプリにしか無く、消すと戻らない）
+  const isSync = v => !!v && (v.src === 'imp' || v.src === 'impt' || v.by === 'imp');
+  const fresh = () => ({ kinds: Object.fromEntries(KINDS.map(x => [x.k, x.on])), syncDel: false, pub: false, mode: 'all', pick: new Set(), text: '' });
   const nf = n => Number(n || 0).toLocaleString('ja-JP');
   // 消せる人：伝道者と、「使うのをやめる」にした人（区域係だった人も）。使っている区域係と自分は消さない（サーバーの wipeTest_ と同じ）
   const pubs = () => D().users.filter(u => (u.role !== 'admin' || u.inactive) && u.id !== me().id);
@@ -22,8 +24,13 @@
     const d = D();
     const len = a => (Array.isArray(a) ? a.length : 0);
     const keys = o => (o && typeof o === 'object' ? Object.keys(o).length : 0);
+    const vs = Array.isArray(d.visits) ? d.visits : [], old = Date.now() - 30 * 864e5;
+    const sync = vs.filter(isSync);
     return {
-      visits: len(d.visits),
+      visits: vs.length,
+      visitsSync: sync.length,
+      visitsSyncOld: sync.filter(v => Date.parse(v.at) < old).length, // 30日より前（シートの整理で消えていれば、消すと戻らない。目安）
+      visitsApp: vs.length - sync.length,
       lent: d.territories.filter(t => t.holder).length,
       returns: len(d.returns),
       cards: len(d.awayCards) + len(d.requests) + len(d.holds) + len(d.schedules),
@@ -31,7 +38,7 @@
       s13: len(d.s13)
     };
   }
-  const kindCount = (k, c) => k === 'visits' ? `${nf(c.visits)}件`
+  const kindCount = (k, c) => k === 'visits' ? (c.visitsSync ? `アプリで入れた記録 ${nf(c.visitsApp)}件・外の一覧から同期した記録 ${nf(c.visitsSync)}件` : `${nf(c.visits)}件`)
     : k === 'lend' ? `貸出中 ${nf(c.lent)}区域・返却 ${nf(c.returns)}件`
     : `${nf(c[k])}件`;
   const targets = () => (!W.pub ? [] : W.mode === 'all' ? pubs() : pubs().filter(u => W.pick.has(u.id)));
@@ -49,7 +56,9 @@
     if (!isAdmin()) return;
     const c = counts();
     const row = x => `<label class="check" style="align-items:flex-start;min-height:0;padding:8px 0"><input type="checkbox" data-wk="${x.k}"${W.kinds[x.k] ? ' checked' : ''} style="flex:none;margin-top:2px">
-      <span><b>${x.title}</b><br><small class="hint" style="margin-top:2px">${x.sub ? x.sub + '。' : ''}${kindCount(x.k, c)}</small></span></label>`;
+      <span><b>${x.title}</b><br><small class="hint" style="margin-top:2px">${x.sub ? x.sub + '。' : ''}${kindCount(x.k, c)}</small></span></label>${x.k === 'visits' && W.kinds.visits && c.visitsSync ? syncRow(c) : ''}`;
+    const syncRow = c => `<label class="check" style="align-items:flex-start;min-height:0;padding:4px 0 8px 36px"><input type="checkbox" data-wsync${W.syncDel ? ' checked' : ''} style="flex:none;margin-top:2px">
+      <span><b>外の一覧から同期した記録も消す</b><br><small class="hint" style="margin-top:2px">ふだんは外したまま（残します）。同期した記録 ${nf(c.visitsSync)}件${c.visitsSyncOld ? `（うち30日より前 ${nf(c.visitsSyncOld)}件。シートの整理で消えた分は、消すと戻りません）` : ''}。一覧にまだある日付は、次の取り込みで入れ直されます</small></span></label>`;
     const vc = new Map();
     D().visits.forEach(v => vc.set(v.by, (vc.get(v.by) || 0) + 1));
     const nInact = pubs().filter(u => u.inactive).length;
@@ -75,6 +84,7 @@
       <button class="btn block" data-close>やめる</button>`);
     const s = document.getElementById('sheet');
     s.querySelectorAll('[data-wk]').forEach(i => { i.onchange = () => { W.kinds[i.dataset.wk] = i.checked; openPick(true); }; });
+    const sy = s.querySelector('[data-wsync]'); if (sy) sy.onchange = () => { W.syncDel = sy.checked; openPick(true); };
     const p = s.querySelector('[data-wpub]'); if (p) p.onchange = () => { W.pub = p.checked; openPick(true); };
     s.querySelectorAll('[data-wm]').forEach(i => { i.onchange = () => { W.mode = i.dataset.wm; openPick(true); }; });
     s.querySelectorAll('[data-wu]').forEach(i => { i.onchange = () => { if (i.checked) W.pick.add(i.dataset.wu); else W.pick.delete(i.dataset.wu); openPick(true); }; });
@@ -83,7 +93,7 @@
 
   function summary(n) {
     const li = [];
-    if (n.visits != null) li.push(`訪問記録 ${nf(n.visits)}件`);
+    if (n.visits != null) li.push(`訪問記録 ${nf(n.visits)}件${n.visitsKept ? `（外の一覧から同期した記録 ${nf(n.visitsKept)}件は残します）` : ''}`);
     if (n.lent != null || n.returns != null) li.push(`貸し出し ${nf(n.lent)}区域・返却の記録 ${nf(n.returns)}件・回り終えた日`);
     if (n.cards != null) li.push(`留守宅カード・申し込み・予定 ${nf(n.cards)}件`);
     if (n.follows != null) li.push(`再訪問の受け持ちと印 ${nf(n.follows)}件`);
@@ -93,7 +103,7 @@
   }
   function planned() {
     const c = counts(), n = {};
-    if (W.kinds.visits) n.visits = c.visits;
+    if (W.kinds.visits) { const all = W.syncDel || !c.visitsSync; n.visits = all ? c.visits : c.visitsApp; if (!all) n.visitsKept = c.visitsSync; }
     if (W.kinds.lend) { n.lent = c.lent; n.returns = c.returns; }
     if (W.kinds.cards) n.cards = c.cards;
     if (W.kinds.follows) n.follows = c.follows;
@@ -131,7 +141,8 @@
   let running = false;
   async function run(word) {
     if (running || word !== '消す' || !isAdmin()) return;
-    const kinds = KINDS.filter(x => W.kinds[x.k]).map(x => x.k);
+    // 同期した記録を残すときは visitsApp で送る（古いサーバーは知らない種類を無視するので、同期した記録まで消すことはない）
+    const kinds = KINDS.filter(x => W.kinds[x.k]).map(x => x.k === 'visits' && !W.syncDel ? 'visitsApp' : x.k);
     const users = !W.pub ? null : W.mode === 'all' ? 'all' : targets().map(u => u.id);
     if (!LIVE) { const n = planned(); wipeLocal(kinds, users); done(n, ''); return; }
     running = true;
@@ -148,7 +159,7 @@
     } catch (e) {
       const c = e && e.code;
       if (e && e.retry && c !== 'busy') { Store.needFull = true; reloadAll(false).catch(() => {}); } // 返事が届かなかっただけで、消し終えているかもしれない
-      toast(c === 'unknown_action' ? 'サーバーがまだ古い版です。少し待ってから、もう一度押してください'
+      toast(c === 'unknown_action' || c === 'nothing' ? 'サーバーがまだ古い版です。少し待ってから、もう一度押してください'
         : c === 'backup' ? 'バックアップが作れなかったので、何も消していません。もう一度押してください'
         : c === 'busy' ? 'ほかの保存と重なりました。少し待ってから、もう一度押してください'
         : '消せませんでした。もう一度押してください（バックアップができていれば、途中まで消えていても、そこから戻せます）');
@@ -165,6 +176,7 @@
     const d = D(), has = k => kinds.includes(k);
     const unLend = (t, paper) => { LEND_KEYS.forEach(k => delete t[k]); if (paper) PAPER_KEYS.forEach(k => delete t[k]); t.holder = null; t.lentAt = null; t.helpers = []; t.parts = []; };
     if (has('visits')) d.visits = [];
+    else if (has('visitsApp')) d.visits = (d.visits || []).filter(isSync);
     if (has('lend')) { d.returns = []; d.territories.forEach(t => unLend(t, has('s13'))); }
     if (has('cards')) { d.awayCards = []; d.requests = []; d.holds = []; d.schedules = []; }
     if (has('follows')) { d.follows = {}; d.released = {}; }
