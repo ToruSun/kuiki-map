@@ -2988,6 +2988,8 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
      絞り込みは1枚のシート（openAdFilter）。状態（すべて・貸出中…）もその中。町・返却からの日数・建物・軒数は、もらう一覧の部品を使う */
   let findQ = '', adSort = 'no', adGrp = true, adSel = [];
   window.adTerrGrp = () => adGrp; // 枝番を親番号でまとめるか（どの並べ方でも。並べ方の外の切りかえ。app.js の renderTerrList）
+  // 親番号ごとに、ひらいているか（親番号 → true/false。無い親番号は、枝番の状態が全部同じ＝たたむ・ちがう＝ひらく）。画面を開き直すまで覚える
+  const adFoldOpen = window.adFoldOpen = new Map();
   /* えらんで貸し出す：えらべるのは空いている区域（matome.js の「地図でまとめて貸し出す」と同じ freeTerrs）。
      貸し出した・使われた区域は、描き直すときに外す。［貸し出す］は matome.js の mtLendIds（地図と同じ画面） */
   window.adSelState = () => { const ok = new Set(freeTerrs().map(t => t.id)); adSel = adSel.filter(id => ok.has(id)); return { ok, sel: new Set(adSel) }; };
@@ -3071,7 +3073,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     const list = document.getElementById('adTerrs');
     if (!list) return [];
     const q = N(findQ), hits = [];
-    $$('.trow1', list).forEach(row => {
+    $$('.trow1:not(.tfold)', list).forEach(row => {
       const t = terrById(row.dataset.tid);
       const ok = !t || (terrHit(t, q) && adOk(t, adF));
       row.hidden = !ok;
@@ -3082,6 +3084,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     kids.forEach((el, i) => {
       const isP = el.classList.contains('pgrp'), isS = el.classList.contains('spgrp');
       if (!isP && !isS) return;
+      if (isP && adGrp && el.dataset.fold != null) { paintFold(list, el); return; }
       let any = (isP ? adGrp : adSort === 'no' && adGrp) ? false : null; // 特別区域の組の見出しは、番号順でまとめるときだけ
       for (let j = i + 1; any === false && j < kids.length; j++) {
         const k = kids[j];
@@ -3093,10 +3096,32 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     const nr = document.getElementById('spNewRow'); // 「＋ 特別区域をつくる」の行（tokubetsu.js）：さがしていない・番号順のとき、すべて・特別区域だけで出す
     const f0 = adChips(adF).filter(c => c.l !== TCHIPS[5][1]).length; // 特別区域の札のほかに条件があるか
     if (nr) nr.hidden = !!q || adSort !== 'no' || !adGrp || f0 > 0;
+    const fa = document.querySelector('[data-adfoldall]'); // ［すべてひらく］［すべてたたむ］：今たたんでいる親番号があれば「ひらく」
+    if (fa) { const shut = $$('.pgrp[data-fold]', list).some(h => h.dataset.open !== '1'); fa.dataset.adfoldall = shut ? '1' : '0'; fa.textContent = shut ? 'すべてひらく' : 'すべてたたむ'; fa.hidden = !list.querySelector('.pgrp[data-fold]'); }
     const out = document.getElementById('adTerrCnt');
     if (out) out.innerHTML = q || adChips(adF).length ? `<b>${hits.length}区域</b>（全${D().territories.length}）` : `全${D().territories.length}区域`;
     paintSel();
     return hits;
+  }
+  /* 親番号の見出し・たたんだ行・枝番の行のどれを見せるか（さがす・絞り込みで枝番の行に hidden が付いたあとで呼ぶ）
+     ・合う枝番がない → 何も出さない
+     ・全部合う・たたんでいる・状態が全部同じ → たたんだ行だけ
+     ・全部合う・たたんでいる・状態がちがう → 見出しだけ（▶）
+     ・ひらいている、または一部の枝番だけが合う → 見出し（▼）と、合う枝番 */
+  function paintFold(list, h) {
+    const k = h.dataset.fold, sel = `[data-pk="${CSS.escape(k)}"]`;
+    const kin = $$(`.trow1:not(.tfold)${sel}`, list), hit = kin.filter(r => !r.hidden), fold = list.querySelector(`.tfold[data-fk="${CSS.escape(k)}"]`);
+    const all = hit.length === kin.length, open = h.dataset.open === '1' || !all;
+    const showFold = !!fold && !!hit.length && all && !open;
+    if (fold) fold.hidden = !showFold;
+    h.hidden = !hit.length || showFold;
+    h.classList.toggle('open', open);
+    if (!open) kin.forEach(r => { r.hidden = true; });
+  }
+  function setFold(k, open) {
+    const list = document.getElementById('adTerrs'); if (!list) return;
+    adFoldOpen.set(k, open);
+    $$(`.pgrp[data-fold="${CSS.escape(k)}"]`, list).forEach(h => { h.dataset.open = open ? '1' : '0'; });
   }
   /* えらんだ区域：□・親番号の［○つともえらぶ］・下の帯を、作り直さずに書きかえる */
   function paintSel() {
@@ -3104,6 +3129,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     if (!list) return;
     const S = new Set(adSel);
     $$('.trw[data-tid]', list).forEach(r => { const on = S.has(r.dataset.tid); r.classList.toggle('on', on); const b = r.querySelector('[data-tck]'); if (b) b.setAttribute('aria-pressed', on); });
+    $$('.trw.tfold', list).forEach(r => { const ids = r.dataset.tids.split(' '), on = ids.every(id => S.has(id)); r.classList.toggle('on', on); const b = r.querySelector('[data-tckg]'); if (b) b.setAttribute('aria-pressed', on); });
     $$('[data-tgall]', list).forEach(b => {
       const ids = gIds(b.dataset.tgall);
       b.hidden = !ids.length;
@@ -3136,6 +3162,12 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     if (!list || list.dataset.selbound) return;
     list.dataset.selbound = '1';
     list.addEventListener('click', e => {
+      // たたんだ行の□：枝番すべてをえらぶ・外す
+      const cg = e.target.closest('[data-tckg]');
+      if (cg) { if (cg.disabled) return; const ids = cg.dataset.tckg.split(' '); adSel = ids.every(id => adSel.includes(id)) ? adSel.filter(id => !ids.includes(id)) : adSel.concat(ids.filter(id => !adSel.includes(id))); paintSel(); return; }
+      // 親番号の見出し・たたんだ行を押す：ひらく・たたむ（見出しの［○つともえらぶ］は除く）
+      const fd = !e.target.closest('[data-tgall]') && e.target.closest('[data-fold]');
+      if (fd) { const h = list.querySelector(`.pgrp[data-fold="${CSS.escape(fd.dataset.fold)}"]`); setFold(fd.dataset.fold, fd.classList.contains('pgrp') ? !(h && h.classList.contains('open')) : true); applyFind(); return; }
       const c = e.target.closest('[data-tck]');
       if (c) { if (c.disabled) return; const id = c.dataset.tck; adSel = adSel.includes(id) ? adSel.filter(x => x !== id) : adSel.concat(id); paintSel(); return; }
       const g = e.target.closest('[data-tgall]');
@@ -3155,7 +3187,9 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
         const s = e.target.closest('[data-adsort]');
         if (s) { adSort = s.dataset.adsort; window.renderAdmin(); return; }
         const g = e.target.closest('[data-adgrp]');
-        if (g) { adGrp = g.dataset.adgrp === '1'; window.renderAdmin(); }
+        if (g) { adGrp = g.dataset.adgrp === '1'; window.renderAdmin(); return; }
+        const fa = e.target.closest('[data-adfoldall]');
+        if (fa) { const open = fa.dataset.adfoldall === '1', list = document.getElementById('adTerrs'); if (list) $$('.pgrp[data-fold]', list).forEach(h => setFold(h.dataset.fold, open)); applyFind(); }
       });
     }
     const fc = adChips(adF);
@@ -3163,7 +3197,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     // 1段：［絞り込み］［並べ方］［親番号ごと］（すぐ切りかえられるよう、並べ方の外）。2段：使っている条件の札（あるときだけ）
     bar.innerHTML = `<div class="adtfrow"><button type="button" class="chip rqfbtn" data-adf aria-pressed="${fc.length > 0}">絞り込み${fc.length ? ' ' + fc.length : ''}</button><details class="ksort rqsort adsort"><summary aria-label="並べ方：${AD_SORT[adSort]}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>${AD_SORT[adSort]}</summary>
         <div class="sortchips" role="group" aria-label="並べ方">${Object.keys(AD_SORT).map(sc).join('')}</div>
-        <p class="hint">${esc(AD_TIPS[adSort])}</p></details><button type="button" class="chip adgrpb" data-adgrp="${adGrp ? 0 : 1}" aria-pressed="${adGrp}" aria-label="枝番を親番号ごとにまとめる">${adGrp ? '✓ ' : ''}親番号ごと</button></div>
+        <p class="hint">${esc(AD_TIPS[adSort])}</p></details><button type="button" class="chip adgrpb" data-adgrp="${adGrp ? 0 : 1}" aria-pressed="${adGrp}" aria-label="枝番を親番号ごとにまとめる">${adGrp ? '✓ ' : ''}親番号ごと</button>${adGrp ? '<button type="button" class="chip adfoldb" data-adfoldall="1" hidden>すべてひらく</button>' : ''}</div>
       ${fc.length ? `<div class="rqfchips">${fc.map((c, i) => `<button type="button" class="chip on" data-adfx="${i}" aria-label="${esc(c.l)}を外す">${esc(c.l)} ×</button>`).join('')}</div>` : ''}`;
   }
   /* 絞り込み：1枚のシートで条件をえらぶ（「区域をもらう」の openReqFilter と同じ形）。押すたびに、合う区域の数を出し直す */

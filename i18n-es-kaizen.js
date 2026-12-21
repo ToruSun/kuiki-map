@@ -239,4 +239,10 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "すべてひらく": "Abrir todos",
 "すべてたたむ": "Plegar todos",
 "区域係の画面：S-13 の「すべてひらく」「すべてたたむ」を、「区域番号」の ▶・▼ から、「選択」の横のボタンに移しました（表の見出しは印刷と同じ形にもどりました）。▶ と ▼ の大きさをそろえました。": "Pantalla del encargado: en el S-13, «Abrir todos» y «Plegar todos» pasaron de ▶ ▼ en «Número de territorio» a un botón junto a «Seleccionar» (el encabezado de la tabla vuelve a ser igual al impreso). ▶ y ▼ ahora tienen el mismo tamaño.",
+"枝番 {0}つ（{1}）・状態は全部同じです": "{0} subdivisiones ({1}) · el estado es igual en todas",
+"枝番 {0}つ（{1}）・枝番ごとに状態がちがいます": "{0} subdivisiones ({1}) · el estado es distinto en cada subdivisión",
+"{0}・枝番 {1}つ（{2}）・状態は全部同じです": "{0} · {1} subdivisiones ({2}) · el estado es igual en todas",
+"{0}・枝番 {1}つ（{2}）・枝番ごとに状態がちがいます": "{0} · {1} subdivisiones ({2}) · el estado es distinto en cada subdivisión",
+"区域{0}の枝番すべてをえらぶ": "Elegir todas las subdivisiones del territorio {0}",
+"係の画面「区域」の一覧で、［親番号ごと］のとき、枝番の状態（状態・持っている人・貸し出した日・返却の目安・前回回り終えた日）が全部同じ親番号は1行にたたむようにしました（S-13 と同じ考え方）。ちがう親番号は「区域○」の見出しの下に枝番を並べます。見出しやたたんだ行を押すと、ひらく・たたむを切りかえられ、［すべてひらく］［すべてたたむ］もあります。□でえらぶときは、たたんだ行の□で枝番すべてをえらびます。さがす・絞り込みで一部の枝番だけが合うときは、ひらいて合う枝番だけを出します。": "En la lista «Territorios» del encargado, con [Por número principal], si todas las subdivisiones tienen el mismo estado (estado, quién lo tiene, fecha de asignación, fecha prevista de devolución y última vez completado), se pliegan en una sola fila (igual que en el S-13). Si son distintas, las subdivisiones aparecen bajo el título «Territorio …». Pulse el título o la fila plegada para abrir o plegar; también hay [Abrir todos] [Plegar todos]. Al elegir con □, la casilla de una fila plegada elige todas sus subdivisiones. Si al buscar o filtrar solo coinciden algunas subdivisiones, se abre y se muestran solo esas.",
 });

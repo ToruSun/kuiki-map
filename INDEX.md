@@ -26,7 +26,7 @@
 ### 機能ごと（だれでも使う）
 | ファイル | 役割 |
 |---|---|
-| `schedule.js` | 追加機能（第1〜6弾）：期限の見張り・区域をもらうのおすすめ順・集まりの予定・使い方の説明 など。「区域をもらう」の一覧（`openRequestSheet`）：チェックでまとめてえらぶ（`reqSel`。地図の matome.js と共通、［決める］は `mtConfirm`）・さがす（番号・名前・字）・絞り込みのシート（`openReqFilter`・`reqF`。町は区域の字 `t.aza` から）。係の画面「区域」の一覧のさがす・絞り込み（`openAdFilter`・`adF`）・並べ方（`adTerrOrder`・親番号でまとめる `adTerrGrp`。app.js の `renderTerrList` が使う）も同じ部品で。□でえらんで貸し出す（`adSel`・`paintSel`。［貸し出す］は matome.js の `mtLendIds`） |
+| `schedule.js` | 追加機能（第1〜6弾）：期限の見張り・区域をもらうのおすすめ順・集まりの予定・使い方の説明 など。「区域をもらう」の一覧（`openRequestSheet`）：チェックでまとめてえらぶ（`reqSel`。地図の matome.js と共通、［決める］は `mtConfirm`）・さがす（番号・名前・字）・絞り込みのシート（`openReqFilter`・`reqF`。町は区域の字 `t.aza` から）。係の画面「区域」の一覧のさがす・絞り込み（`openAdFilter`・`adF`）・並べ方（`adTerrOrder`・親番号でまとめる `adTerrGrp`。app.js の `renderTerrList` が使う）・親番号でたたむ（状態が全部同じ親番号は1行 `.tfold`。ひらいているか `adFoldOpen`・見せ方 `paintFold`・［すべてひらく］）も同じ部品で。□でえらんで貸し出す（`adSel`・`paintSel`。［貸し出す］は matome.js の `mtLendIds`） |
 | `kantan.js` | 簡単モード（シニア向けの大きい文字・ボタン） |
 | `tsuzuki.js` | 途中で返された区域を、次の人が「続きから」回る |
 | `kangaeru.js` | おすすめタブ（完了のあとの留守宅・近くの数軒）と「自分で考える奉仕」 |
