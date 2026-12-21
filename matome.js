@@ -5,7 +5,7 @@
    ・札を出すのは、えらべる区域だけ（freeTerrs）。貸出中・ほかの人が申し込み中・自分が申し込み中の区域は出さない
      （ほかの人の申し込みは、サーバーが区域と状態だけを送る：gas/Code.gs の mask_）
    ・区域が多いので、地図に入っているえらべる区域が多いときは、親の番号ごとの札（えらべる枝番の数・急ぎの赤い点）にする。
-     親の札を押すと、下の帯に［近づいて見る］［○つともえらぶ］
+     親の札を押すと、下の帯に［近づいて見る］［○枚ともえらぶ］
    ・色は「返却からの日数」だけ（長いほど濃い）。年1回の期限が近い区域は、札に「急ぎ」
    ・えらべるのは、持てる枚数 −（今の枚数＋申し込み中）まで。係に申し込めない（件数の上限）ときは、自分で受け取れる区域だけ
    ・［決める］：自分で受け取れる区域と係に頼む区域に分けて見せ、1回で両方する。
@@ -266,7 +266,7 @@
       const ts = list.filter(t => pKey(t) === parent), rest = ts.filter(t => !sel.includes(t.id));
       const can = Math.min(rest.length, r - n);
       info = `<div class="mtbox"><b>区域${esc(parent)}</b> <small>${ts.length}区域のうち、えらべる${rest.length}（${rest.map(t => esc(t.no)).join('・')}）</small>
-        <div class="pp-b"><button type="button" class="btn" id="mtZoom">近づいて見る</button>${can ? `<button type="button" class="btn primary" id="mtAll">${can === rest.length ? `${can}つとも` : `${can}つ`}えらぶ</button>` : ''}</div></div>`;
+        <div class="pp-b"><button type="button" class="btn" id="mtZoom">近づいて見る</button>${can ? `<button type="button" class="btn primary" id="mtAll">${can === rest.length ? `${can}枚とも` : `${can}枚`}えらぶ</button>` : ''}</div></div>`;
     } else if (last) {
       const t = terrById(last);
       // えらべない区域（使用中など）も、タップするとここに出す。［くわしく］：区域係はカルテ、伝道者は「この区域のようす」

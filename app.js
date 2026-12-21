@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.473';
+var APP_JS_VER = '2026.13.474';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.474', role: 'admin', items: [
+    ['区', '区域の数え方を「枚」にそろえました（「10つともえらぶ」→「10枚ともえらぶ」、「枝番 12つ」→「枝番 12枚」など）。']
+  ] },
   { v: '2026.13.473', role: 'admin', items: [
     ['区', '係の画面「区域」の一覧で、ひらいた親番号の見出しを押すと、たたまずに地図が開いてしまうことがあったのを直しました。']
   ] },
@@ -10441,7 +10444,7 @@ async function xlLocate(sheets, fileName) {
     <p class="hint">「だいたいの場所」の家は、町や丁目のまん中に置きます。取り込んだあと、一覧から1軒ずつ地図で確かめて、家を押して「この家の場所を直す」で直してください。</p>
     ${nMiss ? `<details class="more"><summary>場所が分からない住所（${nMiss}件）</summary><p class="hint">これらは取り込みません。地図で「＋ 家」から入れてください。</p><ul>${missList.map(x => `<li>区域${esc(x[0])}　<span data-notr>${esc(x[1])}</span></li>`).join('')}</ul></details>` : ''}
     <p class="hint">区域の線は、家から約${XL_PAD_M}m外側を囲む形で作ります。あとから「区域」の一覧で線を引き直せます。</p>
-    <button class="btn primary block" id="xlCommit">区域 ${plan.length}つ・家 ${nGood + nApprox}軒を取り込む</button>
+    <button class="btn primary block" id="xlCommit">${plan.length}区域・家 ${nGood + nApprox}軒を取り込む</button>
     <button class="btn block" data-close>やめる</button>`);
   $('#xlCommit').onclick = () => xlCommit(plan);
 }
@@ -13675,7 +13678,7 @@ function createDummy(testers) {
     spread(tid, b, SC.length, 6, '検証'); // 各自の区域にも、時間帯をずらした留守の家
   });
   let cardN = 0;
-  commit(`検証用の区域 ${terrs.length}つと家 ${houses.length}件を入れました`, () => {
+  commit(`検証用の区域 ${terrs.length}枚と家 ${houses.length}件を入れました`, () => {
     D().territories.push(...terrs);
     D().houses.push(...houses);
     D().visits.push(...visits);
@@ -13731,7 +13734,7 @@ function openDummyGuide(tid) {
 async function delDummy() {
   const ts = dummyTerrs(), cards = dummyCards();
   if (!ts.length && !cards.length) return;
-  if (!await ask(`検証用の区域 ${ts.length}つと、家・訪問記録・留守宅カードのダミーをすべて消します。よろしいですか？`)) return;
+  if (!await ask(`検証用の区域 ${ts.length}枚と、家・訪問記録・留守宅カードのダミーをすべて消します。よろしいですか？`)) return;
   commit('検証用のデータを消しました', () => {
     const dv = new Set(cards.flatMap(c => c.dv || []));
     if (dv.size) D().visits = D().visits.filter(v => !dv.has(v.id));
@@ -14832,7 +14835,7 @@ function renderTerrList(ts) {
     if (grp && p && p !== lastP) {
       const kin = kinOf.get(p) || [t], sig = sigOf(kin[0]), same = kin.every(x => sigOf(x) === sig);
       const open = FO.has(p) ? !!FO.get(p) : !same;
-      ph = `<div class="pgrp pg2" data-pk="${esc(p)}" data-tfold="${esc(p)}" data-same="${same ? 1 : 0}" data-fopen="${open ? 1 : 0}"><span class="tri" aria-hidden="true"></span><b>区域 ${esc(p)}</b><span class="muted">${t.pno && t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${kin.length}つ（${esc(range(kin))}）・${same ? '状態は全部同じです' : '枝番ごとに状態がちがいます'}</span>${SL ? `<button type="button" class="btn small tgall" data-tgall="${esc(p)}" hidden></button>` : ''}</div>`
+      ph = `<div class="pgrp pg2" data-pk="${esc(p)}" data-tfold="${esc(p)}" data-same="${same ? 1 : 0}" data-fopen="${open ? 1 : 0}"><span class="tri" aria-hidden="true"></span><b>区域 ${esc(p)}</b><span class="muted">${t.pno && t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${kin.length}枚（${esc(range(kin))}）・${same ? '状態は全部同じです' : '枝番ごとに状態がちがいます'}</span>${SL ? `<button type="button" class="btn small tgall" data-tgall="${esc(p)}" hidden></button>` : ''}</div>`
         + (same ? foldOf(p, kin) : '');
     }
     lastP = p || null;
@@ -14844,7 +14847,7 @@ function renderTerrList(ts) {
     const name = f.pno && f.pnm ? esc(f.pnm) : `区域 ${esc(p)}`;
     const inner = `<span class="tri at" aria-hidden="true"></span>
       <span class="stamp sm${noCls(p)}">${esc(p)}</span>
-      <span class="tl-n"><b>${name}${c.badges}</b><small>枝番 ${kin.length}つ（${esc(range(kin))}）・${c.sub}${c.late ? ' ' + c.lateTag : ''}</small></span>
+      <span class="tl-n"><b>${name}${c.badges}</b><small>枝番 ${kin.length}枚（${esc(range(kin))}）・${c.sub}${c.late ? ' ' + c.lateTag : ''}</small></span>
       <span class="tl-st">${c.st}</span>
       <span class="tl-c">${c.who}</span>
       <span class="tl-c">${c.lentAt ? fmtDay(c.lentAt) : '—'}</span>
@@ -17439,7 +17442,7 @@ const s13KinRange = kin => (kin.length > 2 ? `${kin[0].t.no}〜${kin[kin.length 
 function s13GrpHead(u) {
   const open = u.k === 'grp' && u.open;
   return `<tbody class="s13ghd" data-s13gt="${esc(u.key)}"><tr><td colspan="10"><span class="s13tri${open ? ' open' : ''}" aria-hidden="true"></span><b>区域 ${esc(u.key)}</b>
-    <span class="muted">枝番 ${u.kin.length}つ（${esc(s13KinRange(u.kin))}）・${u.same ? '記録は全部同じです' : '枝番ごとに記録がちがいます'}</span></td></tr></tbody>`;
+    <span class="muted">枝番 ${u.kin.length}枚（${esc(s13KinRange(u.kin))}）・${u.same ? '記録は全部同じです' : '枝番ごとに記録がちがいます'}</span></td></tr></tbody>`;
 }
 function s13UnitsHtml(units) {
   return units.map(u => u.k === 'one' ? s13BlockHtml(u.r, false)
