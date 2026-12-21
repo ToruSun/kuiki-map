@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.469';
+var APP_JS_VER = '2026.13.470';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.470', role: 'admin', items: [
+    ['係', '区域係の画面：S-13 の表の上の「区域番号」の ▶・▼ で、親番号をすべてひらく・すべてたたむができるようにしました。「選択」のボタンと表の間をあけました。']
+  ] },
   { v: '2026.13.469', role: 'admin', items: [
     ['係', '区域係の画面：S-13 の親番号でまとめた行を、ほかの行と同じ見た目にしました。ボタンをやめ、番号の前の ▶ を押すとひらき、見出しの ▼ を押すとたたみます。']
   ] },
@@ -17421,6 +17424,9 @@ function s13Rows(y) {
 const S13_COLS = '<colgroup><col style="width:6%"><col style="width:10.8%">' + '<col style="width:10.4%">'.repeat(8) + '</colgroup>';
 const S13_HEAD = `<thead><tr><th rowspan="2">区域<br>番号</th><th rowspan="2">前回完了した<br>日付*</th>${'<th colspan="2">伝道者の名前</th>'.repeat(4)}</tr>
   <tr>${'<th>割り当てた<br>日付</th><th>完了した<br>日付</th>'.repeat(4)}</tr></thead>`;
+/* 画面の見出し：「区域番号」に ▶（どれかたたんでいる → 押すと、すべてひらく）・▼（全部ひらいている → 押すと、すべてたたむ） */
+const s13AnyShut = units => units.some(u => u.k === 'fold' || (u.k === 'grp' && !u.open));
+const s13HeadAll = units => S13_HEAD.replace('<th rowspan="2">区域<br>番号</th>', `<th rowspan="2" class="s13allt" data-s13all="${s13AnyShut(units) ? 1 : 0}"><span class="s13tri">${s13AnyShut(units) ? '▶' : '▼'}</span>区域<br>番号</th>`);
 /* 1区域ぶん（4人をこえたら、次の行に続ける） */
 function s13BlockHtml(r, print) {
   const chunks = [];
@@ -17463,11 +17469,11 @@ function openS13(y) {
     <div class="s13body"><div class="wrap" style="max-width:none">
       <h2 class="sec" style="margin-top:6px">区域割り当ての記録（S-13）</h2>
       <p class="hint">${s13Y - 1}年9月1日〜${s13Y}年8月31日。アプリの貸し出し・返却の記録と、紙から転記した記録（${nPaper}件${nImp ? `。うち区域記録の表から取り込み ${nImp}件` : ''}）を合わせて表示しています。<br>
-        <b>区域の行を押すと</b>、紙の記録を転記したり、前回完了した日付を入れたりできます。${nGrp ? '<br>枝番の記録が全部同じ親番号は、1行（親番号）にまとめています。ちがう親番号は、枝番ごとに並べています。▶ を押すとひらき、▼ を押すとたたみます。印刷も表のとおりに出ます。' : ''}</p>
+        <b>区域の行を押すと</b>、紙の記録を転記したり、前回完了した日付を入れたりできます。${nGrp ? '<br>枝番の記録が全部同じ親番号は、1行（親番号）にまとめています。ちがう親番号は、枝番ごとに並べています。▶ を押すとひらき、▼ を押すとたたみます。表の上の「区域番号」の ▶・▼ で、すべてをまとめてひらく・たたむができます。印刷も表のとおりに出ます。' : ''}</p>
       <p class="s13keys"><span class="k s13-app">アプリの記録</span><span class="k s13-paper">紙から転記</span><span class="k s13-cur">いま貸出中</span></p>
       ${s13Pick ? '<p class="hint s13pickhint"><b>名前のマスを押して、記録をえらんでください。</b>もう一度押すと外れます。えらんだあと、下の「返却する」か「削除する」を押します。</p>'
-        : '<p><button class="btn small" id="s13PickOn">選択</button></p>'}
-      <div class="scroll"><table class="s13tbl screen${s13Pick ? ' s13pick' : ''}">${S13_COLS}${S13_HEAD}${s13UnitsHtml(units)}</table></div>
+        : '<p class="s13pickp"><button class="btn small" id="s13PickOn">選択</button></p>'}
+      <div class="scroll"><table class="s13tbl screen${s13Pick ? ' s13pick' : ''}">${S13_COLS}${nGrp ? s13HeadAll(units) : S13_HEAD}${s13UnitsHtml(units)}</table></div>
       <p class="hint">*新しいシートを使い始める時には，各区域の前回完了した日付をこの欄に記入してください。</p>
     </div></div>
     ${s13Pick ? `<div class="s13pickbar"><button class="btn primary" id="s13PickRet"></button><button class="btn danger" id="s13PickGo"></button><button class="btn" id="s13PickOff">やめる</button></div>` : ''}`;
@@ -17498,6 +17504,12 @@ function openS13(y) {
     s13Open.set(k, u.k === 'fold' ? true : !u.open);
     openS13(s13Y);
   });
+  // すべてひらく・すべてたたむ（「区域番号」の見出し）
+  if ($('[data-s13all]', el)) $('[data-s13all]', el).onclick = () => {
+    const open = $('[data-s13all]', el).dataset.s13all === '1';
+    units.forEach(u => { if (u.key) s13Open.set(u.key, open); });
+    openS13(s13Y);
+  };
   // 区域の行を押す順（前の区域・次の区域）：表に出ているとおり。たたんだ親番号は1つ（枝番すべてをまとめて直す）
   s13Seq = units.flatMap(u => u.k === 'one' ? [{ tid: u.r.t.id }] : u.k === 'fold' ? [{ tid: u.kin[0].t.id, g: u.key }] : u.kin.map(r => ({ tid: r.t.id })));
   $$('[data-s13y]', el).forEach(b => b.onclick = () => { if (s13Pick) s13Pick = new Set(); openS13(s13Y + Number(b.dataset.s13y)); });
