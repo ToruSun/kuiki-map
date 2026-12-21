@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.472';
+var APP_JS_VER = '2026.13.473';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.473', role: 'admin', items: [
+    ['区', '係の画面「区域」の一覧で、ひらいた親番号の見出しを押すと、たたまずに地図が開いてしまうことがあったのを直しました。']
+  ] },
   { v: '2026.13.472', role: 'admin', items: [
     ['区', '係の画面「区域」の一覧で、［親番号ごと］のとき、枝番の状態（状態・持っている人・貸し出した日・返却の目安・前回回り終えた日）が全部同じ親番号は1行にたたむようにしました（S-13 と同じ考え方）。ちがう親番号は「区域○」の見出しの下に枝番を並べます。見出しやたたんだ行を押すと、ひらく・たたむを切りかえられ、［すべてひらく］［すべてたたむ］もあります。□でえらぶときは、たたんだ行の□で枝番すべてをえらびます。さがす・絞り込みで一部の枝番だけが合うときは、ひらいて合う枝番だけを出します。']
   ] },
@@ -14813,7 +14816,7 @@ function renderTerrList(ts) {
   const SL = window.adSelState ? window.adSelState() : null;
   /* 親番号でたたむ（S-13 と同じ考え方）：枝番の状態（状態・持っている人・貸し出した日・返却の目安・前回回り終えた日）が全部同じ親番号は、
      1行（たたんだ行 .tfold）にまとめる。ちがう親番号は、細い見出しの下に枝番。見出し・たたんだ行を押すと、ひらく・たたむ。
-     ひらいているかは schedule.js の adFoldOpen（親番号 → true/false。無ければ、同じ＝たたむ・ちがう＝ひらく）。
+     ひらいているかは見出しの data-fopen と schedule.js の adFoldOpen（data-open は地図を開く印なので使わない）（親番号 → true/false。無ければ、同じ＝たたむ・ちがう＝ひらく）。
      どれを見せるか（さがす・絞り込みで一部の枝番だけが合うときは、ひらいて合う枝番だけ）は schedule.js の applyFind が決める */
   const FO = window.adFoldOpen || new Map();
   const kinOf = new Map();
@@ -14829,7 +14832,7 @@ function renderTerrList(ts) {
     if (grp && p && p !== lastP) {
       const kin = kinOf.get(p) || [t], sig = sigOf(kin[0]), same = kin.every(x => sigOf(x) === sig);
       const open = FO.has(p) ? !!FO.get(p) : !same;
-      ph = `<div class="pgrp pg2" data-pk="${esc(p)}" data-fold="${esc(p)}" data-same="${same ? 1 : 0}" data-open="${open ? 1 : 0}"><span class="tri" aria-hidden="true"></span><b>区域 ${esc(p)}</b><span class="muted">${t.pno && t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${kin.length}つ（${esc(range(kin))}）・${same ? '状態は全部同じです' : '枝番ごとに状態がちがいます'}</span>${SL ? `<button type="button" class="btn small tgall" data-tgall="${esc(p)}" hidden></button>` : ''}</div>`
+      ph = `<div class="pgrp pg2" data-pk="${esc(p)}" data-tfold="${esc(p)}" data-same="${same ? 1 : 0}" data-fopen="${open ? 1 : 0}"><span class="tri" aria-hidden="true"></span><b>区域 ${esc(p)}</b><span class="muted">${t.pno && t.pnm ? esc(t.pnm) + '・' : ''}枝番 ${kin.length}つ（${esc(range(kin))}）・${same ? '状態は全部同じです' : '枝番ごとに状態がちがいます'}</span>${SL ? `<button type="button" class="btn small tgall" data-tgall="${esc(p)}" hidden></button>` : ''}</div>`
         + (same ? foldOf(p, kin) : '');
     }
     lastP = p || null;
@@ -14849,11 +14852,11 @@ function renderTerrList(ts) {
       <span class="tl-c">${c.last}${c.late ? '<br>' + c.lateTag : ''}</span>
       <span class="tl-c n">${kin.reduce((a, x) => a + unitsN(x), 0)}</span>
       <span class="tl-go" aria-hidden="true">›</span>`;
-    if (!SL) return `<button type="button" class="trow1 tfold" data-fk="${esc(p)}" data-fold="${esc(p)}" hidden>${inner}</button>`;
+    if (!SL) return `<button type="button" class="trow1 tfold" data-fk="${esc(p)}" data-tfold="${esc(p)}" hidden>${inner}</button>`;
     // □：枝番すべてをえらぶ（全部えらべるときだけ）
     const ok = ids.every(id => SL.ok.has(id)), on = ok && ids.every(id => SL.sel.has(id));
     return `<div class="trow1 trw tfold${on ? ' on' : ''}" data-fk="${esc(p)}" data-tids="${esc(ids.join(' '))}" hidden><button type="button" class="tck" data-tckg="${esc(ids.join(' '))}" aria-pressed="${on}" aria-label="区域${esc(p)}の枝番すべてをえらぶ"${ok ? '' : ' disabled'}><span aria-hidden="true"></span></button>
-      <button type="button" class="trgo" data-fold="${esc(p)}">${inner}</button></div>`;
+      <button type="button" class="trgo" data-tfold="${esc(p)}">${inner}</button></div>`;
   }
   /* 1区域の行に出す中身（たたむときに、枝番が全部同じかをくらべるのにも使う） */
   function cellsOf(t) {
