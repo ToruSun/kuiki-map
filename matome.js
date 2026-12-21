@@ -398,11 +398,11 @@
       <button class="btn block primary" id="mtLend"${useOk ? '' : ' disabled'}>${useOk ? `${esc(u.name)}さんに${ts.length}区域を${gOk ? `${USE[lend.use]}として` : ''}貸し出す` : u ? '使い方をえらぶと貸し出せます' : '貸し出す'}</button>
       <button class="btn block" id="mtMap">${on ? '地図にもどる' : '一覧にもどる'}</button>`);
     const S = $('#sheet');
-    $('#mtWho').onchange = e => { lend.uid = e.target.value; lend.use = ''; lend.note = null; lendSheet(); }; // 人を変えたら、使い方はえらび直す
-    $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; lendSheet(); }; });
-    $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) lendSheet(); else { closeSheet(); if (!on && admBack) admBack([]); } }; });
-    if ($('#mtNote')) $('#mtNote').onclick = () => window.folNote && folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; lendSheet(); } });
-    if ($('#mtNoteX')) $('#mtNoteX').onclick = () => { lend.note = null; lendSheet(); };
+    $('#mtWho').onchange = e => { lend.uid = e.target.value; lend.use = ''; lend.note = null; sheetKeep = true; lendSheet(); }; // 人を変えたら、使い方はえらび直す
+    $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; sheetKeep = true; lendSheet(); }; });
+    $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) { sheetKeep = true; lendSheet(); } else { closeSheet(); if (!on && admBack) admBack([]); } }; });
+    if ($('#mtNote')) $('#mtNote').onclick = () => window.folNote && folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; sheetKeep = true; lendSheet(); } });
+    if ($('#mtNoteX')) $('#mtNoteX').onclick = () => { lend.note = null; sheetKeep = true; lendSheet(); };
     $('#mtMap').onclick = () => { closeSheet(); if (on) paint(); else if (admBack) admBack(sel.slice()); };
     $('#mtLend').onclick = () => doLend(ts);
   }
