@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.475';
+var APP_JS_VER = '2026.13.476';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.476', role: 'admin', items: [
+    ['係', 'S-13 の「区域の記録」で、アプリの記録を「消す」のあとに「取り消す」を押しても、表が前のまま見えていたのを直しました（記録はもどっていました）。'],
+    ['係', '親番号でまとめた行から開く「区域の記録」でも、アプリの記録（貸出中・返却）を「消す」で消せるようにしました。枝番すべての同じ記録をまとめて消します。'],
+    ['係', '「区域の記録」の「この年度の割り当て」を、新しい記録が上になる順にしました。']
+  ] },
   { v: '2026.13.475', items: [
     ['改', '数の言い方を自然にしました（「試した時間帯 12つ」→「12通り」、「予定は○つまで」→「○件まで」、「中心 ○つ」→「○か所」など）。']
   ] },
@@ -17704,6 +17709,8 @@ function s13RetRebuild(t, r) {
   }
 }
 let s13DelBusy = false;
+/* 記録を消したあとの「取り消す」：データはもどるが、S-13 の表は renderAll で描き直されないので、ここで描き直す */
+const s13UndoRedraw = () => setTimeout(() => { if (!$('#s13View').hidden) openS13(s13Y); }, 0);
 async function s13DelApp(tid, rid) {
   if (!isAdmin() || s13DelBusy) return false;
   const T = s => (window.KI ? window.KI.t(s) : s); // 文を1つずつ訳す（meibo.js と同じ）
@@ -17758,13 +17765,13 @@ async function s13DelApp(tid, rid) {
       commit('記録を消しました', () => {
         D().returns = D().returns.filter(x => x.id !== r2.id);
         s13RetRebuild(t, r2);
-      });
+      }, s13UndoRedraw);
     } else {
       if (roundTerr === tid) roundTerr = null;
       commit(`区域${t.no}の貸し出しを、なかったことにしました`, () => {
         // 返却（finishTerr）と同じ項目を空にする。前回の返却・完了した日付は変えない
         s13UnLend(t);
-      });
+      }, s13UndoRedraw);
       delete t.unLend; // tsuzuki.js が読み込まれていないときも残さない（commit のあとに消しても、送るのは次の保存）
     }
     return true;
@@ -17922,13 +17929,13 @@ async function s13DelMany(keys) {
           s13RetRebuild(t, r);
         });
       });
-    }, () => setTimeout(() => { if (!$('#s13View').hidden) openS13(s13Y); }, 0)); // 取り消したら、表も描き直す
+    }, s13UndoRedraw); // 取り消したら、表も描き直す
     by.forEach(g => { delete g.t.unLend; });
     return true;
   } finally { s13DelBusy = false; }
 }
 /* g：親番号でたたんだ行から開いたとき、その親番号。枝番すべてをまとめて直す（転記・直す・消す・前回完了した日付）。
-   アプリの記録（貸出中・返却）は枝番ごとに直すので、ここでは出さない（表で親番号をひらいてから） */
+   アプリの記録（貸出中・返却）の「消す」は、枝番すべての同じ記録をまとめて消す（s13DelMany）。「完了にする」は枝番ごと（表で親番号をひらいてから） */
 function openS13Edit(tid, editId, g) {
   const y = s13Y, t = terrById(tid); if (!t) return;
   const r = s13Rows(y).find(x => x.t.id === tid);
@@ -17944,11 +17951,11 @@ function openS13Edit(tid, editId, g) {
   setSheet(headHtml(G ? { no: g } : t, G ? `区域${esc(g)}の記録` : `区域${esc(t.no)}の記録`, `${y}奉仕年度（${y - 1}年9月〜${y}年8月）`) + `
     ${G ? `<p class="hint-strong">枝番すべて（${kinTxt}）をまとめて直します。枝番の記録は、今は全部同じです。</p>` : ''}
     <h3 class="sub">この年度の割り当て</h3>
-    ${G && r.rows.some(x => x.src === 'app') ? '<p class="hint">アプリの記録（貸出中・返却）は枝番ごとに直します。表で区域' + esc(g) + 'の ▶ を押してひらいてから、枝番の行を押してください。</p>' : ''}
-    ${r.rows.length ? r.rows.map(x => `<div class="setrow"><span><b>${esc(x.name)}</b>　${s13Fmt(x.a)} 〜 ${x.c ? s13Fmt(x.c) + ' 完了' : x.cur ? '貸出中' : x.pool ? '留守宅カードで回っています' : x.ret ? '返却 ' + s13Fmt(x.ret) : '（完了日なし）'}
+    ${G && r.rows.some(x => x.src === 'app' && (x.cur || x.pool)) ? '<p class="hint">貸出中の区域を「完了にする」ときは、表で区域' + esc(g) + 'の ▶ を押してひらいてから、枝番の行を押してください。</p>' : ''}
+    ${r.rows.length ? r.rows.slice().reverse().map(x => `<div class="setrow"><span><b>${esc(x.name)}</b>　${s13Fmt(x.a)} 〜 ${x.c ? s13Fmt(x.c) + ' 完了' : x.cur ? '貸出中' : x.pool ? '留守宅カードで回っています' : x.ret ? '返却 ' + s13Fmt(x.ret) : '（完了日なし）'}
         <br><small class="hint">${x.src === 'paper' ? (x.imp ? '区域記録の表から取り込み（次の取り込みで表の内容になります）' : '紙から転記') : 'アプリの記録'}</small></span>
         ${x.src === 'paper' ? `<span class="actions" style="margin:0"><button class="btn small" data-s13ed="${esc(x.id)}">直す</button><button class="btn small danger" data-s13del="${esc(x.id)}">消す</button></span>`
-          : G ? '' : `<span class="actions" style="margin:0">${(x.cur && t.holder) || x.pool ? '<button class="btn small" data-s13fin>完了にする</button>' : ''}${isAdmin() && !x.pool ? `<button class="btn small danger" data-s13dapp="${esc(x.cur ? 'cur' : x.rid || '')}">消す</button>` : ''}</span>`}</div>`).join('')
+          : G ? (isAdmin() && !x.pool ? `<span class="actions" style="margin:0"><button class="btn small danger" data-s13dgrp="${esc(r.rows.indexOf(x))}">消す</button></span>` : '') : `<span class="actions" style="margin:0">${(x.cur && t.holder) || x.pool ? '<button class="btn small" data-s13fin>完了にする</button>' : ''}${isAdmin() && !x.pool ? `<button class="btn small danger" data-s13dapp="${esc(x.cur ? 'cur' : x.rid || '')}">消す</button>` : ''}</span>`}</div>`).join('')
       : '<p class="muted">この年度の記録はありません。</p>'}
     <h3 class="sub">${ed ? '紙の記録を直す' : '紙の記録を転記する'}</h3>
     <label class="field"><span>伝道者の名前</span><input type="text" id="s13Name" list="s13Names" maxlength="30" value="${esc(ed ? ed.name : '')}" placeholder="例：山田 花子"></label>
@@ -18043,6 +18050,16 @@ function openS13Edit(tid, editId, g) {
     const res = await s13DelApp(tid, b.dataset.s13dapp === 'cur' ? '' : b.dataset.s13dapp);
     if (res) again();
     if (typeof res === 'string') toast(res); // 消さなかった理由（描き直したあとに出す）
+  });
+  // まとめた画面：枝番すべての同じアプリの記録（名前・日付・状態が同じ行）をえらんで、まとめて消す
+  $$('[data-s13dgrp]', $('#sheet')).forEach(b => b.onclick = async () => {
+    const x = r.rows[Number(b.dataset.s13dgrp)]; if (!x) return;
+    const same = z => z.src === 'app' && !z.pool && !!z.cur === !!x.cur && z.name === x.name && z.a === x.a && (z.c || '') === (x.c || '') && (z.ret || '') === (x.ret || '');
+    const rows = s13Rows(y), keys = [];
+    kin.forEach(k => { const kr = rows.find(q => q.t.id === k.id), z = kr && kr.rows.find(same); const key = z && s13PickKey(z, k); if (key) keys.push(key); });
+    const res = await s13DelMany(keys);
+    if (res) again();
+    if (typeof res === 'string') toast(res);
   });
   if ($('#s13EdCancel')) $('#s13EdCancel').onclick = () => openS13Edit(tid, null, G ? g : '');
   $$('[data-s13ed]', $('#sheet')).forEach(b => b.onclick = () => openS13Edit(tid, b.dataset.s13ed, G ? g : ''));
