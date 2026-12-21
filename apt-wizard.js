@@ -345,7 +345,7 @@
         <div class="aw-row"><span>後ろにつける</span><input class="aw-prefix" id="awSuf" maxlength="4" value="${esc(s.suf)}" placeholder="なし" aria-label="後ろにつける文字"><span class="muted" style="font-weight:400">例：号</span></div>
         ${s.fmt === 'seq' ? `<div class="aw-row"><span>部屋の数</span>${stepper('data-sq="1"', s.seqN, '部屋')}</div>`
         : s.fmt === 'bldg' ? `<div class="aw-row"><span>棟の数</span>${stepper('data-nb="1"', s.bldgs.length, '棟')}</div>
-          <div class="floorlist">${s.bldgs.map((b, i) => `<div class="floorrow"><input type="text" class="aw-prefix" data-bname="${i}" maxlength="4" value="${esc(b.name)}" aria-label="${i + 1}つめの棟の名前" style="width:72px">${stepper(`data-br="${i}"`, b.n, `${esc(b.name)}棟の部屋`)}<span class="muted">部屋</span></div>`).join('')}</div>
+          <div class="floorlist">${s.bldgs.map((b, i) => `<div class="floorrow"><input type="text" class="aw-prefix" data-bname="${i}" maxlength="4" value="${esc(b.name)}" aria-label="${i + 1}番目の棟の名前" style="width:72px">${stepper(`data-br="${i}"`, b.n, `${esc(b.name)}棟の部屋`)}<span class="muted">部屋</span></div>`).join('')}</div>
           <p class="hint">棟の名前は「A」「東」などに変えられます。</p>`
         : `<div class="aw-row"><span>1階の部屋数</span>${s.same ? stepper('data-c0="1"', s.cnt0, '部屋') : '<span class="muted">階ごとに設定</span>'}</div>
         <label class="check locrow"><input type="checkbox" id="awSame"${s.same ? '' : ' checked'}>階ごとに部屋の数がちがう</label>

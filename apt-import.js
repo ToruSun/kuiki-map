@@ -844,7 +844,7 @@
       if (usedB.has(p.i) || usedH.has(p.h.id)) return;
       usedB.add(p.i); usedH.add(p.h.id);
       const b = sure[p.i];
-      if (b.cb && b.inside > 1) b.note = `土地の中に家の印が${b.inside}つあったので、いちばん土地のまん中に近い家をアパートにしました`;
+      if (b.cb && b.inside > 1) b.note = `土地の中に家の印が${b.inside}個あったので、いちばん土地のまん中に近い家をアパートにしました`;
       if (b.cb && b.cb.pos.old) b.note = ((b.note ? b.note + '。' : '') + `今の地図にない古い地番なので、${b.cb.pos.old}年の地図で場所を調べました`);
       else if (b.cb && b.note) { /* 地番が分かれていたときの説明をそのまま使う */ }
       plan.convert.push({ b, h: p.h });

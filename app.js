@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.474';
+var APP_JS_VER = '2026.13.475';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3204,6 +3204,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.475', items: [
+    ['改', '数の言い方を自然にしました（「試した時間帯 12つ」→「12通り」、「予定は○つまで」→「○件まで」、「中心 ○つ」→「○か所」など）。']
+  ] },
   { v: '2026.13.474', role: 'admin', items: [
     ['区', '区域の数え方を「枚」にそろえました（「10つともえらぶ」→「10枚ともえらぶ」、「枝番 12つ」→「枝番 12枚」など）。']
   ] },
@@ -9991,7 +9994,7 @@ function parseKml(text) {
     cands.forEach(c => { c.area = ringAreaM2(c.pts); });
     cands.sort((a, b) => b.area - a.area);
     const c = cands[0], notes = [];
-    if (cands.length > 1) notes.push(`${cands.length}つに分かれていたので、いちばん大きい部分を使います`);
+    if (cands.length > 1) notes.push(`${cands.length}か所に分かれていたので、いちばん大きい部分を使います`);
     if (c.open) notes.push('線の始めと終わりが離れていたので、つないで区域にしました');
     const { no, name } = splitName(raw);
     out.rows.push({ raw, no, name, poly: simplifyRing(c.pts, SIMPLIFY_M), notes, act: 'new' });
@@ -12761,7 +12764,7 @@ function extSetHtml(rrow, stpd) {
     rrow('オートロックの建物も出す', '住む人への配慮で、オートロックの建物は1回に訪ねるのを3〜4件までにしているため、はじめは出しません',
       `<div class="seg" role="group"><button type="button" data-sset="recoLock" data-v="1" aria-pressed="${lockOn}">出す</button>
         <button type="button" data-sset="recoLock" data-v="0" aria-pressed="${!lockOn}">出さない</button></div>`) +
-    rrow('1人が押さえられる予定の数', '「予定に入れる」をすると、その日の終わりまで、その家をほかの人のおすすめに出しません。同時にいくつまで押さえられるかです', stpd('osaeMax', om, 'つまで', '押さえられる予定の数', 1)) +
+    rrow('1人が押さえられる予定の数', '「予定に入れる」をすると、その日の終わりまで、その家をほかの人のおすすめに出しません。同時にいくつまで押さえられるかです', stpd('osaeMax', om, '件まで', '押さえられる予定の数', 1)) +
     rrow('何日先まで予定に入れられるか', '先の予定ほど、家を長く押さえることになります。使わなかった家は、予定の日が終わると、またおすすめに出ます', stpd('osaeDays', od, '日先まで', '予定に入れられる日数', 1));
   return set;
 }

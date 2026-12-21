@@ -941,7 +941,7 @@
   function openPlanAfter(c) {
     const slot = c.slot || viewSlot(), [dt, band] = slot.split('・'), bi = Math.max(0, SLB.indexOf(band));
     if (myPlans().length >= osaeMaxN()) {
-      setSheet(headHtml(null, '予定に入れる', esc(c.title)) + `<div class="notice warn">予定は${osaeMaxN()}つまで入れられます。「あなたの予定」で使わない予定を「やめる」と、入れられます。</div><button class="btn block" data-close>閉じる</button>`);
+      setSheet(headHtml(null, '予定に入れる', esc(c.title)) + `<div class="notice warn">予定は${osaeMaxN()}件まで入れられます。「あなたの予定」で使わない予定を「やめる」と、入れられます。</div><button class="btn block" data-close>閉じる</button>`);
       return;
     }
     const t = c.t, rs = recoState(t), today = ymd(new Date());
@@ -974,7 +974,7 @@
       };
       $('#kgSave').onclick = () => {
         if (!okDay(st.date)) { toast('この日は入れられません'); return; }
-        if (myPlans().length >= osaeMaxN()) { toast(`予定は${osaeMaxN()}つまでです`); return; }
+        if (myPlans().length >= osaeMaxN()) { toast(`予定は${osaeMaxN()}件までです`); return; }
         const h = newHold(c, 'plan', st.date, slot);
         const title = `区域${t.no}の家 ${c.n}軒（${slotShort(slot)}）`;
         commitIn([], `${fmtYmd(st.date)}の予定に入れました（${title}）`, () => { D().holds.push(h); },

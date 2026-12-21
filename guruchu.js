@@ -195,7 +195,7 @@
     const old = Object.keys(allPts()).filter(k => !groups.includes(k) && Array.isArray(allPts()[k]) && allPts()[k].length);
     const rows = groups.map(g => {
       const n = ptsOf(g).length, s = by.get(g);
-      const sub = n ? `中心 ${n}つ${s ? `・近い区域 ${s.n}枚${s.urg ? `（急ぎ ${s.urg}枚）` : ''}` : ''}` : 'まだ置いていません';
+      const sub = n ? `中心 ${n}か所${s ? `・近い区域 ${s.n}枚${s.urg ? `（急ぎ ${s.urg}枚）` : ''}` : ''}` : 'まだ置いていません';
       return `<div class="gcrow"><div><b>${esc(g)}グループ</b><p class="muted">${sub}</p></div>
         <button type="button" class="btn small${n ? '' : ' primary'}" data-gcopen="${esc(g)}">${n ? '見る・直す' : '中心を置く'}</button></div>`;
     }).join('');
