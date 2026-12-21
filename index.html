@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.467"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.468"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1220,6 +1220,12 @@ nav.tabs{grid-template-columns:repeat(var(--tabs,4),minmax(0,1fr))}
 .s13tbl.s13pick td.s13-nm[data-s13k]::before{content:'☐ ';font-size:16px}
 .s13tbl.s13pick td.s13-nm.s13-on::before{content:'☑ '}
 .s13tbl.s13pick td.s13-on{background:#FBE3E1!important;font-weight:700}
+.s13tbl.screen tbody.s13ghd{border-top:3px solid var(--ink)}
+.s13tbl.screen tbody.s13ghd td{text-align:left;background:#EEF3F0;height:auto;padding:5px 8px;white-space:normal}
+.s13tbl.screen tbody.s13ghd td>*{vertical-align:middle;margin-right:8px}
+.s13tbl.screen tbody.s13ghd .muted{font-size:12px}
+.s13tbl td.no small{font-weight:400;font-size:11px}
+.s13tbl td.no .btn.small{margin-top:3px;font-size:11px;padding:2px 6px}
 .s13pickhint{background:#FFF6E0;border-radius:8px;padding:8px 10px}
 .s13pickbar{display:flex;gap:6px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--paper);border-top:2px solid var(--line);zoom:var(--z,1)}
 .s13pickbar .btn{flex:1 1 0;min-width:0;min-height:48px;padding:4px 6px;white-space:normal;line-height:1.2;font-size:15px}
