@@ -127,7 +127,7 @@
       if (!await ask(`区域 ${nos.slice(0, 15).join('・')}${nos.length > 15 ? ` ほか（${nos.length}区域）` : ''} の線を消します。\n家・尊重・訪問の記録は残ります。よろしいですか？`, { ok: '線を消す' })) return;
       closeSheet();
       del.sel.clear(); del.q = '';
-      commit(`区域 ${nos.length}つの線を消しました（家は残しました）`, () => ids.forEach(id => deleteTerrData(id, false)));
+      commit(`${nos.length}区域の線を消しました（家は残しました）`, () => ids.forEach(id => deleteTerrData(id, false)));
     };
   }
 

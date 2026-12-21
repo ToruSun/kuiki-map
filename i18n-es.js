@@ -2333,7 +2333,7 @@ window.KUIKI_I18N.es = {
 "場所が分からない住所": "direcciones sin ubicación",
 "「だいたいの場所」の家は、町や丁目のまん中に置きます。取り込んだあと、一覧から1軒ずつ地図で確かめて、家を押して「この家の場所を直す」で直してください。": "Las casas con «ubicación aproximada» se ponen en el centro del barrio o del chōme. Después de importar, revíselas una por una desde la lista y corrija con «Corregir la ubicación de esta casa».",
 "区域の線は、家から約{0}m外側を囲む形で作ります。あとから「区域」の一覧で線を引き直せます。": "La línea de cada territorio rodea sus casas con un margen de unos {0} m. Después puede volver a trazarla desde la lista de territorios.",
-"区域 {0}つ・家 {1}軒を取り込む": "Importar {0} territorios y {1} casas",
+"{0}区域・家 {1}軒を取り込む": "Importar {0} territorios y {1} casas",
 "エクセルから区域と家を取り込みました": "Se importaron territorios y casas desde Excel",
 "取り込みました": "Importación terminada",
 "新しい区域：": "Territorios nuevos: ",

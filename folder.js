@@ -275,7 +275,7 @@
     if (listSort === 'idle') body = ts.slice().sort((a, b) => (since(b) == null ? 1e9 : since(b)) - (since(a) == null ? 1e9 : since(a))).map(row).join('');
     else {
       const ps = [...new Set(ts.map(t => t.pno || ''))];
-      body = ps.filter(Boolean).map(p => { const g = ts.filter(t => t.pno === p); return `<div class="hgrp"><b>区域${esc(p)}（枝番 ${g.length}つ）</b><button type="button" class="btn small" data-folall="${esc(p)}">まとめて入れる</button></div>${g.map(row).join('')}`; }).join('') +
+      body = ps.filter(Boolean).map(p => { const g = ts.filter(t => t.pno === p); return `<div class="hgrp"><b>区域${esc(p)}（枝番 ${g.length}枚）</b><button type="button" class="btn small" data-folall="${esc(p)}">まとめて入れる</button></div>${g.map(row).join('')}`; }).join('') +
         (ts.some(t => !t.pno) ? (ps.some(Boolean) ? '<div class="hgrp hsub"><b>枝番のない区域</b></div>' : '') + ts.filter(t => !t.pno).map(row).join('') : '');
     }
     setSheet(headHtml(null, `「${esc(tagTxt(f))}」に入れる区域`, 'チェックすると入り、外すと出ます') + `

@@ -50,7 +50,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "貸し出し中の区域があります（{0}）。消すと、その貸し出しは終わります。": "Hay territorios asignados ({0}). Si los borra, la asignación termina.",
 "えらんだ {0}区域の線を消す": "Borrar los límites de {0} territorios",
 "線を消す": "Borrar límites",
-"区域 {0}つの線を消しました（家は残しました）": "Se borraron los límites de {0} territorios (las casas se conservan)",
+"{0}区域の線を消しました（家は残しました）": "Se borraron los límites de {0} territorios (las casas se conservan)",
 "？ この画面の使い方": "? Cómo usar esta pantalla",
 /* ---- 状況の数字の内訳 ---- */
 "内訳 ›": "Detalle ›",

@@ -676,7 +676,7 @@ button.ktag{cursor:pointer}
      ・上の「さがす」は番号・区域の名前・字のどれでも（「12」で 12 と 12-1・12-2…）。打つたびに、作ってある行を出したり消したりする
      ・絞り込み（reqF）は1枚のシート（openReqFilter）。使っている条件は一覧の上にチップで出し、×で外せる
      ・使用中の区域は「使用中も出す」のときだけ、灰色で「いつから」だけを出す（だれが使っているかは出さない）。えらべない
-     ・枝番は、親の番号ごとにまとめ、［○つともえらぶ］で一度に（簡単モードはまとめない） */
+     ・枝番は、親の番号ごとにまとめ、［○枚ともえらぶ］で一度に（簡単モードはまとめない） */
   let reqSel = [], reqQ = '', reqGrp = true; // reqGrp：枝番を親番号ごとにまとめる（係の区域一覧と同じ［親番号ごと］。簡単モードはまとめない）
   const REQF0 = () => ({ kind: ['take', 'ask'], town: [], back: '', bld: '', n: '', etc: [] });
   let reqF = REQF0();
@@ -879,7 +879,7 @@ button.ktag{cursor:pointer}
     sortTip(S);
     const rowOf = id => all.find(x => x.t.id === id);
     const reopen = () => { const y = S.scrollTop; window.openRequestSheet(); $('#sheet').scrollTop = y; };
-    // えらんだ数・下の帯・枝番の［○つともえらぶ］を、作り直さずに書きかえる
+    // えらんだ数・下の帯・枝番の［○枚ともえらぶ］を、作り直さずに書きかえる
     function paintSel() {
       $$('.rqrow[data-rid]', S).forEach(a => {
         const on = reqSel.includes(a.dataset.rid);
@@ -889,7 +889,7 @@ button.ktag{cursor:pointer}
       $$('[data-rgall]', S).forEach(b => {
         const ids = $$(`.rqrow[data-pk="${CSS.escape(b.dataset.rgall)}"]:not(.rqoff)`, S).map(a => a.dataset.rid);
         const allOn = ids.length && ids.every(id => reqSel.includes(id));
-        b.textContent = allOn ? '外す' : ids.length > 1 ? `${ids.length}つともえらぶ` : 'えらぶ';
+        b.textContent = allOn ? '外す' : ids.length > 1 ? `${ids.length}枚ともえらぶ` : 'えらぶ';
       });
       const tr = $('#reqTray', S); if (!tr) return;
       const n = reqSel.length, ts = reqSel.map(terrById).filter(Boolean).sort(byNo);
@@ -2914,7 +2914,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
         'ほかの区域係がもう対応したことは、いちばん下に出ます。'],
       ['毎日（奉仕に出る前）：このタブを開いて、出ているものに対応する', '毎週：「受け取られていない留守宅カード」が出ていたら、紙を印刷して集まりで紹介する']],
     terr: ['「区域」でやること',
-      ['上の欄に、番号（例：53）・名前・字・持っている人の名前を入れると、すぐ見つかります。［絞り込み］で、状態（貸出中・空いている・返却の目安を過ぎた・年1回の期限が近い・特別区域など）・町・返却からの日数・建物・軒数で絞れます。［並べ方］で、おすすめ順・返却から長い順・貸し出してから長い順などに並べかえられます（となりの［親番号ごと］で、どの並べ方でも枝番を親番号ごとにまとめる・まとめないを切りかえられます）。空いている区域は左の□でえらび（親番号の［○つともえらぶ］でまとめて）、下の［貸し出す］で1人にまとめて貸し出せます。集まりで使う区域なら、付箋を書いてフォルダに入れて届けられます。',
+      ['上の欄に、番号（例：53）・名前・字・持っている人の名前を入れると、すぐ見つかります。［絞り込み］で、状態（貸出中・空いている・返却の目安を過ぎた・年1回の期限が近い・特別区域など）・町・返却からの日数・建物・軒数で絞れます。［並べ方］で、おすすめ順・返却から長い順・貸し出してから長い順などに並べかえられます（となりの［親番号ごと］で、どの並べ方でも枝番を親番号ごとにまとめる・まとめないを切りかえられます）。空いている区域は左の□でえらび（親番号の［○枚ともえらぶ］でまとめて）、下の［貸し出す］で1人にまとめて貸し出せます。集まりで使う区域なら、付箋を書いてフォルダに入れて届けられます。',
         '区域の行を押すと、その区域の「カルテ」が開きます。貸し出し・担当を変える・返却・貸出中止・この区域だけの調整は、カルテにまとめています。',
         '一覧の上に、「地図でまとめて貸し出す」「区域割り当ての記録（S-13）」「区域カード（S-12）」のボタンがあります。',
         '上の「一覧」「家の印」「集合住宅」「編集」で切りかえます。「家の印」は、尊重や注意の家の印です。「集合住宅」は、地図の集合住宅と外の一覧の建物の一覧です。「編集」は、区域の線を引く・直す・取り込む・書き出す、特別区域をつくる、建物のタグです。'],
@@ -3123,7 +3123,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     adFoldOpen.set(k, open);
     $$(`.pgrp[data-tfold="${CSS.escape(k)}"]`, list).forEach(h => { h.dataset.fopen = open ? '1' : '0'; });
   }
-  /* えらんだ区域：□・親番号の［○つともえらぶ］・下の帯を、作り直さずに書きかえる */
+  /* えらんだ区域：□・親番号の［○枚ともえらぶ］・下の帯を、作り直さずに書きかえる */
   function paintSel() {
     const list = document.getElementById('adTerrs');
     if (!list) return;
@@ -3133,7 +3133,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     $$('[data-tgall]', list).forEach(b => {
       const ids = gIds(b.dataset.tgall);
       b.hidden = !ids.length;
-      b.textContent = ids.length && ids.every(id => S.has(id)) ? '外す' : ids.length > 1 ? `${ids.length}つともえらぶ` : 'えらぶ';
+      b.textContent = ids.length && ids.every(id => S.has(id)) ? '外す' : ids.length > 1 ? `${ids.length}枚ともえらぶ` : 'えらぶ';
     });
     let tr = document.getElementById('adTray');
     if (!tr) {
@@ -3155,7 +3155,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
       <div class="rqtrb"><div class="tpnames">${ts.map(t => `<button type="button" class="tpname" data-tx="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">${esc(t.no)} ×</button>`).join('')}</div>
       <button type="button" class="btn primary" data-tlend>貸し出す（${ts.length}）</button></div>` : '';
   }
-  // 親番号の見出しの［○つともえらぶ］：その親番号の、今出ている・えらべる枝番
+  // 親番号の見出しの［○枚ともえらぶ］：その親番号の、今出ている・えらべる枝番
   const gIds = pk => { const list = document.getElementById('adTerrs'); return list ? $$(`.trw[data-pk="${CSS.escape(pk)}"]`, list).filter(r => !r.hidden && !r.querySelector('[data-tck]').disabled).map(r => r.dataset.tid) : []; };
   function bindSel() {
     const list = document.getElementById('adTerrs');
@@ -3165,7 +3165,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
       // たたんだ行の□：枝番すべてをえらぶ・外す
       const cg = e.target.closest('[data-tckg]');
       if (cg) { if (cg.disabled) return; const ids = cg.dataset.tckg.split(' '); adSel = ids.every(id => adSel.includes(id)) ? adSel.filter(id => !ids.includes(id)) : adSel.concat(ids.filter(id => !adSel.includes(id))); paintSel(); return; }
-      // 親番号の見出し・たたんだ行を押す：ひらく・たたむ（見出しの［○つともえらぶ］は除く）
+      // 親番号の見出し・たたんだ行を押す：ひらく・たたむ（見出しの［○枚ともえらぶ］は除く）
       const fd = !e.target.closest('[data-tgall]') && e.target.closest('[data-tfold]');
       if (fd) { const h = list.querySelector(`.pgrp[data-tfold="${CSS.escape(fd.dataset.tfold)}"]`); setFold(fd.dataset.tfold, fd.classList.contains('pgrp') ? !(h && h.classList.contains('open')) : true); applyFind(); return; }
       const c = e.target.closest('[data-tck]');
