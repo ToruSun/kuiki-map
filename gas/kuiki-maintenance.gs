@@ -299,7 +299,7 @@ function clearVisitHistory_() {
 /* =========================================================
    テストの記録をまとめて消す（区域係の画面の「設定 › 保守」から。action: wipe_test）
    ・使い始める前に、ためしに入れた記録を消す。区域の線・家・尊重などの印・決まりは残す
-   ・えらんだものだけを消す：visits（訪問記録）・lend（貸し出しと返却の記録・回り終えた日）・
+   ・えらんだものだけを消す：visits（訪問記録を全部）・visitsApp（訪問記録のうち、外の一覧から同期した記録を残す）・lend（貸し出しと返却の記録・回り終えた日）・
      cards（留守宅カード・申し込み・押さえ・予定）・follows（再訪問の受け持ちと印）・s13（S-13 の紙の記録）
    ・users：伝道者を削除する（'all'＝区域係のほかは全員／id の一覧＝えらんだ人だけ）。「使うのをやめる」にした人もふくむ
      （区域係だった人も）。使っている区域係と、消す本人は消さない。
@@ -308,7 +308,9 @@ function clearVisitHistory_() {
    ・消す前にスプレッドシートを丸ごとバックアップする（できなければ何も消さない）
    ・消したあと、みんなのスマホは全部を読み直す。消す前の番号のまま送ってきた変更（送れていなかった記録）は受け付けない（wipeSeq_）
    ========================================================= */
-const WIPE_KINDS = ['visits', 'lend', 'cards', 'follows', 's13'];
+const WIPE_KINDS = ['visits', 'visitsApp', 'lend', 'cards', 'follows', 's13'];
+// 外の一覧から同期した記録（gaibu.gs。src が imp・impt）。visitsApp のときは残す（シートの整理で消えた古い記録は、アプリにしか無いので）
+function wipeSyncVisit_(v) { return !!v && (v.src === 'imp' || v.src === 'impt' || v.by === 'imp'); }
 // 区域の貸し出し・巡回の項目（区域の線・番号・名前・貸し出しのしかた・字などの決まりは残す）
 const WIPE_LEND_KEYS = ['group', 'use', 'lead', 'leadOff', 'firstDoneAt', 'firstDonePct', 'recLess', 'poolRetId', 'awayPoolAt',
   'completedAt', 'completedPct', 'returnedAt', 'roundFrom', 'lastRoundFrom', 'lastLentAt', 'lastFirstAt', 'selfTakenAt', 'selfSeen',
@@ -374,6 +376,12 @@ function wipeTest_(user, req) {
   let touched = false;
   try {
     if (kinds.visits) { N.visits = wipeSheet_('visits'); touched = true; }
+    else if (kinds.visitsApp) {
+      const m = readCol_('visits'), n0 = m.size;
+      m.forEach(function (x, id) { if (!wipeSyncVisit_(x && x.data)) m.delete(id); });
+      N.visits = n0 - m.size; N.visitsKept = m.size;
+      if (N.visits) { wipeRewrite_('visits', m, n0); touched = true; }
+    }
     if (kinds.lend) {
       N.returns = wipeSheet_('returns');
       const ts = readCol_('territories');
@@ -463,7 +471,7 @@ function wipeTest_(user, req) {
   } finally {
     lock.releaseLock();
   }
-  if (kinds.visits && typeof visitSnapBuild_ === 'function') {
+  if ((kinds.visits || (kinds.visitsApp && N.visits)) && typeof visitSnapBuild_ === 'function') {
     try { if (!visitSnapBuild_()) visitSnapSoon_(); } catch (e) { console.warn(e); try { visitSnapSoon_(); } catch (e2) { /* 1時間ごとの見直しで作られる */ } }
   }
   console.log('テストの記録を消しました：' + JSON.stringify(N));
