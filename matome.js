@@ -19,7 +19,7 @@
 (function () {
   let fromList = false; // ［決める］の画面を、リスト（schedule.js の openRequestSheet）から開いた
   let on = false, sel = [], last = null, parent = null, layer = null, opt = { G: false, use: 'grp' };
-  let lend = { uid: '', use: 'p', note: null }; // 区域係の貸し出し：相手・使い方（p 個人・grp グループ奉仕・all 全体の集まり）・付箋
+  let lend = { uid: '', use: '', note: null }; // 区域係の貸し出し：相手・使い方（p 個人・grp グループ奉仕・all 全体の集まり。監督・司会者は '' でえらぶまで貸し出せない）・付箋
   const SIMPLE = () => typeof isSimple === 'function' && isSimple();
   const MANY = 30; // 地図に入っているえらべる区域がこれより多いときは、親の番号の札にする
 
@@ -69,7 +69,7 @@
     if (window.folStop) folStop();
     if (window.wfStop) wfStop();
     opt = { G: !!(o && o.G && canGroupTerr()), use: (o && o.use) === 'all' ? 'all' : 'grp', lend: !!(o && o.lend && isAdmin()) };
-    if (opt.lend) lend = { uid: '', use: 'p', note: null };
+    if (opt.lend) lend = { uid: '', use: '', note: null };
     if (!room()) { toast(`${opt.G ? '集まりで使う区域' : '個人の区域'}は${holdMax(opt.G)}枚までです（申し込み中もふくみます）`); return; }
     closeSheet();
     const keep = !opt.lend && o && Array.isArray(o.sel) ? o.sel : []; // リストでえらんでいた区域（schedule.js の reqSel）を引きつぐ
@@ -101,7 +101,7 @@
     if (!isAdmin()) return;
     if (on) stop();
     opt = { G: false, use: 'grp', lend: true };
-    lend = { uid: '', use: 'p', note: null };
+    lend = { uid: '', use: '', note: null };
     sel = (ids || []).slice(); admBack = back || null;
     lendSheet();
   };
@@ -378,22 +378,27 @@
     const lead = users.filter(canGroupUser), others = users.filter(u => !canGroupUser(u));
     const u = lend.uid ? userById(lend.uid) : null, gOk = !!u && canGroupUser(u);
     if (!gOk) { lend.use = 'p'; lend.note = null; }
-    const opt1 = x => `<option value="${esc(x.id)}"${x.id === lend.uid ? ' selected' : ''}>${esc(x.name)}（今 ${heldCount(x.id)}枚）</option>`;
+    // 今の枚数：監督・司会者は、個人の区域と集まりで使う区域を分けて出す（持てる枚数が別々のため）
+    const opt1 = x => `<option value="${esc(x.id)}"${x.id === lend.uid ? ' selected' : ''}>${esc(x.name)}（${canGroupUser(x) ? `個人 ${heldKind(x.id, false)}枚・集まり ${heldKind(x.id, true)}枚` : `今 ${heldCount(x.id)}枚`}）</option>`;
+    const useOk = !!u && (!gOk || !!lend.use);
+    const capLine = g => `${g ? '集まりで使う区域' : '個人の区域'}：今 ${heldKind(u.id, g)}枚（${holdMax(g)}枚まで）`;
+    const USE = { p: '個人の区域', grp: 'グループ奉仕の区域', all: '全体の集まりの区域' };
     const row = t => `<div class="mtrow"><span class="mtk sq" style="${colStyle(tier(t), false, !!due(t))}"><b>${esc(t.no)}</b></span><div><b>区域${esc(t.no)}</b>${nameOf(t) ? `<small>${esc(nameOf(t))}</small>` : ''}<small>${esc(stateTxt(t))}</small></div><button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
     const useBtn = (k, label) => `<button type="button" data-mtluse="${k}" aria-pressed="${lend.use === k}">${label}</button>`;
     const n = lend.note;
     setSheet(headHtml(null, `えらんだ${ts.length}区域を貸し出す`, '') + `
       ${ts.map(row).join('')}
       <label class="field"><span>貸し出す人</span><select id="mtWho"><option value="">人をえらんでください</option>${lead.length ? `<optgroup label="監督・司会者">${lead.map(opt1).join('')}</optgroup>` : ''}<optgroup label="ほかの人">${others.map(opt1).join('')}</optgroup></select></label>
-      ${gOk ? `<p class="q">使い方（${esc(u.group)}グループ）</p><div class="seg mtuse" role="group" aria-label="使い方">${useBtn('p', '個人')}${useBtn('grp', 'グループ奉仕')}${useBtn('all', '全体の集まり')}</div>
-        ${lend.use !== 'p' ? `<p class="q">付箋（なくてもよい）</p>
+      ${u ? `<p class="hint">${capLine(false)}${gOk ? `<br>${capLine(true)}` : ''}</p>` : ''}
+      ${gOk ? `<p class="q">使い方（${esc(u.group)}グループ）${lend.use ? '' : '：えらんでください'}</p><div class="seg mtuse" role="group" aria-label="使い方">${useBtn('p', '個人')}${useBtn('grp', 'グループ奉仕')}${useBtn('all', '全体の集まり')}</div>
+        ${lend.use && lend.use !== 'p' ? `<p class="q">付箋（なくてもよい）</p>
           <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>${n.n ? `<small>${esc(n.n)}</small>` : ''}` : '<small>付箋なし</small>'}
             <button type="button" class="btn small" id="mtNote">${n ? '書きかえる' : '書く'} ›</button>${n ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
           <p class="hint">${esc(u.name)}さんの区域カードの画面に、フォルダに入って届きます（2枚以上のとき。付箋はメモ書きで、書かなければ「区域係から」）。</p>` : ''}` : ''}
-      <button class="btn block primary" id="mtLend"${u ? '' : ' disabled'}>${u ? `${esc(u.name)}さんに${ts.length}区域を貸し出す` : '貸し出す'}</button>
+      <button class="btn block primary" id="mtLend"${useOk ? '' : ' disabled'}>${useOk ? `${esc(u.name)}さんに${ts.length}区域を${gOk ? `${USE[lend.use]}として` : ''}貸し出す` : u ? '使い方をえらぶと貸し出せます' : '貸し出す'}</button>
       <button class="btn block" id="mtMap">${on ? '地図にもどる' : '一覧にもどる'}</button>`);
     const S = $('#sheet');
-    $('#mtWho').onchange = e => { lend.uid = e.target.value; lendSheet(); };
+    $('#mtWho').onchange = e => { lend.uid = e.target.value; lend.use = ''; lend.note = null; lendSheet(); }; // 人を変えたら、使い方はえらび直す
     $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; lendSheet(); }; });
     $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) lendSheet(); else { closeSheet(); if (!on && admBack) admBack([]); } }; });
     if ($('#mtNote')) $('#mtNote').onclick = () => window.folNote && folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; lendSheet(); } });
@@ -401,10 +406,12 @@
     $('#mtMap').onclick = () => { closeSheet(); if (on) paint(); else if (admBack) admBack(sel.slice()); };
     $('#mtLend').onclick = () => doLend(ts);
   }
-  function doLend(ts) {
+  async function doLend(ts) {
     const u = userById(lend.uid); if (!u) return;
+    if (canGroupUser(u) && !lend.use) { toast('使い方をえらんでください'); return; }
     const g = canGroupUser(u) && lend.use !== 'p' ? u.group : null;
     const note = g ? lend.note : null;
+    if (!await askOverHold(u, ts.length, !!g)) return; // 持てる枚数を超えるときは確かめる（やめたら、この画面のまま）
     closeSheet(); stop(); showView('admin'); admBack = null;
     commit(`区域${ts.map(t => t.no).join('・')}を${u.name}さんに貸し出しました${note ? `（フォルダ「${window.folTag ? folTag(note) : ''}」）` : ''}`, () => {
       const now = new Date().toISOString();

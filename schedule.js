@@ -2053,9 +2053,11 @@ button.ktag{cursor:pointer}
     go('[data-ks12]', () => printS12([tid], s12Opt.size, s12Opt.back));
     go('[data-kadj]', () => openAdj(tid));
     bindKarteOps(t, S);
-    go('#kLend', () => {
+    go('#kLend', async () => {
       const v = ($('#kLendSel', S) || {}).value;
       if (!v) { toast('貸し出す人をえらんでください'); return; }
+      const u = userById(v);
+      if (u && !await askOverHold(u, 1, false)) return; // カルテからは個人の区域として貸し出す。持てる枚数を超えるときは確かめる
       closeSheet();
       commit(`区域${t.no}を${uname(v)}さんに貸し出しました`, () => {
         t.holder = v; t.lentAt = new Date().toISOString();

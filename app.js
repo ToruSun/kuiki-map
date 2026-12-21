@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.477';
+var APP_JS_VER = '2026.13.478';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3212,6 +3212,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.478', role: 'admin', items: [
+    ['係', '区域係がまとめて貸し出す画面：相手が監督・司会者のときは、使い方（個人・グループ奉仕・全体の集まり）をえらぶまで［貸し出す］を押せないようにしました。今持っている枚数を、個人の区域と集まりの区域に分けて出します。'],
+    ['係', 'まとめて貸し出すときとカルテの［貸し出す］で、区域の決まりの「持てる枚数」を超えるときは、確かめてから貸し出すようにしました。']
+  ] },
   { v: '2026.13.477', role: 'admin', items: [
     ['係', '区域係が区域の貸し出しを消したあと（S-13 の「消す」など）に「取り消す」を押しても、サーバーに断られて、少しすると貸し出しなしにもどっていたのを直しました。']
   ] },
@@ -10892,6 +10896,15 @@ function backCuts() {
   return v;
 }
 const heldCount = uid => D().territories.filter(t => t.holder === uid).length;
+/* 区域係が貸し出すとき：その人が持っている、個人の区域（g なし）か集まりで使う区域（g あり）の枚数 */
+const heldKind = (uid, g) => D().territories.filter(t => t.holder === uid && !!t.group === !!g).length;
+/* 区域係が貸し出すとき、持てる枚数（区域の決まり）を超えるなら確かめる。超えないか［それでも貸し出す］なら true */
+async function askOverHold(u, n, g) {
+  const max = holdMax(g), now = heldKind(u.id, g);
+  if (now + n <= max) return true;
+  const kind = g ? '集まりで使う区域' : '個人の区域', left = Math.max(0, max - now);
+  return ask('', { title: `${kind}は${max}枚までです`, body: `${u.name}さんは今${kind}を${now}枚持っています。${left ? `あと${left}枚まで` : 'これ以上は持てない決まり'}ですが、${n}枚を貸し出そうとしています。`, ok: 'それでも貸し出す', danger: false });
+}
 const agoLabel = iso => { const d = daysSince(iso); return d === 0 ? '今日' : `${d}日前`; };
 const byLongest = (a, b) => ((a.last || '') < (b.last || '') ? -1 : 1); // 長く回っていない順（記録なしが先）
 
