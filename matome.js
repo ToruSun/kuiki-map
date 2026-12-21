@@ -400,7 +400,7 @@
     $('#mtWho').onchange = e => { lend.uid = e.target.value; lend.use = ''; lend.note = null; sheetKeep = true; lendSheet(); }; // 人を変えたら、使い方はえらび直す
     $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; sheetKeep = true; lendSheet(); }; });
     $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) { sheetKeep = true; lendSheet(); } else { closeSheet(); if (!on && admBack) admBack([]); } }; });
-    if ($('#mtNote')) $('#mtNote').onclick = () => window.folNote && folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; sheetKeep = true; lendSheet(); } });
+    if ($('#mtNote')) $('#mtNote').onclick = () => { const y = S.scrollTop; if (window.folNote) folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; lendSheet(); $('#sheet').scrollTop = y; }, onCancel: () => { lendSheet(); $('#sheet').scrollTop = y; } }); }; // 付箋の画面から、見ていた位置にもどる
     if ($('#mtNoteX')) $('#mtNoteX').onclick = () => { lend.note = null; sheetKeep = true; lendSheet(); };
     $('#mtMap').onclick = () => { closeSheet(); if (on) paint(); else if (admBack) admBack(sel.slice()); };
     $('#mtLend').onclick = () => doLend(ts);
