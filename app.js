@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.500';
+var APP_JS_VER = '2026.13.501';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -785,6 +785,7 @@ const Store = {
     }
     if (!Object.keys(ch).length) return;
     Object.keys(ch).forEach(c => this.markCol(c));
+    if (quietOn) QUIET.add(ch);
     this.queue.push(ch);
     this.persistQueue();
     this.saveCacheSoon();
@@ -2017,6 +2018,11 @@ function parkHead(e) {
    ・フォルダの［返す］（folder.js の retAll）：最後の1枚まで。とちゅうで1分手が止まったら、そこまでを送る
    ・1枚ずつ返したとき：ほかにもカードを持っていれば、5秒待つ（次の返す画面を開いたら20秒）。続きがなければ、返し終わったとみて送る
    ためた分は端末に残る。ほかのアプリに切りかえる・手で送る（force）ときは待たない */
+/* 知らせを「わかりました」で閉じた・空のフォルダを片づけた など、本人が待たなくてよい小さな変更：
+   すぐ送るが、「送信中…」は出さない。送れなかったとき（flushFail）は、ほかの変更と同じに「未送信」を出す */
+const QUIET = new WeakSet();
+let quietOn = false;
+function saveQuiet() { quietOn = true; try { Store.save(true, new Set()); } finally { quietOn = false; } }
 let sendHoldUntil = 0, sendHoldAll = false; // sendHoldAll：フォルダの［返す］の途中（最後の1枚が分かっている）
 /* 最新のデータを受け取ったばかりか（15秒以内）。返す・貸し出す前の「最新の確かめ」を、このときは待たない */
 const dataFresh = () => !!Store.dataAt && Date.now() - Store.dataAt < 15000;
@@ -2132,7 +2138,8 @@ function updateSyncBadge(text) {
   const n = Store.queue.length, dead = LIVE ? failedList().length : 0;
   let t = text || '';
   if (!t) {
-    if (flushing) t = '送信中…';
+    if (LIVE && !flushFail && n && Store.queue.every(q => QUIET.has(q))) t = ''; // 本人が待たなくてよい変更だけ（saveQuiet）
+    else if (flushing) t = '送信中…';
     else if (n && sendHeld() && navigator.onLine !== false) t = ''; // 続けて返しているあいだは、何も出さない（待てば自動で送る）
     else if (n) t = navigator.onLine === false ? `電波待ち ${n}件` : flushFail ? `未送信 ${n}件・自動で再送` : `未送信 ${n}件`;
     else if (dead) t = `送れない変更 ${dead}件`;
@@ -3234,6 +3241,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.501', items: [
+    ['集', '区域が届いた知らせの［わかりました］を押したあとに、「送信中…」が数秒出ていたのをなくしました。']
+  ] },
   { v: '2026.13.500', items: [
     ['集', 'フォルダの［返す］を押してから、返す画面が出るまでの待ちをなくしました。まとめて返したあとの送信も、短くなるようにしました。']
   ] },
@@ -19107,7 +19117,7 @@ function bindStatic() {
     else if ((x = q('[data-reqseen]'))) {
       const ids = String(x.dataset.reqseen).split(','); // まとめた申し込みの知らせは、いくつかの id
       const rs = D().requests.filter(r => ids.includes(r.id));
-      if (rs.length) { rs.forEach(r => { r.seen = true; }); Store.saveLight(); renderAll(true); }
+      if (rs.length) { rs.forEach(r => { r.seen = true; }); saveQuiet(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) askReturn(x.dataset.return);
     else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［司会をはじめる］（warifuri.js）

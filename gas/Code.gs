@@ -4242,7 +4242,10 @@ function ruleFolder_(ctx, old, v) {
     ctx.col('folders').forEach(function (x) { if (x.data && x.data.by === by) n++; });
     if (n >= 100) return null;
   }
-  const tm = ctx.col('territories'), seen = {}, cards = [];
+  // もとから入っている区域は確かめずに通す（「わかりました」・付箋の書きかえだけのときに、区域のシートを全部読まない）
+  const had = {}, seen = {}, cards = [];
+  if (old) (old.cards || []).concat(old.lo || []).forEach(function (k) { had[String(k)] = true; });
+  const tm = { get: function (k) { return Object.prototype.hasOwnProperty.call(had, k) || ctx.col('territories').get(k); } };
   (Array.isArray(v.cards) ? v.cards : []).slice(0, 80).forEach(function (x) {
     const k = str_(x, 40);
     if (!k || seen[k] || !tm.get(k)) return;
