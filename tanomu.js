@@ -7,6 +7,8 @@
      中のカードには同じ札を出さない（askInFol。app.js の leadChipHtml が見る）
    ・データは区域の asks（人・始まり・終わり）。しくみは app.js の leadStart・leadAt とサーバーの leadAt_ の説明を見る
      次の人の日が来たら、返していなくても自動で移る。日の終わりに持ち主にもどる
+   ・グループ奉仕用の区域は、同じグループの監督・司会者にだけ渡せる（app.js の leadMay）。全体の集まりの区域がまざったフォルダは、
+     ほかのグループの人には全体の集まりの分だけを渡す（can・skipTxt）
    ・付箋（folder.js）はメモ書きのまま。日と結びつけない
    ========================================================= */
 (function () {
@@ -19,8 +21,12 @@
   const fol = id => (D().folders || []).find(f => f && f.id === id && f.by === me().id) || null;
   const own = f => (f.cards || []).map(terrById).filter(t => t && t.holder === me().id && t.group && !t.dummy).sort(byNo);
   const tag = f => (window.folTag ? folTag(f) : 'フォルダ');
-  const people = () => D().users.filter(u => !u.inactive && u.id !== me().id && canGroupUser(u)).sort(byKana);
-  const opts = (sel, first) => (first ? `<option value="">${first}</option>` : '') + people().map(u => `<option value="${esc(u.id)}"${u.id === sel ? ' selected' : ''}>${esc(u.name)}さん</option>`).join('');
+  /* ts の中に、司会できる区域が1枚でもある人 */
+  const people = ts => D().users.filter(u => !u.inactive && u.id !== me().id && canGroupUser(u) && ts.some(t => leadMay(t, u))).sort(byKana);
+  /* ts のうち、その人に渡せる区域 */
+  const can = (ts, id) => { const u = userById(id); return ts.filter(t => leadMay(t, u)); };
+  const skipTxt = (ts, id) => { const ok = can(ts, id), no = ts.filter(t => !ok.includes(t)); return no.length ? `区域${esc(nos(no))}は${esc(no[0].group)}グループ用なので、${esc(uname(id))}さんには渡しません。渡すのは、区域${esc(nos(ok))}だけです。` : ''; };
+  const opts = (ts, sel, first) => (first ? `<option value="">${first}</option>` : '') + people(ts).map(u => `<option value="${esc(u.id)}"${u.id === sel ? ' selected' : ''}>${esc(u.name)}さん</option>`).join('');
 
   window.askCan = f => !!f && !f.lf && canGroupTerr() && D().settings.groupOn !== 0 && own(f).length > 0;
 
@@ -57,7 +63,7 @@
   window.askMove = (t, f, into) => {
     if (!t || t.holder !== me().id || !t.group) return;
     if (!into) { stop([t], a => fr(a) > now()); return; }
-    window.askLive(own(f).filter(x => x.id !== t.id)).forEach(g => { if (!(t.asks || []).some(a => a.id === g.a.id)) add([t], g.a.uid, fr(g.a), un(g.a), g.a.id); });
+    window.askLive(own(f).filter(x => x.id !== t.id)).forEach(g => { if (can([t], g.a.uid).length && !(t.asks || []).some(a => a.id === g.a.id)) add([t], g.a.uid, fr(g.a), un(g.a), g.a.id); });
   };
   window.askDrop = cs => stop(cs.filter(t => t.holder === me().id), () => true);
   async function fresh() { if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } } }
@@ -79,7 +85,7 @@
     if (groups(ts, a => isDay(a, r.d)).length) return ''; // 一度たのんだ日（取りやめた・返された）は、自動では入れない
     const z = x => String(x || '').replace(/[\s　]+/g, '').replace(/(さん|兄弟)$/, '');
     const s = r.ss.find(s => !s.group && s.host); if (!s) return '';
-    const u = people().filter(u => z(u.name) === z(s.host)); return u.length === 1 ? u[0].id : '';
+    const u = people(ts).filter(u => z(u.name) === z(s.host)); return u.length === 1 ? u[0].id : '';
   }
   const diff = (f, days) => {
     const ts = own(f), put = [], off = [];
@@ -88,7 +94,8 @@
   };
   const okTxt = x => [x.put.length ? `${x.put.length}日分を渡す` : '', x.off.length ? `${x.off.length}日分を取りやめる` : ''].filter(Boolean).join('・') || '渡す人をえらんでください';
   function paintOk(f, days) { const b = $('#askOk'); if (!b) return; const x = diff(f, days); b.textContent = okTxt(x); b.disabled = !x.put.length && !x.off.length;
-    const h = $('#askNone'); if (h) h.hidden = !st.plus.some(d => !st.pick[d]) || b.disabled; }
+    const h = $('#askNone'); if (h) h.hidden = !st.plus.some(d => !st.pick[d]) || b.disabled;
+    const k = $('#askSkip'); if (k) k.innerHTML = [...new Set(x.put.map(d => skipTxt(own(f), st.pick[d])).filter(Boolean))].map(s => `<div class="notice warn">${s}</div>`).join(''); }
   const sub = f => `「${esc(tag(f))}」のフォルダ・区域${own(f).length}枚`;
   const row = (r, f) => {
     const b = groups(own(f), a => a.x && a.xb === 'l' && isDay(a, r.d))[0];
@@ -96,7 +103,7 @@
     if (st.del.includes(r.d)) return `<div class="askrow off" data-askrow="${r.d}"><div><b>${full(r.d)}</b><small>${esc(uname(nowAsk(own(f), r.d)))}さん：取りやめます</small></div><button type="button" class="btn small" data-askundel="${r.d}">もどす</button></div>`;
     const x = !r.ss.length && (st.plus.includes(r.d) || nowAsk(own(f), r.d)); // カレンダーの予定の日は消せない（「渡さない」をえらぶ）
     return `<div class="askrow" data-askrow="${r.d}"><div><b>${full(r.d)}</b>${r.ss.length ? `<small>${[...new Set(r.ss.map(s => s.time).filter(Boolean))].map(esc).join('・')}</small>` : ''}${b && !st.pick[r.d] ? `<small>${esc(uname(b.a.uid))}さんが返しました</small>` : ''}</div>
-      <select data-askday="${r.d}" aria-label="${full(r.d)}に渡す人">${opts(st.pick[r.d], x && !st.pick[r.d] ? '人をえらぶ' : '渡さない')}</select>${x ? `<button type="button" class="askx" data-askdel="${r.d}" aria-label="${full(r.d)}を消す">×</button>` : ''}</div>`;
+      <select data-askday="${r.d}" aria-label="${full(r.d)}に渡す人">${opts(own(f), st.pick[r.d], x && !st.pick[r.d] ? '人をえらぶ' : '渡さない')}</select>${x ? `<button type="button" class="askx" data-askdel="${r.d}" aria-label="${full(r.d)}を消す">×</button>` : ''}</div>`;
   };
   function wireRows(f) { $$('[data-askday]', $('#sheet')).forEach(s => { s.onchange = () => { st.pick[s.dataset.askday] = s.value; st.dirty = true; guard(); paintOk(f, Object.keys(st.pick)); }; });
     $$('[data-askdel]', $('#sheet')).forEach(b => { b.onclick = () => { const d = b.dataset.askdel; st.plus = st.plus.filter(x => x !== d); if (nowAsk(own(f), d)) { st.del.push(d); st.pick[d] = ''; } else delete st.pick[d]; st.dirty = true; sheetKeep = true; draw(); }; });
@@ -104,7 +111,7 @@
   // later：［先の日に渡す］から始める。m：はじめに出す月
   window.askOpen = (id, later, m) => {
     const f = fol(id); if (!askCan(f)) return;
-    if (!people().length) { toast('渡せる人（ほかの監督・司会者）がいません'); return; }
+    if (!people(own(f)).length) { toast(own(f).some(isAllUse) ? '渡せる人（ほかの監督・司会者）がいません' : '渡せる人（同じグループの監督・司会者）がいません'); return; }
     st = { id, m: m || today().slice(0, 7), pick: {}, plus: [], del: [], dirty: false, back: !later, ima: { who: '', k: 'date', d: jstYmd(now() + 7 * DAY) } };
     if (later) openLater(m); else drawIma();
   };
@@ -127,6 +134,7 @@
       <div class="asknav"><button type="button" class="btn" data-askm="-1"${st.m <= m0 ? ' disabled' : ''}>‹ ${mn(addM(st.m, -1))}</button><button type="button" class="btn" data-askm="1"${st.m >= addM(m0, 5) ? ' disabled' : ''}>${mn(addM(st.m, 1))} ›</button></div>
       <button type="button" class="btn block baddfl" id="askAdd">＋ 予定にない日を足す</button>
       <p class="hint" id="askNone" hidden>人をえらんでいない日は、渡しません。</p>
+      <div id="askSkip"></div>
       <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"></button></div>
       ${st.back ? '<button type="button" class="btn block" id="askBack">もどる</button>' : '<button type="button" class="btn block" data-close>やめる</button>'}`);
     wireRows(f); guard(); paintOk(f, Object.keys(st.pick));
@@ -178,7 +186,7 @@
     closeSheet();
     commit([x.put.length ? `${x.put.length}日分を渡すことにしました` : '', x.off.length ? `${x.off.length}日分を取りやめました` : ''].filter(Boolean).join('・'), () => {
       x.put.concat(x.off).forEach(d => stop(ts, a => isDay(a, d)));
-      x.put.forEach(d => add(ts, p[d], d === today() ? now() + 1 : dayMs(d), endMs(d), newId()));
+      x.put.forEach(d => add(can(ts, p[d]), p[d], d === today() ? now() + 1 : dayMs(d), endMs(d), newId()));
     });
   }
 
@@ -188,7 +196,7 @@
     const f = fol(st.id); if (!f) { closeSheet(); return; }
     const s = st.ima, all = own(f), ed = s.edit ? curG(all).find(g => g.a.id === s.edit) : null;
     if (s.edit && !ed) { closeSheet(); return; }
-    const ts = ed ? ed.ts : all, us = people(), u = us.find(x => x.id === s.who) || null, min = jstYmd(now() + DAY), max = jstYmd(now() + 190 * DAY);
+    const ts = ed ? ed.ts : all, us = people(ts), u = us.find(x => x.id === s.who) || null, min = jstYmd(now() + DAY), max = jstYmd(now() + 190 * DAY);
     const until = s.k === 'day' ? endMs(today()) : s.d >= min && s.d <= max ? endMs(s.d) : 0;
     const cur = ed ? [] : curG(ts), hit = until ? nextG(ts).find(g => fr(g.a) <= until) : null;
     const info = s.k === 'day' ? '今日の終わりに、あなたにもどります。' : until ? `${full(s.d)}の終わりに、あなたにもどります。` : '明日から半年先までの日をえらんでください。';
@@ -197,7 +205,7 @@
       <div class="seg askseg" role="group" aria-label="いつまで">${[['day', '今日だけ'], ['date', '日をえらぶ']].map(([k, l]) => `<button type="button" data-askk="${k}" aria-pressed="${s.k === k}">${l}</button>`).join('')}</div>
       ${s.k === 'date' ? `<label class="field"><span>この日まで</span><input type="date" id="askD" min="${min}" max="${max}" value="${esc(s.d)}"></label>` : ''}
       <p class="hint hint-must">${info}</p>
-      ${ed ? '' : `<p class="q">渡す人（司会する人・1人）</p>
+      ${ed ? '' : `<p class="q">渡す人（${ts.some(isAllUse) ? '' : `${esc(ts[0].group)}グループの`}司会する人・1人）</p>
       ${us.length > 8 ? `<label class="field"><span>名前でさがす</span><input type="text" id="askQ" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off"></label>` : ''}
       <div id="askList">${us.map(x => `<label class="check" data-name="${esc(x.name)}"${yomiAttr(x)}><input type="radio" name="askU" value="${esc(x.id)}"${x.id === s.who ? ' checked' : ''}>${esc(x.name)}</label>`).join('')}</div>`}
       <div id="askWarn"></div>
@@ -210,7 +218,8 @@
       const b = $('#askOk'); b.disabled = !s.who || !until;
       b.textContent = !s.who ? '渡す人をえらんでください' : !until ? '日をえらんでください' : ed ? (s.k === 'day' ? '今日だけに変える' : `${mdOf(s.d)}までに変える`) : `${nm()}さんに${s.k === 'day' ? '今日だけ' : mdOf(s.d) + 'まで'}渡す`;
       const oth = s.who ? [...new Set(cur.filter(g => g.a.uid !== s.who).map(g => uname(g.a.uid) + 'さん'))] : [];
-      $('#askWarn').innerHTML = (oth.length ? `<div class="notice warn">今は${esc(oth.join('・'))}に渡しています。渡すと、${esc(nm())}さんに移ります。</div>` : '') +
+      const sk = s.who && !ed ? skipTxt(ts, s.who) : '';
+      $('#askWarn').innerHTML = (sk ? `<div class="notice warn">${sk}</div>` : '') + (oth.length ? `<div class="notice warn">今は${esc(oth.join('・'))}に渡しています。渡すと、${esc(nm())}さんに移ります。</div>` : '') +
         (hit ? `<div class="notice warn">${full(jstYmd(fr(hit.a)))}は${esc(uname(hit.a.uid))}さんに渡すことになっています。その日になると、${esc(uname(hit.a.uid))}さんに移ります。</div>` : '');
     };
     if (ed) s.who = ed.a.uid; else if (!u) s.who = '';
@@ -224,7 +233,7 @@
       if ($('#askOk').disabled) return;
       $('#askOk').disabled = true;
       await fresh();
-      const g = fol(st.id), e = s.edit && g ? curG(own(g)).find(x => x.a.id === s.edit) : null, cs = s.edit ? (e ? e.ts : []) : g ? own(g) : [];
+      const g = fol(st.id), e = s.edit && g ? curG(own(g)).find(x => x.a.id === s.edit) : null, cs = can(s.edit ? (e ? e.ts : []) : g ? own(g) : [], s.who);
       if (!cs.length) { closeSheet(); toast(s.edit ? 'このフォルダの状態が変わりました。もう一度見てください' : 'このフォルダに、あなたのカードがありません'); return; }
       const n = nm(); closeSheet();
       commit(s.edit ? `${n}さんの期限を、${s.k === 'day' ? '今日だけ' : full(s.d) + 'まで'}に変えました` : `「${tag(g)}」のフォルダ（${cs.length}枚）を${n}さんに渡しました`, () => add(cs, s.who, now(), until, newId()));

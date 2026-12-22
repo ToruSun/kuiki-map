@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.501';
+var APP_JS_VER = '2026.13.502';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3241,6 +3241,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.502', items: [
+    ['集', 'グループ奉仕用の区域は、同じグループの監督・司会者だけが司会できるようにしました。ほかのグループの監督・司会者には渡せず、［ほかの人のカードで司会する］にも出ません。今日回る人には、今までどおりほかのグループの人もえらべます。全体の集まりの区域は変わりません。']
+  ] },
   { v: '2026.13.501', items: [
     ['集', '区域が届いた知らせの［わかりました］を押したあとに、「送信中…」が数秒出ていたのをなくしました。']
   ] },
@@ -5932,6 +5935,9 @@ const leadWord = l => (leadLong(l) ? '司会' : '今日の司会');
 function leadEnd(t, l, byHolder) {
   if (l && l.ask) { const x = new Date().toISOString(); t.asks = t.asks.map(a => (a.id === l.id ? Object.assign({}, a, { x, xb: byHolder ? 'h' : 'l' }) : a)); } else t.lead = null;
 }
+/* この人（u）が、この区域で司会できるか：全体の集まりの区域は、どのグループの監督・司会者でも。グループ奉仕用の区域は、同じグループの人だけ。
+   今日回る人（helpers）は、ほかのグループの人でもよい。サーバーの leadMay_ と同じ決まり */
+const leadMay = (t, u) => !!t && !!t.group && !!u && (isAllUse(t) || normGroup(u.group) === normGroup(t.group));
 const leadLater = l => !!l && Date.parse(l.from) > Date.now();
 // 先の日の司会の日（「12/20」）。from は日本時間のその日の始まり
 const leadDay = l => { const d = new Date(Date.parse(l.from) + 9 * 3600000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
@@ -11104,17 +11110,16 @@ function addBtnHtml(g) {
 /* ---------- 今日の司会：ほかの監督・司会者のカードをえらぶ ---------- */
 let leadQ = '';
 function leadCands() {
-  const mg = myGroup();
-  const rank = t => (isAllUse(t) ? 1 : t.group === mg ? 0 : 2); // 自分のグループ → 全体の集まり → ほかのグループ
+  const rank = t => (isAllUse(t) ? 1 : 0); // 自分のグループ → 全体の集まり（ほかのグループの区域は出さない。leadMay）
   return D().territories
-    .filter(t => t.holder && t.holder !== me().id && t.group && !t.dummy)
+    .filter(t => t.holder && t.holder !== me().id && leadMay(t, me()) && !t.dummy)
     .sort((a, b) => rank(a) - rank(b) || byNo(a, b));
 }
 /* ほかの監督・司会者のフォルダ（付箋）。サーバーは監督・司会者に、付箋と中の区域だけを送る（mask_）。終わった集まりは出さない */
 function leadFolders() {
   const td = ymd(new Date()), mg = myGroup();
   return (D().folders || []).filter(f => f && f.by !== me().id && (!f.d || f.d >= td)).map(f => {
-    const ts = (f.cards || []).map(terrById).filter(t => t && t.holder === f.by && t.group && !t.dummy).sort(byNo);
+    const ts = (f.cards || []).map(terrById).filter(t => t && t.holder === f.by && leadMay(t, me()) && !t.dummy).sort(byNo);
     return { f, ts };
   }).filter(x => x.ts.length).sort((a, b) => ((a.f.d || '9') < (b.f.d || '9') ? -1 : 1) || ((a.ts[0].group === mg ? 0 : 1) - (b.ts[0].group === mg ? 0 : 1)));
 }
@@ -11123,7 +11128,7 @@ const leadFor = (t, d) => (d && d > jstYmd(Date.now()) ? leadAt(t, Date.parse(`$
 function openLeadPick() {
   if (!canGroupTerr() || D().settings.groupOn === 0) return;
   const fl = leadFolders(), inF = new Set(fl.flatMap(x => x.ts.map(t => t.id)));
-  const list = leadCands().filter(t => !inF.has(t.id)), mg = myGroup();
+  const list = leadCands().filter(t => !inF.has(t.id));
   const td = ymd(new Date());
   // フォルダごと：［このフォルダで司会する（○枚）］。先の日の集まりは前もって受け取れる（使えるのはその日だけ）
   const folRows = fl.map(({ f, ts }) => {
@@ -11137,7 +11142,7 @@ function openLeadPick() {
       ${mine && !free ? '<span class="leadtag">あなたが司会</span>' : free ? `<button type="button" class="btn block primary" data-leadfol="${esc(f.id)}">この区域で司会する（${free}枚）</button>` : ''}
       ${later && free ? `<p class="muted">前もって受け取れます。使えるのは${esc(fmtDay(f.d))}だけです。</p>` : ''}</div>`;
   }).join('');
-  const secOf = t => (isAllUse(t) ? '全体の集まりの区域' : t.group === mg ? `${t.group}グループの区域` : 'ほかのグループの区域');
+  const secOf = t => (isAllUse(t) ? '全体の集まりの区域' : `${t.group}グループの区域`);
   let prev = '';
   const rows = list.map(t => {
     const sec = secOf(t), head = sec !== prev ? `<div class="hgrp leadsec"><b>${esc(sec)}</b></div>` : '';
@@ -11156,10 +11161,11 @@ function openLeadPick() {
   }).join('');
   setSheet(headHtml(null, 'ほかの人のカードで司会する', '集まりの日だけ・カードは担当者のまま') + `
     <p class="hint">ほかの監督・司会者が持っている「集まりで使う区域」で、今日だけ司会ができます。カードの担当者、返却の日、S-13の記録は変わりません。あなたが持てる枚数にも数えません。</p>
+    <p class="hint">ほかのグループのグループ奉仕用の区域は、出ません。</p>
     <p class="hint">今日の司会は、今日回る人をえらぶ・回る範囲を分ける・今日の記録を直す、ができます。日付が変わると自動で終わります。フォルダごとなら、先の日の集まりの司会も前もって受け取れます（使えるのはその日だけ）。引き受けると、カードの担当者に知らせが出ます。</p>
     ${list.length > 6 ? `<label class="field"><span>番号・名前・担当者でさがす</span><input type="text" id="leadQ" placeholder="例：5-1、${esc(String(CFG_AREA.addrEx).replace(/^.*?[市町村]/, '').replace(/^(大字|字)/, '').replace(/[\d\-丁目番地号].*$/, '') || '町名')}" autocomplete="off" value="${esc(leadQ)}"></label>` : ''}
     ${folRows ? `<div class="hgrp leadsec"><b>フォルダごと</b></div>${folRows}<div class="hgrp leadsec"><b>フォルダに入っていないカード</b></div>` : ''}
-    <div id="leadList">${rows || (folRows ? '<p class="muted">ありません。</p>' : '<div class="empty">今、ほかの監督・司会者が持っている集まりで使う区域はありません。</div>')}</div>
+    <div id="leadList">${rows || (folRows ? '<p class="muted">ありません。</p>' : '<div class="empty">今、あなたが司会できる、ほかの人の区域カードはありません。</div>')}</div>
     <button class="btn block" data-close>閉じる</button>`);
   const S = $('#sheet');
   const filt = () => {
@@ -11222,12 +11228,13 @@ function leadNoticeHtml() {
 }
 async function takeLead(id) {
   let t = terrById(id);
-  if (!t || !t.holder || t.holder === me().id || !t.group) { toast('この区域では司会できません'); return; }
+  if (!t || !t.holder || t.holder === me().id || !leadMay(t, me())) { toast('この区域では司会できません'); return; }
   if (!await ask('', { title: `区域${t.no}で、今日だけ司会しますか？`, body: `カードの担当は${uname(t.holder)}さんのままです。返却の日やS-13の記録は変わりません。`, ok: '司会する', danger: false })) return;
   if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } }
   t = terrById(id);
   const l = t && leadFor(t, '');
   if (!t || !t.holder || t.holder === me().id) { toast('この区域の担当者が変わりました。もう一度えらんでください'); openLeadPick(); return; }
+  if (!leadMay(t, me())) { toast('この区域では司会できません'); openLeadPick(); return; }
   if (l && l.uid !== me().id) { toast(`${leadLater(l) ? leadDay(l) : '今日'}は${uname(l.uid)}さんが司会をします`); openLeadPick(); return; }
   closeSheet();
   commit(`区域${t.no}の司会を引き受けました（今日まで）`, () => {
@@ -15390,6 +15397,11 @@ function setTerrUse(t, v) {
   commit(v === 'all' ? `区域${t.no}を全体の集まりの区域にしました` : v ? `区域${t.no}を${u.group}グループの区域にしました` : `区域${t.no}を個人の区域にしました`, () => {
     t.group = v ? u.group : null;
     if (v === 'all') t.use = 'all'; else delete t.use;
+    if (v === 'g') { // グループ奉仕用に変えたら、ほかのグループの人の司会は終わり（サーバーの leadTrimUse_ と同じ）
+      const no = a => !leadMay(t, userById(a.uid));
+      if (t.lead && no(t.lead)) t.lead = null;
+      if (Array.isArray(t.asks)) t.asks = t.asks.map(a => (!a.x && Date.parse(a.until) > Date.now() && no(a) ? Object.assign({}, a, { x: new Date().toISOString(), xb: 'h' }) : a));
+    }
   });
 }
 const myGroup = () => me().group || '';
