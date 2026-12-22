@@ -102,8 +102,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0}軒・集{1}": "{0} casas · {1} edificios",
 "{0}軒": "{0} casas",
 /* 集まりごとのフォルダ（folder.js） */
-"＋ 集まりごとのフォルダ（付箋）を作る": "+ Crear carpeta por reunión (nota)",
-"＋ 新しいフォルダ（付箋）": "+ Nueva carpeta (nota)",
+"＋ 新しいフォルダ": "+ Nueva carpeta",
 "未定": "Sin decidir",
 "フォルダに入れていないカード": "Tarjetas fuera de carpetas",
 "終わった集まり": "Reunión pasada",
@@ -150,7 +149,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "区域{0}をフォルダから出しました": "Se sacó el territorio {0} de la carpeta",
 "集まりで使う区域のカードは、どれもフォルダに入っています。新しいフォルダを作るときは、先にフォルダから区域を出します（［区域を入れる・出す］）。": "Todas las tarjetas de reunión ya están en carpetas. Para crear otra carpeta, primero saque territorios de una carpeta («Poner o sacar territorios»).",
 "フォルダに入れられる区域がありません（どのカードもフォルダに入っています）": "No hay territorios para poner (todas las tarjetas ya están en carpetas)",
-"集まりごとのフォルダ": "Carpetas por reunión",
 "フォルダを消す（カードは残す）": "Borrar la carpeta (las tarjetas se quedan)",
 "入れられる（今日の司会）": "Se puede poner (dirige hoy)",
 "フォルダを新しい形に移しました": "Las carpetas se pasaron al nuevo formato",

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.487"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.488"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -999,12 +999,11 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .wfl b{font-size:15px}
 .wfl .wfc{display:block;color:var(--ink2)}
 .wfns{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.folh{font-size:15px;color:var(--ink2);margin:14px 0 6px}
-.fol{background:var(--paper);border:2px solid #9CC9DB;border-radius:14px;margin:0 0 10px}
-.fol.hot{border-color:var(--terr)}
-.fol.end{border-style:dotted;border-color:var(--line)}
+.fol{--folc:#9CC9DB;background:var(--paper);border:2px solid var(--folc);border-radius:0 14px 14px 14px;margin:40px 0 14px} /* 上は、左上の耳（.foltab・28px）の分もあける */
+.fol.hot{--folc:var(--terr)}
+.fol.end{border-style:dotted;--folc:var(--line)}
 .fol.none{border-style:dashed;border-color:var(--line)}
-.folhead{width:100%;display:flex;align-items:center;gap:10px;min-height:60px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:8px 10px;cursor:pointer}
+.folhead{position:relative;width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:60px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:8px 10px;cursor:pointer}
 .folhead b{white-space:nowrap}
 .foltag{flex:none;background:#FFE58A;color:var(--ink);border-radius:4px 4px 10px 4px;padding:5px 9px;font-weight:700;font-size:15px;box-shadow:0 2px 0 #D9B94A}
 .foltag.sm{font-size:14px;padding:2px 7px}
@@ -1012,7 +1011,12 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .folsub{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
 .folfr{display:inline-block;background:#E8EEF4;color:var(--ink);border:2px solid var(--ink);border-radius:99px;padding:0 7px;font-weight:700;font-size:12px;margin-right:6px;white-space:nowrap}
 .folret{margin-top:8px}
-.folarr{font-size:18px}
+.folarr{font-size:28px;line-height:1;color:var(--ink2);transition:transform .15s} /* details.more（記録のきまり）と同じ印 */
+.folhead[aria-expanded="true"] .folarr{transform:rotate(90deg)}
+.foltab{position:absolute;left:-2px;bottom:100%;display:flex;align-items:center;gap:5px;height:28px;padding:0 12px 0 9px;border:2px solid var(--folc);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper);color:var(--ink2);font-weight:700;font-size:14px;line-height:1}
+.foltab svg{width:18px;height:18px}
+.folnos{flex:0 0 100%;min-width:0;font-size:15px;line-height:1.5;color:var(--ink2);font-weight:700}
+.folnos span{white-space:nowrap}
 .btn.askmenu{border-color:var(--terr);background:var(--terr-soft);margin-bottom:0} /* 司会をたのむ（tanomu.js） */
 .askrow{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
 .askrow>div{flex:1;min-width:0;line-height:1.35}.askrow small{display:block;color:var(--ink2);font-size:15px}

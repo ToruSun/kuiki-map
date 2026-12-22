@@ -278,7 +278,7 @@
   window.askWait = () => (D().settings.groupOn === 0 ? [] : mineG(a => !a.x && fr(a) > now()));
   const srcTag = g => { const f = (D().folders || []).find(f => f && f.by === g.a.h && g.ts.some(t => (f.cards || []).includes(t.id))); return f ? `「${esc(tag(f))}」のフォルダ` : ''; };
   window.askWaitHtml = () => askWait().map(g => { const d = jstYmd(fr(g.a));
-    return `<section class="fol"><div class="folhead"><span class="foltag">${full(d)}</span><span class="folsub">${esc(uname(g.a.h))}さんのフォルダ・${mdOf(d)}の司会</span><b>${g.ts.length}枚</b></div>
+    return `<section class="fol">${folHeadHtml('', null, full(d), `${uname(g.a.h)}さんのフォルダ・${mdOf(d)}の司会`, g.ts)}
       <div class="folbody"><p class="leadnos">${g.ts.slice().sort(byNo).map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">使えるのは${full(d)}だけです。その日になると、ここに区域カードが出ます。</p>
       <button type="button" class="btn block folret" data-askret="${esc(g.a.id)}">フォルダごと返す（${g.ts.length}枚）</button></div></section>`; }).join('');
   window.askEndNote = cs => { const l = leadOf(cs[0]); return l && l.ask ? `<p class="muted">返さなくても、${leadLong(l) ? mdOf(jstYmd(un(l))) : '今日'}の終わりに自動で${esc(uname(l.h))}さんにもどります。</p>` : ''; };
