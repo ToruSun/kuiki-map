@@ -293,7 +293,6 @@ window.KUIKI_I18N.es = {
 "{0}は受け付けられませんでした。元の状態にもどしました": "No se aceptó: {0}. Se volvió al estado anterior",
 "{0}は受け付けられませんでした。最新の情報に更新します": "No se aceptó: {0}. Se actualizará con la información más reciente",
 "送信中…": "Enviando…",
-"まとめ中 {0}件": "Agrupando: {0}",
 "未送信 {0}件": "Sin enviar: {0}",
 "未送信 {0}件・自動で再送": "Sin enviar: {0} · reenvío automático",
 "電波待ち {0}件": "Esperando señal: {0}",

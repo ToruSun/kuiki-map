@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.497';
+var APP_JS_VER = '2026.13.498';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2130,7 +2130,7 @@ function updateSyncBadge(text) {
   let t = text || '';
   if (!t) {
     if (flushing) t = '送信中…';
-    else if (n && sendHeld() && navigator.onLine !== false) t = `まとめ中 ${n}件`; // 続けて返しているあいだ
+    else if (n && sendHeld() && navigator.onLine !== false) t = ''; // 続けて返しているあいだは、何も出さない（待てば自動で送る）
     else if (n) t = navigator.onLine === false ? `電波待ち ${n}件` : flushFail ? `未送信 ${n}件・自動で再送` : `未送信 ${n}件`;
     else if (dead) t = `送れない変更 ${dead}件`;
     else if (LIVE && lsGet(SYNC_NOTE_KEY)) t = '送信のお知らせ'; // 送らなかった変更のお知らせを、「送信のようす」で読めるように（監査5 N-1）
@@ -3231,8 +3231,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.498', items: [
+    ['集', '区域カードを続けて返しているあいだの「まとめ中」の表示をなくしました。']
+  ] },
   { v: '2026.13.497', items: [
-    ['集', '区域カードを続けて返すときは、返し終わってからまとめて送るようにしました。区域係にも、まとまって届きます。返しているあいだは、画面の上に「まとめ中」と出ます。'],
+    ['集', '区域カードを続けて返すときは、返し終わってからまとめて送るようにしました。区域係にも、まとまって届きます。'],
     ['集', 'フォルダの［返す］で、返し方が全部同じとき（全部回り終えた・全部途中など）は、1枚ずつ聞かずに、1回でまとめて返せるようにしました。［1枚ずつ確かめて返す］もえらべます。返し方がちがうカードがまざっているときは、今までどおり1枚ずつです。']
   ] },
   { v: '2026.13.496', items: [
