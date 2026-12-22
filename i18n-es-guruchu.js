@@ -78,10 +78,11 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 /* 区域カードを配る（warifuri.js） */
 "区域カードを配る": "Repartir territorios",
 "来た人を、地図で区域に分けます": "Reparta en el mapa a quienes vinieron",
-"どの区域を配りますか？": "¿Qué territorios va a repartir?",
-"フォルダに入れていない区域": "Territorios fuera de carpetas",
+"配る区域をえらびます": "Elija los territorios que va a repartir",
+"配る区域をえらんでください": "Elija los territorios que va a repartir",
+"次へ（{0}枚）": "Siguiente ({0})",
 "配っています": "Repartiendo",
-"全部の区域（{0}枚）": "Todos los territorios ({0})",
+
 "今日来た人をえらぶ": "Elegir a quienes vinieron hoy",
 "あとから来た人・抜けていた人を加えます": "Agregar a quienes llegaron tarde o faltaban",
 "どの区域に行くかは、次の地図で決めます": "En el mapa siguiente se decide a qué territorio va cada uno",

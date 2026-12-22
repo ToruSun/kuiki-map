@@ -163,8 +163,8 @@
   /* ［区域カードを配る］でえらぶまとまり（warifuri.js）：終わっていない自分のフォルダと、今日の司会で預かっている、ほかの人のフォルダ */
   window.folWfSets = () => {
     const mine = sorted().filter(f => !ended(f)), inAny = new Set(mine.flatMap(f => f.cards || []));
-    const oth = (D().folders || []).filter(f => f && f.by !== me().id).map(f => ({ tag: tagTxt(f), name: `${uname(f.by)}さんのフォルダ`, ids: (f.cards || []).filter(id => { const t = terrById(id); return t && !inAny.has(id) && t.holder === f.by && isLead(t); }) }));
-    return mine.map(f => ({ tag: tagTxt(f), name: subTxt(f), ids: cardsOf(f).map(t => t.id) })).concat(oth);
+    const oth = (D().folders || []).filter(f => f && f.by !== me().id).map(f => ({ d: f.d || '', tag: tagTxt(f), name: `${uname(f.by)}さんのフォルダ`, ids: (f.cards || []).filter(id => { const t = terrById(id); return t && !inAny.has(id) && t.holder === f.by && isLead(t); }) }));
+    return mine.map(f => ({ d: f.d || '', tag: tagTxt(f), name: subTxt(f), ids: cardsOf(f).map(t => t.id) })).concat(oth);
   };
 
   /* ---------- 付箋を書く（作る・書きかえる） ---------- */

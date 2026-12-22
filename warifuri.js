@@ -38,21 +38,30 @@
     else openList(false);
   };
 
-  /* ---------- どの区域を配るか（フォルダがあるときだけ） ---------- */
+  /* ---------- どの区域を配るか（フォルダがあるときだけ） ----------
+     フォルダはまとめて1行、フォルダに入れていない区域は1枚ずつ1行。いくつでもえらべる。
+     はじめは、配っているとちゅうの物（無ければ今日の付箋のフォルダ）をえらんでおく */
   function openPick() {
     only = null;
     const all = terrs(), ok = new Set(all.map(t => t.id)), started = s => s.ids.some(id => helpersOf(terrById(id)).length);
-    const sets = (window.folWfSets ? folWfSets() : []).map(s => Object.assign({}, s, { ids: s.ids.filter(id => ok.has(id)) })).filter(s => s.ids.length);
-    if (!sets.length) { wfOpen(null); return; }
-    const inSet = new Set(sets.flatMap(s => s.ids)), rest = all.filter(t => !inSet.has(t.id)).map(t => t.id);
-    sets.sort((a, b) => (started(b) ? 1 : 0) - (started(a) ? 1 : 0)); // 配っているとちゅうのフォルダを上に
-    if (rest.length) sets.push({ tag: '', name: 'フォルダに入れていない区域', ids: rest });
+    const fs = (window.folWfSets ? folWfSets() : []).map(s => Object.assign({}, s, { ids: s.ids.filter(id => ok.has(id)) })).filter(s => s.ids.length);
+    if (!fs.length) { wfOpen(null); return; }
+    const inFol = new Set(fs.flatMap(s => s.ids)), rest = all.filter(t => !inFol.has(t.id)).map(t => ({ t, ids: [t.id] }));
+    const sets = fs.concat(rest);
     if (sets.length === 1) { wfOpen(sets[0].ids); return; }
+    const going = sets.some(started), pre = s => (going ? started(s) : s.d === today());
     const nos = ids => ids.map((id, i) => `<span>${esc(terrById(id).no)}${i < ids.length - 1 ? '・' : ''}</span>`).join('<wbr>');
-    setSheet(headHtml(null, '区域カードを配る', 'どの区域を配りますか？') + sets.map((s, i) => `<button type="button" class="btn block wfset" data-wfset="${i}">
-        <span class="wfsh">${s.tag ? `<span class="foltag">${esc(s.tag)}</span>` : ''}${s.name ? `<span>${esc(s.name)}</span>` : ''}${started(s) ? '<span class="wfst">配っています</span>' : ''}<b>${s.ids.length}枚</b></span><small>区域 ${nos(s.ids)}</small></button>`).join('') +
-      `<button type="button" class="btn block" data-wfset="all">全部の区域（${all.length}枚）</button><button type="button" class="btn block" data-close>閉じる</button>`);
-    $$('[data-wfset]', $('#sheet')).forEach(b => { b.onclick = () => { const s = sets[b.dataset.wfset]; closeSheet(); wfOpen(s ? s.ids : null); }; });
+    const st = s => (started(s) ? '<span class="wfst">配っています</span>' : '');
+    const row = (s, i, top, sub) => `<label class="check wfset"><input type="checkbox" data-wfset="${i}"${pre(s) ? ' checked' : ''}><span class="wfsb"><span class="wfsh">${top}</span>${sub}</span></label>`;
+    setSheet(headHtml(null, '区域カードを配る', '配る区域をえらびます') +
+      fs.map((s, i) => row(s, i, `<span class="foltag">${esc(s.tag)}</span><b>${s.ids.length}枚</b>`, `${s.name || started(s) ? `<small>${esc(s.name)} ${st(s)}</small>` : ''}<small>区域 ${nos(s.ids)}</small>`)).join('') +
+      rest.map((s, i) => row(s, fs.length + i, `<span class="stamp xs${noCls(s.t.no)} grp">${esc(s.t.no)}</span><span>${esc(s.t.name || '')}</span>`, started(s) ? `<small>${st(s)}</small>` : '')).join('') +
+      `<div class="hsavebar"><button type="button" class="btn primary block" id="wfGo"></button></div>
+      <button type="button" class="btn block" data-close>閉じる</button>`);
+    const ids = () => $$('#sheet [data-wfset]:checked').flatMap(x => sets[x.dataset.wfset].ids);
+    const upd = () => { const n = ids().length; $('#wfGo').disabled = !n; $('#wfGo').textContent = n ? `次へ（${n}枚）` : '配る区域をえらんでください'; };
+    $$('#sheet [data-wfset]').forEach(x => { x.onchange = upd; }); upd();
+    $('#wfGo').onclick = () => { const v = ids(); if (!v.length) return; closeSheet(); wfOpen(v); };
   }
 
   /* ---------- ① 今日来た人をえらぶ ---------- */

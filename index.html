@@ -319,8 +319,10 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .btn.twoline small{font-weight:400;font-size:13px}
 .btn.wfgo{min-height:68px;margin:12px 0 14px;border-color:var(--terr);background:var(--terr-soft)} /* 区域カードを配る（warifuri.js） */
 .btn.wfgo.primary{border-color:var(--brand-ink,var(--ink));background:var(--brand)}
-.btn.wfset{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:72px;padding:10px 12px;text-align:left;white-space:normal}
-.wfsh{display:flex;align-items:center;gap:10px}.wfsh b{margin-left:auto;white-space:nowrap}.wfset small{color:var(--ink2);line-height:1.4}.wfset small span{white-space:nowrap}
+.wfset{border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px}.wfset:has(input:checked){border-color:var(--terr);background:var(--terr-soft)}.wfset input{flex:none}
+.wfsb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.wfsh{display:flex;align-items:center;gap:10px}.wfsh b{margin-left:auto;white-space:nowrap}
+.wfset small{color:var(--ink2);line-height:1.4;font-size:15px}.wfset small span{white-space:nowrap}
 .wfst{color:var(--terr);font-size:15px;white-space:nowrap}
 .leadtag{display:inline-block;background:#FFF4E5;color:#7A4100;border:2px solid #D98A1C;border-radius:99px;padding:0 8px;font-size:13px;font-weight:700;margin-right:6px;vertical-align:middle;white-space:nowrap}
 .leadline{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
