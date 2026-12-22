@@ -6,7 +6,8 @@
    ・はさめるのは、手もとにある集まりのカード：自分が持っているカードと、今日の司会で預かっているカード。
      返した・司会が終わったカードは、フォルダの中に出さない（紙でカードを返すとフォルダから出ていくのと同じ）
    ・1枚のカードは1つのフォルダだけ。ほかのフォルダで使うときは、先にそのフォルダから出す
-   ・区域カードの画面：どのフォルダにも入れていないカードは、いつものカードのまま上に並べる。その下に「集まりごとのフォルダ」（押すとひらく）
+   ・区域カードの画面の並び：フォルダ（押すとひらく）→ どのフォルダにも入れていないカード（いつものカードのまま）→［＋ 新しいフォルダ］。
+     見出しは付けず、フォルダの形（左上の耳「フォルダ」）と、閉じているときの中の区域番号で、区域がまとまっていることを見せる
    ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）。
      えらんでいるあいだは送らない（dr に控えるだけ）。地図・リストどちらの［決める］でも、1回でまとめて入れる・出す
    ・フォルダの［人を割りふる］で、そのフォルダの区域だけを「今日の割りふり」（warifuri.js）に出す
@@ -17,7 +18,7 @@
      ちがうのは付箋の右横の「○○さんのフォルダ・今日の司会」と［フォルダごと○○さんに返す］だけ。司会が終わって空になると消える
    ========================================================= */
 (function () {
-  const OK = () => 'kuiki_folopen_' + me().id;
+  const OK = () => 'kuiki_folopen2_' + me().id;
   const today = () => ymd(new Date());
   const WD = '日月火水木金土';
   const TIMES = ['朝', '昼', '午後', '夜'];
@@ -104,9 +105,17 @@
     lsSet(OK(), JSON.stringify([...s].filter(x => x.endsWith('@' + today()))));
     renderCards();
   }
-  const isOpen = (id, def) => (openSet().has(id + '@' + today()) ? !def : def);
+  const isOpen = id => openSet().has(id + '@' + today()); // はじめはどれも閉じておく（中の番号は閉じていても見える）。ひらいた物は、その日のあいだ覚える
   const cardOf = t => (t.holder === me().id ? cardHtml(t, true) : cardHtml(t, false, true));
-  window.folSectionHtml = function (gC, lC) {
+  /* フォルダの頭（tanomu.js の先の日のフォルダも同じ形）。open が null なら開け閉めなし。閉じているときは、中の区域番号を下に1行 */
+  const ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2.5 3h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
+  window.folHeadHtml = (id, open, tag, sub, ts) => {
+    const inn = `<span class="foltab">${ICO}<span>フォルダ</span></span><span class="foltag">${esc(tag)}</span><span class="folsub">${esc(sub)}</span><b>${ts.length}枚</b>`;
+    if (open === null) return `<div class="folhead">${inn}</div>`;
+    return `<button type="button" class="folhead" data-foltog="${esc(id)}" aria-expanded="${open}">${inn}<span class="folarr" aria-hidden="true">›</span>${!open && ts.length ? `<span class="folnos">区域 ${ts.map((t, i) => `<span>${esc(t.no)}${i < ts.length - 1 ? '・' : ''}</span>`).join('<wbr>')}</span>` : ''}</button>`;
+  };
+  // tail：フォルダに入れられないカード（グループで回る留守宅カード）。［＋ 新しいフォルダ］の前に並べる
+  window.folSectionHtml = function (gC, lC, tail) {
     if (!moved) setTimeout(migrate, 0);
     // 司会が終わって空になった、司会で受け取ったフォルダは消す
     const gone = fols().filter(f => f.lf && !cardsOf(f).length);
@@ -120,22 +129,22 @@
     const inLF = new Set(lF.flatMap(x => x.cs.map(t => t.id)));
     // フォルダに入れていないカードは、いつものカードのまま上に並べる（今日の司会のカード → 自分のカード）
     const rest = lC.concat(gC).filter(t => !inAny.has(t.id) && !inLF.has(t.id));
-    let html = rest.map(cardOf).join('');
+    const cards = rest.map(cardOf).join('') + (tail || '');
+    const add = '<button class="btn block wideadd" data-foladd>＋ 新しいフォルダ</button>';
     const lHtml = lF.map(({ f, cs }) => {
-      const open = isOpen(f.id, true);
+      const open = isOpen(f.id);
       return `<section class="fol hot">
-        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(uname(f.by))}さんのフォルダ・${leadWord(leadOf(cs[0]))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        ${folHeadHtml(f.id, open, tagTxt(f), `${uname(f.by)}さんのフォルダ・${leadWord(leadOf(cs[0]))}`, cs)}
         ${open ? `<div class="folbody"><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div><div class="folcards">${cs.map(cardOf).join('')}</div><button type="button" class="btn block folret" data-folleadids="${esc(cs.map(t => t.id).join(','))}">フォルダごと返す（${cs.length}枚）</button>${window.askEndNote ? askEndNote(cs) : ''}</div>` : ''}
       </section>`;
     }).join('');
     const wHtml = window.askWaitHtml ? askWaitHtml() : ''; // たのまれた先の日の司会（tanomu.js）
-    if (!fs.length) return html + (lHtml || wHtml ? '<h3 class="folh">集まりごとのフォルダ</h3>' + lHtml + wHtml : '') + (rest.length || lHtml ? '<button class="btn block wideadd" data-foladd>＋ 集まりごとのフォルダ（付箋）を作る</button>' : '');
-    const firstUp = fs.find(f => !ended(f));
+    if (!fs.length) return lHtml + wHtml + cards + (rest.length || lHtml ? add : '');
     // 区域係から届いたフォルダの知らせ（「係から区域のカードが届きました」と同じ形）
     const got = fs.filter(f => f.fr === 'k' && !f.seen && cardsOf(f).length);
-    html += got.map(f => `<div class="notice info"><b>区域係から、フォルダが届きました。</b>${tagTxt(f) === '区域係から' ? '' : `「${esc(tagTxt(f))}」`}（区域${esc(cardsOf(f).map(t => t.no).join('・'))}）<span class="actions"><button class="btn small" data-folseen="${esc(f.id)}">わかりました</button></span></div>`).join('');
-    html += '<h3 class="folh">集まりごとのフォルダ</h3>' + lHtml + wHtml + fs.map(f => {
-      const cs = cardsOf(f), end = ended(f), open = isOpen(f.id, !!firstUp && f.id === firstUp.id);
+    const news = got.map(f => `<div class="notice info"><b>区域係から、フォルダが届きました。</b>${tagTxt(f) === '区域係から' ? '' : `「${esc(tagTxt(f))}」`}（区域${esc(cardsOf(f).map(t => t.no).join('・'))}）<span class="actions"><button class="btn small" data-folseen="${esc(f.id)}">わかりました</button></span></div>`).join('');
+    const own = fs.map(f => {
+      const cs = cardsOf(f), end = ended(f), open = isOpen(f.id);
       const mine = cs.filter(t => t.holder === me().id).length, ls = leadsOf(f), lat = later(f);
       // ボタンはカードの上（枚数が多くても、下まで送らずに押せる）。［区域を入れる・出す］は［…］の中。ほかのボタンが無いとき（空のフォルダなど）だけ、ここに出す
       const main = (window.askGive && askGive(f) ? `<button type="button" class="btn" data-askgive="${esc(f.id)}">渡す</button>` : '') + (!end && !lat && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : '');
@@ -144,12 +153,12 @@
       const rets = (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '') +
         (ls.length ? `<button type="button" class="btn block folret" data-folleadret="${esc(f.id)}">フォルダごと返す（${ls.length}枚）</button>` : '');
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
-        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc((!open && window.askSub && askSub(f)) || subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        ${folHeadHtml(f.id, open, tagTxt(f), (!open && window.askSub && askSub(f)) || subTxt(f), cs)}
         ${open ? `<div class="folbody">${window.askChipsHtml ? askChipsHtml(f) : ''}${acts}${lat ? `<p class="leadnos">${cs.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">前もって受け取った司会です。使えるのは${esc(lat)}だけです。</p>` : cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${rets}</div>` : ''}
       </section>`;
     }).join('');
     // 新しいフォルダは空でも作れる（区域は［区域を入れる・出す］でほかのフォルダから移せる）
-    return html + '<button class="btn block wideadd" data-foladd>＋ 新しいフォルダ（付箋）</button>';
+    return news + lHtml + wHtml + own + cards + add;
   };
   // フォルダがあるときは、フォルダごとの［人を割りふる］を使う（見出しの下の［今日の割りふり］は出さない）
   const _wfBtn = window.wfBtnHtml;
