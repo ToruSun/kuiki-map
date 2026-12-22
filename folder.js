@@ -36,6 +36,23 @@
     const old = fols().filter(ended).sort((a, b) => (key(a) < key(b) ? 1 : -1));
     return up.concat(old);
   }
+  /* 1枚のカードが入るフォルダは1つだけ（紙と同じ）。区域係に返したカードは前のフォルダに番号が残るので、もう一度貸し出されると
+     前のフォルダと新しく届いたフォルダの両方に出ていた。あとから書いたフォルダ（at）を正しいとみて、前のフォルダからは抜く。
+     返して空になったフォルダは消す（自分で作ったフォルダも）。作ったばかり・自分でカードを出して空にしたフォルダ（cards が空）と、
+     預かった司会が終わっただけのフォルダ（カードは持ち主のところにある）は残す */
+  function tidy() {
+    if (!me() || !D().territories.length) return;
+    const fs = fols(), last = new Map();
+    fs.forEach(f => (f.cards || []).forEach(id => { if (!okIn(terrById(id), f)) return; const o = last.get(id); if (!o || String(f.at || '') >= String(o.at || '')) last.set(id, f); }));
+    let ch = false;
+    fs.forEach(f => {
+      const had = f.cards || [], cards = had.filter(id => !last.has(id) || last.get(id) === f);
+      const back = id => { const t = terrById(id); return last.has(id) || !t || !t.holder; }; // 返した・新しいフォルダに移った
+      if (had.length && !cards.some(id => last.has(id)) && (f.fr === 'k' || had.some(back))) { dropFolder(f.id); ch = true; }
+      else if (cards.length < had.length) { D().folders = D().folders.map(x => (x.id === f.id ? Object.assign({}, f, { cards }) : x)); ch = true; } // at は変えない（どちらが新しいかの目印）
+    });
+    if (ch) setTimeout(() => Store.save(true), 0);
+  }
   const byId = id => fols().find(f => f.id === id) || null;
   /* 司会で受け取ったフォルダ（lf）の中の、自分が司会をする区域（先の日の分も） */
   const leadIn = (t, f) => { const l = t && f && f.lf ? leadSelf(t) : null; return !!l && l.uid === me().id && t.holder === f.lf; };
@@ -117,9 +134,12 @@
     if (open === null) return `<div class="folhead">${inn}</div>`;
     return `<button type="button" class="folhead" data-foltog="${esc(id)}" aria-expanded="${open}">${inn}<span class="folarr" aria-hidden="true">›</span>${!open && ts.length ? `<span class="folnos">区域 ${ts.map((t, i) => `<span>${esc(t.no)}${i < ts.length - 1 ? '・' : ''}</span>`).join('<wbr>')}</span>` : ''}</button>`;
   };
+  // 手もとのカードが0枚でも、自分のフォルダ（空の物も）があれば出す（app.js の renderCards）。中が無くなった、司会で受け取ったフォルダは数えない
+  window.folHas = () => { tidy(); return fols().some(f => !f.lf || cardsOf(f).length); };
   // tail：フォルダに入れられないカード（グループで回る留守宅カード）。［＋ 新しいフォルダ］の前に並べる
   window.folSectionHtml = function (gC, lC, tail) {
     if (!moved) setTimeout(migrate, 0);
+    tidy();
     // 司会が終わって空になった、司会で受け取ったフォルダは消す
     const gone = fols().filter(f => f.lf && !cardsOf(f).length);
     if (gone.length) setTimeout(() => { if (fols().some(f => f.lf && !cardsOf(f).length)) { fols().filter(f => f.lf && !cardsOf(f).length).forEach(f => dropFolder(f.id)); Store.save(true); } }, 0);
