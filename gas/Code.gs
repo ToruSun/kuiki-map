@@ -2559,6 +2559,10 @@ function askByHolder_(ctx, old, t) {
   const now = Date.now(), byId = {}, seen = {}, res = [];
   cur.forEach(function (a) { byId[a.id] = a; });
   let us = null;
+  const okUser = function (uid) { // 今も司会をたのめる人か（グループ奉仕用の区域は、同じグループの人だけ）
+    us = us || usersAll_();
+    return us.some(function (x) { return x.id === uid && x.active !== false && !x.inactive && canGroupTerr_(x) && leadMay_(old, x); });
+  };
   (Array.isArray(t.asks) ? t.asks : []).slice(0, 80).forEach(function (a) {
     const id = str_(a && a.id, 40);
     if (!id || !ID_RE.test(id) || seen[id]) return;
@@ -2566,14 +2570,13 @@ function askByHolder_(ctx, old, t) {
     const c = byId[id];
     if (c) { // 前からある分：担当者が変えられるのは、取りやめる・取りやめをもどす だけ（司会の人が返した印は消せない）
       const o = Object.assign({}, c);
-      if (o.xb !== 'l') { if (a.x) { if (!o.x) { o.x = nowIso_(); o.xb = 'h'; } } else { delete o.x; delete o.xb; } }
+      if (o.xb !== 'l') { if (a.x) { if (!o.x) { o.x = nowIso_(); o.xb = 'h'; } } else if (o.x && okUser(o.uid)) { delete o.x; delete o.xb; } }
       res.push(o); return;
     }
     const uid = str_(a.uid, 40);
     let f = Date.parse(a.from); const u = Date.parse(a.until);
     if (!isFinite(f) || !isFinite(u) || u <= now || f > now + 200 * DAY_MS || uid === old.holder) return;
-    us = us || usersAll_();
-    if (!us.some(function (x) { return x.id === uid && x.active !== false && !x.inactive && canGroupTerr_(x); })) return;
+    if (!okUser(uid)) return;
     if (f < now - DAY_MS) f = now; // 電波のない所でたのんで、あとから届いた分
     else if (f > now && a.now) f = now; // 端末の時計が先に進んでいるとき
     const o = { id: id, uid: uid, h: old.holder, from: new Date(f).toISOString(), until: new Date(Math.min(u, now + 200 * DAY_MS)).toISOString(), by: ctx.me, at: nowIso_() };
@@ -2590,7 +2593,7 @@ function askByLeader_(ctx, old, t) {
     const s = sent[a.id];
     if (!s || a.uid !== ctx.me || a.xb === 'h') return a;
     if (s.x && !a.x) return Object.assign({}, a, { x: nowIso_(), xb: 'l' });
-    if (!s.x && a.x) { const o = Object.assign({}, a); delete o.x; delete o.xb; return o; }
+    if (!s.x && a.x && leadMay_(old, ctx.user)) { const o = Object.assign({}, a); delete o.x; delete o.xb; return o; }
     return a;
   });
 }
@@ -2680,6 +2683,18 @@ function leadFresh_(t, old) {
 function leadOk_(ctx, old) {
   if (!old || !old.holder || old.holder === ctx.me || !old.group || !Number(ctx.settings.groupOn)) return false;
   return canGroupTerr_(ctx.user);
+}
+
+/* この人が、この区域で司会できるか：全体の集まりの区域は、だれでも（監督・司会者）。グループ奉仕用の区域は、同じグループの人だけ。
+   今日回る人（helpers）は、ほかのグループの人でもよい。画面（app.js の leadMay）と同じ決まり */
+function leadMay_(d, u) { return !!(d && d.group && u) && (d.use === 'all' || normGroup_(u.group) === normGroup_(d.group)); }
+/* 使い道が全体の集まりからグループ奉仕に変わったとき：ほかのグループの人の司会を終わりにする（o＝新しい区域） */
+function leadTrimUse_(o) {
+  if (!o.lead && !(o.asks || []).length) return;
+  const by = {}, now = Date.now();
+  usersAll_().forEach(function (u) { by[u.id] = u; });
+  if (o.lead && !leadMay_(o, by[o.lead.uid])) { delete o.lead; o.leadOff = nowIso_(); }
+  if (o.asks) o.asks = o.asks.map(function (a) { return a.x || Date.parse(a.until) <= now || leadMay_(o, by[a.uid]) ? a : Object.assign({}, a, { x: nowIso_(), xb: 'h' }); });
 }
 
 /* 係以外の人が新しく作るものの id・鍵の形（監査①S2）。家につながった印は「家id|部屋」、ほかは ID_RE */
@@ -3338,13 +3353,14 @@ function ruleTerritory0_(ctx, old, t) {
     if (old && old.holder === t.holder && old.leadOff) o.leadOff = old.leadOff;
     if (curL && t.lead && t.lead.uid === curL.uid) o.lead = curL;
     else if (curL) o.leadOff = nowIso_(); // 係が外した
-    else if (old && old.holder === t.holder && t.lead && t.lead.uid === ctx.me && leadFresh_(t, old) && leadOk_(ctx, old)) o.lead = newLead_(ctx, old, t);
+    else if (old && old.holder === t.holder && t.lead && t.lead.uid === ctx.me && leadFresh_(t, old) && leadOk_(ctx, old) && leadMay_(old, ctx.user)) o.lead = newLead_(ctx, old, t);
     // たのんだ司会：書きかえられるのは担当者本人だけ。担当者が変わったら消す
     delete o.asks;
     if (old && old.holder && old.holder === t.holder) {
       const as = old.holder === ctx.me && t.group ? askByHolder_(ctx, old, t) : Array.isArray(old.asks) && t.asks !== undefined ? askByLeader_(ctx, old, t) : old.asks; // 係自身が司会の人なら、自分の分を返せる
       if (t.group && Array.isArray(as) && as.length) o.asks = as;
     }
+    if (old && t.group && t.use !== 'all' && (old.use === 'all' || old.group !== t.group)) leadTrimUse_(o);
     delete o.pass; // グループの人に渡した分：担当者と使い道が同じあいだだけ
     if (old && old.holder && old.holder === t.holder && t.group && t.use !== 'all' && old.group === t.group) putPass_(o, passNext_(ctx, old, t));
     if (o.fai !== undefined) { const f = t.holder ? cleanFai_(t.fai) : null; if (f) o.fai = f; else delete o.fai; } // 前の版の集まりごとのファイル（持っている間だけ）
@@ -3516,6 +3532,7 @@ function ruleTerritory0_(ctx, old, t) {
     if (!mine && wants) {
       // 引き受ける：ほかの人が司会を受け持っているときは受け付けない（1枚につき1人）
       if (curL || !leadFresh_(t, old)) return null;
+      if (!leadMay_(old, ctx.user)) return null; // グループ奉仕用の区域は、同じグループの監督・司会者だけ
       const nl = newLead_(ctx, old, t), bz = leadAt_(ctx, old, nl.from ? Date.parse(nl.from) + DAY_MS / 2 : Date.now());
       if (bz) return null; // 担当者がその日の司会をほかの人にたのんでいる
       return Object.assign({}, old, { lead: nl });
