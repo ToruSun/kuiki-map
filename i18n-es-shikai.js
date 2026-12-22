@@ -80,4 +80,11 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "区域{0}を{1}さんに返しました": "Devolvió el territorio {0} a {1}",
 "返却の目安 今日・返却先 {0}さん": "Devolver hoy · Devolver a: {0}",
 "返却先 {0}さん": "Devolver a: {0}",
+"{0}枚を区域係に返します": "Devolver {0} tarjetas al encargado",
+"{0}枚をまとめて返す": "Devolver las {0} juntas",
+"{0}枚をまとめて途中で返す": "Devolver las {0} juntas sin terminar",
+"1枚ずつ確かめて返す": "Revisar y devolver una por una",
+"{0}枚を区域係に返しました": "{0} tarjetas devueltas al encargado",
+"全部、区域を回り終えています。返すと、今日が S-13 の完了した日付になります。": "Todos los territorios están terminados. Al devolverlos, hoy será la fecha de finalización en el S-13.",
+"全部、途中の返却になります。回った家が、目安（{0}%）に届いていません。": "Todas serán devoluciones sin terminar. Las casas visitadas no llegan a la meta ({0} %).",
 });
