@@ -7,7 +7,7 @@
      返した・司会が終わったカードは、フォルダの中に出さない（紙でカードを返すとフォルダから出ていくのと同じ）
    ・1枚のカードは1つのフォルダだけ。ほかのフォルダで使うときは、先にそのフォルダから出す
    ・区域カードの画面の並び：フォルダ（押すとひらく）→ どのフォルダにも入れていないカード（いつものカードのまま）→［＋ 新しいフォルダ］。
-     ボタンはカードと同じ考え：札（渡しています）→［渡す］［返す］［…］。閉じていても、ひらいても、同じ所に出す。ひらくと、その下に中のカードが並ぶだけ
+     ボタンはカードと同じ考え：札（渡しています）→［渡す］［印刷］［返す］［…］。閉じていても、ひらいても、同じ所に出す。ひらくと、その下に中のカードが並ぶだけ
      見出しは付けず、フォルダの形（左上の耳「フォルダ」）と、閉じているときの中の区域番号で、区域がまとまっていることを見せる
    ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）。
      えらんでいるあいだは送らない（dr に控えるだけ）。地図・リストどちらの［決める］でも、1回でまとめて入れる・出す
@@ -107,6 +107,8 @@
     renderCards();
   }
   const isOpen = id => openSet().has(id + '@' + today()); // はじめはどれも閉じておく（中の番号は閉じていても見える）。ひらいた物は、その日のあいだ覚える
+  // 中のカードをまとめて印刷・送る（chizu-okuru.js）。地図を印刷できるカードがあるときだけ
+  const printBtn = (cs, tag) => (window.openFolderSend && cs.some(mapSendOk) ? `<button type="button" class="btn" data-folprint="${esc(cs.map(t => t.id).join(','))}" data-foltagname="${esc(tag)}">印刷</button>` : '');
   const cardOf = t => (t.holder === me().id ? cardHtml(t, true) : cardHtml(t, false, true));
   /* フォルダの頭（tanomu.js の先の日のフォルダも同じ形）。open が null なら開け閉めなし。閉じているときは、中の区域番号を下に1行 */
   const ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2.5 3h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
@@ -136,7 +138,7 @@
       const open = isOpen(f.id);
       return `<section class="fol hot">
         ${folHeadHtml(f.id, open, tagTxt(f), `${uname(f.by)}さんのフォルダ・${leadWord(leadOf(cs[0]))}`, cs)}
-        <div class="folbody"><div class="folacts"><button type="button" class="btn" data-folleadids="${esc(cs.map(t => t.id).join(','))}">返す</button></div>${window.askEndNote ? askEndNote(cs) : ''}${open ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : ''}</div>
+        <div class="folbody"><div class="folacts">${printBtn(cs, tagTxt(f))}<button type="button" class="btn" data-folleadids="${esc(cs.map(t => t.id).join(','))}">返す</button></div>${window.askEndNote ? askEndNote(cs) : ''}${open ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : ''}</div>
       </section>`;
     }).join('');
     const wHtml = window.askWaitHtml ? askWaitHtml() : ''; // たのまれた先の日の司会（tanomu.js）
@@ -149,7 +151,7 @@
       const mine = cs.filter(t => t.holder === me().id).length, ls = leadsOf(f), lat = later(f);
       // ［渡す］はまだ渡していないカードがあるときだけ。［返す］は、司会で受け取ったフォルダなら持ち主へ、自分のカードなら区域係へ（どちらも確かめてから）。
       // ［区域を入れる・出す］は［…］の中。ほかのボタンが無いとき（空のフォルダ）だけ、ここに出す
-      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn${cs.some(t => t.holder === me().id && notGiven(t)) ? ' primary' : ''}" data-askgive="${esc(f.id)}">渡す</button>` : '') +
+      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn${cs.some(t => t.holder === me().id && notGiven(t)) ? ' primary' : ''}" data-askgive="${esc(f.id)}">渡す</button>` : '') + printBtn(cs, tagTxt(f)) +
         (ls.length ? `<button type="button" class="btn" data-folleadret="${esc(f.id)}">返す</button>` : mine ? `<button type="button" class="btn" data-folret="${esc(f.id)}">返す</button>` : '');
       const acts = `<div class="folacts">${main || `<button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>`}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>`;
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
@@ -439,6 +441,7 @@
     else if ((x = q('[data-folpick]'))) { closeSheet(); startPick(x.dataset.folpick); }
     else if ((x = q('[data-folmenu]'))) openMenu(x.dataset.folmenu);
     else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); Store.save(true); renderAll('houses'); } }
+    else if ((x = q('[data-folprint]'))) openFolderSend(x.dataset.folprint.split(','), x.dataset.foltagname);
     else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
     else if ((x = q('[data-folleadret]'))) leadRetAll(x.dataset.folleadret);
     else if ((x = q('[data-folleadids]'))) leadRetIds(String(x.dataset.folleadids).split(','));
