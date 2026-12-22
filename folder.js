@@ -428,16 +428,88 @@
     if (moved.length) a.push(`${nos(moved)}は、担当が変わったので${lead ? '、司会も終わっています' : '、もう手もとにありません'}。`);
     return a.join('');
   }
+  /* 返し方が全部同じなら、1枚ずつ聞かずに1つの画面でまとめて返す。返し方は1枚ずつの画面（openReturnSheet）と同じ決まり（returnPlan）：
+     done＝回り終えた・pool＝残りの留守宅を留守宅カードに・partial＝途中・ph＝紙の区域カード（回り終えたかを本人に聞く） */
+  function retOne(t) {
+    const r = t && t.holder === me().id ? roundInfo(t.id, true) : null, p = r && returnPlan(r);
+    if (!p) return null;
+    return { t, r, p, kind: paperHandOf(t) && p.kind !== 'done' ? 'ph' : p.kind, sig: [t.holder, t.lentAt].join('|') };
+  }
+  function retSame(ids) {
+    const xs = ids.map(id => retOne(terrById(id)));
+    return xs.length > 1 && xs.every(x => x && x.kind === xs[0].kind) ? xs : null;
+  }
+  /* まとめて返す画面。戻り値：'done'（返した・やめた）・'each'（1枚ずつ） */
+  function retSheet(f, xs) {
+    return new Promise(res => {
+      const n = xs.length, k = xs[0].kind, nos = ts => ts.map(t => t.no).join('・'), ts = xs.map(x => x.t), th = D().settings.donePct, ret = awayRetPct();
+      const given = ts.filter(t => passOf(t) || leadAny(t)), who = [...new Set(given.map(t => uname((passOf(t) || leadAny(t)).uid)))];
+      const none = k === 'partial' ? ts.filter(t => !terrVisitedSince(t, t.lentAt)) : [];
+      const note = retNotes(f, ts.slice(), '区域係', false);
+      const txt = { done: '全部、区域を回り終えています。返すと、今日が S-13 の完了した日付になります。',
+        pool: `全部、1回目は回り終えています。留守宅の訪ね直しが目安（${ret}%）に届いていないので、残りの留守宅は留守宅カードにして返します。`,
+        partial: `全部、途中の返却になります。回った家が、目安（${th}%）に届いていません。`,
+        ph: '全部、紙の区域カード（S-13）から引き継いだ区域です。紙のカードで回り終えたかどうかを、えらんでください。' }[k];
+      const pct = k === 'partial' || k === 'pool' ? `<p class="retlist">${xs.map(x => `<span>${esc(x.t.no)}<small>${k === 'pool' ? x.p.a.pct : x.r.pct1}%</small></span>`).join('')}</p>` : `<p class="muted">区域${esc(nos(ts))}</p>`;
+      const go = k === 'ph'
+        ? `<button type="button" class="btn primary block wrap" data-rb="1">${n}枚とも、回り終えたので返す（今日が完了した日付）</button><button type="button" class="btn block wrap" data-rb="0">${n}枚とも、まだ回っていない家がある（途中で返す）</button>`
+        : `<button type="button" class="btn${k === 'partial' ? '' : ' primary'} block wrap" data-rb="${k === 'partial' ? 0 : 1}">${n}枚をまとめて${k === 'partial' ? '途中で' : ''}返す</button>`;
+      let end = false;
+      const fin = v => { if (end) return; end = true; clearInterval(iv); res(v); };
+      setSheet(headHtml(null, `${n}枚を区域係に返します`, `「${esc(tagTxt(f))}」のフォルダ`) + `
+        <p class="hint-strong">${txt}</p>${pct}
+        ${none.length ? `<p class="muted">${none.length === n ? '全部、' : `区域${esc(nos(none))}は、`}訪問の記録がないので、S-13 には残りません。</p>` : ''}
+        ${given.length ? `<div class="notice warn">区域${esc(nos(given))}は、${esc(who.join('さん・'))}さんに渡しています。返すと、${esc(who.join('さん・'))}さんは使えなくなります。</div>` : ''}
+        ${note ? `<p class="muted">${esc(note)}</p>` : ''}
+        ${k === 'partial' ? '<p class="hint hint-must">まだ回るときは「閉じる」を押して、続けて回ってください。</p>' : ''}
+        ${go}
+        <button type="button" class="btn block" data-rbeach>1枚ずつ確かめて返す</button>
+        <button type="button" class="btn block" data-close>閉じる</button>`);
+      const sh = $('#sheet'), mark = $('[data-rbeach]', sh);
+      const iv = setInterval(() => { if (!mark.isConnected || sh.hidden) fin('done'); }, 300); // 閉じた・ほかの画面に変わった
+      mark.onclick = () => { fin('each'); closeSheet(); };
+      $$('[data-rb]', sh).forEach(b => { b.onclick = () => { fin('done'); closeSheet(); retMany(xs, b.dataset.rb === '1'); }; });
+    });
+  }
+  function retMany(xs, done) {
+    const now = xs.map(x => retOne(terrById(x.t.id)));
+    if (now.some((y, i) => !y || y.kind !== xs[i].kind || y.sig !== xs[i].sig)) { toast('ほかの操作で区域の状態が変わったので、返却しませんでした。もう一度押してください'); return; }
+    sendHoldAll = true; holdSend(60000);
+    try {
+      if (xs[0].kind === 'pool') now.forEach(y => poolReturn(y.t.id));
+      else for (let i = 0; i < now.length; i += SEND_RET_MAX) { // 1回に送る数（app.js）ずつの変更にする
+        const part = now.slice(i, i + SEND_RET_MAX);
+        commit('', () => part.forEach(({ t, r }) => {
+          if (roundTerr === t.id) roundTerr = null;
+          finishApply(t, done, undefined, undefined, !done && !paperHandOf(t) && !terrVisitedSince(t, t.lentAt), r, r.pct);
+        }), null, NO_UNDO);
+      }
+      toast(`${now.length}枚を区域係に返しました`);
+    } finally { setTimeout(releaseSend, 0); }
+  }
   async function retAll(id) {
     const f = byId(id); if (!f) return;
-    const ids = cardsOf(f).filter(t => t.holder === me().id).map(t => t.id);
+    const mineIds = () => { const g = byId(id); return g ? cardsOf(g).filter(t => t.holder === me().id).map(t => t.id) : []; };
+    let ids = mineIds();
     if (!ids.length) return;
-    if (!await ask('', { title: `「${tagTxt(f)}」のカード${ids.length}枚を区域係に返しますか？`, body: retNotes(f, ids.map(terrById), '区域係', false) + '1枚ずつ、いつもの返す画面が続けて出ます。とちゅうで［閉じる］を押すと、そこで止まります。', ok: '返す', danger: false })) return;
-    for (let i = 0; i < ids.length; i++) {
-      const t = terrById(ids[i]); if (!t || t.holder !== me().id) continue;
-      if (typeof askReturn === 'function') askReturn(t.id); else openReturnSheet(t.id);
-      if (!await waitReturned(t.id)) return;
+    // はじめに1回だけ最新を受け取る（一緒に回った人の記録が届いてから数えるため）。あとは、返し終わるまで送らずにためる（app.js の holdSend）
+    if (LIVE && ids.length > 1 && navigator.onLine !== false && !Store.queue.length && !flushing) {
+      toast('最新の状態を確かめています…');
+      try { await Promise.race([refresh(true), wait(5000)]); } catch (e) { /* 今のデータで続ける */ }
+      ids = mineIds();
+      if (!ids.length) return;
     }
+    const same = retSame(ids);
+    if (same && await retSheet(f, same) === 'done') return;
+    if (!same && !await ask('', { title: `「${tagTxt(f)}」のカード${ids.length}枚を区域係に返しますか？`, body: retNotes(f, ids.map(terrById), '区域係', false) + '1枚ずつ、いつもの返す画面が続けて出ます。とちゅうで［閉じる］を押すと、そこで止まります。', ok: '返す', danger: false })) return;
+    try {
+      for (let i = 0; i < ids.length; i++) {
+        const t = terrById(ids[i]); if (!t || t.holder !== me().id) continue;
+        if (ids.length > 1) { sendHoldAll = true; holdSend(60000); }
+        if (typeof askReturn === 'function') askReturn(t.id); else openReturnSheet(t.id);
+        if (!await waitReturned(t.id)) return;
+      }
+    } finally { setTimeout(releaseSend, 0); } // 空になったフォルダを消す分（tidy）も、いっしょに送る
   }
 
   // 司会でフォルダごと受け取った区域を、フォルダごと持ち主に返す（司会だけをやめる。カードは持ち主のまま）。フォルダも消す

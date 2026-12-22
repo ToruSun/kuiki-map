@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.496';
+var APP_JS_VER = '2026.13.497';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2013,21 +2013,37 @@ function parkHead(e) {
   Store.needFull = true; // 手元だけに残った変更を、サーバーの内容にもどす
   toast('送れない変更が1件ありました。上の「送れない変更」を押すと確かめられます');
 }
+/* 続けて返しているあいだは送らずにためて、返し終わってからまとめて送る（1枚ずつ送ると、係には少しずつ届き、サーバーも枚数分だけ動く）。
+   ・フォルダの［返す］（folder.js の retAll）：最後の1枚まで。とちゅうで1分手が止まったら、そこまでを送る
+   ・1枚ずつ返したとき：ほかにもカードを持っていれば、5秒待つ（次の返す画面を開いたら20秒）。続きがなければ、返し終わったとみて送る
+   ためた分は端末に残る。ほかのアプリに切りかえる・手で送る（force）ときは待たない */
+let sendHoldUntil = 0, sendHoldAll = false; // sendHoldAll：フォルダの［返す］の途中（最後の1枚が分かっている）
+const sendHeld = () => Date.now() < sendHoldUntil;
+function holdSend(ms) { if (LIVE) sendHoldUntil = Math.max(sendHoldUntil, Date.now() + ms); }
+function releaseSend() { sendHoldUntil = 0; sendHoldAll = false; if (LIVE && Store.queue.length) flush(); }
+function holdForReturn(t) { // 返却の commit の前に呼ぶ
+  if (t && t.holder === me().id && D().territories.some(x => x !== t && x.holder === me().id && !x.dummy) && LIVE && !sendHoldAll) sendHoldUntil = Date.now() + 5000; // 返す画面で延ばした分は、返したら5秒にもどす
+}
+/* 1回に送る返却の数。サーバーは返却1枚ごとに回った割合を数え直すので、多すぎると時間切れになる */
+const SEND_RET_MAX = 10;
+const retCount = ch => ((ch.territories && ch.territories.up) || []).filter(x => x && !x.holder && x.returnedAt).length;
 async function flush(force) {
   if (!LIVE || flushing || Store.inactive || !Store.queue.length) { updateSyncBadge(); return; }
+  if (!force && sendHeld()) { updateSyncBadge(); return; }
   if (!force && Date.now() < flushNextAt) { updateSyncBadge(); return; }
   flushing = true; updateSyncBadge();
   let rejected = 0, rejectedList = [], fixed = true, take = 1;
   try {
     while (Store.queue.length && !Store.inactive) {
+      if (!force && sendHeld()) break; // 前の送信のあいだに、続けて返しはじめた
       take = 1;
       if (JSON.stringify(Store.queue[0]).length > SEND_MAX_BYTES) { // 大きすぎる変更（区域をまとめて新しくしたときなど）は分けて送る
         const parts = splitChange(Store.queue[0]);
         if (parts.length > 1) { Store.queue.splice(0, 1, ...parts); Store.persistQueue(); }
       }
-      let n = changeCount(Store.queue[0]);
+      let n = changeCount(Store.queue[0]), rets = retCount(Store.queue[0]);
       if (headFail < 2) { // 失敗が続くときは、1件ずつ送って原因の変更を見つける
-        while (take < Store.queue.length && n + changeCount(Store.queue[take]) <= SEND_BATCH) n += changeCount(Store.queue[take++]);
+        while (take < Store.queue.length && n + changeCount(Store.queue[take]) <= SEND_BATCH && rets + retCount(Store.queue[take]) <= SEND_RET_MAX) { rets += retCount(Store.queue[take]); n += changeCount(Store.queue[take++]); }
       }
       const body = { changes: take === 1 ? Store.queue[0] : mergeChanges(Store.queue.slice(0, take)), since: Store.seq, ct: Date.now() }; // ct：端末の今の時刻（時計がずれていれば、サーバーが記録の日時を直す・点検②V19）
       if (sendRetry) body.re = 1;
@@ -2037,7 +2053,7 @@ async function flush(force) {
       // （60秒で待つのをやめると、サーバーは裏で終えていても、送り直しが続いた）
       let big = false;
       try { big = changeCount(body.changes) > SEND_BATCH * 2 || JSON.stringify(body).length > 100000; } catch (e) { big = false; }
-      const j = await api('sync', body, { keepalive, timeout: big ? 300000 : 60000 });
+      const j = await api('sync', body, { keepalive, timeout: big ? 300000 : rets > 3 ? 150000 : 60000 });
       sendRetry = false;
       if (j.wiped) toast('区域係がテストの記録を消したので、送れていなかった記録は送らずに、最新の情報を読み直します'); // tesuto.js・サーバーの wipeSeq_
       flushFail = 0; headFail = 0; flushNextAt = 0;
@@ -2114,6 +2130,7 @@ function updateSyncBadge(text) {
   let t = text || '';
   if (!t) {
     if (flushing) t = '送信中…';
+    else if (n && sendHeld() && navigator.onLine !== false) t = `まとめ中 ${n}件`; // 続けて返しているあいだ
     else if (n) t = navigator.onLine === false ? `電波待ち ${n}件` : flushFail ? `未送信 ${n}件・自動で再送` : `未送信 ${n}件`;
     else if (dead) t = `送れない変更 ${dead}件`;
     else if (LIVE && lsGet(SYNC_NOTE_KEY)) t = '送信のお知らせ'; // 送らなかった変更のお知らせを、「送信のようす」で読めるように（監査5 N-1）
@@ -3214,6 +3231,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.497', items: [
+    ['集', '区域カードを続けて返すときは、返し終わってからまとめて送るようにしました。区域係にも、まとまって届きます。返しているあいだは、画面の上に「まとめ中」と出ます。'],
+    ['集', 'フォルダの［返す］で、返し方が全部同じとき（全部回り終えた・全部途中など）は、1枚ずつ聞かずに、1回でまとめて返せるようにしました。［1枚ずつ確かめて返す］もえらべます。返し方がちがうカードがまざっているときは、今までどおり1枚ずつです。']
+  ] },
   { v: '2026.13.496', items: [
     ['集', '区域係がまとめて貸し出した区域が、はじめはばらばらに出て、少したってからフォルダにまとまっていたのを直しました。はじめからフォルダに入って届きます。']
   ] },
@@ -11531,6 +11552,7 @@ async function askReturn(tid) {
 }
 function openReturnSheet(tid) {
   const t = terrById(tid); if (!t || !t.holder) return;
+  if (sendHeld()) holdSend(20000); // 続けて返している途中：次の返す画面を見ているあいだは、まだ終わっていないとみる
   const r = roundInfo(tid, true); if (!r) return;
   const th = D().settings.donePct, ret = awayRetPct(), adm = isAdmin(), plan = returnPlan(r), a = plan.a;
   const simple = typeof isSimple === 'function' && isSimple();
@@ -11636,7 +11658,7 @@ const RET_NOREC_MSG = '訪問の記録がないので、S-13 には残りませ�
 async function finishTerr(tid, done, lowOk, sure) {
   let t = terrById(tid); if (!t) return;
   // 訪問の記録がないまま途中で返すとき：一緒に回った人の記録がまだ届いていないこともあるので、最新を受け取ってから数え直す
-  if (!done && !paperHandOf(t) && !terrVisitedSince(t, t.lentAt) && LIVE && navigator.onLine !== false && !Store.queue.length && !flushing) {
+  if (!done && !paperHandOf(t) && !terrVisitedSince(t, t.lentAt) && LIVE && navigator.onLine !== false && !Store.queue.length && !flushing && !sendHeld()) {
     const before = [t.holder || '', t.lentAt || ''].join('|');
     closeSheet();
     toast('最新の状態を確かめています…');
@@ -11649,6 +11671,7 @@ async function finishTerr(tid, done, lowOk, sure) {
   const r = roundInfo(tid, true), pct = r ? r.pct : null;
   closeSheet();
   if (roundTerr === tid) roundTerr = null;
+  if (!sure) holdForReturn(t);
   commit(`区域${t.no}を返却しました${done ? '（回り終えました）' : noRec ? `（${RET_NOREC_MSG}）` : ''}`, () => {
     finishApply(t, done, lowOk, sure, noRec, r, pct);
   }, null, NO_UNDO);
@@ -11718,6 +11741,7 @@ function poolReturn(tid, lowOk) {
   const r = roundInfo(tid, true);
   closeSheet();
   if (roundTerr === tid) roundTerr = null;
+  holdForReturn(t);
   commit(`区域${t.no}を、留守宅カードにして返しました`, () => {
     const now = new Date().toISOString(), rid = 'x' + uid(), first = t.firstDoneAt || now;
     const rec = { id: rid, terrId: tid, by: t.holder, lentAt: t.lentAt, firstAt: first, at: now, completed: false, pct: r ? r.pct1 : null, pool: 1 };
