@@ -412,7 +412,7 @@
     const note = g ? lend.note : null;
     if (!await askOverHold(u, ts.length, !!g)) return; // 持てる枚数を超えるときは確かめる（やめたら、この画面のまま）
     closeSheet(); stop(); showView('admin'); admBack = null;
-    commit(`区域${ts.map(t => t.no).join('・')}を${u.name}さんに貸し出しました${note ? `（フォルダ「${window.folTag ? folTag(note) : ''}」）` : ''}`, () => {
+    commitIn([], `区域${ts.map(t => t.no).join('・')}を${u.name}さんに貸し出しました${note ? `（フォルダ「${window.folTag ? folTag(note) : ''}」）` : ''}`, () => {
       const now = new Date().toISOString();
       ts.forEach(t => {
         if (t.holder) return;

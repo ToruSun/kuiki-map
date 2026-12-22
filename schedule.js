@@ -1829,7 +1829,7 @@ button.ktag{cursor:pointer}
           const k = x.dataset.tmore, d = box.querySelector(`details[data-tmorebox="${k}"]`);
           if (!d) return;
           d.open = !d.open;
-          if (d.open) tdOpen.add(k); else tdOpen.delete(k);
+          if (d.open) { tdOpen.add(k); reqFreshAhead(); } else tdOpen.delete(k);
           x.setAttribute('aria-expanded', String(d.open)); x.textContent = d.open ? '閉じる ▲' : '確かめる ▼';
         }
         else if ((x = q('[data-tok]'))) {
@@ -3468,16 +3468,26 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
 
   /* ---------- （3）（4）係どうしで同じ仕事をしない・戻せる操作は確認を出さない ---------- */
   let decideBusy = false;
-  async function fresh() {
+  /* 決める前に、最新を受け取る。サーバーの返事に数秒かかるので、
+     ・受け取ったばかり（15秒以内）なら、確かめずに続ける（ほかの係が先に決めた分は、サーバーも断る）
+     ・「今日」の行をひらいたとき（ahead）に先に受け取っておき、決めるときに待たせない。受け取っている途中なら、その返事を待つ
+     ・待つときは、何をしているかをすぐ出す */
+  let freshOn = null;
+  const FRESH_MS = 15000;
+  async function fresh(msg) {
     if (!LIVE || navigator.onLine === false) return;
-    try { await Promise.race([refresh(true), wait(5000)]); } catch (e) { /* 通信できなくても、今のデータで続ける */ }
+    if (!freshOn && Store.dataAt && Date.now() - Store.dataAt < FRESH_MS) return;
+    if (msg) toast(msg);
+    if (!freshOn) freshOn = refresh(true).catch(() => { /* 通信できなくても、今のデータで続ける */ }).then(() => { freshOn = null; });
+    await Promise.race([freshOn, wait(5000)]);
   }
+  window.reqFreshAhead = () => { fresh(); };
   const doneMsg = r => (r.decidedBy && r.decidedBy !== me().id ? `${uname(r.decidedBy)}さんが、すでに対応しました` : 'この申し込みは、すでに対応ずみです');
   async function decide(id, fn) {
     if (decideBusy) return;
     decideBusy = true;
     try {
-      await fresh();
+      await fresh('最新の状態を確かめています…');
       const r = D().requests.find(x => x.id === id);
       if (!r) { toast('この申し込みは、もうありません'); renderAll(); return; }
       if (r.status !== 'pending') { toast(doneMsg(r)); renderAll(); return; }
@@ -3524,7 +3534,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     if (decideBusy || !pairs.length) return;
     decideBusy = true;
     try {
-      await fresh();
+      await fresh(`${pairs.length}枚を貸し出しています…`);
       const ok = [], skip = [], used = new Set();
       pairs.forEach(([id, tid]) => {
         const r = D().requests.find(x => x.id === id), t = terrById(tid);
@@ -3534,7 +3544,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
       });
       if (!ok.length) { toast(skip.length ? `区域${skip.join('・')}は、もう貸し出されています。ほかの区域をえらんでください` : 'この申し込みは、すでに対応ずみです'); renderAll(); return; }
       const who = ok[0][0].by;
-      commit(`区域${ok.map(x => x[1].no).join('・')}を${uname(who)}さんに貸し出しました${skip.length ? `（区域${skip.join('・')}はもう貸し出されていたので、まだです）` : ''}`, () => {
+      commitIn([], `区域${ok.map(x => x[1].no).join('・')}を${uname(who)}さんに貸し出しました${skip.length ? `（区域${skip.join('・')}はもう貸し出されていたので、まだです）` : ''}`, () => {
         const now = new Date().toISOString(), byBt = new Map();
         ok.forEach(([r, t]) => {
           t.holder = r.by; t.lentAt = now; t.helpers = []; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow; delete t.recLess; t.awayPoolAt = null; t.poolRetId = null;
