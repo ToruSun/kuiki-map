@@ -3,7 +3,7 @@
    ・入口：集まりで使う区域のカードの［渡す］。いちばん上の「いつまで」をえらぶ
      - 今日だけ：app.js の openHelpers（今日回る人 t.helpers。何人でも・ほかのグループの人も）
      - 日をえらぶ：ここの openPass（t.pass。同じグループの1人）。グループ奉仕用の区域だけ
-     - 期限のない「返すまで」は、返し忘れのもとになるので作らない（前に渡した分だけ、until が 2099年のまま残る。app.js の leadOpen）
+     - 期限のない「返すまで」は、返し忘れのもとになるので作らない
    ・返却先はいつも担当者。担当者から区域を預かっている司会者も、担当者の代わりに渡せる（app.js の canPass）
    ・データと決まりは app.js の passOf の説明と、サーバー（gas/Code.gs）の passAt_・passNext_ を見る
    ========================================================= */
@@ -15,12 +15,12 @@
   const san = id => `${esc(uname(id))}さん`;
   async function fresh() { if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } } }
 
-  /* 「1/12（火）まで」（前に期限なしで渡した分は「返すまで」） */
-  window.passEndTxt = a => (leadOpen(a) ? '返すまで' : `${day(a)}まで`);
+  /* 「1/12（火）まで」 */
+  window.passEndTxt = a => `${day(a)}まで`;
   /* 渡された人のカードの、名前の下の行 */
   window.passWho = t => `<span class="leadtag">${passEndTxt(passOf(t))}</span><br>返却先 ${san(t.holder)}`;
   /* 担当者・預かっている司会者のカードの札 */
-  window.passChipHtml = (t, a) => `<div class="leadline"><button type="button" class="leadchip" data-passinfo="${esc(t.id)}"><span>渡しています</span><b>${san(a.uid)}</b><span aria-hidden="true">›</span></button><p class="muted">${leadOpen(a) ? '返してもらうまで使えます' : `${day(a)}の終わりに、${t.holder === me().id ? 'あなた' : san(t.holder)}にもどります`}</p></div>`;
+  window.passChipHtml = (t, a) => `<div class="leadline"><button type="button" class="leadchip" data-passinfo="${esc(t.id)}"><span>渡しています</span><b>${san(a.uid)}</b><span aria-hidden="true">›</span></button><p class="muted">${day(a)}の終わりに、${t.holder === me().id ? 'あなた' : san(t.holder)}にもどります</p></div>`;
 
   /* ---------- 渡す画面 ---------- */
   window.passSegHtml = k => `<p class="q">いつまで</p><div class="seg askseg" role="group" aria-label="いつまで">${[['day', '今日だけ'], ['date', '日をえらぶ']].map(([v, l]) => `<button type="button" data-passk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
@@ -82,7 +82,7 @@
       ${can ? '<button type="button" class="btn primary block" id="passBack">返却してもらう</button><button type="button" class="btn block" id="passEd">いつまでかを変える</button>' : ''}
       <button type="button" class="btn block" data-close>閉じる</button>`);
     if (!can) return;
-    $('#passEd').onclick = () => openPass(tid, { edit: a.id, who: a.uid, d: leadOpen(a) ? '' : jstYmd(Date.parse(a.until)) });
+    $('#passEd').onclick = () => openPass(tid, { edit: a.id, who: a.uid, d: jstYmd(Date.parse(a.until)) });
     $('#passBack').onclick = async () => {
       const nm = uname(a.uid);
       if (!await ask('', { title: `${nm}さんから返却してもらいますか？`, body: `${nm}さんは、区域${t.no}を使えなくなります。入れた記録は、そのまま残ります。`, ok: '返却してもらう', danger: false })) return;
@@ -110,12 +110,12 @@
       if (!a || a.h !== t.holder) return;
       const live = passOf(t), on = !!live && live.id === a.id, no = `区域${esc(t.no)}`;
       if (a.uid === my) {
-        if (on) note(a.id + ':g', `<b>${san(a.by)}から、${no}が届きました。</b><br>${leadOpen(a) ? '返すまで使えます。' : `${day(a)}まで使えます。`}<br>返却先は${san(t.holder)}です。`);
+        if (on) note(a.id + ':g', `<b>${san(a.by)}から、${no}が届きました。</b><br>${day(a)}まで使えます。<br>返却先は${san(t.holder)}です。`);
         else if (a.xb === 'h' && !live && now() - Date.parse(a.x) < 14 * DAY) note(a.id + ':x', `<b>${no}は、${san(t.holder)}にもどりました。</b><br>返す操作はいりません。`);
         return;
       }
       if (t.holder !== my && a.by !== my) return;
-      if (on && a.by !== my) note(a.id + ':p', `<b>${san(a.by)}が、${no}を${san(a.uid)}に渡しました。</b><br>${leadOpen(a) ? '返すまで使えます。' : `${day(a)}まで使えます。`}`);
+      if (on && a.by !== my) note(a.id + ':p', `<b>${san(a.by)}が、${no}を${san(a.uid)}に渡しました。</b><br>${day(a)}まで使えます。`);
       if (a.xb === 'u' && now() - Date.parse(a.x) < 14 * DAY) { const s = terrStats(t, Date.parse(a.from)); note(a.id + ':u', `<b>${san(a.uid)}が、${no}を返しました。</b><br>渡してから訪問した家・部屋 ${s.visited} / ${s.n}`); }
     }));
     return out.join('');

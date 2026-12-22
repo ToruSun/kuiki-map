@@ -3215,8 +3215,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.486', items: [
-    ['集', '区域・フォルダを渡すときの「いつまで」から、［返すまで］をなくしました。［今日だけ］か［日をえらぶ］で渡します。その日の終わりに、自動でもどります。'],
-    ['集', '前に「返すまで」で渡した分は、そのまま使えます。「渡しています ○○さん」の札を押して［いつまでかを変える］で、日を決められます。']
+    ['集', '区域・フォルダを渡すときの「いつまで」から、［返すまで］をなくしました。［今日だけ］か［日をえらぶ］で渡します。その日の終わりに、自動でもどります。']
   ] },
   { v: '2026.13.485', items: [
     ['集', 'フォルダを渡すやり方を、カードの［渡す］とそろえました。フォルダの［渡す］で「いつまで」と人をえらびます（［…］の「司会をたのむ」は、ここに移りました）。先の日ごとに決めておくのは、その画面の［先の日に渡す］です。'],
@@ -5842,11 +5841,9 @@ function leadAny(t) {
 }
 /* カードに出す司会（たのんだ先の日の分は、フォルダの札に出すので入れない） */
 const leadCard = t => leadOf(t) || leadSelf(t);
-const LEAD_OPEN = '2099-01-01'; // これより後が終わりなら「返してもらうまで」。今は作らない（前の版で渡した分だけ残る）
-const leadOpen = l => !!l && String(l.until) > LEAD_OPEN;
 const jstYmd = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const leadLong = l => !!l && !!l.ask && jstYmd(Date.parse(l.until)) > jstYmd(Date.now()); // 今日より先まで使える
-const leadEndTxt = l => leadOpen(l) ? '返してもらうまで' : leadLong(l) ? `${mdOf(jstYmd(Date.parse(l.until)))}まで` : '今日だけ';
+const leadEndTxt = l => leadLong(l) ? `${mdOf(jstYmd(Date.parse(l.until)))}まで` : '今日だけ';
 const mdOf = d => { const [, m, x] = String(d).split('-').map(Number); return `${m}/${x}`; };
 const leadWord = l => (leadLong(l) ? '司会' : '今日の司会');
 /* 司会をやめる・返却してもらう（commit の中で呼ぶ）。たのんだ分（asks）は印を付けて残す（知らせのため） */
@@ -5860,7 +5857,7 @@ const leadDay = l => { const d = new Date(Date.parse(l.from) + 9 * 3600000); ret
 function leadChipHtml(t, l) {
   if (window.askInFol && askInFol(t, l)) return ''; // フォルダごと渡している分は、フォルダの札に出す（tanomu.js）
   const later = leadLater(l);
-  return `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>${later ? `${leadDay(l)}の司会` : leadLong(l) ? '今の司会' : '今日の司会'}</span><b>${esc(uname(l.uid))}さん</b><span aria-hidden="true">›</span></button><p class="muted">${later ? '集まりの日の終わりに、自動であなたにもどります' : leadOpen(l) ? '返してもらうまで使えます' : leadLong(l) ? `${mdOf(jstYmd(Date.parse(l.until)))}の終わりに、自動であなたにもどります` : '今日の終わりに、自動であなたにもどります'}</p></div>`;
+  return `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>${later ? `${leadDay(l)}の司会` : leadLong(l) ? '今の司会' : '今日の司会'}</span><b>${esc(uname(l.uid))}さん</b><span aria-hidden="true">›</span></button><p class="muted">${later ? '集まりの日の終わりに、自動であなたにもどります' : leadLong(l) ? `${mdOf(jstYmd(Date.parse(l.until)))}の終わりに、自動であなたにもどります` : '今日の終わりに、自動であなたにもどります'}</p></div>`;
 }
 const isLead = (t, uid) => { const l = leadOf(t); return !!l && l.uid === (uid || me().id); };
 const canLead = t => !!t && (t.holder === me().id || isLead(t)); // 今日回る人・範囲分け・記録の直しができる
@@ -10741,7 +10738,7 @@ function cardHtml(t, own, helper) {
   const due = dueOf(t), over = due && Date.parse(due) < Date.now();
   const lead = !own && helper && isLead(t), ld = leadCard(t), pe = !own && !lead && isPassee(t), pa = own || lead ? passOf(t) : null; // pe＝自分に渡された区域。pa＝渡している人。lead＝自分が今日の司会。ld＝司会（だれか・先の日に受け取った司会もふくむ）
   const who = own ? `受け取ってから ${daysSince(t.lentAt)}日・<span class="${over ? 'tag-warn' : ''}">返却の目安 ${due ? fmtDay(due) : 'なし'}${over ? '（過ぎています）' : ''}</span>${t.firstDoneAt ? '・留守宅を回る段階' : ''}${isSpecial(t) ? `<span class="spbadge">${esc(specialKindsText(t))}</span>${evTag(t)}` : ''}`
-    : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>${leadOpen(leadOf(t)) ? '' : `返却の目安 ${leadLong(leadOf(t)) ? mdOf(jstYmd(Date.parse(leadOf(t).until))) : '今日'}・`}返却先 ${esc(uname(t.holder))}さん`
+    : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却の目安 ${leadLong(leadOf(t)) ? mdOf(jstYmd(Date.parse(leadOf(t).until))) : '今日'}・返却先 ${esc(uname(t.holder))}さん`
     : pe ? passWho(t)
     : helper ? `${esc(uname(t.holder))}さんの区域を、一緒に回ります（今日まで）`
     : (holder ? `担当：${esc(holder.name)}さん` : '担当者なし');
@@ -11168,11 +11165,11 @@ async function quitLead(id, byHolder, info) {
     commit(byHolder ? `${nm}さんの${day}の司会を取りやめてもらいました（区域${t.no}）` : `${day}の区域${t.no}の司会を取りやめました`, () => { t.lead = null; });
     return;
   }
-  const end = leadOpen(l) ? '' : `${leadLong(l) ? mdOf(jstYmd(Date.parse(l.until))) : '今日'}の終わり`;
+  const end = `${leadLong(l) ? mdOf(jstYmd(Date.parse(l.until))) : '今日'}の終わり`;
   const ok = byHolder
     ? await ask('', info
-      ? { title: `${leadLong(l) ? '今の司会' : '今日の司会'}：${nm}さん`, body: end ? `区域${t.no}は、${end}に自動であなたにもどります。それより早くもどすときだけ、［今すぐ返却してもらう］を押します。` : `区域${t.no}は、${nm}さんが返すか、あなたが返却してもらうまで、${nm}さんが司会で使えます。`, ok: '今すぐ返却してもらう', cancel: '閉じる', danger: false }
-      : { title: `区域${t.no}を、今すぐ${nm}さんから返却してもらいますか？`, body: `${end ? `待たなくても、${end}に自動でもどります。` : ''}今すぐもどすと、${nm}さんの司会は終わります。`, ok: '今すぐ返却してもらう', danger: false })
+      ? { title: `${leadLong(l) ? '今の司会' : '今日の司会'}：${nm}さん`, body: `区域${t.no}は、${end}に自動であなたにもどります。それより早くもどすときだけ、［今すぐ返却してもらう］を押します。`, ok: '今すぐ返却してもらう', cancel: '閉じる', danger: false }
+      : { title: `区域${t.no}を、今すぐ${nm}さんから返却してもらいますか？`, body: `待たなくても、${end}に自動でもどります。今すぐもどすと、${nm}さんの司会は終わります。`, ok: '今すぐ返却してもらう', danger: false })
     : await ask('', { title: `区域${t.no}を${uname(t.holder)}さんに返しますか？`, body: `司会だけをやめます。区域${t.no}は${uname(t.holder)}さんのカードのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。`, ok: `${uname(t.holder)}さんに返す` });
   if (!ok) return;
   commit(byHolder ? `${nm}さんから区域${t.no}を返却してもらいました` : `区域${t.no}を${uname(t.holder)}さんに返しました`, () => leadEnd(t, l, byHolder));

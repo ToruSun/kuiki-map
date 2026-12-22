@@ -2526,7 +2526,7 @@ function askTrim_(list) {
     if (t(x.from) > now) return true;
     const nx = live[live.indexOf(x) + 1];
     const end = Math.min(t(x.until), x.x ? t(x.x) : Infinity);
-    // 終わった時刻からの日数で消す。まだ終わっていない分（返してもらうまで）が次の人に移ったときは、移った時刻から数える
+    // 終わった時刻からの日数で消す。期限の前に次の人に移ったときは、移った時刻から数える
     return Math.min(end, nx && t(nx.from) <= now ? t(nx.from) : Infinity) > now - ASK_KEEP_MS;
   });
   // 残した分より後に始まったものは、必ず残す
@@ -2597,7 +2597,7 @@ const PASS_KEEP_MS = 14 * DAY_MS; // 終わった分を残す日数（「返し�
 function passUntil_(v) {
   const u = Date.parse(v), now = Date.now();
   if (!isFinite(u) || u <= now) return '';
-  return new Date(Math.min(u, now + 200 * DAY_MS)).toISOString(); // 期限のない「返すまで」は受け付けない（前の画面から届いたら200日まで）
+  return new Date(Math.min(u, now + 200 * DAY_MS)).toISOString();
 }
 /* 送ってきた pass から、変えてよい所だけを今の値に入れる。送ってこない古い画面では、今の値を残す */
 function passNext_(ctx, old, t) {

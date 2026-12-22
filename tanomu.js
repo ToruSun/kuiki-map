@@ -1,7 +1,7 @@
 /* =========================================================
    tanomu.js  フォルダを渡す（司会をたのむ。監督・司会者・区域係）
    ・自分のフォルダの［渡す］。フォルダの中の自分のカードを、司会する人（監督・司会者）に渡す。見た目と操作はカードの［渡す］（watasu.js）とそろえる
-     - フォルダを渡す（drawIma）：今日だけ／日をえらぶ（期限のない「返すまで」は、返し忘れのもとになるので作らない。前に渡した分だけ残る）
+     - フォルダを渡す（drawIma）：今日だけ／日をえらぶ（期限のない「返すまで」は、返し忘れのもとになるので作らない）
      - 先の日に渡す（draw）：カレンダーの予定の日ごと（予定にない日も足せる）。使えるのはその日だけ
    ・渡しているあいだは「渡しています ○○さん ›」の札（askChipsHtml）。押すと、返却してもらう・いつまでかを変える・先の日に渡す
      中のカードには同じ札を出さない（askInFol。app.js の leadChipHtml が見る）
@@ -237,13 +237,13 @@
     const f = fol(fid), g = f && curG(own(f)).find(x => x.a.id === aid); if (!g) return;
     const a = g.a, l = Object.assign({ ask: true }, a), nm = uname(a.uid);
     setSheet(headHtml(null, 'フォルダは渡しています', `「${esc(tag(f))}」・区域${g.ts.length}枚`) + `
-      <dl class="passdl"><dt>使う人</dt><dd>${esc(nm)}さん</dd><dt>いつまで</dt><dd>${leadOpen(l) ? '返すまで' : leadLong(l) ? `${full(jstYmd(un(a)))}まで` : '今日だけ'}</dd><dt>渡した人</dt><dd>${esc(uname(a.by || a.h))}さん（${mdOf(jstYmd(fr(a)))}）</dd><dt>返却先</dt><dd>${esc(uname(a.h))}さん</dd></dl>
+      <dl class="passdl"><dt>使う人</dt><dd>${esc(nm)}さん</dd><dt>いつまで</dt><dd>${leadLong(l) ? `${full(jstYmd(un(a)))}まで` : '今日だけ'}</dd><dt>渡した人</dt><dd>${esc(uname(a.by || a.h))}さん（${mdOf(jstYmd(fr(a)))}）</dd><dt>返却先</dt><dd>${esc(uname(a.h))}さん</dd></dl>
       <button type="button" class="btn primary block" id="askEnd">返却してもらう</button>
       <button type="button" class="btn block" id="askEd">いつまでかを変える</button>
       <button type="button" class="btn block" id="askLater">先の日に渡す</button>
       <button type="button" class="btn block" data-close>閉じる</button>`);
     $('#askLater').onclick = () => askOpen(fid, true);
-    $('#askEd').onclick = () => { askOpen(fid); if (!st || st.id !== fid) return; const open = leadOpen(l); st.ima = { edit: aid, who: a.uid, k: leadLong(l) ? 'date' : 'day', d: !open && leadLong(l) ? jstYmd(un(a)) : jstYmd(now() + 7 * DAY) }; drawIma(); };
+    $('#askEd').onclick = () => { askOpen(fid); if (!st || st.id !== fid) return; st.ima = { edit: aid, who: a.uid, k: leadLong(l) ? 'date' : 'day', d: leadLong(l) ? jstYmd(un(a)) : jstYmd(now() + 7 * DAY) }; drawIma(); };
     $('#askEnd').onclick = async () => {
       if (!await ask('', { title: `${nm}さんから返却してもらいますか？`, body: `${nm}さんは、区域${nos(g.ts)}を使えなくなります。入れた記録は、そのまま残ります。`, ok: '返却してもらう', danger: false })) return;
       const k = fol(fid), h = k && curG(own(k)).find(x => x.a.id === aid); closeSheet(); if (!h) return;
@@ -258,7 +258,7 @@
     if (!f || f.lf) return '';
     const ts = own(f), cur = curG(ts), nx = nextG(ts), bk = backG(ts), d = g => jstYmd(fr(g.a));
     const days = [...new Set(nx.map(d))], later = g => `data-asklater="${esc(f.id)}" data-askm0="${d(g).slice(0, 7)}"`;
-    return cur.map(g => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts) + (nx.length && fr(nx[0].a) <= un(g.a) ? `${full(d(nx[0]))}に${esc(uname(nx[0].a.uid))}さんに移ります` : leadOpen(l) ? '返してもらうまで使えます' : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、あなたにもどります`)); }).join('') +
+    return cur.map(g => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts) + (nx.length && fr(nx[0].a) <= un(g.a) ? `${full(d(nx[0]))}に${esc(uname(nx[0].a.uid))}さんに移ります` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、あなたにもどります`)); }).join('') +
       nx.slice(0, 1).map(g => chip(later(g), `${full(d(g))}に渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts).replace(/・$/, '') || (days.length > 1 ? `ほかに ${days.slice(1, 4).map(full).join('・')}${days.length > 4 ? ` など${days.length - 1}日` : ''}` : ''))).join('') +
       bk.map(g => chip(later(g), full(d(g)), `${esc(uname(g.a.uid))}さんが返しました`, 'ほかの人に渡すときは、ここを押します')).join('');
   };
@@ -281,7 +281,7 @@
     return `<section class="fol"><div class="folhead"><span class="foltag">${full(d)}</span><span class="folsub">${esc(uname(g.a.h))}さんのフォルダ・${mdOf(d)}の司会</span><b>${g.ts.length}枚</b></div>
       <div class="folbody"><p class="leadnos">${g.ts.slice().sort(byNo).map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">使えるのは${full(d)}だけです。その日になると、ここに区域カードが出ます。</p>
       <button type="button" class="btn block folret" data-askret="${esc(g.a.id)}">フォルダごと返す（${g.ts.length}枚）</button></div></section>`; }).join('');
-  window.askEndNote = cs => { const l = leadOf(cs[0]); return l && l.ask && !leadOpen(l) ? `<p class="muted">返さなくても、${leadLong(l) ? mdOf(jstYmd(un(l))) : '今日'}の終わりに自動で${esc(uname(l.h))}さんにもどります。</p>` : ''; };
+  window.askEndNote = cs => { const l = leadOf(cs[0]); return l && l.ask ? `<p class="muted">返さなくても、${leadLong(l) ? mdOf(jstYmd(un(l))) : '今日'}の終わりに自動で${esc(uname(l.h))}さんにもどります。</p>` : ''; };
 
   const SEEN = () => 'kuiki_askseen_' + me().id;
   const seen = () => { try { return new Set(JSON.parse(lsGet(SEEN()) || '[]')); } catch (e) { return new Set(); } };
@@ -298,7 +298,7 @@
         if (l.length === g.ts.length) { if (l[0].uid !== me().id) note(a.id + ':m', `<b>${srcTag(g) || `区域${esc(nos(g.ts))}`}は、${esc(uname(l[0].uid))}さんに移りました。</b><br>返す操作はいりません。`); return; }
         // 期限だけが変わったとき（同じ人に、続けて渡した形になる）
         const chg = g.ts.every(t => (t.asks || []).some(b => b && b.id !== a.id && b.uid === a.uid && b.h === a.h && !b.x && fr(b) < fr(a) && un(b) > fr(a)));
-        note(a.id + ':g', `<b>${chg ? `${who}さんが、使える期限を変えました。` : `${who}さんからフォルダが届きました。`}</b><br>${where}<br>${leadOpen(a) ? '今から司会に使えます。返すまで使えます。' : `使えるのは${leadLong(Object.assign({ ask: true }, a)) ? full(jstYmd(un(a))) + 'まで' : '今日だけ'}です。`}`);
+        note(a.id + ':g', `<b>${chg ? `${who}さんが、使える期限を変えました。` : `${who}さんからフォルダが届きました。`}</b><br>${where}<br>使えるのは${leadLong(Object.assign({ ask: true }, a)) ? full(jstYmd(un(a))) + 'まで' : '今日だけ'}です。`);
       });
       mineG(a => a.x && a.xb === 'h' && recent(a) && un(a) > now()).forEach(g => {
         const a = g.a, d = jstYmd(fr(a)), before = Date.parse(a.x) < fr(a);
