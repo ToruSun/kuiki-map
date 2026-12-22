@@ -2243,6 +2243,11 @@ function applyChanges_(user, ch, opt) {
   const col = function (name) { return ctx.cols[name] || (ctx.cols[name] = readCol_(name)); };
   ctx.col = col;
 
+  // 本人がこの送信で返す区域：割合を数える家と記録を、まとめて読むため（pctBulk_）
+  if (!admin && ch.territories && (ch.territories.up || []).length >= PCT_BULK_MIN) {
+    const tm = col('territories');
+    ctx.retTids = ch.territories.up.filter(function (t) { const o = t && t.id != null && !t.holder ? tm.get(String(t.id)) : null; return !!o && o.data.holder === me && !isSpecialTerr_(o.data); }).map(function (t) { return String(t.id); });
+  }
   // 集まりごとのフォルダ（人ごとの持ち物。古い画面からは来ない）。消せるのも本人だけ。
   // 貸し出しでは、区域とフォルダが相手のスマホにいっしょに届くように、変更の記録を1回で書く
   journalTogether_(function () {
@@ -3085,6 +3090,37 @@ function readFound_(sh, col, cells, gap) {
   return out;
 }
 
+/* いくつもの区域をまとめて返したとき（3つ以上）：家と記録を1回だけ読んで、区域ごとに使い回す。
+   1区域ごとに記録のシートを何度も探すと、返す枚数の分だけ時間がかかる。数え方は1区域のときと同じ。
+   使えないとき（少ない・記録が多すぎる・読めない）は null（今までどおり1区域ずつ探す） */
+const PCT_BULK_MIN = 3, PCT_BULK_ROWS = 80000;
+function pctBulk_(ctx) {
+  if (ctx.pctBulk !== undefined) return ctx.pctBulk;
+  ctx.pctBulk = null;
+  const tids = ctx.retTids || [];
+  if (tids.length < PCT_BULK_MIN) return null;
+  try {
+    const hsh = dataSheet_('houses'), hn = hsh.getLastRow(), vsh = dataSheet_('visits'), vn = vsh.getLastRow();
+    if (hn < 2 || vn > PCT_BULK_ROWS) return null;
+    const want = {}, houses = {}, visits = {};
+    tids.forEach(function (id) { want[id] = true; houses[id] = []; });
+    const rx = '"terrId":"(' + tids.map(function (id) { return id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')"';
+    readFound_(hsh, 2, hsh.getRange(2, 2, hn - 1, 1).createTextFinder(rx).useRegularExpression(true).matchCase(true).findAll(), 300).forEach(function (val) {
+      const h = parseJson_(val, null), tid = h ? String(h.terrId) : '';
+      if (!want[tid] || houses[tid].length >= 1500) return;
+      houses[tid].push(h); visits[String(h.id)] = [];
+    });
+    if (vn >= 2) vsh.getRange(2, 2, vn - 1, 1).getValues().forEach(function (r) {
+      const m = /"houseId":"([^"]+)"/.exec(r[0]);
+      if (!m || !Object.prototype.hasOwnProperty.call(visits, m[1])) return; // ほかの区域の記録は、中を読まない
+      const v = parseJson_(r[0], null);
+      if (v && visits[String(v.houseId)]) visits[String(v.houseId)].push(v);
+    });
+    ctx.pctBulk = { want: want, houses: houses, visits: visits };
+  } catch (e) { console.warn('まとめて数えられませんでした（1区域ずつ数えます）：' + e); }
+  return ctx.pctBulk;
+}
+
 /* 区域の「回った割合」をサーバーで数える（返却で「回り終えた」と送られたときだけ使う）
    ・家：その区域の家（集合住宅は部屋ごと）。尊重の家・部屋は数に入れない
    ・回った：回りはじめた日から後の記録がある家。係の設定で「最近会えた家」も回った数に入れる
@@ -3102,8 +3138,9 @@ function terrDonePct_(ctx, t, since) {
     if (hn < 2) return null;
     const keys = {}, dnc = ctx.col('dnc'), cov = spCover_(ctx), hids = [], lm = ctx.col('langs');
     const langNo = function (k) { const x = lm.get(k); return !!(x && langSkipOf_(x.data, ctx.settings)); }; // 訪問しない言語の家
-    readFound_(hsh, 2, hsh.getRange(2, 2, hn - 1, 1).createTextFinder('"terrId":"' + tid + '"').findAll().slice(0, 1500)).forEach(function (val) {
-      const h = parseJson_(val, null);
+    const pb = pctBulk_(ctx), bulk = pb && pb.want[tid] ? pb : null; // まとめて返したとき：読んである家と記録を使う
+    (bulk ? bulk.houses[tid] : readFound_(hsh, 2, hsh.getRange(2, 2, hn - 1, 1).createTextFinder('"terrId":"' + tid + '"').findAll().slice(0, 1500))).forEach(function (val) {
+      const h = bulk ? val : parseJson_(val, null);
       if (!h || String(h.terrId) !== tid) return;
       if (h.type === 'apt' && h.ban === 'no') return; // 立入禁止の建物は回らないので、部屋を分母に入れない（A-6・M4。手紙のみ（letter）は今までどおり数える）
       hids.push(String(h.id));
@@ -3125,7 +3162,8 @@ function terrDonePct_(ctx, t, since) {
       if (at >= from || (skip && v.result === 'met' && Date.now() - at <= skip)) keys[k] = true;
     };
     const vsh = dataSheet_('visits'), vn = vsh.getLastRow();
-    if (vn >= 2) readFound_(vsh, 2, vsh.getRange(2, 2, vn - 1, 1).createTextFinder('"t":"' + tid + '"').findAll()).forEach(function (val) { mark(parseJson_(val, null)); });
+    if (bulk) hids.forEach(function (id) { bulk.visits[id].forEach(function (v) { if (String(v.t) === tid) mark(v); }); });
+    else if (vn >= 2) readFound_(vsh, 2, vsh.getRange(2, 2, vn - 1, 1).createTextFinder('"t":"' + tid + '"').findAll()).forEach(function (val) { mark(parseJson_(val, null)); });
     (ctx.pendVisits || []).forEach(mark);
     // 区域の線を直して入った家の記録は、記録の t が前の区域のまま（A-6・M5）。まだ「回った」になっていない家だけ、家の番号で探し直す
     // （回り終えた区域ではその家は少ないので、ふつうは 1回の検索。多すぎるとき（200軒超）は、今までどおり t の分だけで数える）
@@ -3133,7 +3171,8 @@ function terrDonePct_(ctx, t, since) {
       const left = {};
       Object.keys(keys).forEach(function (k) { if (!keys[k]) left[k.split('|')[0]] = true; });
       const ids = Object.keys(left).filter(function (id) { return hids.indexOf(id) >= 0; });
-      if (ids.length && ids.length <= 200) {
+      if (bulk) { if (ids.length <= 200) ids.forEach(function (id) { bulk.visits[id].forEach(mark); }); }
+      else if (ids.length && ids.length <= 200) {
         for (let i = 0; i < ids.length; i += 40) {
           const rx = '"houseId":"(' + ids.slice(i, i + 40).map(function (id) { return String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')"';
           try { readFound_(vsh, 2, vsh.getRange(2, 2, vn - 1, 1).createTextFinder(rx).useRegularExpression(true).matchCase(true).findAll()).forEach(function (val) { mark(parseJson_(val, null)); }); }

@@ -3473,10 +3473,9 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
      ・「今日」の行をひらいたとき（ahead）に先に受け取っておき、決めるときに待たせない。受け取っている途中なら、その返事を待つ
      ・待つときは、何をしているかをすぐ出す */
   let freshOn = null;
-  const FRESH_MS = 15000;
   async function fresh(msg) {
     if (!LIVE || navigator.onLine === false) return;
-    if (!freshOn && Store.dataAt && Date.now() - Store.dataAt < FRESH_MS) return;
+    if (!freshOn && dataFresh()) return;
     if (msg) toast(msg);
     if (!freshOn) freshOn = refresh(true).catch(() => { /* 通信できなくても、今のデータで続ける */ }).then(() => { freshOn = null; });
     await Promise.race([freshOn, wait(5000)]);

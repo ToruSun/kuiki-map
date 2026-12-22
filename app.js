@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.499';
+var APP_JS_VER = '2026.13.500';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2018,6 +2018,8 @@ function parkHead(e) {
    ・1枚ずつ返したとき：ほかにもカードを持っていれば、5秒待つ（次の返す画面を開いたら20秒）。続きがなければ、返し終わったとみて送る
    ためた分は端末に残る。ほかのアプリに切りかえる・手で送る（force）ときは待たない */
 let sendHoldUntil = 0, sendHoldAll = false; // sendHoldAll：フォルダの［返す］の途中（最後の1枚が分かっている）
+/* 最新のデータを受け取ったばかりか（15秒以内）。返す・貸し出す前の「最新の確かめ」を、このときは待たない */
+const dataFresh = () => !!Store.dataAt && Date.now() - Store.dataAt < 15000;
 const sendHeld = () => Date.now() < sendHoldUntil;
 function holdSend(ms) { if (LIVE) sendHoldUntil = Math.max(sendHoldUntil, Date.now() + ms); }
 function releaseSend() { sendHoldUntil = 0; sendHoldAll = false; if (LIVE && Store.queue.length) flush(); }
@@ -3232,6 +3234,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.500', items: [
+    ['集', 'フォルダの［返す］を押してから、返す画面が出るまでの待ちをなくしました。まとめて返したあとの送信も、短くなるようにしました。']
+  ] },
   { v: '2026.13.499', items: [
     ['係', '申し込みの区域を貸し出すとき、押してから数秒待たされることがあったのを短くしました。待つときは「貸し出しています…」と、すぐ出ます。']
   ] },
@@ -11665,7 +11670,7 @@ const RET_NOREC_MSG = '訪問の記録がないので、S-13 には残りませ�
 async function finishTerr(tid, done, lowOk, sure) {
   let t = terrById(tid); if (!t) return;
   // 訪問の記録がないまま途中で返すとき：一緒に回った人の記録がまだ届いていないこともあるので、最新を受け取ってから数え直す
-  if (!done && !paperHandOf(t) && !terrVisitedSince(t, t.lentAt) && LIVE && navigator.onLine !== false && !Store.queue.length && !flushing && !sendHeld()) {
+  if (!done && !paperHandOf(t) && !terrVisitedSince(t, t.lentAt) && LIVE && navigator.onLine !== false && !Store.queue.length && !flushing && !sendHeld() && !dataFresh()) {
     const before = [t.holder || '', t.lentAt || ''].join('|');
     closeSheet();
     toast('最新の状態を確かめています…');
@@ -11749,18 +11754,21 @@ function poolReturn(tid, lowOk) {
   closeSheet();
   if (roundTerr === tid) roundTerr = null;
   holdForReturn(t);
-  commit(`区域${t.no}を、留守宅カードにして返しました`, () => {
-    const now = new Date().toISOString(), rid = 'x' + uid(), first = t.firstDoneAt || now;
-    const rec = { id: rid, terrId: tid, by: t.holder, lentAt: t.lentAt, firstAt: first, at: now, completed: false, pct: r ? r.pct1 : null, pool: 1 };
-    if (roundFromOf(t)) rec.from = roundFromOf(t); // 続きから回った：前の人が回りはじめた日（K-1）
-    if (t.group) rec.g = 1;
-    if (isAllUse(t)) rec.ga = 1;
-    delete t.paperHand;
-    D().returns.push(rec);
-    lowMark(rec, t, lowP1(t, r), lowFirstPicked(t) ? t.firstLow === 'ok' : lowOk); // まだ正式返却ではない。あとで留守宅カードが完了したとき、この印がそのまま使われる
-    t.lastLentAt = t.lentAt; t.lastFirstAt = first; t.awayPoolAt = now; t.poolRetId = rid;
-    t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.pass; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
-  }, null, NO_UNDO);
+  commit(`区域${t.no}を、留守宅カードにして返しました`, () => poolApply(t, r, lowOk), null, NO_UNDO);
+}
+/* 留守宅カードにして返す中身（commit の中で呼ぶ）。poolReturn と、フォルダの［返す］（folder.js の retMany）で使う */
+function poolApply(t, r, lowOk) {
+  const tid = t.id;
+  const now = new Date().toISOString(), rid = 'x' + uid(), first = t.firstDoneAt || now;
+  const rec = { id: rid, terrId: tid, by: t.holder, lentAt: t.lentAt, firstAt: first, at: now, completed: false, pct: r ? r.pct1 : null, pool: 1 };
+  if (roundFromOf(t)) rec.from = roundFromOf(t); // 続きから回った：前の人が回りはじめた日（K-1）
+  if (t.group) rec.g = 1;
+  if (isAllUse(t)) rec.ga = 1;
+  delete t.paperHand;
+  D().returns.push(rec);
+  lowMark(rec, t, lowP1(t, r), lowFirstPicked(t) ? t.firstLow === 'ok' : lowOk); // まだ正式返却ではない。あとで留守宅カードが完了したとき、この印がそのまま使われる
+  t.lastLentAt = t.lentAt; t.lastFirstAt = first; t.awayPoolAt = now; t.poolRetId = rid;
+  t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.pass; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
 /* 留守宅カードで回っている区域：1回目に会えなかった家のうち、何軒が訪ね直されたか。決めた割合に届いた日 */
 function poolInfo(t) {
