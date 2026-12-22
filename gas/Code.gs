@@ -2558,7 +2558,7 @@ function askByHolder_(ctx, old, t) {
     if (!us.some(function (x) { return x.id === uid && x.active !== false && !x.inactive && canGroupTerr_(x); })) return;
     if (f < now - DAY_MS) f = now; // 電波のない所でたのんで、あとから届いた分
     else if (f > now && a.now) f = now; // 端末の時計が先に進んでいるとき
-    const o = { id: id, uid: uid, h: old.holder, from: new Date(f).toISOString(), until: new Date(Math.min(u, Date.parse('2099-12-31T00:00:00Z'))).toISOString(), by: ctx.me, at: nowIso_() };
+    const o = { id: id, uid: uid, h: old.holder, from: new Date(f).toISOString(), until: new Date(Math.min(u, now + 200 * DAY_MS)).toISOString(), by: ctx.me, at: nowIso_() };
     if (Date.parse(o.until) <= f) return;
     res.push(o);
   });
@@ -2576,7 +2576,7 @@ function askByLeader_(ctx, old, t) {
     return a;
   });
 }
-/* グループの人に渡した区域（pass。画面は watasu.js）：グループ奉仕用の区域を、担当者が同じグループの1人に、日を決めて（または返すまで）使ってもらう
+/* グループの人に渡した区域（pass。画面は watasu.js）：グループ奉仕用の区域を、担当者が同じグループの1人に、日を決めて使ってもらう
      { id, uid（使う人）, h（そのときの担当者＝返却先）, from, until, by（渡した人）, at, x（終わった時刻）, xb（'u'＝使う人が返した・'h'＝返却してもらった） }
    ・担当者・S-13・持てる枚数は変わらない。使う人は、その区域の家を記録でき、今日一緒に回る人を加えられる
    ・渡せるのは、担当者と、担当者から2日以上預かっている司会者（asks。担当者の代わりに操作する）。預かりが終わっても、渡した分は続く
@@ -2595,9 +2595,9 @@ function passGiver_(ctx, d) {
 }
 const PASS_KEEP_MS = 14 * DAY_MS; // 終わった分を残す日数（「返しました」の知らせのため）
 function passUntil_(v) {
-  const u = Date.parse(v), now = Date.now(), open = Date.parse('2099-01-01T00:00:00Z');
+  const u = Date.parse(v), now = Date.now();
   if (!isFinite(u) || u <= now) return '';
-  return new Date(u > open ? Date.parse('2099-12-31T00:00:00Z') : Math.min(u, now + 200 * DAY_MS)).toISOString();
+  return new Date(Math.min(u, now + 200 * DAY_MS)).toISOString(); // 期限のない「返すまで」は受け付けない（前の画面から届いたら200日まで）
 }
 /* 送ってきた pass から、変えてよい所だけを今の値に入れる。送ってこない古い画面では、今の値を残す */
 function passNext_(ctx, old, t) {

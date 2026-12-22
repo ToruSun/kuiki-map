@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.485';
+var APP_JS_VER = '2026.13.486';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3214,6 +3214,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.486', items: [
+    ['集', '区域・フォルダを渡すときの「いつまで」から、［返すまで］をなくしました。［今日だけ］か［日をえらぶ］で渡します。その日の終わりに、自動でもどります。'],
+    ['集', '前に「返すまで」で渡した分は、そのまま使えます。「渡しています ○○さん」の札を押して［いつまでかを変える］で、日を決められます。']
+  ] },
   { v: '2026.13.485', items: [
     ['集', 'フォルダを渡すやり方を、カードの［渡す］とそろえました。フォルダの［渡す］で「いつまで」と人をえらびます（［…］の「司会をたのむ」は、ここに移りました）。先の日ごとに決めておくのは、その画面の［先の日に渡す］です。'],
     ['集', 'フォルダの「今の司会」の枠を、カードと同じ「渡しています ○○さん」の札にしました。札を押すと、返却してもらう・いつまでかを変える、ができます。中のカードには、同じ札をくり返さないようにしました。'],
@@ -5838,7 +5842,7 @@ function leadAny(t) {
 }
 /* カードに出す司会（たのんだ先の日の分は、フォルダの札に出すので入れない） */
 const leadCard = t => leadOf(t) || leadSelf(t);
-const LEAD_OPEN = '2099-01-01'; // これより後が終わりなら「返してもらうまで」
+const LEAD_OPEN = '2099-01-01'; // これより後が終わりなら「返してもらうまで」。今は作らない（前の版で渡した分だけ残る）
 const leadOpen = l => !!l && String(l.until) > LEAD_OPEN;
 const jstYmd = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const leadLong = l => !!l && !!l.ask && jstYmd(Date.parse(l.until)) > jstYmd(Date.now()); // 今日より先まで使える
