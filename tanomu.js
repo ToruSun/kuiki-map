@@ -118,7 +118,7 @@
       <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"></button></div>
       <button type="button" class="btn block" data-close>やめる</button>`);
     wireRows(f); paintOk(f, Object.keys(st.pick));
-    $('#askIma').onclick = () => { st.ima = { who: '', k: 'back', d: today() }; drawIma(); };
+    $('#askIma').onclick = () => { st.ima = { who: '', k: 'back', d: jstYmd(now() + DAY) }; drawIma(); };
     $('#askAdd').onclick = () => { st.ad = { d: rows.length ? rows[rows.length - 1].d : today(), rep: 0, until: schedMonthEnd(rows.length ? rows[rows.length - 1].d : today()) }; drawAdd(); };
     $$('[data-askm]', $('#sheet')).forEach(b => { b.onclick = () => { st.m = addM(st.m, Number(b.dataset.askm)); sheetKeep = true; draw(); }; });
     $('#askOk').onclick = () => save(Object.keys(st.pick));
@@ -166,8 +166,7 @@
     setSheet(headHtml(null, '今すぐわたす', sub(f)) + `
       <label class="field"><span>わたす人</span><select class="big" id="askWho">${opts(s.who, '人をえらんでください')}</select></label>
       <p class="q">いつまで</p>
-      ${[['day', '今日だけ'], ['date', '日をえらぶ'], ['back', '返してもらうまで']].map(([k, l]) => `<button type="button" class="btn block${s.k === k ? ' primary' : ''}" data-askk="${k}" aria-pressed="${s.k === k}">${l}</button>`).join('')}
-      ${s.k === 'date' ? `<label class="field"><span>この日まで</span><input type="date" id="askD" min="${today()}" max="${jstYmd(now() + 190 * DAY)}" value="${esc(s.d)}"></label>` : ''}
+      ${[['day', '今日だけ'], ['date', '日をえらぶ'], ['back', '返してもらうまで']].map(([k, l]) => `<button type="button" class="btn block${s.k === k ? ' primary' : ''}" data-askk="${k}" aria-pressed="${s.k === k}">${l}</button>${k === 'date' && s.k === k ? `<label class="field"><span>この日まで</span><input type="date" id="askD" min="${today()}" max="${jstYmd(now() + 190 * DAY)}" value="${esc(s.d)}"></label>` : ''}`).join('')}
       <p class="hint">${info}</p>
       ${cur.length && u && cur.some(g => g.a.uid !== u.id) ? `<div class="notice warn">今は${esc([...new Set(cur.map(g => uname(g.a.uid) + 'さん'))].join('・'))}が司会です。わたすと、${esc(u.name)}さんに移ります。</div>` : ''}
       ${hit ? `<div class="notice warn">${full(jstYmd(fr(hit.a)))}は${esc(uname(hit.a.uid))}さんにたのんでいます。その日になると、${esc(uname(hit.a.uid))}さんに移ります。</div>` : ''}
