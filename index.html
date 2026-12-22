@@ -1035,11 +1035,11 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .passdl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:4px 0 10px}.passdl dt{color:var(--ink2)}.passdl dd{margin:0;font-weight:700}
 .askseg{display:flex}.askseg button{flex:1;padding:0 4px}
 .folbody{padding:0 10px 12px}
-@media (max-width:767px){.folbody{padding:0 6px 10px}} /* スマホ：フォルダの中のカードを、ほかのカードと同じくらいの幅に */
-.folacts{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:767px){.folbody{padding:0 6px 10px}.folacts,.folbody>.leadline,.folbody>.muted{margin-left:4px;margin-right:4px}} /* スマホ：フォルダの中のカードを、ほかのカードと同じくらいの幅に */
+.folacts{display:flex;gap:10px;flex-wrap:wrap} /* ボタンの幅は、カードのボタン（.actions）と同じ：くわしいモードは左寄せ、かんたんモードは幅いっぱい（kantan.js の .kmain） */
 .folbody>.leadline+.folacts{margin-top:10px}.folacts+.folcards,.folacts+.leadnos,.folacts+.muted{margin-top:10px}
-.folacts .btn{flex:1 1 auto}
-.folacts .folmore{flex:0 0 auto;padding:0 14px}
+body.simple .folacts{gap:8px}body.simple .folacts .btn{flex:1 1 auto}body.simple .folacts .btn.primary{flex-grow:2}
+body.simple .folacts .folmore,.folacts .folmore{flex:0 0 auto;padding:0 14px}
 .folprev{display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:#F2FAFD;border:2px solid #9CC9DB;border-radius:14px;padding:12px;margin:4px 0 8px}
 .folprev small{color:var(--ink2)}
 .folchips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
