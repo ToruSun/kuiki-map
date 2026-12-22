@@ -312,7 +312,7 @@ const WIPE_KINDS = ['visits', 'visitsApp', 'lend', 'cards', 'follows', 's13'];
 // 外の一覧から同期した記録（gaibu.gs。src が imp・impt）。visitsApp のときは残す（シートの整理で消えた古い記録は、アプリにしか無いので）
 function wipeSyncVisit_(v) { return !!v && (v.src === 'imp' || v.src === 'impt' || v.by === 'imp'); }
 // 区域の貸し出し・巡回の項目（区域の線・番号・名前・貸し出しのしかた・字などの決まりは残す）
-const WIPE_LEND_KEYS = ['group', 'use', 'lead', 'leadOff', 'firstDoneAt', 'firstDonePct', 'recLess', 'poolRetId', 'awayPoolAt',
+const WIPE_LEND_KEYS = ['group', 'use', 'lead', 'leadOff', 'asks', 'firstDoneAt', 'firstDonePct', 'recLess', 'poolRetId', 'awayPoolAt',
   'completedAt', 'completedPct', 'returnedAt', 'roundFrom', 'lastRoundFrom', 'lastLentAt', 'lastFirstAt', 'selfTakenAt', 'selfSeen',
   'selfSeenBy', 'selfSeenAt', 'firstLow', 'paperHand', 'unLend', 'extStop'];
 const WIPE_PAPER_KEYS = ['paperLentAt', 'paperDone']; // S-13 の紙の記録から作る印（S-13 を消すときだけ消す）
