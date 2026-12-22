@@ -243,10 +243,10 @@
     let left = null;
     try { const r = roundInfo(t.id, true); if (r) left = r.c.todo; } catch (e) { left = null; }
     const due = dueOf(t), over = own && due && Date.parse(due) < Date.now();
-    const lead = !own && typeof isLead === 'function' && isLead(t), ld = own && typeof leadAny === 'function' ? leadAny(t) : null; // 司会（先の日に受け取った司会もふくむ）
+    const lead = !own && typeof isLead === 'function' && isLead(t), ld = own && typeof leadCard === 'function' ? leadCard(t) : null; // 司会（先の日に受け取った司会もふくむ）
     const sub = (t.group ? useBadge(t) + ' ' : '') +
       (own ? (over ? '<span class="tag-warn">返す日を過ぎています</span>' : (due ? `返す目安：${fmtDay(due)}` : ''))
-        : lead ? `<span class="leadtag">今日の司会</span>返却先 ${esc(uname(t.holder))}さん`
+        : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却先 ${esc(uname(t.holder))}さん`
         : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
     // 上の段は、どのカードも個人のカードと同じ［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
@@ -511,7 +511,7 @@
     const cont = [...box.querySelectorAll('p.muted')].find(p => /前の人/.test(p.textContent));
     const part = [...box.querySelectorAll('.okmsg')].find(p => /今日のあなたの範囲/.test(p.textContent));
     const nm = nameOf(r.t);
-    box.innerHTML = `<p class="lgtitle"><b><span>区域${esc(r.t.no)}</span>${nm ? ` <span>${esc(nm)}</span>` : ''}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}</p>
+    box.innerHTML = `<p class="lgtitle"><b><span>区域${esc(r.t.no)}</span>${nm ? ` <span>${esc(nm)}</span>` : ''}</b>${own ? '' : lead ? `（${leadWord(leadOf(r.t))}）` : '（一緒に回る）'}</p>
       ${n.todo ? `<p class="kleft">あと <b>${n.todo}</b> 軒</p>` : '<p class="okmsg"><b>すべての家に緑のチェックがつきました。</b>区域を回り終えました。</p>'}
       <div class="progress big" role="progressbar" aria-valuenow="${r.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${r.pct}%"></i></div>
       <div id="kLgKeep"></div>
