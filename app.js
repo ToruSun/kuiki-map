@@ -3216,7 +3216,8 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 const CHANGELOG = [
   { v: '2026.13.490', items: [
     ['集', 'フォルダを閉じたままでも、［渡す］［返す］を押せるようにしました。ボタンの並びは区域カードと同じです。だれに渡しているかの札も、閉じたまま見えます。'],
-    ['集', '自分で作ったフォルダも、［返す］で中のカードをまとめて区域係に返せるようにしました。下にあった［フォルダごと返す］は、この［返す］になりました。']
+    ['集', '自分で作ったフォルダも、［返す］で中のカードをまとめて区域係に返せるようにしました。下にあった［フォルダごと返す］は、この［返す］になりました。'],
+    ['集', '青い［渡す］は「まだだれにも渡していない」印です。区域カードもフォルダも、かんたんモードもくわしいモードも、同じにしました。']
   ] },
   { v: '2026.13.489', items: [
     ['簡', 'かんたんモードの区域カードから［地図をひらく］をなくしました。地図は、カードの上の「地図 ›」を押すとひらきます。'],
@@ -10745,6 +10746,8 @@ const MAP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const openHead = (attr, label, stamp, name, sub) => `<button type="button" class="topen" ${attr} aria-label="${label}の地図をひらく">
       ${stamp}<span class="tname"><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</span>
       <span class="tgo">${MAP_ICON}<span>地図 ›</span></span></button>`;
+/* 集まりで使う区域を、まだだれにも渡していないか（今日回る人・司会・渡した人がいない）。［渡す］を青くするのは、このときだけ（カード・フォルダ・両方のモードで同じ） */
+const notGiven = t => !!t && !helpersOf(t).length && !passOf(t) && !(t.holder === me().id && leadOf(t));
 /* 区域カード（くわしいモード）。かんたんモードのカードは kantan.js が作り直す（わざと変えている所は kantan.js の頭） */
 function cardHtml(t, own, helper) {
   const since = t.lentAt ? Date.parse(t.lentAt) : Date.now() - 90 * DAY;
@@ -10775,7 +10778,7 @@ function cardHtml(t, own, helper) {
       `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`,
       esc(t.name), (t.group ? useBadge(t) + ' ' : '') + who)}
     ${extra ? `<div class="tbody">${extra}</div>` : ''}
-    <div class="actions">${(own || lead || pe) && groupOk && !pa ? `<button class="btn" data-helpers="${esc(t.id)}">${t.group && !pe ? '渡す' : '一緒に回る人'}</button>` : ''}${own || helper || isAdmin() ? `<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>` : ''}${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : ''}${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}${pe ? `<button class="btn" data-passret="${esc(t.id)}">返す</button>` : ''}</div>
+    <div class="actions">${(own || lead || pe) && groupOk && !pa ? `<button class="btn${t.group && !pe && notGiven(t) ? ' primary' : ''}" data-helpers="${esc(t.id)}">${t.group && !pe ? '渡す' : '一緒に回る人'}</button>` : ''}${own || helper || isAdmin() ? `<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>` : ''}${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : ''}${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}${pe ? `<button class="btn" data-passret="${esc(t.id)}">返す</button>` : ''}</div>
   </article>`;
 }
 let cardTab = 'mine';

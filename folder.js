@@ -149,7 +149,7 @@
       const mine = cs.filter(t => t.holder === me().id).length, ls = leadsOf(f), lat = later(f);
       // ［渡す］はまだ渡していないカードがあるときだけ。［返す］は、司会で受け取ったフォルダなら持ち主へ、自分のカードなら区域係へ（どちらも確かめてから）。
       // ［区域を入れる・出す］は［…］の中。ほかのボタンが無いとき（空のフォルダ）だけ、ここに出す
-      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn primary" data-askgive="${esc(f.id)}">渡す</button>` : '') +
+      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn${cs.some(t => t.holder === me().id && notGiven(t)) ? ' primary' : ''}" data-askgive="${esc(f.id)}">渡す</button>` : '') +
         (ls.length ? `<button type="button" class="btn" data-folleadret="${esc(f.id)}">返す</button>` : mine ? `<button type="button" class="btn" data-folret="${esc(f.id)}">返す</button>` : '');
       const acts = `<div class="folacts">${main || `<button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>`}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>`;
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
