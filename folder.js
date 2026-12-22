@@ -440,7 +440,7 @@
     return xs.length > 1 && xs.every(x => x && x.kind === xs[0].kind) ? xs : null;
   }
   /* まとめて返す画面。戻り値：'done'（返した・やめた）・'each'（1枚ずつ） */
-  function retSheet(f, xs) {
+  function retSheet(f, xs, ahead) {
     return new Promise(res => {
       const n = xs.length, k = xs[0].kind, nos = ts => ts.map(t => t.no).join('・'), ts = xs.map(x => x.t), th = D().settings.donePct, ret = awayRetPct();
       const given = ts.filter(t => passOf(t) || leadAny(t)), who = [...new Set(given.map(t => uname((passOf(t) || leadAny(t)).uid)))];
@@ -468,7 +468,11 @@
       const sh = $('#sheet'), mark = $('[data-rbeach]', sh);
       const iv = setInterval(() => { if (!mark.isConnected || sh.hidden) fin('done'); }, 300); // 閉じた・ほかの画面に変わった
       mark.onclick = () => { fin('each'); closeSheet(); };
-      $$('[data-rb]', sh).forEach(b => { b.onclick = () => { fin('done'); closeSheet(); retMany(xs, b.dataset.rb === '1'); }; });
+      $$('[data-rb]', sh).forEach(b => { b.onclick = async () => {
+        fin('done'); closeSheet();
+        if (ahead) { toast(`${n}枚を返しています…`); await ahead; } // 画面を出しているあいだに受け取っている最新を待つ（ふつうは、もう届いている）
+        retMany(xs, b.dataset.rb === '1');
+      }; });
     });
   }
   function retMany(xs, done) {
@@ -476,15 +480,16 @@
     if (now.some((y, i) => !y || y.kind !== xs[i].kind || y.sig !== xs[i].sig)) { toast('ほかの操作で区域の状態が変わったので、返却しませんでした。もう一度押してください'); return; }
     sendHoldAll = true; holdSend(60000);
     try {
-      if (xs[0].kind === 'pool') now.forEach(y => poolReturn(y.t.id));
-      else for (let i = 0; i < now.length; i += SEND_RET_MAX) { // 1回に送る数（app.js）ずつの変更にする
+      for (let i = 0; i < now.length; i += SEND_RET_MAX) { // 1回に送る数（app.js）ずつの変更にする
         const part = now.slice(i, i + SEND_RET_MAX);
-        commit('', () => part.forEach(({ t, r }) => {
+        commitIn([], '', () => part.forEach(({ t, r }) => {
           if (roundTerr === t.id) roundTerr = null;
-          finishApply(t, done, undefined, undefined, !done && !paperHandOf(t) && !terrVisitedSince(t, t.lentAt), r, r.pct);
-        }), null, NO_UNDO);
+          if (xs[0].kind === 'pool') poolApply(t, r);
+          else finishApply(t, done, undefined, undefined, !done && !paperHandOf(t) && !terrVisitedSince(t, t.lentAt), r, r.pct);
+        }));
       }
-      toast(`${now.length}枚を区域係に返しました`);
+      toast( // 返却は「取り消す」を出さない（ここで commitIn の知らせを置きかえる）
+        `${now.length}枚を区域係に返しました`);
     } finally { setTimeout(releaseSend, 0); }
   }
   async function retAll(id) {
@@ -492,15 +497,21 @@
     const mineIds = () => { const g = byId(id); return g ? cardsOf(g).filter(t => t.holder === me().id).map(t => t.id) : []; };
     let ids = mineIds();
     if (!ids.length) return;
-    // はじめに1回だけ最新を受け取る（一緒に回った人の記録が届いてから数えるため）。あとは、返し終わるまで送らずにためる（app.js の holdSend）
-    if (LIVE && ids.length > 1 && navigator.onLine !== false && !Store.queue.length && !flushing) {
+    // はじめに1回だけ最新を受け取る（一緒に回った人の記録が届いてから数えるため）。受け取ったばかりなら要らない。
+    // まとめて返す画面は、待たずに出して、見ているあいだに受け取る（返す前に retMany がもう一度確かめる）。1枚ずつのときは、待ってから数える。
+    // あとは、返し終わるまで送らずにためる（app.js の holdSend）
+    const need = LIVE && ids.length > 1 && navigator.onLine !== false && !Store.queue.length && !flushing && !dataFresh();
+    const ahead = need ? Promise.race([refresh(true), wait(5000)]).catch(() => { /* 今のデータで続ける */ }) : null;
+    let same = retSame(ids);
+    if (!same && ahead) {
       toast('最新の状態を確かめています…');
-      try { await Promise.race([refresh(true), wait(5000)]); } catch (e) { /* 今のデータで続ける */ }
+      await ahead;
       ids = mineIds();
       if (!ids.length) return;
+      same = retSame(ids);
     }
-    const same = retSame(ids);
-    if (same && await retSheet(f, same) === 'done') return;
+    if (same && await retSheet(f, same, ahead) === 'done') return;
+    if (same && ahead) await ahead;
     if (!same && !await ask('', { title: `「${tagTxt(f)}」のカード${ids.length}枚を区域係に返しますか？`, body: retNotes(f, ids.map(terrById), '区域係', false) + '1枚ずつ、いつもの返す画面が続けて出ます。とちゅうで［閉じる］を押すと、そこで止まります。', ok: '返す', danger: false })) return;
     try {
       for (let i = 0; i < ids.length; i++) {
