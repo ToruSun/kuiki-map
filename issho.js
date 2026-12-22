@@ -1,8 +1,8 @@
 /* =========================================================
-   一緒に回る人を、地図からえらぶ・QR（または4けたの番号）でわたす（サーバーは gas/issho.gs）
+   一緒に回る人を、地図からえらぶ・QR（または4けたの番号）で渡す（サーバーは gas/issho.gs）
    ・区域の担当者（今日の司会）が、自分の区域の中の家のない所を押す → 下の帯（回る範囲の帯と同じ #partPeek）
-     帯：一緒に回る人の名前（×で外す・dropHelper）・［＋ 加える］（openHelpers）・［QRでわたす］・グループの区域は［範囲を分ける］
-   ・QRでわたす：サーバーが10分だけ使える合いことば（QR）と4けたの番号を作る。見せているあいだは、早めに最新を取りに行く（tgWatch）
+     帯：一緒に回る人の名前（×で外す・dropHelper）・［＋ 加える］（openHelpers）・［QRで渡す］・グループの区域は［範囲を分ける］
+   ・QRで渡す：サーバーが10分だけ使える合いことば（QR）と4けたの番号を作る。見せているあいだは、早めに最新を取りに行く（tgWatch）
    ・受け取る人：区域カードの画面の［QRで受け取る］（かんたんモードでは出さない） → アプリの中のカメラで読み取る（または番号）
      → サーバーが「一緒に回る人」に加える → その区域の地図をすぐ開く
    ・ふつうのカメラで読み取って ?g= のリンクから開いたときも、同じように受け取る（app.js の readToken → tgPending）
@@ -27,7 +27,7 @@
     el.innerHTML = `<div class="pp-t"><b>区域${esc(t.no)}　${esc(t.name || '')}</b><small>${tgWord(t)}（${hs.length}人・今日まで）</small></div>
       <button type="button" class="tc-x" id="tpClose" aria-label="えらぶのをやめる">✕</button>
       <div class="tpnames">${hs.map(h => `<button type="button" class="tpname" data-tpdel="${esc(h.uid)}" aria-label="${esc(uname(h.uid))}さんを外す">${esc(uname(h.uid))}さん <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="tpname add" id="tpPeople">＋ 加える</button></div>
-      <div class="pp-b"><button type="button" class="btn" id="tpQr">QRでわたす</button>${t.group ? '<button type="button" class="btn" id="tpParts">範囲を分ける</button>' : ''}</div>`;
+      <div class="pp-b"><button type="button" class="btn" id="tpQr">QRで渡す</button>${t.group ? '<button type="button" class="btn" id="tpParts">範囲を分ける</button>' : ''}</div>`;
     el.hidden = false;
     $('#tpClose').onclick = () => clearTerrSel(); // ✕：帯を閉じて、えらんでいる区域もやめる（app.js）
     $('#tpPeople').onclick = () => openHelpers(t.id);
@@ -44,7 +44,7 @@
     if (el && !el.hidden) window.showTerrPeek(t);
   }
 
-  /* ---------- QRでわたす（担当者・今日の司会） ---------- */
+  /* ---------- QRで渡す（担当者・今日の司会） ---------- */
   let tg = null, tgTimer = null; // tg：{ tid, token, code, exp, seen（もう加わっている人） }
   const qrUrl = token => location.origin + location.pathname + '?g=' + token;
   async function issue(tid) {
@@ -54,20 +54,20 @@
   async function openTgQr(tid) {
     const t = terrById(tid);
     if (!t || !canLead(t)) return;
-    setSheet(headHtml(t, 'QRでわたす', esc(t.name || '')) + '<p class="muted">QRを用意しています…</p><button class="btn block" data-close>閉じる</button>');
+    setSheet(headHtml(t, 'QRで渡す', esc(t.name || '')) + '<p class="muted">QRを用意しています…</p><button class="btn block" data-close>閉じる</button>');
     let g;
     try { g = await issue(tid); }
     catch (e) {
-      const why = e.code === 'not_yours' ? 'この区域の担当者（今日の司会）だけがわたせます。'
+      const why = e.code === 'not_yours' ? 'この区域の担当者（今日の司会）だけが渡せます。'
         : e.code === 'off' ? '今は「一緒に回る」を使わない設定です。'
         : e.code === 'unknown_action' ? 'サーバーがまだ新しくなっていません。少し待ってから、もう一度押してください。'
         : '電波の良い所で、もう一度押してください。';
-      setSheet(headHtml(t, 'QRでわたす', '') + `<div class="notice warn">QRを作れませんでした。<br>${why}</div><button class="btn block" id="tgOther">人を名前でえらぶ</button><button class="btn block" data-close>閉じる</button>`);
+      setSheet(headHtml(t, 'QRで渡す', '') + `<div class="notice warn">QRを作れませんでした。<br>${why}</div><button class="btn block" id="tgOther">人を名前でえらぶ</button><button class="btn block" data-close>閉じる</button>`);
       $('#tgOther').onclick = () => openHelpers(tid);
       return;
     }
     tg = { tid, token: g.token, code: g.code, exp: Number(g.exp) || Date.now() + 600000, demo: !!g.demo, seen: new Set(helpersOf(t).map(h => h.uid)) };
-    setSheet(headHtml(t, 'QRでわたす', esc(t.name || '')) + `
+    setSheet(headHtml(t, 'QRで渡す', esc(t.name || '')) + `
       <div class="qrbox"><canvas id="tgCv" aria-label="一緒に回る人を加えるQRコード"></canvas></div>
       <p class="tgcode">番号 <b>${esc(tg.code)}</b></p>
       <p class="hint tgleft" id="tgLeft"></p>
@@ -185,7 +185,7 @@
     if (text) {
       const token = tokenOf(text);
       if (token) { stopCam(); take({ gt: token }); return; }
-      const m = $('#tgMsg'); if (m) m.textContent = 'このQRは、一緒に回る人のQRではありません。担当者の［QRでわたす］のQRを読み取ってください。';
+      const m = $('#tgMsg'); if (m) m.textContent = 'このQRは、一緒に回る人のQRではありません。担当者の［QRで渡す］のQRを読み取ってください。';
     }
     cam.loop = setTimeout(scan, 180);
   }
@@ -222,7 +222,7 @@
     try { j = await api('tg_take', arg); }
     catch (e) {
       const c = e.code;
-      if (c === 'expired') return takeFail(['このQR（番号）は使えなくなりました', 'QRは10分で使えなくなります。担当者に、もう一度［QRでわたす］を押してもらってください。'], true);
+      if (c === 'expired') return takeFail(['このQR（番号）は使えなくなりました', 'QRは10分で使えなくなります。担当者に、もう一度［QRで渡す］を押してもらってください。'], true);
       if (c === 'slow') return takeFail(['番号のまちがいが続いたので、少し止めています', '10分ほど待ってから、QRを読み取ってください。'], false);
       if (c === 'full') return takeFail(['この区域には、もう加えられません', '1つの区域に加えられる人数をこえています。担当者に相談してください。'], false);
       if (c === 'off') return takeFail(['今は「一緒に回る」を使わない設定です', '区域係に相談してください。'], false);

@@ -33,7 +33,7 @@
     if (!t) return false;
     if (isAdmin()) return true;
     const uid = me().id;
-    return t.holder === uid || helpersOf(t).some(h => h.uid === uid) || isLead(t);
+    return t.holder === uid || helpersOf(t).some(h => h.uid === uid) || isLead(t) || (uid === me().id && isPassee(t));
   }
   const fileName = (t, ext, n, p) => `区域${String(t.no).replace(/[\\/:*?"<>|\s]/g, '')}_${p ? '範囲の' : ''}地図${n ? '_' + n : ''}.${ext}`;
   /* スマホでは、紙面を「画像」にして共有の画面に出す（区域係の印刷と同じ）。
@@ -52,7 +52,7 @@
     const t = terrById(id);
     if (!canSend(t)) { toast('この区域の地図は、印刷・送ることができません'); return; }
     const share = canShareImg();
-    /* 回る範囲を分けてわたされた人：はじめは「わたされた範囲だけ」の紙。区域全体にも切りかえられる */
+    /* 回る範囲を分けて渡された人：はじめは「渡された範囲だけ」の紙。区域全体にも切りかえられる */
     const mp = typeof myPart === 'function' ? myPart(t) : null;
     // スマホ：間の画面を出さずに、すぐ共有の画面へ（2026.13.127）。範囲があるときは、範囲か全体かをえらぶ画面を出す
     if (share && !mp) { const f = cachedImg(t); if (f) shareNow(t, f); else run(t, 'img'); return; }
@@ -62,9 +62,9 @@
       setSheet(`<h2>区域${esc(t.no)}の地図</h2>
       <p class="muted">${esc(t.name || '')}</p>
       ${mp ? `<div class="seg" role="group" style="display:flex;gap:6px;margin:8px 0">
-        <button type="button" class="btn${usePart ? ' primary' : ''}" style="flex:1" id="msPart" aria-pressed="${usePart}">わたされた範囲だけ</button>
+        <button type="button" class="btn${usePart ? ' primary' : ''}" style="flex:1" id="msPart" aria-pressed="${usePart}">渡された範囲だけ</button>
         <button type="button" class="btn${usePart ? '' : ' primary'}" style="flex:1" id="msWhole" aria-pressed="${!usePart}">区域全体</button></div>` : ''}
-      <p>${p ? 'わたされた範囲に合わせて拡大し、範囲の家の印に青い輪を付けた地図（区域のほかの家は薄い点）' : '区域の線・家・尊重の印が入った地図'}を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t, p) ? '2枚' : '1枚'}にします。</p>
+      <p>${p ? '渡された範囲に合わせて拡大し、範囲の家の印に青い輪を付けた地図（区域のほかの家は薄い点）' : '区域の線・家・尊重の印が入った地図'}を、${PAPERS[paperNo()].name}の紙${paperNo() && hasApts(t, p) ? '2枚' : '1枚'}にします。</p>
       ${hasApts(t, p) ? (paperNo() ? `<p>2枚目に、${p ? '範囲の' : ''}集合住宅の部屋の一覧が入ります。</p>` : `<p>下半分に、${p ? '範囲の' : ''}集合住宅の部屋の一覧が入ります。</p>`) : ''}
       ${share ? '<button type="button" class="btn primary block" id="msImg">共有する（LINE・印刷など）</button>' : '<button type="button" class="btn primary block" id="msPdf">PDFを保存する</button>'}
       ${!share || isAndroid() ? '<button type="button" class="btn block" id="msPrint" style="margin-top:10px">印刷する</button>' : ''}
