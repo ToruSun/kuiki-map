@@ -78,7 +78,7 @@
     const can = canPass(t);
     setSheet(headHtml(t, `区域${esc(t.no)}は渡しています`, esc(t.name)) + `
       <dl class="passdl"><dt>使う人</dt><dd>${san(a.uid)}</dd><dt>いつまで</dt><dd>${passEndTxt(a)}</dd><dt>渡した人</dt><dd>${san(a.by)}（${mdOf(jstYmd(Date.parse(a.at)))}）</dd><dt>返却先</dt><dd>${san(t.holder)}</dd></dl>
-      <p class="hint hint-must">渡しているあいだ、この区域は［区域カードを配る］に出ません。</p>
+      <p class="hint hint-must">渡しているあいだ、この区域は［司会をはじめる］に出ません。</p>
       ${can ? '<button type="button" class="btn primary block" id="passBack">返却してもらう</button><button type="button" class="btn block" id="passEd">いつまでかを変える</button>' : ''}
       <button type="button" class="btn block" data-close>閉じる</button>`);
     if (!can) return;

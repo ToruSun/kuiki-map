@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.492';
+var APP_JS_VER = '2026.13.493';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3214,6 +3214,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.493', items: [
+    ['集', '［区域カードを配る］の名前を［司会をはじめる］に変えました。今日の奉仕で、来た人に区域カードを配るときに使います。配ったあとは［配った区域を直す］に変わります。日にちを決めて渡すときは、今までどおりカードやフォルダの［渡す］です。'],
+    ['集', '［司会だけする］の名前を［ほかの人のカードで司会する］に変えました。できることは同じです。'],
+    ['集', '今日の司会をほかの人に全部渡しているときは、［司会をはじめる］の下に、だれが司会かを出すようにしました。']
+  ] },
   { v: '2026.13.492', items: [
     ['集', '［区域カードを配る］は、いつも「配る区域」→「今日来た人」→ 地図の順に開くようにしました。前にえらんだ区域と、今日えらんだ人には、はじめからチェックが付いているので、続きや途中から来た人のときも［次へ］ですぐ進めます。']
   ] },
@@ -10807,7 +10812,7 @@ function renderCards() {
     const lC = ts.filter(t => t.holder !== me().id && isLead(t)); // 今日の司会（ほかの人のカード）
     $('#myCards').innerHTML = (mine.length || lC.length ? tap : '') +
       `<h2 class="sec gsec">集まりで使う区域</h2>
-       <p class="hint">グループ奉仕と全体の集まりで使う区域です。奉仕を始めるときは［区域カードを配る］、前もって渡すときは、カードやフォルダの［渡す］を使います。</p>` +
+       <p class="hint">グループ奉仕と全体の集まりで使う区域です。奉仕を始めるときは［司会をはじめる］、前もって渡すときは、カードやフォルダの［渡す］を使います。</p>` +
       (window.wfBtnHtml ? wfBtnHtml() : '') +
       (window.folSectionHtml && (gC.length || lC.length || (window.folLeadIds && folLeadIds().size) || (window.askWait && askWait().length)) // 集まりごとのフォルダ（folder.js）：自分のカードも、今日の司会で預かったカードも入れられる
         ? folSectionHtml(gC, lC, gA.map(c => awayCardHtml(c, 'gown')).join(''))
@@ -11031,9 +11036,9 @@ const byLongest = (a, b) => ((a.last || '') < (b.last || '') ? -1 : 1); // 長�
 /* 「もう1枚」のボタン（上限に届いていたら、そのことを小さく出す） */
 function addBtnHtml(g) {
   const label = g ? '＋ 集まりで使う区域をもらう' : '＋ 個人の区域をもらう';
-  // 集まりで使う区域：「司会だけする」（ほかの監督・司会者のカードで、今日だけ司会する）を右半分に。枚数の上限とは関係なく出す
+  // 集まりで使う区域：「ほかの人のカードで司会する」（ほかの監督・司会者のカードで、今日だけ司会する）を右半分に。枚数の上限とは関係なく出す
   const leadOn = g && canGroupTerr() && D().settings.groupOn !== 0;
-  const leadBtn = full => `<button class="btn ${full ? 'block ' : ''}wideadd twoline" data-leadpick><b>司会だけする</b><small>ほかの人のカードを今日だけ使う</small></button>`;
+  const leadBtn = full => `<button class="btn ${full ? 'block ' : ''}wideadd twoline" data-leadpick><b>ほかの人のカードで司会する</b><small>今日だけ使う</small></button>`;
   if (hasRoom(g) && canAsk(g)) {
     return leadOn
       ? `<div class="addpair"><button class="btn wideadd twoline" data-reqopen="g"><b>＋ 区域をもらう</b><small>自分のカードにする</small></button>${leadBtn(false)}</div>`
@@ -11096,7 +11101,7 @@ function openLeadPick() {
         <p class="muted">訪問した家 ${s.visited} / ${s.n}${due ? `　返却の目安 ${fmtDay(due)}` : ''}</p></div>
       ${btn}</article>`;
   }).join('');
-  setSheet(headHtml(null, '司会だけする', '集まりの日だけ・カードは担当者のまま') + `
+  setSheet(headHtml(null, 'ほかの人のカードで司会する', '集まりの日だけ・カードは担当者のまま') + `
     <p class="hint">ほかの監督・司会者が持っている「集まりで使う区域」で、今日だけ司会ができます。カードの担当者、返却の日、S-13の記録は変わりません。あなたが持てる枚数にも数えません。</p>
     <p class="hint">今日の司会は、今日回る人をえらぶ・回る範囲を分ける・今日の記録を直す、ができます。日付が変わると自動で終わります。フォルダごとなら、先の日の集まりの司会も前もって受け取れます（使えるのはその日だけ）。引き受けると、カードの担当者に知らせが出ます。</p>
     ${list.length > 6 ? `<label class="field"><span>番号・名前・担当者でさがす</span><input type="text" id="leadQ" placeholder="例：5-1、${esc(String(CFG_AREA.addrEx).replace(/^.*?[市町村]/, '').replace(/^(大字|字)/, '').replace(/[\d\-丁目番地号].*$/, '') || '町名')}" autocomplete="off" value="${esc(leadQ)}"></label>` : ''}
@@ -19056,7 +19061,7 @@ function bindStatic() {
       if (rs.length) { rs.forEach(r => { r.seen = true; }); Store.saveLight(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) askReturn(x.dataset.return);
-    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［区域カードを配る］（warifuri.js）
+    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［司会をはじめる］（warifuri.js）
     else if ((x = q('[data-mapsend]'))) openMapSend(x.dataset.mapsend); // 区域の地図を印刷・PDFで送る（chizu-okuru.js）
     else if ((x = q('[data-parts]'))) startPartSplit(x.dataset.parts); // 一覧を出さずに、すぐ地図で分ける
     else if (q('[data-awaypick]')) openAwayPick();

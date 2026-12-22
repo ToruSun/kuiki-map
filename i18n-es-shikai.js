@@ -5,8 +5,8 @@
    ========================================================= */
 window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
-"司会だけする": "Solo dirigir",
-"ほかの人のカードを今日だけ使う": "Usar hoy la tarjeta de otra persona",
+"ほかの人のカードで司会する": "Dirigir con la tarjeta de otro",
+"今日だけ使う": "Solo por hoy",
 "＋ 区域をもらう": "+ Recibir territorio",
 "自分のカードにする": "Será su tarjeta",
 "今日の司会": "Dirige hoy",
