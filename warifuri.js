@@ -3,7 +3,7 @@
    ・① 今日来た人をえらぶ（名前の一覧）→ ② 地図で割りふる（名前を押してから区域を押す）
    ・割りふった人は、区域の「今日回る人」（t.helpers）になる。だれが来たか（来た人の一覧）は、このスマホの中だけ（今日まで）
    ・区域の札の中の「○○さん ×」を押すと外れて、下の「まだ決まっていない人」にもどる（回る範囲に入っている人は確かめる：dropHelper）
-   ・入口は1つ：区域カードの「集まりで使う区域」の見出しの下の［司会をはじめる］（今日配ったあとは［配った区域を直す］）。いつも、配る区域をえらぶ（openPick。まとまりは folder.js の folWfSets）→ ① → ② の順に開く
+   ・入口は1つ：区域カードの「集まりで使う区域」の見出しの下の［司会をはじめる］（配ったあとも名前は変えず、下の小さい文字だけ変える）。いつも、配る区域をえらぶ（openPick。まとまりは folder.js の folWfSets）→ ① → ② の順に開く
    ・カードやフォルダの［渡す］は、前もって渡すとき（tanomu.js・watasu.js）と、1枚だけ今日回る人をえらぶとき（openHelpers）
    ・地図の帯の［閉じる］（右上の×）でいつでもやめられる。入れた・外した人は、そのまま残る
    ・画面は飛ばさない。もう一度開いたときは、前にえらんだ区域と人にチェックが付いていて、［次へ］を押すだけで進める（人は今日だけ・配る区域のまとまりごと）
@@ -62,7 +62,7 @@
     const nos = ids => ids.map((id, i) => `<span>${esc(terrById(id).no)}${i < ids.length - 1 ? '・' : ''}</span>`).join('<wbr>');
     const st = s => (started(s) ? '<span class="wfst">配っています</span>' : '');
     const row = (s, i, top, sub) => `<label class="check wfset"><input type="checkbox" data-wfset="${i}"${pre(s) ? ' checked' : ''}><span class="wfsb"><span class="wfsh">${top}</span>${sub}</span></label>`;
-    setSheet(headHtml(null, gaveToday() ? '配った区域を直す' : '司会をはじめる', '配る区域をえらびます') +
+    setSheet(headHtml(null, '司会をはじめる', '配る区域をえらびます') +
       fs.map((s, i) => row(s, i, `<span class="foltag">${esc(s.tag)}</span><b>${s.ids.length}枚</b>`, `${s.name || started(s) ? `<small>${esc(s.name)} ${st(s)}</small>` : ''}<small>区域 ${nos(s.ids)}</small>`)).join('') +
       rest.map((s, i) => row(s, fs.length + i, `<span class="stamp xs${noCls(s.t.no)} grp">${esc(s.t.no)}</span><span>${esc(s.t.name || '')}</span>`, started(s) ? `<small>${st(s)}</small>` : '')).join('') +
       `<div class="hsavebar"><button type="button" class="btn primary block" id="wfGo"></button></div>
@@ -181,7 +181,7 @@
     $('#wfCame').onclick = () => openList(true);
     const close = () => {
       const c = changed; stop();
-      if (c) toast(gaveToday() ? '区域カードを配りました。直すときは［配った区域を直す］を押します' : '区域カードから外しました');
+      if (c) toast(gaveToday() ? '区域カードを配りました。直すときも［司会をはじめる］を押します' : '区域カードから外しました');
       if (typeof renderTerrs === 'function') renderTerrs();
     };
     $('#wfDone').onclick = close;
@@ -238,8 +238,8 @@
     if (!wfOk()) return '';
     const gave = gaveToday(), ol = otherLeads();
     const hot = !ol.length && typeof meetingNow === 'function' && meetingNow();
-    const sub = ol.length ? `今日は${ol.map(u => `${esc(uname(u))}さん`).join('・')}が司会です` : gave ? '次の集まりの分も、ここから配れます' : '今日来た人に、区域カードを配ります';
-    return `<button class="btn block twoline wfgo${hot ? ' primary' : ''}" data-wfopen><b>${gave ? '配った区域を直す' : '司会をはじめる'}</b><small>${sub}</small></button>`;
+    const sub = ol.length ? `今日は${ol.map(u => `${esc(uname(u))}さん`).join('・')}が司会です` : gave ? '配った区域を直すときも、ここから' : '今日来た人に、区域カードを配ります';
+    return `<button class="btn block twoline wfgo${hot ? ' primary' : ''}" data-wfopen><b>司会をはじめる</b><small>${sub}</small></button>`;
   };
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-wfopen]'); if (b) { e.preventDefault(); openPick(); } });
 })();
