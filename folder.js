@@ -7,7 +7,8 @@
      返した・司会が終わったカードは、フォルダの中に出さない（紙でカードを返すとフォルダから出ていくのと同じ）
    ・1枚のカードは1つのフォルダだけ。ほかのフォルダで使うときは、先にそのフォルダから出す
    ・区域カードの画面：どのフォルダにも入れていないカードは、いつものカードのまま上に並べる。その下に「集まりごとのフォルダ」（押すとひらく）
-   ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）
+   ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）。
+     えらんでいるあいだは送らない（dr に控えるだけ）。地図・リストどちらの［決める］でも、1回でまとめて入れる・出す
    ・フォルダの［人を割りふる］で、そのフォルダの区域だけを「今日の割りふり」（warifuri.js）に出す
    ・新しいフォルダは空でも作れる（付箋はメモ書き。日・時刻はなくてもよい）
    ・終わった集まりのフォルダも、カードを入れたまま残す（ゆくゆくはフォルダごと借りる・返す）
@@ -218,28 +219,55 @@
 
   /* ---------- 区域を入れる・出す（地図） ---------- */
   let pick = null, layer = null; // pick＝フォルダの id
+  let dr = { add: new Set(), del: new Set() }; // まだ決めていない変更（入れる区域・出す区域）
+  const drClear = () => { dr = { add: new Set(), del: new Set() }; };
+  const inNow = (t, f) => ((f.cards || []).includes(t.id) ? !dr.del.has(t.id) : dr.add.has(t.id) && !folderOf(t));
+  const addsOf = () => hand().filter(t => dr.add.has(t.id) && !folderOf(t));
+  const delsOf = f => cardsOf(f).filter(t => dr.del.has(t.id));
+  const cntOf = f => cardsOf(f).length - delsOf(f).length + addsOf().length;
+  const dirty = () => { const f = pick && byId(pick); return !!f && !!(addsOf().length + delsOf(f).length); };
+  /* えらぶ・もどす（送らない）。ほかのフォルダの区域はえらべない */
   function put(t, f) {
-    const inF = (f.cards || []).includes(t.id), o = !inF ? folderOf(t) : null;
-    if (o) { toast(`区域${t.no}は「${tagTxt(o)}」に入っています。先にそのフォルダから出してください`); return; }
-    commit(inF ? `区域${t.no}をフォルダから出しました` : `区域${t.no}を「${tagTxt(f)}」に入れました`,
-      () => {
-        if (window.askMove) askMove(t, f, !inF); // たのんである司会：入れた区域にも同じ予定を付ける・出した区域からは外す
-        setFolder(Object.assign({}, f, { cards: inF ? f.cards.filter(x => x !== t.id) : (f.cards || []).concat([t.id]) }));
-      });
+    if ((f.cards || []).includes(t.id)) { if (!dr.del.delete(t.id)) dr.del.add(t.id); }
+    else {
+      const o = folderOf(t);
+      if (o) { toast(`区域${t.no}は「${tagTxt(o)}」に入っています。先にそのフォルダから出してください`); return; }
+      if (!dr.add.delete(t.id)) dr.add.add(t.id);
+    }
+    paint();
+  }
+  /* ［決める］：えらんだ分を1回で入れる・出す */
+  function decide() {
+    const f = pick && byId(pick), ins = f ? addsOf() : [], outs = f ? delsOf(f) : [];
+    stopPick(true); closeSheet(); showView('cards');
+    if (!ins.length && !outs.length) { renderCards(); return; }
+    const no = ts => (ts.length === 1 ? `区域${ts[0].no}` : `${ts.length}枚`), n = tagTxt(f);
+    commit(ins.length && outs.length ? `「${n}」に${no(ins)}を入れ、${no(outs)}を出しました` : ins.length ? `${no(ins)}を「${n}」に入れました` : `${no(outs)}を「${n}」から出しました`, () => {
+      // たのんである司会：入れた区域にも同じ予定を付ける・出した区域からは外す（全部入れかえても予定が残るように、入れるほうが先）
+      if (window.askMove) { ins.forEach(t => askMove(t, f, true)); outs.forEach(t => askMove(t, f, false)); }
+      const out = new Set(outs.map(t => t.id));
+      setFolder(Object.assign({}, f, { cards: (f.cards || []).filter(x => !out.has(x)).concat(ins.map(t => t.id)) }));
+    });
+    renderCards();
+  }
+  async function quitPick() {
+    if (dirty() && !await ask('', { title: '決めずに閉じますか？', body: 'えらんだ区域は、フォルダに入れず・出さずに、もとのままにします。', ok: '決めずに閉じる' })) return;
+    stopPick(true); showView('cards'); renderCards();
   }
   function startPick(id) {
     if (!byId(id)) return;
     if (window.wfStop) wfStop();
     if (window.mtStop) mtStop(); // 地図でまとめてえらんでいるとちゅうなら、やめる（matome.js）
-    pick = id;
+    if (pick !== id) { stopPick(); pick = id; } // 同じフォルダなら、とちゅうの続きから
     showView('map');
     if (typeof hidePartPeek === 'function') hidePartPeek();
     const pts = hand().filter(t => okPoly(t.polygon)).flatMap(t => t.polygon);
     if (map && pts.length) map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [16, 60], paddingBottomRight: [16, 260] });
     paint();
   }
-  function stopPick() {
-    pick = null;
+  function stopPick(quiet) {
+    if (quiet !== true && dirty()) toast('フォルダの区域は、決める前にやめたので、もとのままです');
+    pick = null; drClear();
     if (layer) { layer.remove(); layer = null; }
     const el = $('#folTray'); if (el) el.hidden = true;
   }
@@ -251,7 +279,7 @@
     if (!layer) layer = L.layerGroup().addTo(map); else layer.clearLayers();
     hand().forEach(t => {
       if (!okPoly(t.polygon)) return;
-      const inF = (f.cards || []).includes(t.id), oth = !inF ? folderOf(t) : null;
+      const inF = inNow(t, f), oth = !(f.cards || []).includes(t.id) ? folderOf(t) : null;
       const st = inF ? '✓ このフォルダ' : oth ? `${tagTxt(oth)}のフォルダ` : isLead(t) ? '入れられる（今日の司会）' : '入れられる';
       const html = `<div class="wfl folpk${inF ? ' in' : oth ? ' oth' : ''}"><b>区域${esc(t.no)}</b> <small>${esc(t.name || '')}</small><small class="wfc">${esc(st)}</small></div>`;
       L.marker(center(t.polygon), { icon: L.divIcon({ className: 'wflabel', html, iconSize: [0, 0] }), keyboard: false, pane: 'wfPane' })
@@ -263,11 +291,12 @@
       el.id = 'folTray'; el.className = 'partpeek tp wftray'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '区域をフォルダに入れる');
       const pp = $('#partPeek'); pp.parentNode.insertBefore(el, pp);
     }
-    el.innerHTML = `<button type="button" class="wfx" id="folClose" aria-label="閉じる">×</button><div class="pp-t"><b><span class="foltag sm">${esc(tagTxt(f))}</span> に入れる区域</b><small>区域を押すと入ります（緑）。もう一度押すと出ます。ほかのフォルダの区域（灰色）は、先にそのフォルダから出してください。</small><small><b class="wfh">このフォルダ：${cardsOf(f).length}枚</b></small></div>
+    el.innerHTML = `<button type="button" class="wfx" id="folClose" aria-label="閉じる">×</button><div class="pp-t"><b><span class="foltag sm">${esc(tagTxt(f))}</span> に入れる区域</b><small>区域を押すと緑になります。もう一度押すともどります。［決める］を押すと、まとめて入れます・出します。ほかのフォルダの区域（灰色）は、先にそのフォルダから出してください。</small><small><b class="wfh">このフォルダ：${cntOf(f)}枚</b></small></div>
       <div class="pp-b"><button type="button" class="btn" id="folList">リストでえらぶ</button><button type="button" class="btn primary" id="folDone">決める</button></div>`;
     el.hidden = false;
     $('#folList').onclick = () => openList(f.id);
-    $('#folDone').onclick = $('#folClose').onclick = () => { stopPick(); showView('cards'); renderCards(); };
+    $('#folDone').onclick = decide;
+    $('#folClose').onclick = quitPick;
   }
 
   /* ---------- 区域を入れる・出す（リスト） ---------- */
@@ -277,7 +306,7 @@
     const ts = hand();
     const since = t => { const b = typeof lastBackOf === 'function' ? lastBackOf(t) : ''; return b ? Math.floor((Date.now() - Date.parse(b)) / DAY) : null; };
     const row = t => {
-      const inF = (f.cards || []).includes(t.id), o = !inF ? folderOf(t) : null, d = since(t);
+      const inF = inNow(t, f), o = !(f.cards || []).includes(t.id) ? folderOf(t) : null, d = since(t);
       return `<label class="check folchk"><input type="checkbox" data-folin="${esc(t.id)}"${inF ? ' checked' : ''}${o ? ' disabled' : ''}><span><b>区域${esc(t.no)}</b> ${esc(t.name || '')}<small>${d == null ? '前回の返却：記録なし' : `前回の返却：${d}日前`}${isLead(t) ? '・今日の司会' : ''}${o ? `・「${esc(tagTxt(o))}」のフォルダ` : ''}</small></span></label>`;
     };
     let body;
@@ -287,22 +316,28 @@
       body = ps.filter(Boolean).map(p => { const g = ts.filter(t => t.pno === p); return `<div class="hgrp"><b>区域${esc(p)}（枝番 ${g.length}枚）</b><button type="button" class="btn small" data-folall="${esc(p)}">まとめて入れる</button></div>${g.map(row).join('')}`; }).join('') +
         (ts.some(t => !t.pno) ? (ps.some(Boolean) ? '<div class="hgrp hsub"><b>枝番のない区域</b></div>' : '') + ts.filter(t => !t.pno).map(row).join('') : '');
     }
-    setSheet(headHtml(null, `「${esc(tagTxt(f))}」に入れる区域`, 'チェックすると入り、外すと出ます') + `
+    setSheet(headHtml(null, `「${esc(tagTxt(f))}」に入れる区域`, 'チェックをつけると入り、消すと出ます。［決める］を押すと、まとめて変わります') + `
       <div class="folchips"><span class="muted">並び：</span><button type="button" class="btn small${listSort === 'no' ? ' primary' : ''}" data-folsort="no">番号順（親ごと）</button><button type="button" class="btn small${listSort === 'idle' ? ' primary' : ''}" data-folsort="idle">しばらく回っていない順</button></div>
       <div id="folRows">${body || '<p class="muted">集まりで使う区域のカードがありません。</p>'}</div>
-      <div class="hsavebar"><button class="btn primary block" id="folOk">決める（${cardsOf(f).length}枚）</button></div>`);
+      <div class="hsavebar"><button class="btn primary block" id="folOk">決める（${cntOf(f)}枚）</button></div>`);
     $$('[data-folsort]').forEach(b => { b.onclick = () => { listSort = b.dataset.folsort; openList(id); }; });
-    $$('[data-folin]').forEach(b => { b.onchange = () => { const t = terrById(b.dataset.folin), cur = byId(id); if (t && cur) put(t, cur); openList(id); }; });
+    // 画面は描き直さない（見ている位置が動かないように）。チェックと枚数だけを合わせる
+    const sync = () => {
+      const cur = byId(id); if (!cur) return;
+      $$('[data-folin]').forEach(b => { const t = terrById(b.dataset.folin); if (t) b.checked = inNow(t, cur); });
+      $('#folOk').textContent = `決める（${cntOf(cur)}枚）`;
+    };
+    $$('[data-folin]').forEach(b => { b.onchange = () => { const t = terrById(b.dataset.folin), cur = byId(id); if (t && cur) put(t, cur); sync(); }; });
     $$('[data-folall]').forEach(b => {
       b.onclick = () => {
-        const g = ts.filter(t => t.pno === b.dataset.folall && !folderOf(t));
+        const cur = byId(id); if (!cur) return;
+        const g = ts.filter(t => t.pno === b.dataset.folall && !inNow(t, cur) && (!folderOf(t) || (cur.cards || []).includes(t.id)));
         if (!g.length) { toast('入れられる区域がありません'); return; }
-        const cur = byId(id);
-        commit(`${g.length}枚を「${tagTxt(cur)}」に入れました`, () => { if (window.askMove) g.forEach(t => askMove(t, cur, true)); setFolder(Object.assign({}, cur, { cards: (cur.cards || []).concat(g.map(t => t.id)) })); });
-        openList(id);
+        g.forEach(t => put(t, cur));
+        sync();
       };
     });
-    $('#folOk').onclick = () => { closeSheet(); if (pick) paint(); else renderCards(); };
+    $('#folOk').onclick = decide; // × で閉じると地図にもどる（えらんだ分は残る）
   }
 
   /* ---------- フォルダごと区域係に返す（区域係から届いたフォルダ）：いつもの［返す］の画面を、1枚ずつ続けて出す ---------- */
@@ -408,7 +443,8 @@
   const _show = window.showView;
   window.showView = function (name) {
     const r = _show.apply(this, arguments);
-    const el = $('#folTray'); if (el) el.hidden = !pick || name !== 'map';
+    const el = $('#folTray'), was = el && !el.hidden; if (el) el.hidden = !pick || name !== 'map';
+    if (was && name !== 'map' && dirty()) toast('フォルダの区域は、まだ決めていません。地図にもどると、続きからえらべます');
     return r;
   };
   const _rt = window.renderTerrs;
