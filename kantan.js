@@ -12,10 +12,8 @@
    ・区域カード画面：今日の記録1行／「あと○軒」を大きく／ボタンは「返す」だけ（グループ区域は2段目に小さく）
    ・上の「未送信」の言葉
    くわしいモードと、わざと変えている所（区域カード）。カードやボタンを直すときは、両方のモードを見る
-   ・どのカードにも青い［地図をひらく］（カードの上の段を押せると気づかない人のため。くわしいモードは上の段を押すだけ）
-   ・ボタンの並び：上の段は［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
-     集まりで使う区域の［渡す］は、その下の1段（actions kgrp）に小さく
-     （くわしいモード：［渡す］［印刷］［返す］の1段）
+   ・ボタンの並びは、くわしいモードと同じ［渡す］［印刷］［返す］の1段（地図は、カードの上の段の「地図 ›」から）。
+     集まりで使う区域の［渡す］は、まだだれにも渡していないときだけ青くする（次にすることが分かるように）
    守っていること
    ・詳しいモードの見た目と動きは変えない（isSimple() のときだけ働く）
    ・係の画面・区域カルテ・S-12・S-13・自動ロックは、body.kadm を付けて、簡単モードの見た目をかけない
@@ -100,7 +98,7 @@
     R('#toast', 'font-size:calc(18px * var(--z,1))'),
     R('#toast button', 'min-height:calc(52px * var(--z,1));font-size:calc(18px * var(--z,1));padding:0 16px'),
     // 区域カードの「あと○軒」
-    // 区域カードの上の段［地図をひらく］［返す］［印刷］は、いつも1段に（フォルダの中の少しせまいカードでも、ほかのカードと同じ並び）。
+    // 区域カードの［渡す］［印刷］［返す］は、いつも1段に（フォルダの中の少しせまいカードでも、ほかのカードと同じ並び）。
     // 入りきらないほど文字を大きくしたときは、段を分けずに、ボタンの中で文字を折り返す
     R('.actions.kmain', 'flex-wrap:nowrap;gap:8px'),
     R('.kmain .btn', 'flex:1 1 auto;min-width:0;padding:0 12px;white-space:normal;line-height:1.2;text-align:center'),
@@ -222,9 +220,9 @@
   /* =========================================================
      第2段（4）区域カード画面
      ・今日の記録は1行
-     ・カード：番号・名前・「あと○軒」（大きく）・返却の目安。ボタンは、どのカードも「地図をひらく」「返す」「印刷」
-       （一緒に回るカードは「返す」なし。集まりで使う区域は「渡す」を2段目に小さく）
-     ・留守宅カード：番号・時間帯・「あと○軒」・「地図をひらく」・「返す」
+     ・カード：番号・名前・「あと○軒」（大きく）・返却の目安。ボタンは「印刷」「返す」
+       （一緒に回るカードは「返す」なし。集まりで使う区域は、その前に「渡す」）
+     ・留守宅カード：番号・時間帯・「あと○軒」・「返す」
      ・「ほかの区域を見る」は出さない（CSS）／「区域の番号か名前を押すと…」だけ残す
      ========================================================= */
   const _renderToday = window.renderToday;
@@ -250,13 +248,12 @@
         : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却先 ${esc(uname(t.holder))}さん`
         : pe ? passWho(t) : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
-    // 上の段は、どのカードも個人のカードと同じ［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
-    // ［地図をひらく］は、カードの上の段を押せると気づかない人のため（上の段を押しても同じ）
+    // ボタンは、くわしいモードと同じ並び［渡す］［印刷］［返す］（一緒に回るカードは［返す］なし）。
+    // ［渡す］は集まりで使う区域だけ。今日回る人も、司会も、渡した人もいないとき（まだ渡していないとき）だけ青くする。回る範囲は地図の帯から分ける
+    const give = (own || lead) && t.group && D().settings.groupOn !== 0 && !pa
+      ? `<button class="btn${helpersOf(t).length || (own && leadOf(t)) ? '' : ' primary'}" data-helpers="${esc(t.id)}">渡す</button>` : '';
     const back = own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : pe ? `<button class="btn" data-passret="${esc(t.id)}">返す</button>` : '';
-    const mainRow = `<div class="actions kmain"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button>${back}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>`;
-    // 集まりで使う区域だけのボタンは、その下の1つの段（kgrp）。空の段は CSS で出ない
-    const grpRow = (own || lead) && t.group
-      ? `<div class="actions kgrp">${D().settings.groupOn !== 0 && !pa ? `<button class="btn small" data-helpers="${esc(t.id)}">渡す</button>` : ''}</div>` : ''; // 回る範囲は地図の帯から分ける
+    const mainRow = `<div class="actions kmain">${give}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>${back}</div>`;
     return `<article class="tcard tc2${t.group ? ' grp' : ''}">
       ${openHead(`data-open="${esc(t.id)}"`, `区域${esc(t.no)} ${esc(t.name)}`,
         `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`, esc(t.name), sub)}
@@ -265,7 +262,6 @@
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
         ${ld ? leadChipHtml(t, ld) : ''}${pa ? passChipHtml(t, pa) : ''}</div>
       ${mainRow}
-      ${grpRow}
     </article>`;
   };
 
@@ -282,7 +278,7 @@
           (hh ? `<br>${esc(uname(hh.by))}さんの留守宅カードを、今日回ります` : ''))}
       <div class="tbody"><p class="kleft">あと <b>${left}</b> 軒</p>
         <p class="muted">${c.day ? '今日の終わりに自動で終わります' : fmtDay(c.expiresAt) + 'まで'}</p></div>
-      <div class="actions"><button class="btn primary" data-awayopen="${esc(c.id)}">地図をひらく</button>${kind === 'help' ? '' : `<button class="btn" data-awayend="${esc(c.id)}">返す</button>`}</div>
+      ${kind === 'help' ? '' : `<div class="actions"><button class="btn" data-awayend="${esc(c.id)}">返す</button></div>`}
       ${kind === 'gown' && D().settings.groupOn !== 0 ? `<div class="actions"><button class="btn small" data-chelpers="${esc(c.id)}">今日回る人をえらぶ</button></div>` : ''}
     </article>`;
   };

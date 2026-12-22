@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.488';
+var APP_JS_VER = '2026.13.489';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3214,6 +3214,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.489', items: [
+    ['簡', 'かんたんモードの区域カードから［地図をひらく］をなくしました。地図は、カードの上の「地図 ›」を押すとひらきます。'],
+    ['簡', 'かんたんモードの集まりの区域カードで、まだだれにも渡していないときは［渡す］が青くなります。ボタンは［渡す］［印刷］［返す］の1段にそろえました。'],
+    ['集', '「集まりで使う区域」のいちばん上に［区域カードを配る］を足しました。奉仕を始めるときに、来た人を地図で区域に分けます。フォルダの［人を割りふる］はなくし、ここにまとめました。前もって渡すときは［渡す］です。']
+  ] },
   { v: '2026.13.488', items: [
     ['集', '区域カードの画面で、集まりのフォルダをいちばん上に並べ、フォルダの形にしました。閉じていても、中の区域の番号が見えます。その下に、フォルダに入れていないカード、最後に［＋ 新しいフォルダ］が並びます。'],
     ['集', 'フォルダは、はじめはどれも閉じています。押すとひらきます。']
@@ -10789,7 +10794,7 @@ function renderCards() {
     const lC = ts.filter(t => t.holder !== me().id && isLead(t)); // 今日の司会（ほかの人のカード）
     $('#myCards').innerHTML = (mine.length || lC.length ? tap : '') +
       `<h2 class="sec gsec">集まりで使う区域</h2>
-       <p class="hint">グループ奉仕と全体の集まりで使う区域です。［渡す］で人をえらぶと、その人も記録できます。</p>` +
+       <p class="hint">グループ奉仕と全体の集まりで使う区域です。奉仕を始めるときは［区域カードを配る］、前もって渡すときは、カードやフォルダの［渡す］を使います。</p>` +
       (window.wfBtnHtml ? wfBtnHtml() : '') +
       (window.folSectionHtml && (gC.length || lC.length || (window.folLeadIds && folLeadIds().size) || (window.askWait && askWait().length)) // 集まりごとのフォルダ（folder.js）：自分のカードも、今日の司会で預かったカードも入れられる
         ? folSectionHtml(gC, lC, gA.map(c => awayCardHtml(c, 'gown')).join(''))
@@ -19038,7 +19043,7 @@ function bindStatic() {
       if (rs.length) { rs.forEach(r => { r.seen = true; }); Store.saveLight(); renderAll(true); }
     }
     else if ((x = q('[data-return]'))) askReturn(x.dataset.return);
-    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［今日の割りふり］・フォルダの［人を割りふる］（warifuri.js）
+    else if ((x = q('[data-helpers]'))) openHelpers(x.dataset.helpers); // 1枚の区域の「今日回る人」（一緒に回る人と同じ）。何枚かをまとめて分けるのは［区域カードを配る］（warifuri.js）
     else if ((x = q('[data-mapsend]'))) openMapSend(x.dataset.mapsend); // 区域の地図を印刷・PDFで送る（chizu-okuru.js）
     else if ((x = q('[data-parts]'))) startPartSplit(x.dataset.parts); // 一覧を出さずに、すぐ地図で分ける
     else if (q('[data-awaypick]')) openAwayPick();
