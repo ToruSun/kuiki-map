@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.489"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.490"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1017,7 +1017,6 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .fol.end .foltag,.fol.none .foltag{background:#E3E9E6;box-shadow:0 2px 0 #B9C4BF}
 .folsub{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
 .folfr{display:inline-block;background:#E8EEF4;color:var(--ink);border:2px solid var(--ink);border-radius:99px;padding:0 7px;font-weight:700;font-size:12px;margin-right:6px;white-space:nowrap}
-.folret{margin-top:8px}
 .folarr{font-size:28px;line-height:1;color:var(--ink2);transition:transform .15s} /* details.more（記録のきまり）と同じ印 */
 .folhead[aria-expanded="true"] .folarr{transform:rotate(90deg)}
 .foltab{position:absolute;left:-2px;bottom:100%;display:flex;align-items:center;gap:5px;height:28px;padding:0 12px 0 9px;border:2px solid var(--folc);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper);color:var(--ink2);font-weight:700;font-size:14px;line-height:1}
@@ -1036,11 +1035,11 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .passdl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:4px 0 10px}.passdl dt{color:var(--ink2)}.passdl dd{margin:0;font-weight:700}
 .askseg{display:flex}.askseg button{flex:1;padding:0 4px}
 .folbody{padding:0 10px 12px}
-@media (max-width:767px){.folbody{padding:0 6px 10px}} /* スマホ：フォルダの中のカードを、ほかのカードと同じくらいの幅に */
-.folacts{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:767px){.folbody{padding:0 6px 10px}.folacts,.folbody>.leadline,.folbody>.muted{margin-left:4px;margin-right:4px}} /* スマホ：フォルダの中のカードを、ほかのカードと同じくらいの幅に */
+.folacts{display:flex;gap:10px;flex-wrap:wrap} /* ボタンの幅は、カードのボタン（.actions）と同じ：くわしいモードは左寄せ、かんたんモードは幅いっぱい（kantan.js の .kmain） */
 .folbody>.leadline+.folacts{margin-top:10px}.folacts+.folcards,.folacts+.leadnos,.folacts+.muted{margin-top:10px}
-.folacts .btn{flex:1 1 auto}
-.folacts .folmore{flex:0 0 auto;padding:0 14px}
+body.simple .folacts{gap:8px}body.simple .folacts .btn{flex:1 1 auto}body.simple .folacts .btn.primary{flex-grow:2}
+body.simple .folacts .folmore,.folacts .folmore{flex:0 0 auto;padding:0 14px}
 .folprev{display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:#F2FAFD;border:2px solid #9CC9DB;border-radius:14px;padding:12px;margin:4px 0 8px}
 .folprev small{color:var(--ink2)}
 .folchips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}

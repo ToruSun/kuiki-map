@@ -12,8 +12,8 @@
    ・区域カード画面：今日の記録1行／「あと○軒」を大きく／ボタンは「返す」だけ（グループ区域は2段目に小さく）
    ・上の「未送信」の言葉
    くわしいモードと、わざと変えている所（区域カード）。カードやボタンを直すときは、両方のモードを見る
-   ・ボタンの並びは、くわしいモードと同じ［渡す］［印刷］［返す］の1段（地図は、カードの上の段の「地図 ›」から）。
-     集まりで使う区域の［渡す］は、まだだれにも渡していないときだけ青くする（次にすることが分かるように）
+   ・ボタンの並びは、くわしいモードと同じ［渡す］［印刷］［返す］の1段。幅いっぱいに広げる（くわしいモードは左寄せ。地図は、カードの上の段の「地図 ›」から）。
+     集まりで使う区域の［渡す］を、まだ渡していないときだけ青くするのは、両方のモードで同じ（app.js の notGiven）
    守っていること
    ・詳しいモードの見た目と動きは変えない（isSimple() のときだけ働く）
    ・係の画面・区域カルテ・S-12・S-13・自動ロックは、body.kadm を付けて、簡単モードの見た目をかけない
@@ -251,7 +251,7 @@
     // ボタンは、くわしいモードと同じ並び［渡す］［印刷］［返す］（一緒に回るカードは［返す］なし）。
     // ［渡す］は集まりで使う区域だけ。今日回る人も、司会も、渡した人もいないとき（まだ渡していないとき）だけ青くする。回る範囲は地図の帯から分ける
     const give = (own || lead) && t.group && D().settings.groupOn !== 0 && !pa
-      ? `<button class="btn${helpersOf(t).length || (own && leadOf(t)) ? '' : ' primary'}" data-helpers="${esc(t.id)}">渡す</button>` : '';
+      ? `<button class="btn${notGiven(t) ? ' primary' : ''}" data-helpers="${esc(t.id)}">渡す</button>` : '';
     const back = own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : pe ? `<button class="btn" data-passret="${esc(t.id)}">返す</button>` : '';
     const mainRow = `<div class="actions kmain">${give}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>${back}</div>`;
     return `<article class="tcard tc2${t.group ? ' grp' : ''}">

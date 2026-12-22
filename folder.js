@@ -7,6 +7,7 @@
      返した・司会が終わったカードは、フォルダの中に出さない（紙でカードを返すとフォルダから出ていくのと同じ）
    ・1枚のカードは1つのフォルダだけ。ほかのフォルダで使うときは、先にそのフォルダから出す
    ・区域カードの画面の並び：フォルダ（押すとひらく）→ どのフォルダにも入れていないカード（いつものカードのまま）→［＋ 新しいフォルダ］。
+     ボタンはカードと同じ考え：札（渡しています）→［渡す］［返す］［…］。閉じていても、ひらいても、同じ所に出す。ひらくと、その下に中のカードが並ぶだけ
      見出しは付けず、フォルダの形（左上の耳「フォルダ」）と、閉じているときの中の区域番号で、区域がまとまっていることを見せる
    ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）。
      えらんでいるあいだは送らない（dr に控えるだけ）。地図・リストどちらの［決める］でも、1回でまとめて入れる・出す
@@ -15,7 +16,7 @@
    ・終わった集まりのフォルダも、カードを入れたまま残す（ゆくゆくはフォルダごと借りる・返す）
    ・前の版（区域に書いた fai・このスマホの kuiki_fai_）は、ひらいたときに folders に移して消す
    ・司会をフォルダごと受け取ると、司会の人の側にも同じ付箋のフォルダを作る（lf＝持ち主）。自分のフォルダと同じに使え、
-     ちがうのは付箋の右横の「○○さんのフォルダ・今日の司会」と［フォルダごと○○さんに返す］だけ。司会が終わって空になると消える
+     ちがうのは付箋の右横の「○○さんのフォルダ・今日の司会」と、［返す］が○○さんに返す（司会をやめる）になることだけ。司会が終わって空になると消える
    ========================================================= */
 (function () {
   const OK = () => 'kuiki_folopen2_' + me().id;
@@ -135,7 +136,7 @@
       const open = isOpen(f.id);
       return `<section class="fol hot">
         ${folHeadHtml(f.id, open, tagTxt(f), `${uname(f.by)}さんのフォルダ・${leadWord(leadOf(cs[0]))}`, cs)}
-        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><button type="button" class="btn block folret" data-folleadids="${esc(cs.map(t => t.id).join(','))}">フォルダごと返す（${cs.length}枚）</button>${window.askEndNote ? askEndNote(cs) : ''}</div>` : ''}
+        <div class="folbody"><div class="folacts"><button type="button" class="btn" data-folleadids="${esc(cs.map(t => t.id).join(','))}">返す</button></div>${window.askEndNote ? askEndNote(cs) : ''}${open ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : ''}</div>
       </section>`;
     }).join('');
     const wHtml = window.askWaitHtml ? askWaitHtml() : ''; // たのまれた先の日の司会（tanomu.js）
@@ -146,15 +147,14 @@
     const own = fs.map(f => {
       const cs = cardsOf(f), end = ended(f), open = isOpen(f.id);
       const mine = cs.filter(t => t.holder === me().id).length, ls = leadsOf(f), lat = later(f);
-      // ボタンはカードの上（枚数が多くても、下まで送らずに押せる）。［区域を入れる・出す］は［…］の中。ほかのボタンが無いとき（空のフォルダなど）だけ、ここに出す
-      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn primary" data-askgive="${esc(f.id)}">渡す</button>` : ''); // まだ渡していないカードがあるときだけ出る
+      // ［渡す］はまだ渡していないカードがあるときだけ。［返す］は、司会で受け取ったフォルダなら持ち主へ、自分のカードなら区域係へ（どちらも確かめてから）。
+      // ［区域を入れる・出す］は［…］の中。ほかのボタンが無いとき（空のフォルダ）だけ、ここに出す
+      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn${cs.some(t => t.holder === me().id && notGiven(t)) ? ' primary' : ''}" data-askgive="${esc(f.id)}">渡す</button>` : '') +
+        (ls.length ? `<button type="button" class="btn" data-folleadret="${esc(f.id)}">返す</button>` : mine ? `<button type="button" class="btn" data-folret="${esc(f.id)}">返す</button>` : '');
       const acts = `<div class="folacts">${main || `<button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>`}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>`;
-      // 返すボタンは、使い終わってから押すので、カードの下のまま
-      const rets = (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '') +
-        (ls.length ? `<button type="button" class="btn block folret" data-folleadret="${esc(f.id)}">フォルダごと返す（${ls.length}枚）</button>` : '');
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
-        ${folHeadHtml(f.id, open, tagTxt(f), (!open && window.askSub && askSub(f)) || subTxt(f), cs)}
-        ${open ? `<div class="folbody">${window.askChipsHtml ? askChipsHtml(f) : ''}${acts}${lat ? `<p class="leadnos">${cs.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">前もって受け取った司会です。使えるのは${esc(lat)}だけです。</p>` : cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${rets}</div>` : ''}
+        ${folHeadHtml(f.id, open, tagTxt(f), subTxt(f), cs)}
+        <div class="folbody">${window.askChipsHtml ? askChipsHtml(f) : ''}${acts}${!open ? '' : lat ? `<p class="leadnos">${cs.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">前もって受け取った司会です。使えるのは${esc(lat)}だけです。</p>` : cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}</div>
       </section>`;
     }).join('');
     // 新しいフォルダは空でも作れる（区域は［区域を入れる・出す］でほかのフォルダから移せる）
@@ -352,7 +352,7 @@
     $('#folOk').onclick = decide; // × で閉じると地図にもどる（えらんだ分は残る）
   }
 
-  /* ---------- フォルダごと区域係に返す（区域係から届いたフォルダ）：いつもの［返す］の画面を、1枚ずつ続けて出す ---------- */
+  /* ---------- フォルダごと区域係に返す：いつもの［返す］の画面を、1枚ずつ続けて出す ---------- */
   function waitReturned(id) {
     return new Promise(res => {
       let shut = 0;
