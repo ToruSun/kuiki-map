@@ -54,7 +54,7 @@
       if (had.length && !cards.some(id => last.has(id)) && had.some(back)) { dropFolder(f.id); ch = true; }
       else if (cards.length < had.length) { D().folders = D().folders.map(x => (x.id === f.id ? Object.assign({}, f, { cards }) : x)); ch = true; } // at は変えない（どちらが新しいかの目印）
     });
-    if (ch) setTimeout(() => Store.save(true), 0);
+    if (ch) setTimeout(saveQuiet, 0);
   }
   const byId = id => fols().find(f => f.id === id) || null;
   /* 司会で受け取ったフォルダ（lf）の中の、自分が司会をする区域（先の日の分も） */
@@ -145,7 +145,7 @@
     tidy();
     // 司会が終わって空になった、司会で受け取ったフォルダは消す
     const gone = fols().filter(f => f.lf && !cardsOf(f).length);
-    if (gone.length) setTimeout(() => { if (fols().some(f => f.lf && !cardsOf(f).length)) { fols().filter(f => f.lf && !cardsOf(f).length).forEach(f => dropFolder(f.id)); Store.save(true); } }, 0);
+    if (gone.length) setTimeout(() => { if (fols().some(f => f.lf && !cardsOf(f).length)) { fols().filter(f => f.lf && !cardsOf(f).length).forEach(f => dropFolder(f.id)); saveQuiet(); } }, 0);
     const fs = sorted().filter(f => !gone.includes(f));
     const inAny = new Set(fs.flatMap(f => f.cards || []));
     const fromLF = new Set(fs.flatMap(f => (f.lf ? f.lo || [] : []))); // 司会で受け取ったフォルダから出したカードは、ふつうのカードの並びに（持ち主のフォルダの形では出さない）
@@ -546,7 +546,7 @@
     else if ((x = q('[data-foladd]'))) openEdit(null);
     else if ((x = q('[data-folpick]'))) { closeSheet(); startPick(x.dataset.folpick); }
     else if ((x = q('[data-folmenu]'))) openMenu(x.dataset.folmenu);
-    else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); Store.save(true); renderAll('houses'); } }
+    else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); saveQuiet(); if (currentView === 'cards') renderCards(); else renderAll(true); } }
     else if ((x = q('[data-folprint]'))) openFolderSend(x.dataset.folprint.split(','), x.dataset.foltagname);
     else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
     else if ((x = q('[data-folleadret]'))) leadRetAll(x.dataset.folleadret);
