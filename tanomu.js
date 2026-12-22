@@ -266,12 +266,6 @@
   window.askInFol = (t, l) => !!l && !!l.ask && !!t && t.holder === me().id && (D().folders || []).some(f => f && f.by === me().id && !f.lf && (f.cards || []).includes(t.id));
   /* フォルダの［渡す］を出すか：渡していない自分のカードがあるとき */
   window.askGive = f => askCan(f) && own(f).some(t => { const l = leadOf(t); return !l || !l.ask; });
-  /* フォルダを閉じているときの、付箋の右の字 */
-  window.askSub = f => {
-    if (!f || f.lf) return '';
-    const ts = own(f), c = curG(ts)[0], n = nextG(ts)[0];
-    return c ? `${uname(c.a.uid)}さんに渡しています` : n ? `${full(jstYmd(fr(n.a)))}に${uname(n.a.uid)}さんに渡します` : '';
-  };
 
   /* ---------- 司会する人：先の日のフォルダ・終わりの説明・知らせ ---------- */
   const mineG = test => groups(D().territories.filter(t => t.holder && t.holder !== me().id && t.group), (a, t) => a.uid === me().id && test(a, t));
@@ -279,8 +273,7 @@
   const srcTag = g => { const f = (D().folders || []).find(f => f && f.by === g.a.h && g.ts.some(t => (f.cards || []).includes(t.id))); return f ? `「${esc(tag(f))}」のフォルダ` : ''; };
   window.askWaitHtml = () => askWait().map(g => { const d = jstYmd(fr(g.a));
     return `<section class="fol">${folHeadHtml('', null, full(d), `${uname(g.a.h)}さんのフォルダ・${mdOf(d)}の司会`, g.ts)}
-      <div class="folbody"><p class="leadnos">${g.ts.slice().sort(byNo).map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">使えるのは${full(d)}だけです。その日になると、ここに区域カードが出ます。</p>
-      <button type="button" class="btn block folret" data-askret="${esc(g.a.id)}">フォルダごと返す（${g.ts.length}枚）</button></div></section>`; }).join('');
+      <div class="folbody"><div class="folacts"><button type="button" class="btn" data-askret="${esc(g.a.id)}">返す</button></div><p class="leadnos">${g.ts.slice().sort(byNo).map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">使えるのは${full(d)}だけです。その日になると、ここに区域カードが出ます。</p></div></section>`; }).join('');
   window.askEndNote = cs => { const l = leadOf(cs[0]); return l && l.ask ? `<p class="muted">返さなくても、${leadLong(l) ? mdOf(jstYmd(un(l))) : '今日'}の終わりに自動で${esc(uname(l.h))}さんにもどります。</p>` : ''; };
 
   const SEEN = () => 'kuiki_askseen_' + me().id;
