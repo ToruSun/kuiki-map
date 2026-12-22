@@ -15,7 +15,7 @@
 
   /* 割りふる区域：自分が担当者か今日の司会の、集まりで使う区域。フォルダ（付箋）をえらんでいるときは、そのフォルダの区域だけ */
   let only = null; // null＝全部・Set＝この区域だけ
-  const terrs = () => D().territories.filter(t => t.group && !t.dummy && canLead(t) && (!only || only.has(t.id))).sort(byNo);
+  const terrs = () => D().territories.filter(t => t.group && !t.dummy && canLead(t) && !passOf(t) && (!only || only.has(t.id))).sort(byNo);
   window.wfOk = () => !!(typeof canGroupTerr === 'function' && canGroupTerr() && D().settings.groupOn !== 0 && terrs().length);
 
   /* 今日来た人（このスマホ・今日だけ） */

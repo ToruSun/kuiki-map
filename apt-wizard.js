@@ -240,7 +240,7 @@
 
   /* ---------- 集合住宅の一覧に登録する（地図にはまだ置かない。gaibu.js） ----------
      reg：{ v: 今の登録（直すとき）{ name, addr, rooms, lock, ac, bn, ban }, onSave(登録の内容), onClose() }
-     地図の家は作らない。できあがりの部屋（または階の枠）を onSave にわたす */
+     地図の家は作らない。できあがりの部屋（または階の枠）を onSave に渡す */
   function regStart(s, reg) {
     const v = reg.v || {};
     Object.assign(s, { reg, step: 'form', tid: null, name: v.name || '', addr: v.addr || '', lock: !!v.lock, ac: v.ac || '', bn: v.bn || '', ban: v.ban || '' });

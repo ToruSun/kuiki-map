@@ -14,8 +14,8 @@
    くわしいモードと、わざと変えている所（区域カード）。カードやボタンを直すときは、両方のモードを見る
    ・どのカードにも青い［地図をひらく］（カードの上の段を押せると気づかない人のため。くわしいモードは上の段を押すだけ）
    ・ボタンの並び：上の段は［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
-     集まりで使う区域の［今日回る人］は、その下の1段（actions kgrp）に小さく
-     （くわしいモード：［今日回る人］［印刷］［返す］の1段）
+     集まりで使う区域の［渡す］は、その下の1段（actions kgrp）に小さく
+     （くわしいモード：［渡す］［印刷］［返す］の1段）
    守っていること
    ・詳しいモードの見た目と動きは変えない（isSimple() のときだけ働く）
    ・係の画面・区域カルテ・S-12・S-13・自動ロックは、body.kadm を付けて、簡単モードの見た目をかけない
@@ -223,7 +223,7 @@
      第2段（4）区域カード画面
      ・今日の記録は1行
      ・カード：番号・名前・「あと○軒」（大きく）・返却の目安。ボタンは、どのカードも「地図をひらく」「返す」「印刷」
-       （一緒に回るカードは「返す」なし。集まりで使う区域は「今日回る人」を2段目に小さく）
+       （一緒に回るカードは「返す」なし。集まりで使う区域は「渡す」を2段目に小さく）
      ・留守宅カード：番号・時間帯・「あと○軒」・「地図をひらく」・「返す」
      ・「ほかの区域を見る」は出さない（CSS）／「区域の番号か名前を押すと…」だけ残す
      ========================================================= */
@@ -244,25 +244,26 @@
     try { const r = roundInfo(t.id, true); if (r) left = r.c.todo; } catch (e) { left = null; }
     const due = dueOf(t), over = own && due && Date.parse(due) < Date.now();
     const lead = !own && typeof isLead === 'function' && isLead(t), ld = own && typeof leadCard === 'function' ? leadCard(t) : null; // 司会（先の日に受け取った司会もふくむ）
-    const sub = (t.group ? useBadge(t) + ' ' : '') +
+    const pe = !own && !lead && typeof isPassee === 'function' && isPassee(t), pa = own || lead ? passOf(t) : null; // 渡された区域・渡している人（watasu.js）
+    const sub = (t.group && !pe ? useBadge(t) + ' ' : '') +
       (own ? (over ? '<span class="tag-warn">返す日を過ぎています</span>' : (due ? `返す目安：${fmtDay(due)}` : ''))
         : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却先 ${esc(uname(t.holder))}さん`
-        : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
+        : pe ? passWho(t) : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
     // 上の段は、どのカードも個人のカードと同じ［地図をひらく］［返す］［印刷］（一緒に回るカードは［返す］なし）。
     // ［地図をひらく］は、カードの上の段を押せると気づかない人のため（上の段を押しても同じ）
-    const back = own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : '';
+    const back = own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : pe ? `<button class="btn" data-passret="${esc(t.id)}">返す</button>` : '';
     const mainRow = `<div class="actions kmain"><button class="btn primary" data-open="${esc(t.id)}">地図をひらく</button>${back}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button></div>`;
     // 集まりで使う区域だけのボタンは、その下の1つの段（kgrp）。空の段は CSS で出ない
     const grpRow = (own || lead) && t.group
-      ? `<div class="actions kgrp">${D().settings.groupOn !== 0 ? `<button class="btn small" data-helpers="${esc(t.id)}">今日回る人</button>` : ''}</div>` : ''; // 回る範囲は地図の帯から分ける
+      ? `<div class="actions kgrp">${D().settings.groupOn !== 0 && !pa ? `<button class="btn small" data-helpers="${esc(t.id)}">渡す</button>` : ''}</div>` : ''; // 回る範囲は地図の帯から分ける
     return `<article class="tcard tc2${t.group ? ' grp' : ''}">
       ${openHead(`data-open="${esc(t.id)}"`, `区域${esc(t.no)} ${esc(t.name)}`,
         `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`, esc(t.name), sub)}
       <div class="tbody">${left != null ? `<p class="kleft">あと <b>${left}</b> 軒</p>` : ''}
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
-        ${ld ? leadChipHtml(t, ld) : ''}</div>
+        ${ld ? leadChipHtml(t, ld) : ''}${pa ? passChipHtml(t, pa) : ''}</div>
       ${mainRow}
       ${grpRow}
     </article>`;

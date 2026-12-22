@@ -3,7 +3,7 @@
    ・「回る範囲を分ける」の最中に集合住宅をタップすると、部屋が建物の形（上の階が上）で並ぶ
    ・部屋をタップ、または指でなぞると、まとめてえらべる（iPhone の写真をえらぶのと同じ。
      えらんだ部屋からなぞりはじめると、はずれる）。階の名前を押すと、その階を全部
-   ・えらんだ部屋は「この範囲をわたす」で、今までどおり人にわたす（囲みと組み合わせてもよい）。地図から直しているとき（partDraw.edit）は「この範囲にする」
+   ・えらんだ部屋は「この範囲を渡す」で、今までどおり人に渡す（囲みと組み合わせてもよい）。地図から直しているとき（partDraw.edit）は「この範囲にする」
    ・データ：parts の1件に rooms: { 建物のid: [部屋…] }（部屋だけなら ro: 1）。決まりは app.js の partHas
    ・app.js のあとに読む（partDraw・partObj・partsOf・partHas・roomsText・unitGroups などを使う）
    ========================================================= */
@@ -70,13 +70,13 @@
       <div class="rrow">${row.g ? `<button type="button" class="rfloor" data-rg="${esc(row.gk)}">${esc(row.g)}</button>` : '<span class="rfloor blank"></span>'}
         ${row.us.map((u, c) => cell(u, r, c)).join('')}</div>`).join('')}</div>`;
     const hasPoly = partDraw.pts.length >= 3;
-    setSheet(headHtml(t, esc(h.label || '集合住宅'), `わたす部屋をえらぶ　${pool.length}部屋`) + `
-      <p class="hint">部屋をタップするか、指でなぞると、まとめてえらべます。えらんだ部屋からなぞると、はずれます。階の名前を押すと、その階を全部えらびます。${hasPoly ? '<br>地図で囲んだ範囲と合わせて、わたします。' : ''}</p>
+    setSheet(headHtml(t, esc(h.label || '集合住宅'), `渡す部屋をえらぶ　${pool.length}部屋`) + `
+      <p class="hint">部屋をタップするか、指でなぞると、まとめてえらべます。えらんだ部屋からなぞると、はずれます。階の名前を押すと、その階を全部えらびます。${hasPoly ? '<br>地図で囲んだ範囲と合わせて、渡します。' : ''}</p>
       ${grid}
       <div class="rlegend muted"><span><b class="lg on"></b>えらんだ部屋</span>${owner.size ? '<span><b class="lg taken"></b>ほかの人の範囲（えらぶと、こちらに移ります）</span>' : ''}<span>済＝訪問済み　尊＝尊重</span></div>
       <div class="row"><button type="button" class="btn small" id="rwAll">全部えらぶ</button><button type="button" class="btn small" id="rwNone">全部はずす</button></div>
       <p class="rcount" id="rwCount" aria-live="polite"></p>
-      <button type="button" class="btn primary block" id="rwGive">${partDraw.edit ? 'この範囲にする' : 'この範囲をわたす'}</button>
+      <button type="button" class="btn primary block" id="rwGive">${partDraw.edit ? 'この範囲にする' : 'この範囲を渡す'}</button>
       <button type="button" class="btn block" id="rwMap">地図にもどって続ける</button>
       <button type="button" class="btn block" data-close>やめる</button>`);
     const S = $('#sheet'), G = $('.roomgrid', S);

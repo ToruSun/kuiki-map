@@ -1,7 +1,7 @@
 /* =========================================================
    tanomu.js  司会をたのむ（フォルダごと。監督・司会者・区域係）
    ・自分のフォルダの［…］→［司会をたのむ］。フォルダの中の自分のカードに、司会する人を決めておく
-     - 今すぐわたす：今日だけ／日をえらぶ／返してもらうまで
+     - 今すぐ渡す：今日だけ／日をえらぶ／返してもらうまで
      - 日を決めてたのむ：カレンダーの予定の日ごと（予定にない日も足せる）。使えるのはその日だけ
    ・データは区域の asks（人・始まり・終わり）。しくみは app.js の leadStart・leadAt とサーバーの leadAt_ の説明を見る
      次の人の日が来たら、返していなくても自動で移る。日の終わりに持ち主にもどる
@@ -113,7 +113,7 @@
     rows.forEach(r => { if (!(r.d in st.pick)) st.pick[r.d] = nowAsk(ts, r.d) || guess(f, r); });
     const mn = m => `${Number(m.slice(5))}月`;
     setSheet(headHtml(null, '司会をたのむ', sub(f)) + `
-      <button type="button" class="btn block twoline askmenu" id="askIma"><b>今すぐわたす ›</b><small>今日から使ってもらう</small></button>
+      <button type="button" class="btn block twoline askmenu" id="askIma"><b>今すぐ渡す ›</b><small>今日から使ってもらう</small></button>
       <p class="q">日を決めてたのむ</p>
       <p class="hint">その日だけ、えらんだ人の区域カードの画面に、このフォルダが出ます。</p>
       <p class="askm"><b>${mn(st.m)}の予定</b></p>
@@ -177,21 +177,21 @@
     });
   }
 
-  /* 今すぐわたす */
+  /* 今すぐ渡す */
   function drawIma() {
     const f = fol(st.id); if (!f) { closeSheet(); return; }
     const s = st.ima, ts = own(f), u = s.who ? userById(s.who) : null;
     const until = s.k === 'day' ? endMs(today()) : s.k === 'date' ? (s.d >= today() ? endMs(s.d) : 0) : Date.parse('2099-12-31T00:00:00Z');
     const cur = curG(ts), hit = until ? nextG(ts).find(g => fr(g.a) <= until) : null;
-    const info = s.k === 'day' ? '今日の終わりに、自動であなたにもどります。' : s.k === 'date' ? (until ? `${full(s.d)}の終わりに、自動であなたにもどります。` : '今日より後の日をえらんでください。') : 'わたした人が返すか、あなたが返却してもらうまで使えます。';
-    setSheet(headHtml(null, '今すぐわたす', sub(f)) + `
-      <label class="field"><span>わたす人</span><select class="big" id="askWho">${opts(s.who, '人をえらんでください')}</select></label>
+    const info = s.k === 'day' ? '今日の終わりに、自動であなたにもどります。' : s.k === 'date' ? (until ? `${full(s.d)}の終わりに、自動であなたにもどります。` : '今日より後の日をえらんでください。') : '渡した人が返すか、あなたが返却してもらうまで使えます。';
+    setSheet(headHtml(null, '今すぐ渡す', sub(f)) + `
+      <label class="field"><span>渡す人</span><select class="big" id="askWho">${opts(s.who, '人をえらんでください')}</select></label>
       <p class="q">いつまで</p>
       ${[['day', '今日だけ'], ['date', '日をえらぶ'], ['back', '返してもらうまで']].map(([k, l]) => `<button type="button" class="btn block${s.k === k ? ' primary' : ''}" data-askk="${k}" aria-pressed="${s.k === k}">${l}</button>${k === 'date' && s.k === k ? `<label class="field"><span>この日まで</span><input type="date" id="askD" min="${today()}" max="${jstYmd(now() + 190 * DAY)}" value="${esc(s.d)}"></label>` : ''}`).join('')}
       <p class="hint">${info}</p>
-      ${cur.length && u && cur.some(g => g.a.uid !== u.id) ? `<div class="notice warn">今は${esc([...new Set(cur.map(g => uname(g.a.uid) + 'さん'))].join('・'))}が司会です。わたすと、${esc(u.name)}さんに移ります。</div>` : ''}
+      ${cur.length && u && cur.some(g => g.a.uid !== u.id) ? `<div class="notice warn">今は${esc([...new Set(cur.map(g => uname(g.a.uid) + 'さん'))].join('・'))}が司会です。渡すと、${esc(u.name)}さんに移ります。</div>` : ''}
       ${hit ? `<div class="notice warn">${full(jstYmd(fr(hit.a)))}は${esc(uname(hit.a.uid))}さんにたのんでいます。その日になると、${esc(uname(hit.a.uid))}さんに移ります。</div>` : ''}
-      <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"${u && until ? '' : ' disabled'}>${u ? `${esc(u.name)}さんに今すぐわたす` : 'わたす人をえらんでください'}</button></div>
+      <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"${u && until ? '' : ' disabled'}>${u ? `${esc(u.name)}さんに今すぐ渡す` : '渡す人をえらんでください'}</button></div>
       <button type="button" class="btn block" id="askBack">もどる</button>`);
     guard();
     $('#askWho').onchange = e => { s.who = e.target.value; sheetKeep = true; drawIma(); };
@@ -202,7 +202,7 @@
       await fresh();
       const g = fol(st.id), cs = g ? own(g) : []; if (!cs.length) { closeSheet(); toast('このフォルダに、あなたのカードがありません'); return; }
       closeSheet();
-      commit(`「${tag(g)}」のフォルダ（${cs.length}枚）を${u.name}さんにわたしました`, () => add(cs, u.id, now(), until, newId()));
+      commit(`「${tag(g)}」のフォルダ（${cs.length}枚）を${u.name}さんに渡しました`, () => add(cs, u.id, now(), until, newId()));
       if (st.dirty) { const y = diff(g, Object.keys(st.pick)); if (y.put.length || y.off.length) draw(); } // 日を決めてたのむほうに、まだ送っていない分があれば、画面にもどる
     };
   }

@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.483';
+var APP_JS_VER = '2026.13.484';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1669,7 +1669,7 @@ async function apiRetry(action, extra, onRetry, valid) {
     }
   }
 }
-/* 全部を読み込む。onProgress には { pct, stage, eta（残りの秒・わからないときは null） } をわたす
+/* 全部を読み込む。onProgress には { pct, stage, eta（残りの秒・わからないときは null） } を渡す
    段階：meta（区域など）→ houses（家）→ visits（訪問の記録）→ finish（仕上げ：スマホの中で整える） */
 /* はじめての読み込み（家3万件・記録数十万件でも、短く・確実に）
    ・家と訪問の記録は、サーバーが用意した「まとめた一覧」（house-snap.gs）から受け取る。
@@ -1871,7 +1871,7 @@ function applyInbox() {
   notifyNewPart();
   if (window.tgOnInbox) { try { tgOnInbox(); } catch (e) { console.error(e); } } // 一緒に回る人の帯・QRの画面（issho.js）
 }
-/* 自分に範囲がわたされたら、その場で知らせる */
+/* 自分に範囲が渡されたら、その場で知らせる */
 /* ---------- 今日たのまれた区域（「今日回る人」「回る範囲」）のお知らせ ----------
    ・アプリを開いていれば、とどいたときにお知らせを出す
    ・閉じていたときも、次に開いたとき、ホームと区域カードの上に「たのまれました」を出す
@@ -2254,7 +2254,7 @@ const userById = id => D().users.find(u => u.id === id);
 /* 名前を隠す（係の画面の「名前をかくす」）：schedule.js が unameMask を入れる。入っていないときは、ふつうの名前 */
 let unameMask = null;
 const uname = id => (unameMask && unameMask(id)) || (userById(id) || { name: id === 'imp' ? '取り込み' : id ? '（削除された人）' : '不明' }).name; // 削除された人：係が「テストの記録を消す」で消した人（tesuto.js） // imp：外の一覧から取り込んだ記録（gaibu.js）
-/* スペイン語などの画面で、文の中の人の名前・グループ名を訳さずに残すため、登録されている名前を i18n.js にわたす（改善案C4）。
+/* スペイン語などの画面で、文の中の人の名前・グループ名を訳さずに残すため、登録されている名前を i18n.js に渡す（改善案C4）。
    人は名簿の名前と S-13 の紙の記録の名前（「グループ奉仕（山田）」のような紙の名前は、かっこの中の名前）。日本語の画面では使われない */
 if (window.KI && KI.nameSource) KI.nameSource(() => {
   const d = Store.data;
@@ -2371,6 +2371,8 @@ function undoChange(pre, post, preVisits, postIds) {
     changed.forEach(id => {
       if (!a.has(id)) return;
       const x = a.get(id);
+      // たのんだ司会（asks）・渡した人（pass）を初めて入れた操作の取り消し：項目が無いと、サーバーは「古い画面から」とみなして今の値を残すので、空を送る
+      if (c === 'territories' && b.has(id)) ['asks', 'pass'].forEach(k => { if (x[k] === undefined && b.get(id)[k] !== undefined) x[k] = []; });
       // 区域の貸し出しの状態をもどすとき：取り消す操作のあとの状態（ulk）を添える。サーバーは、今の状態がそれと同じときだけ、
       // 版が古くても受け付ける（ulk が無いと、古い変更の送り直しとみなされて断られていた。gas の terrLendSig_ と同じ形）
       if (c === 'territories' && b.has(id) && terrLendSig(x) !== terrLendSig(b.get(id))) keep.push(Object.assign({}, x, { ulk: terrLendSig(b.get(id)) }));
@@ -2670,9 +2672,9 @@ const bestSlot = k => sum(k).bestSlot;
 const hasFollowIn = h => targets(h).some(u => fol(K(h.id, u)));
 function aptLeft(h) { return h.units.filter(u => { const s = statusOf(K(h.id, u)); return s === 'new' || s === 'away'; }).length; }
 
-/* ---------- 集まりの分担（グループ奉仕で、区域の一部を2人1組にわたす） ----------
+/* ---------- 集まりの分担（グループ奉仕で、区域の一部を2人1組に渡す） ----------
    データは区域の parts に入れる：parts: [{ id, poly:[[lat,lng]...], uids:[...], by, at, until }]
-   ・その日の終わりまで有効。わたした人は helpers にも入るので、その区域の記録ができる
+   ・その日の終わりまで有効。渡した人は helpers にも入るので、その区域の記録ができる
    【GAS側で必要な確認】parts を書きかえてよいのは、その区域の担当者と区域係だけ */
 const partsOf = t => ((t && Array.isArray(t.parts) ? t.parts : []).filter(p => p && Date.parse(p.until) > Date.now()));
 // 同じ人が複数の範囲に入っていたときは、いちばん新しい範囲を見る
@@ -2735,7 +2737,7 @@ function partLabel(ll, text, edit, anchor) {
     interactive: !!edit, keyboard: !!edit, title: edit ? text + 'の範囲を直す' : '', pane: 'labelPane' }).addTo(terrLayer);
   if (edit) m.on('click', ev => { if (ev.originalEvent) L.DomEvent.stop(ev.originalEvent); edit(); });
 }
-/* 地図に、今日わたした範囲を1つ描く。hold＝直せる人（担当者・今日の司会・カードを持つ人） */
+/* 地図に、今日渡した範囲を1つ描く。hold＝直せる人（担当者・今日の司会・カードを持つ人） */
 function drawPartOnMap(p, own, hold, tid, cid) {
   if (hold) partHits.push({ tid, cid, p });
   if (hold && partDraw && partDraw.edit === p.id) return; // 囲み直している範囲は、うすい線だけ（renderPartDraw）
@@ -2746,7 +2748,7 @@ function drawPartOnMap(p, own, hold, tid, cid) {
     fillColor: own ? '#00796B' : '#C2410C', fillOpacity: hi ? 0.2 : own ? 0.08 : 0.05, interactive: false }).addTo(terrLayer);
   partLabel(labelPoint(p.poly), own ? 'あなたの範囲' : partName(p), edit);
 }
-/* わたされた人向け：その範囲の部屋の説明（「県営上田団地1号棟の 301〜504」）。なければ '' */
+/* 渡された人向け：その範囲の部屋の説明（「県営上田団地1号棟の 301〜504」）。なければ '' */
 function partRoomsNote(p) {
   if (!p || !p.rooms) return '';
   return Object.keys(p.rooms).map(hid => { const h = houseById(hid); return h && p.rooms[hid].length ? `${h.label || '集合住宅'}の ${roomsText(h, p.rooms[hid])}` : ''; }).filter(Boolean).join('、');
@@ -3212,17 +3214,22 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.484', items: [
+    ['集', 'グループの区域を、グループの人に何日か渡せるようにしました。カードの［今日回る人］は［渡す］に変わり、「いつまで」を［今日だけ］［日をえらぶ］［返すまで］からえらびます。［今日だけ］は、今までの［今日回る人］と同じです。'],
+    ['集', '渡された人には、区域カードの画面の「グループから渡された区域」に、期限と返却先の付いたカードが出ます。監督から区域を預かっている司会者も、監督の代わりに渡せます。'],
+    ['集', '「司会をたのむ」を初めて使った区域で、すぐあとの［取り消す］がサーバーに届いていなかったのを直しました。']
+  ] },
   { v: '2026.13.483', items: [
     ['集', '「司会をたのむ」の［予定にない日を足す］は、日を一覧に足すだけにしました。司会する人は、もとの画面でえらびます。'],
     ['集', '「司会をたのむ」で足した日・たのんである日を、× で消せるようにしました。たのむ・取りやめるは、下のボタンを押したときに、まとめて送ります。送る前に閉じようとすると、確かめます。']
   ] },
   { v: '2026.13.482', items: [
     ['集', 'iPhone で、日付や時刻の欄が画面の右にはみ出していたのを直しました。'],
-    ['集', '「今すぐわたす」で［日をえらぶ］を押すと、すぐ下に日付の欄が出るようにしました（はじめは明日の日付です）。']
+    ['集', '「今すぐ渡す」で［日をえらぶ］を押すと、すぐ下に日付の欄が出るようにしました（はじめは明日の日付です）。']
   ] },
   { v: '2026.13.481', items: [
     ['集', 'フォルダの［…］に「司会をたのむ」を足しました。日ごとに司会する人を決めて、まとめてたのめます。たのんだ人には前もって知らせが出て、その日にフォルダが届きます。日の終わりに自動でもどります。'],
-    ['集', '「司会をたのむ」の［今すぐわたす］で、日を決めずに、その場でフォルダをわたせます。いつまでかは、今日だけ・日をえらぶ・返してもらうまで、からえらびます。'],
+    ['集', '「司会をたのむ」の［今すぐ渡す］で、日を決めずに、その場でフォルダを渡せます。いつまでかは、今日だけ・日をえらぶ・返してもらうまで、からえらびます。'],
     ['集', '次の人にたのんだ日が来たら、前の人が返していなくても、自動で次の人に移ります。']
   ] },
   { v: '2026.13.480', role: 'admin', items: [
@@ -3525,7 +3532,7 @@ const CHANGELOG = [
     ['人', '一緒に回る人のQRを、スマホやiPadのカメラのアプリで読み取ってブラウザで開いたとき、「このスマホは使えなくなりました」ではなく、ふだん使っている区域マップの［QRで受け取る］で読み取るように案内するようにしました']
   ] },
   { v: '2026.13.389', items: [
-    ['人', '自分の区域の中の家のない所を押すと、下に帯が出て、一緒に回る人を変えたり、QRで相手にわたしたりできるようにしました。わたされた人は、ホーム・区域カード・地図の［QRで受け取る］で読み取ると、すぐ区域の地図が開きます（4けたの番号でも受け取れます）']
+    ['人', '自分の区域の中の家のない所を押すと、下に帯が出て、一緒に回る人を変えたり、QRで相手に渡したりできるようにしました。渡された人は、ホーム・区域カード・地図の［QRで受け取る］で読み取ると、すぐ区域の地図が開きます（4けたの番号でも受け取れます）']
   ] },
   { v: '2026.13.388', items: [
     ['地', '回る範囲が区域の線の外にはみ出しているとき、はみ出した所を押しても範囲の帯が出るようにしました']
@@ -3537,13 +3544,13 @@ const CHANGELOG = [
     ['地', '分けた範囲の印刷：範囲の外の地図を白くするのをやめ、範囲の家の印に濃い青の輪を付けるようにしました（範囲の線が建物の中を通るときも、どの家が範囲に入るかは印で分かります）。範囲の線は破線にして、白黒で印刷しても区域の線と見分けられるようにしました']
   ] },
   { v: '2026.13.385', items: [
-    ['地', '「回る範囲を分ける」で範囲をわたされた人が区域カードの「印刷」を押すと、わたされた範囲だけの地図になるようにしました。地図は範囲に合わせて拡大し、範囲の線を青で、範囲の家だけをふだんの印で出します（区域のほかの家は薄い点）。集合住宅の部屋の一覧も範囲の部屋だけです。「区域全体」にも切りかえられます']
+    ['地', '「回る範囲を分ける」で範囲を渡された人が区域カードの「印刷」を押すと、渡された範囲だけの地図になるようにしました。地図は範囲に合わせて拡大し、範囲の線を青で、範囲の家だけをふだんの印で出します（区域のほかの家は薄い点）。集合住宅の部屋の一覧も範囲の部屋だけです。「区域全体」にも切りかえられます']
   ] },
   { v: '2026.13.384', items: [
-    ['地', '回る範囲を分けるとき・地図で範囲をえらんだとき、その範囲に入る家の印にオレンジの輪を付けるようにしました。範囲をえらんだときは区域のほかの家を薄く、分けているときは、もうほかの人にわたした家をとても薄く出します（まだだれにもわたしていない家が分かります）']
+    ['地', '回る範囲を分けるとき・地図で範囲をえらんだとき、その範囲に入る家の印にオレンジの輪を付けるようにしました。範囲をえらんだときは区域のほかの家を薄く、分けているときは、もうほかの人に渡した家をとても薄く出します（まだだれにも渡していない家が分かります）']
   ] },
   { v: '2026.13.383', items: [
-    ['地', '「回る範囲を分ける」でわたした範囲を、地図から直せるようにしました（区域の担当者・今日の司会）。範囲の名前の札（えんぴつの印）を押すと、囲み直す・わたす人を変える・取り消すができます。範囲の中の何もない所を押すと、下に小さな帯が出て、「直す」から同じことができます（家の印を押したときは、今まで通り家の画面です）']
+    ['地', '「回る範囲を分ける」で渡した範囲を、地図から直せるようにしました（区域の担当者・今日の司会）。範囲の名前の札（えんぴつの印）を押すと、囲み直す・渡す人を変える・取り消すができます。範囲の中の何もない所を押すと、下に小さな帯が出て、「直す」から同じことができます（家の印を押したときは、今まで通り家の画面です）']
   ] },
   { v: '2026.13.382', role: 'admin', items: [
     ['係', '同じパソコンの同じブラウザで、使う人を切りかえられるようにしました（名札）。上の名前を押すと「使う人を切りかえる」が開きます。新しい名札にテストの人の招待リンクを貼りつけておけば、あとは押すだけで、その人の画面と区域係の画面を行き来できます。名札ごとに送っていない記録やメモを別々に持つので、切りかえても消えません。名札の番号はこのブラウザの中だけのもので、ほかの人が知っても使えません']
@@ -4310,11 +4317,11 @@ const CHANGELOG = [
     ['地', '地図で、まだだれも持っていない区域をタップすると、その区域のくわしい情報（軒数・前回の返却など）が出て、その場で「受け取る」か「係に頼む」ができるようになりました。']
   ] },
   { v: '2026.13.130', items: [
-    ['集', '部屋ごとに範囲をわたされた人の画面で、自分の部屋を緑のわくで囲み、ほかの人の部屋はうすく表示するようにしました。団地は階ごとに分けて並べます。'],
-    ['集', '「この範囲をわたす人」の画面で、「この範囲をわたす」ボタンをいつも画面の下に出すようにしました。名前をえらんだら、すぐに押せます。']
+    ['集', '部屋ごとに範囲を渡された人の画面で、自分の部屋を緑のわくで囲み、ほかの人の部屋はうすく表示するようにしました。団地は階ごとに分けて並べます。'],
+    ['集', '「この範囲を渡す人」の画面で、「この範囲を渡す」ボタンをいつも画面の下に出すようにしました。名前をえらんだら、すぐに押せます。']
   ] },
   { v: '2026.13.129', items: [
-    ['集', '「回る範囲を分ける」で、集合住宅をタップすると部屋が並び、指でなぞってえらべるようにしました。団地の「3〜5階」など、部屋ごとにわたせます。わたされた人の画面にも、自分の部屋が出ます。']
+    ['集', '「回る範囲を分ける」で、集合住宅をタップすると部屋が並び、指でなぞってえらべるようにしました。団地の「3〜5階」など、部屋ごとに渡せます。渡された人の画面にも、自分の部屋が出ます。']
   ] },
   { v: '2026.13.128', items: [
     ['印', '区域カードの「印刷」の紙を、A4のちょうど上半分に地図、下半分に集合住宅の一覧にしました。真ん中で折って使えます。']
@@ -4874,7 +4881,7 @@ function gmapAppUrl(web) {
     const q = p.get('query') || p.get('q'); // 場所・検索（/maps/search/?api=1&query= と /maps?q=）
     if (q) return 'comgooglemaps://?q=' + enc(q);
   }
-  return 'comgooglemapsurl://' + web.replace(/^https:\/\//i, ''); // そのほか（maps.app.goo.gl など）は、URL のままアプリにわたす
+  return 'comgooglemapsurl://' + web.replace(/^https:\/\//i, ''); // そのほか（maps.app.goo.gl など）は、URL のままアプリに渡す
 }
 /* Yahoo!マップのリンク（集合住宅の一覧の「Yahoo!マップ」）も、iPhone・iPad ではアプリ（yjmap://）を直接呼ぶ。
    アプリの検索は、会衆の会館（config.js の hall）のあたりで住所を検索する。開かなかったときは「ウェブで開く」 */
@@ -5847,7 +5854,23 @@ function leadChipHtml(t, l) {
 }
 const isLead = (t, uid) => { const l = leadOf(t); return !!l && l.uid === (uid || me().id); };
 const canLead = t => !!t && (t.holder === me().id || isLead(t)); // 今日回る人・範囲分け・記録の直しができる
-const myTerr = t => !!t && (t.holder === me().id || isHelper(t) || isLead(t)); // 自分が回ってよい区域
+/* グループの人に渡した区域（t.pass。画面は watasu.js、サーバーは passAt_・passNext_ が同じ決まり）
+     pass: [{ id, uid（使う人）, h（そのときの担当者。返却先）, from, until, by（渡した人）, at, x（終わった時刻）, xb（'u'＝使う人が返した・'h'＝返却してもらった） }]
+   グループ奉仕用の区域だけ（全体の集まりは入れない）。使えるのは1枚につき1人。担当者・S-13・持てる枚数は変わらない */
+function passOf(t) {
+  if (!t || !Array.isArray(t.pass) || !t.holder || !t.group || isAllUse(t) || D().settings.groupOn === 0) return null;
+  const now = Date.now();
+  return t.pass.filter(a => a && a.uid !== t.holder && a.h === t.holder && !a.x && Date.parse(a.until) > now).pop() || null;
+}
+const isPassee = t => { const a = passOf(t); return !!a && a.uid === me().id; }; // 自分に渡された区域
+/* 渡せる人：担当者（監督・司会者）と、担当者から2日以上預かっている司会者（［司会をたのむ］の［今すぐ渡す］。担当者の代わりに操作する） */
+function canPass(t) {
+  if (!t || !t.holder || !t.group || isAllUse(t) || !canGroupTerr() || D().settings.groupOn === 0) return false;
+  if (t.holder === me().id) return true;
+  const l = leadOf(t);
+  return !!l && !!l.ask && l.uid === me().id && jstYmd(Date.parse(l.until)) > jstYmd(Date.parse(l.from));
+}
+const myTerr = t => !!t && (t.holder === me().id || isHelper(t) || isLead(t) || isPassee(t)); // 自分が回ってよい区域
 /* 今日の奉仕の集まりの時間が近い（30分前〜3時間後）か */
 function meetingNow() {
   const today = ymd(new Date()), now = Date.now();
@@ -5890,7 +5913,9 @@ function openHelpers(tid, cid) {
   // cid があるときは、グループで回る留守宅カード（c.helpers）の「今日回る人」
   const c = cid ? D().awayCards.find(x => x.id === cid) : null;
   const t = c ? terrById(c.terrId) : terrById(tid);
-  if (c ? (c.by !== me().id || !c.group) : !canLead(t)) return;
+  if (c ? (c.by !== me().id || !c.group) : !(canLead(t) || isPassee(t))) return;
+  const pe = !c && !canLead(t); // 渡された人が、今日一緒に回る人を加える
+  const give = !c && !pe && !!t.group, seg = give && canPass(t) && !passOf(t) && !!window.passSegHtml; // ［渡す］の画面。「いつまで」をえらべるか
   const obj = c || t, grp = c ? c.group : t.group, curOf = () => (c ? cardHelpers(c) : helpersOf(t));
   if (D().settings.groupOn === 0) { toast('今は「一緒に回る」は使えない設定です'); return; }
   const max = grp ? 40 : D().settings.groupMax, cur = curOf(), curIds = new Set(cur.map(h => h.uid));
@@ -5909,9 +5934,10 @@ function openHelpers(tid, cid) {
     if (!grp || !gs.length) return others.map(row).join(''); // 区域ひとつの「一緒に回る人」と、グループを使っていないときは、今までどおり名前順だけ
     return gs.map(g => blk(`${esc(g)}グループ`, others.filter(u => u.group === g))).join('') + (none.length ? blk('グループなし', none) : '');
   };
-  setSheet(headHtml(t, c ? `今日回る人をえらぶ（留守宅カード・${slotShort(c.slot)}）` : grp ? '今日回る人をえらぶ' : '一緒に回る人', `${fmtDay(new Date().toISOString())}の終わりまで`) + `
-    ${cur.length ? `<p class="q">${grp ? '今日回る人' : '今日一緒に回る人'}（${cur.length}人）</p>` + cur.map(h => `<div class="setrow"><b>${esc(uname(h.uid))}さん</b><button class="btn small danger" data-hdel="${h.uid}">外す</button></div>`).join('') : ''}
-    ${room > 0 ? `<p class="q">加える人をえらぶ</p>
+  setSheet(headHtml(t, c ? `今日回る人をえらぶ（留守宅カード・${slotShort(c.slot)}）` : give ? `区域${esc(t.no)}を渡す` : '一緒に回る人', seg ? esc(t.name) : `${fmtDay(new Date().toISOString())}の終わりまで`) + `
+    ${seg ? passSegHtml('day') : ''}
+    ${cur.length ? `<p class="q">${grp && !pe ? '今日回る人' : '今日一緒に回る人'}（${cur.length}人）</p>` + cur.map(h => `<div class="setrow"><b>${esc(uname(h.uid))}さん</b><button class="btn small danger" data-hdel="${h.uid}">外す</button></div>`).join('') : ''}
+    ${room > 0 ? `<p class="q">${give ? '今日だけ渡す人（何人でも）' : '加える人をえらぶ'}</p>
       <label class="field"><span>名前でさがす</span><input type="text" id="hQ" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off"></label>
       <div id="hList">
         ${gm.length ? `<div class="hgrp"><b>${esc(grp)}グループ（${gm.length}人）</b><button type="button" class="btn small" id="hAllG">全員えらぶ</button></div>${gm.map(row).join('')}` : ''}
@@ -5919,11 +5945,12 @@ function openHelpers(tid, cid) {
         ${!cand.length ? '<p class="muted">加えられる人がいません。</p>' : ''}
       </div>
       <p class="hint">あと${room}人まで加えられます。</p>
-      <div class="hsavebar"><button class="btn primary block" id="hSave">えらんだ人を加える</button></div>`
+      <div class="hsavebar"><button class="btn primary block" id="hSave">${give ? 'えらんだ人に今日だけ渡す' : 'えらんだ人を加える'}</button></div>`
       : `<div class="notice warn">1つの区域に加えられるのは${max}人までです。</div>`}
-    <p class="hint">加えた人は、今日の終わりまで、${c ? 'このカード' : 'この区域'}の家を記録できます。日付が変わると自動で外れます。${featFollow() ? (!c && isLead(t) ? '<br>年代や★などのくわしい記録は、今までどおり担当者にしか見えません。' : '<br>年代や★などのくわしい記録は、今までどおりあなたにしか見えません。') : ''}</p>
+    <p class="hint">加えた人は、今日の終わりまで、${c ? 'このカード' : 'この区域'}の家を記録できます。日付が変わると自動で外れます。${featFollow() ? (!c && (isLead(t) || pe) ? '<br>年代や★などのくわしい記録は、今までどおり担当者にしか見えません。' : '<br>年代や★などのくわしい記録は、今までどおりあなたにしか見えません。') : ''}</p>
     <button class="btn block" data-close>閉じる</button>`);
   const S = $('#sheet');
+  if (seg) passSegWire(t.id, () => { const x = $$('#hList input:checked'); return x.length === 1 ? x[0].dataset.hadd : ''; });
   $$('[data-hdel]', S).forEach(x => x.onclick = async () => {
     const uid = x.dataset.hdel;
     if (c) commit(`${uname(uid)}さんを外しました`, () => { obj.helpers = curOf().filter(h => h.uid !== uid); });
@@ -5961,7 +5988,7 @@ function openHelpers(tid, cid) {
     const ids = $$('#hList input:checked').map(x => x.dataset.hadd);
     if (!ids.length) { toast('加える人をえらんでください'); return; }
     const now = new Date().toISOString(), until = endOfToday();
-    commit(`${ids.length}人を「${grp ? '今日回る人' : '一緒に回る人'}」に加えました（今日まで）`, () => {
+    commit(give ? `${ids.length}人に今日だけ渡しました（区域${t.no}）` : `${ids.length}人を「${grp && !pe ? '今日回る人' : '一緒に回る人'}」に加えました（今日まで）`, () => {
       obj.helpers = curOf().concat(ids.map(uid => ({ uid, until, by: me().id, at: now })));
     });
     openHelpers(tid, cid);
@@ -6065,7 +6092,7 @@ function renderLegend() {
   const helpers = helpersOf(r.t).length;
   const mp2 = myPart(r.t), ps2 = partsOf(r.t);
   const lsum = langSumOf(housesOf(r.t.id));
-  box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
+  box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own || isPassee(r.t) ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
       ${lsum ? `<span class="muted">この区域の外国語：<b>${esc(lsum)}</b></span><br>` : ''}
       <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.done} / ${total}</b>（${pct}%）</span></p>
     <div class="progress big" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${pct}%"></i></div>
@@ -6075,7 +6102,7 @@ function renderLegend() {
     </div>
     ${mp2 ? `<p class="okmsg"><b>今日のあなたの範囲</b>　${esc(partMates(mp2).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と回ります（${mp2.ro ? esc(partRoomsNote(mp2)) : '緑の線の中'}）</p>
       <div class="row"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(mp2.poly)[0].toFixed(6)},${center(mp2.poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></div>` : ''}
-    ${(own || lead) && ps2.length ? `<p class="muted">今日わたした範囲：${ps2.map(p => esc(partName(p))).join(' ／ ')}</p>` : ''}
+    ${(own || lead) && ps2.length ? `<p class="muted">今日渡した範囲：${ps2.map(p => esc(partName(p))).join(' ／ ')}</p>` : ''}
     ${body}
     <div class="row">${(own || lead) && r.t.group ? '<button class="btn small" id="lgParts">回る範囲を分ける</button>' : ''}${first ? '<button class="btn small primary" id="lgList">おすすめの一覧</button>' : ''}${own ? '<button class="btn small" id="lgReturn">返す</button>' : ''}${LIVE && (helpers || isHelper(r.t)) ? `<button class="btn small" id="barSync">最新にする</button><span class="muted" id="barAge"></span>` : ''}</div>`;
   $$('[data-rmode]', box).forEach(x => x.onclick = () => { me().roundMode = x.dataset.rmode; Store.saveLight(); renderHouses(); renderLegend(); });
@@ -6175,7 +6202,7 @@ function onTerrTap(t, e, keep) {
   if (moveTap(e)) return;
   // 地図で場所をえらんでいるとき（集まりの場所・目印・グループの中心など）は、区域の中をタップしても、その場所をえらぶ
   if (pickPlace) { const f = pickPlace; pickPlace = null; f(e.latlng); return; }
-  // 今日わたした範囲の中（家の印に当たらなかったタップ）：下の帯にその範囲を出す（直せる人だけ）
+  // 今日渡した範囲の中（家の印に当たらなかったタップ）：下の帯にその範囲を出す（直せる人だけ）
   const ph = partHitAt(e); if (ph) { showPartPeek(ph); return; }
   if (!isAdmin()) {
     // カードを出している区域をもう一度押した：閉じる（えらべる区域なら、えらぶのもやめる）
@@ -6258,8 +6285,8 @@ function renderTerrs() {
     }).addTo(terrLayer);
     if (tap) { poly.on('click', e => onTerrTap(t, e)); terrTaps.push(t); }
     // 区域の番号の札は schedule.js の paintDueMap で出す（縮尺に合わせて・重ならないように）
-    // 今日わたした範囲（担当者には全部、わたされた人には自分の範囲だけ）
-    const mp = myPart(t), hold = canLead(t); // 今日の司会にも、わたした範囲を全部見せる
+    // 今日渡した範囲（担当者には全部、渡された人には自分の範囲だけ）
+    const mp = myPart(t), hold = canLead(t); // 今日の司会にも、渡した範囲を全部見せる
     partsOf(t).forEach(p => {
       if (!hold && (!mp || p.id !== mp.id)) return;
       if (!okPoly(p.poly)) return;
@@ -6267,7 +6294,7 @@ function renderTerrs() {
     });
   }
   renderParents(cur); // 親番号の線
-  // グループの留守宅カードで分けた範囲（カードを持つ人には全部、わたされた人には自分の範囲だけ）
+  // グループの留守宅カードで分けた範囲（カードを持つ人には全部、渡された人には自分の範囲だけ）
   const fc = focusCard ? activeCards().find(x => x.id === focusCard) : null;
   if (fc && fc.group && fc.mode === 'split') {
     const mp = myPart(fc), hold = fc.by === me().id;
@@ -6834,7 +6861,7 @@ function startPartSplit(tid) {
   setMode('part');
   setPartTool(partDraw.tool);
   renderPartDraw();
-  toast('地図をタップして、わたす範囲を囲んでください');
+  toast('地図をタップして、渡す範囲を囲んでください');
 }
 /* グループの留守宅カードで、地図に線を引いて範囲を分ける（カードを持つ人だけ。分けた範囲は今日の終わりまで） */
 function startCardSplit(cid) {
@@ -6846,7 +6873,7 @@ function startCardSplit(cid) {
   setMode('part');
   setPartTool(partDraw.tool);
   renderPartDraw();
-  toast('地図をタップして、わたす範囲を囲んでください');
+  toast('地図をタップして、渡す範囲を囲んでください');
 }
 const partObj = pd => (pd.cid ? D().awayCards.find(x => x.id === pd.cid) : terrById(pd.tid)); // 分ける相手：区域、またはグループの留守宅カード
 const draftRooms = pd => Object.keys(pd.rooms || {}).filter(hid => pd.rooms[hid].length && houseById(hid)); // 部屋をえらんだ建物
@@ -6873,7 +6900,7 @@ const partObjOf = (tid, cid) => (cid ? D().awayCards.find(x => x.id === cid) : t
 const partsBut = po => partsOf(po).filter(q => !partDraw || !partDraw.edit || q.id !== partDraw.edit);
 /* 地図の家の印の見せ方（renderHouses）：
    ・範囲をえらんでいるとき（下の帯・範囲の画面）：その範囲の家に輪、区域のほかの家は薄く
-   ・分けている・囲み直しているとき：囲んでいる形（えらんだ部屋）の中の家に輪、もうほかの人にわたした家はとても薄く（分け残しが分かるように）
+   ・分けている・囲み直しているとき：囲んでいる形（えらんだ部屋）の中の家に輪、もうほかの人に渡した家はとても薄く（分け残しが分かるように）
    inH：輪を付ける家、taken：ほかの範囲だけに入っている家、all：区域（カード）の家、sel：えらんでいるとき */
 function partFocus() {
   if (mode === 'normal' && terrPeek && !partPeek) { // 一緒に回る人の帯：区域の家みんなに輪
@@ -6999,12 +7026,12 @@ function updatePartBar() {
   const n = partDraw ? partDraw.pts.length : 0;
   const nr = partDraw ? draftRooms(partDraw).length : 0;
   if (partDraw && partDraw.tool === 'pen') {
-    el.textContent = n >= 3 ? '囲めました。「この範囲をわたす」を押してください。なぞり直すと、囲みが入れかわります'
-      : nr ? '部屋をえらびました。「この範囲をわたす」を押してください。囲みを足すときは、指でなぞります'
-      : '指で、わたす範囲をぐるっとなぞって囲みます（地図は2本指で動かします）。集合住宅はタップで部屋ごとに分けられます';
-  } else el.textContent = n === 0 ? (nr ? '部屋をえらびました。「この範囲をわたす」を押してください。囲みを足すときは、地図をタップします' : '地図をタップして、範囲を囲みます。集合住宅はタップで部屋ごとに分けられます')
+    el.textContent = n >= 3 ? '囲めました。「この範囲を渡す」を押してください。なぞり直すと、囲みが入れかわります'
+      : nr ? '部屋をえらびました。「この範囲を渡す」を押してください。囲みを足すときは、指でなぞります'
+      : '指で、渡す範囲をぐるっとなぞって囲みます（地図は2本指で動かします）。集合住宅はタップで部屋ごとに分けられます';
+  } else el.textContent = n === 0 ? (nr ? '部屋をえらびました。「この範囲を渡す」を押してください。囲みを足すときは、地図をタップします' : '地図をタップして、範囲を囲みます。集合住宅はタップで部屋ごとに分けられます')
     : n < 3 ? `あと${3 - n}か所タップすると、範囲になります（今 ${n}か所）`
-      : `${n}か所で囲んでいます。「この範囲をわたす」を押してください`;
+      : `${n}か所で囲んでいます。「この範囲を渡す」を押してください`;
   const po = partDraw ? partObj(partDraw) : null, dp = partDraw && draftPart(partDraw);
   if (po && dp) { // 囲んだ中の件数をその場で出す（どれくらいの量か分かるように）
     const t = terrById(partDraw.tid), c = t && partContents(t, dp, partDraw.cid ? po.keys : null, partsBut(po));
@@ -7012,13 +7039,13 @@ function updatePartBar() {
   }
   // 地図から「囲み直す」のとき：見出し・ボタンを「この範囲にする」に（人はそのまま）
   const old = partDraw && partDraw.edit && po ? partsOf(po).find(x => x.id === partDraw.edit) : null;
-  if (old) el.textContent = el.textContent.replace(/「この範囲をわたす」/g, '「この範囲にする」');
+  if (old) el.textContent = el.textContent.replace(/「この範囲を渡す」/g, '「この範囲にする」');
   const bt = $('#partBar > p > b'), want = old ? `${partName(old)}の範囲を囲み直す：` : '回る範囲を分ける：';
   if (bt && bt.dataset.jp !== want) { bt.dataset.jp = want; bt.textContent = want; }
-  const db = $('#partDone'), dw = old ? 'この範囲にする' : 'この範囲をわたす';
+  const db = $('#partDone'), dw = old ? 'この範囲にする' : 'この範囲を渡す';
   if (db && db.dataset.jp !== dw) { db.dataset.jp = dw; db.textContent = dw; }
   const ps = po && !old ? partsOf(po) : [];
-  $('#partList').textContent = ps.length ? `今日わたした範囲：${ps.map(p => partName(p)).join(' ／ ')}` : '';
+  $('#partList').textContent = ps.length ? `今日渡した範囲：${ps.map(p => partName(p)).join(' ／ ')}` : '';
   const lb = $('#partListBtn'); if (lb) lb.hidden = !ps.length;
 }
 /* 範囲を区域（またはグループの留守宅カード）に入れる。np.id が今ある範囲なら入れかえる
@@ -7043,7 +7070,7 @@ function putPart(po, np, isCard) {
   const cur = isCard ? cardHelpers(po) : helpersOf(po), have = new Set(cur.map(h => h.uid));
   po.helpers = cur.concat(uids.filter(u => !have.has(u)).map(u => ({ uid: u, until: np.until, by: me().id, at: now })));
 }
-/* だれにわたすかをえらぶ */
+/* だれに渡すかをえらぶ */
 function openPartAssign() {
   if (partDraw && partDraw.edit) { savePartRedraw(); return; } // 地図から「囲み直す」：人はそのまま
   const dp = partDraw && draftPart(partDraw);
@@ -7052,7 +7079,7 @@ function openPartAssign() {
   const cid = partDraw.cid;
   partPick(t, po, dp, cid, null, uids => {
     const now = new Date().toISOString(), until = endOfToday();
-    commit(`${uids.map(u => uname(u)).join('・')}さんに範囲をわたしました（今日まで）`, () => {
+    commit(`${uids.map(u => uname(u)).join('・')}さんに範囲を渡しました（今日まで）`, () => {
       putPart(partObj(partDraw), Object.assign({ id: 'p' + uid(), poly: dp.poly, uids, by: me().id, at: now, until }, dp.rooms ? { rooms: dp.rooms } : {}, dp.ro ? { ro: 1 } : {}), !!cid);
     });
     partDraw.pts = []; partDraw.rooms = {};
@@ -7060,7 +7087,7 @@ function openPartAssign() {
     renderHouses();
   });
 }
-/* 範囲をわたす人をえらぶ画面。editP があれば、その範囲の人を変える（囲みはそのまま） */
+/* 範囲を渡す人をえらぶ画面。editP があれば、その範囲の人を変える（囲みはそのまま） */
 function partPick(t, po, dp, cid, editP, done, back) {
   const taken = new Set();
   partsOf(po).forEach(p => { if (!editP || p.id !== editP.id) (p.uids || []).forEach(u => taken.add(u)); });
@@ -7071,7 +7098,7 @@ function partPick(t, po, dp, cid, editP, done, back) {
   const others = D().users.filter(u => !u.inactive && u.id !== me().id && !gm.some(g => g.id === u.id)).sort(byKana);
   const row = u => `<label class="check${taken.has(u.id) ? ' dimmed' : ''}" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" data-pu="${esc(u.id)}"${pre.has(u.id) ? ' checked' : ''}>${esc(u.name)}${taken.has(u.id) ? '<span class="muted">（ほかの範囲に入っています）</span>' : ''}</label>`;
   const pc = partContents(t, dp, cid ? po.keys : null, partsOf(po)), n = pc.total;
-  setSheet(headHtml(t, editP ? 'わたす人を変える' : 'この範囲をわたす人', `家・部屋 ${n}か所　今日の終わりまで`) + `
+  setSheet(headHtml(t, editP ? '渡す人を変える' : 'この範囲を渡す人', `家・部屋 ${n}か所　今日の終わりまで`) + `
     ${partContentsHtml(pc)}
     <p class="hint">${editP ? '囲みはそのままです。ほかの範囲に入っている人をえらぶと、そちらの範囲からは外れます。' : 'ふつうは2人1組です。えらんだ人の画面に、この範囲が今日だけ出ます。'}</p>
     <label class="field"><span>名前でさがす</span><input type="text" id="puQ" placeholder="名前の一部を入れる" autocomplete="off"></label>
@@ -7080,15 +7107,15 @@ function partPick(t, po, dp, cid, editP, done, back) {
       ${others.length ? `<div class="hgrp"><b>ほかの人</b></div>${others.map(row).join('')}` : ''}
     </div>
     <div class="stickfoot"><p class="picked" id="puPicked" aria-live="polite"></p>
-      <div class="row">${back ? '<button class="btn" id="puBack">もどる</button>' : '<button class="btn" data-close>やめる</button>'}<button class="btn primary" id="puSave">${editP ? 'この人たちにする' : 'この範囲をわたす'}</button></div></div>`);
+      <div class="row">${back ? '<button class="btn" id="puBack">もどる</button>' : '<button class="btn" data-close>やめる</button>'}<button class="btn primary" id="puSave">${editP ? 'この人たちにする' : 'この範囲を渡す'}</button></div></div>`);
   $('#puQ').oninput = e => {
     const q = e.target.value.trim();
     filterNames($$('#puList [data-name]'), q);
   };
-  // えらんだ人を、下のボタンの上にいつも出す（名前が多くても、えらんだらすぐ「わたす」を押せる）
+  // えらんだ人を、下のボタンの上にいつも出す（名前が多くても、えらんだらすぐ「渡す」を押せる）
   const picked = () => {
     const us = $$('#puList input:checked').map(x => uname(x.dataset.pu));
-    $('#puPicked').textContent = us.length ? `わたす人：${us.map(n => n + 'さん').join('・')}` : 'わたす人をえらんでください';
+    $('#puPicked').textContent = us.length ? `渡す人：${us.map(n => n + 'さん').join('・')}` : '渡す人をえらんでください';
     $('#puSave').disabled = !us.length;
   };
   $$('#puList input[data-pu]').forEach(x => x.addEventListener('change', picked));
@@ -7096,7 +7123,7 @@ function partPick(t, po, dp, cid, editP, done, back) {
   if (back) $('#puBack').onclick = back;
   $('#puSave').onclick = () => {
     const uids = $$('#puList input:checked').map(x => x.dataset.pu);
-    if (!uids.length) { toast('わたす人をえらんでください'); return; }
+    if (!uids.length) { toast('渡す人をえらんでください'); return; }
     if (uids.length > 6) { toast('1つの範囲は6人までです'); return; }
     closeSheet();
     done(uids);
@@ -7105,7 +7132,7 @@ function partPick(t, po, dp, cid, editP, done, back) {
 /* ---------- 地図から範囲を直す（範囲の名前の札・範囲の中の何もない所を押す） ----------
    ・直せるのは、その区域の担当者・今日の司会（グループの留守宅カードは、カードを持つ人）だけ
    ・範囲の中の何もない所（家の印に当たらなかったタップ）は、下に小さな帯を出すだけ（家を押しそこねても、じゃまにならないように）
-   ・札、または帯の「直す」で範囲の画面：囲み直す（部屋をえらび直す）・わたす人を変える・取り消す */
+   ・札、または帯の「直す」で範囲の画面：囲み直す（部屋をえらび直す）・渡す人を変える・取り消す */
 function partCanEdit(tid, cid) {
   if (cid) { const c = D().awayCards.find(x => x.id === cid); return !!(c && c.group && c.by === me().id && !c.endedAt); }
   return canLead(terrById(tid));
@@ -7163,19 +7190,19 @@ function openPartEdit(tid, cid, pid) {
   setSheet(headHtml(t0, `${esc(partName(p))}の範囲`, `家・部屋 ${pc.total}か所　今日の終わりまで`) + `
     ${partContentsHtml(pc)}
     <button type="button" class="btn primary block" id="peRedraw">${p.ro ? '部屋をえらび直す' : '囲み直す'}</button>
-    <button type="button" class="btn block" id="pePeople">わたす人を変える</button>
+    <button type="button" class="btn block" id="pePeople">渡す人を変える</button>
     <button type="button" class="btn danger block" id="peDel">この範囲を取り消す</button>
     <button type="button" class="btn block" data-close>閉じる</button>`);
   renderTerrs(); renderHouses(); // 範囲を濃くし、中の家に輪
   $('#peRedraw').onclick = () => { closeSheet(); startPartRedraw(tid, cid, pid); };
   $('#pePeople').onclick = () => partPick(t0, po, p, cid, p, uids => {
-    commit(`${uids.map(u => uname(u)).join('・')}さんに範囲をわたしました（今日まで）`, () => {
+    commit(`${uids.map(u => uname(u)).join('・')}さんに範囲を渡しました（今日まで）`, () => {
       const po2 = partObjOf(tid, cid), p2 = po2 && partsOf(po2).find(x => x.id === pid);
       if (p2) putPart(po2, Object.assign({}, p2, { uids }), !!cid);
     });
   }, () => openPartEdit(tid, cid, pid));
   $('#peDel').onclick = async () => {
-    if (!await ask('', { title: `${partName(p)}の範囲を取り消しますか？`, body: '今日の記録はそのまま残ります。わたした人は「今日回る人」にも残ります。', ok: '取り消す', danger: true })) return;
+    if (!await ask('', { title: `${partName(p)}の範囲を取り消しますか？`, body: '今日の記録はそのまま残ります。渡した人は「今日回る人」にも残ります。', ok: '取り消す', danger: true })) return;
     closeSheet();
     commit('範囲を取り消しました', () => { const po2 = partObjOf(tid, cid); po2.parts = partsOf(po2).filter(x => x.id !== pid); });
   };
@@ -7209,11 +7236,11 @@ function savePartRedraw() {
   commit(`${partName(old)}の範囲を直しました（今日まで）`, () => putPart(partObjOf(tid, cid), np, !!cid));
   endPartSplit();
 }
-/* わたした範囲をやめる */
+/* 渡した範囲をやめる */
 function openPartList(tid, cid) {
   const t0 = terrById(tid), t = cid ? D().awayCards.find(x => x.id === cid) : t0; if (!t0 || !t) return;
   const ps = partsOf(t);
-  setSheet(headHtml(t0, '今日わたした範囲', `${ps.length}件　今日の終わりまで`) + `
+  setSheet(headHtml(t0, '今日渡した範囲', `${ps.length}件　今日の終わりまで`) + `
     ${ps.length ? ps.map(p => `<div class="setrow"><div><b>${esc(partName(p))}</b><br><small class="muted">${esc(partContentsText(partContents(t0, p, cid ? t.keys : null, ps)) || '家の印なし')}</small></div>
       <button class="btn small danger" data-pdel="${esc(p.id)}">取り消す</button></div>`).join('')
       : '<div class="empty">まだありません。</div>'}
@@ -7414,7 +7441,7 @@ function cardMark(hid, unit, viaReco) {
   if (!cs.length) return 'area';
   if (viaReco) return 'card';
   if (cs.some(c => c.id === focusCard)) return 'card';
-  if (t && (t.holder === me().id || helpersOf(t).some(x => x.uid === me().id))) return 'area';
+  if (t && (t.holder === me().id || isPassee(t) || helpersOf(t).some(x => x.uid === me().id))) return 'area';
   return 'card';
 }
 /* 記録に付ける src：おすすめの印（reco…）を先頭に残し、半角のスペースのあとにカードの印（例：reco:after card）。おすすめでなければカードの印だけ。
@@ -9029,7 +9056,7 @@ function openAptSeq(hid, startUnit) {
   const since = ds0 ? todayIso() : unitDoneSince(h0), inRound = since !== todayIso();
   const isRef = u => !!dncAt(K(hid, u));
   const doneToday = u => !isRef(u) && visitedSince(K(hid, u), since); // 緑のチェックが付く部屋
-  // 今日わたされた範囲が、この建物の一部の部屋だけのとき：自分の部屋だけを順に回る（ほかの部屋は薄く。押せば入力はできる）
+  // 今日渡された範囲が、この建物の一部の部屋だけのとき：自分の部屋だけを順に回る（ほかの部屋は薄く。押せば入力はできる）
   const mine = (() => {
     const mp = t && myPart(t); if (!mp) return null;
     const all = partsOf(t), us = h0.units.filter(u => partHas(mp, h0, u, all));
@@ -10702,20 +10729,21 @@ function cardHtml(t, own, helper) {
   const holder = t.holder ? userById(t.holder) : null;
   const hs = helpersOf(t), groupOk = D().settings.groupOn !== 0;
   const due = dueOf(t), over = due && Date.parse(due) < Date.now();
-  const lead = !own && helper && isLead(t), ld = leadCard(t); // lead＝自分が今日の司会。ld＝司会（だれか・先の日に受け取った司会もふくむ）
+  const lead = !own && helper && isLead(t), ld = leadCard(t), pe = !own && !lead && isPassee(t), pa = own || lead ? passOf(t) : null; // pe＝自分に渡された区域。pa＝渡している人。lead＝自分が今日の司会。ld＝司会（だれか・先の日に受け取った司会もふくむ）
   const who = own ? `受け取ってから ${daysSince(t.lentAt)}日・<span class="${over ? 'tag-warn' : ''}">返却の目安 ${due ? fmtDay(due) : 'なし'}${over ? '（過ぎています）' : ''}</span>${t.firstDoneAt ? '・留守宅を回る段階' : ''}${isSpecial(t) ? `<span class="spbadge">${esc(specialKindsText(t))}</span>${evTag(t)}` : ''}`
     : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>${leadOpen(leadOf(t)) ? '' : `返却の目安 ${leadLong(leadOf(t)) ? mdOf(jstYmd(Date.parse(leadOf(t).until))) : '今日'}・`}返却先 ${esc(uname(t.holder))}さん`
+    : pe ? passWho(t)
     : helper ? `${esc(uname(t.holder))}さんの区域を、一緒に回ります（今日まで）`
     : (holder ? `担当：${esc(holder.name)}さん` : '担当者なし');
   const extra = (UI.cProg === 'on'
       ? `<div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="訪問の進み具合"><i style="width:${pct}%"></i></div>
       <p class="muted">${t.lentAt ? '受け取ってから' : 'この90日で'}訪問した家・部屋 ${s.visited} / ${s.n}</p>` : '') +
     // 今日の司会に貸し出し中：名前の札だけ。押すと説明と［今すぐ返却してもらう］（日がかわると自動でもどるので、ふだんはボタンを出さない。かんたんモードも同じ）
-    (own && ld ? leadChipHtml(t, ld) : '') +
-    ((own || lead) && partsOf(t).length ? `<p class="muted"><b>今日わたした範囲：</b>${partsOf(t).map(p => esc(partName(p))).join(' ／ ')}</p>` : '') +
+    (own && ld ? leadChipHtml(t, ld) : '') + (pa ? passChipHtml(t, pa) : '') +
+    ((own || lead) && partsOf(t).length ? `<p class="muted"><b>今日渡した範囲：</b>${partsOf(t).map(p => esc(partName(p))).join(' ／ ')}</p>` : '') +
     (!own && !lead && myPart(t) ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(myPart(t)).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）。${partRoomsNote(myPart(t)) ? `<br>${esc(partRoomsNote(myPart(t)))}<br>` : ''}地図をひらくと、その範囲だけが目立ちます。</p>
       <p class="muted"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(myPart(t).poly)[0].toFixed(6)},${center(myPart(t).poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></p>` : '') +
-    ((own || lead) && hs.length ? `<p class="muted"><b>${t.group ? '今日回る人' : '今日一緒に回る人'}（${hs.length}人）：</b>${hs.map(h => esc(uname(h.uid)) + 'さん').join('、')}</p>` : '') +
+    ((own || lead || pe) && hs.length ? `<p class="muted"><b>${t.group && !pe ? '今日回る人' : '今日一緒に回る人'}（${hs.length}人）：</b>${hs.map(h => esc(uname(h.uid)) + 'さん').join('、')}</p>` : '') +
     ((own || helper) && UI.cReco === 'on' ? roundHint(t) : '') +
     (own && paperHandOf(t) ? '<p class="muted">紙の区域カード（S-13）から引き継いだ区域です。紙で回った家は、アプリの記録には入っていません。返却はこのアプリでしてください。</p>' : '');
   return `<article class="tcard tc2${t.group ? ' grp' : ''}">
@@ -10723,7 +10751,7 @@ function cardHtml(t, own, helper) {
       `<span class="stamp${noCls(t.no)}${t.group ? ' grp' : ''}"><small>${!t.group ? '区域' : isAllUse(t) ? '全体' : 'グループ'}</small>${esc(t.no)}</span>`,
       esc(t.name), (t.group ? useBadge(t) + ' ' : '') + who)}
     ${extra ? `<div class="tbody">${extra}</div>` : ''}
-    <div class="actions">${(own || lead) && groupOk ? `<button class="btn" data-helpers="${esc(t.id)}">${t.group ? '今日回る人' : '一緒に回る人'}</button>` : ''}${own || helper || isAdmin() ? `<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>` : ''}${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : ''}${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}</div>
+    <div class="actions">${(own || lead || pe) && groupOk && !pa ? `<button class="btn" data-helpers="${esc(t.id)}">${t.group && !pe ? '渡す' : '一緒に回る人'}</button>` : ''}${own || helper || isAdmin() ? `<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>` : ''}${own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : ''}${lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : ''}${pe ? `<button class="btn" data-passret="${esc(t.id)}">返す</button>` : ''}</div>
   </article>`;
 }
 let cardTab = 'mine';
@@ -10732,7 +10760,7 @@ function setCardTab() {
 }
 function renderCards() {
   renderToday();
-  const an = $('#asgNotice'); if (an) an.innerHTML = asgNoticeHtml() + (window.askNoticeHtml ? askNoticeHtml() : '') + leadNoticeHtml() + (window.tgTakeHtml ? tgTakeHtml() : '');
+  const an = $('#asgNotice'); if (an) an.innerHTML = asgNoticeHtml() + (window.askNoticeHtml ? askNoticeHtml() : '') + (window.passNoticeHtml ? passNoticeHtml() : '') + leadNoticeHtml() + (window.tgTakeHtml ? tgTakeHtml() : '');
   const ha = $('#homeAdd');
   if (ha) ha.innerHTML = LIVE && isMobile() && !isStandalone() && !lsGet(HOME_OFF)
     ? `<div class="notice info homeadd"><p><b>ホーム画面に追加すると、</b>アプリのようにアイコンからすぐ開けます。</p>
@@ -10746,7 +10774,7 @@ function renderCards() {
     const lC = ts.filter(t => t.holder !== me().id && isLead(t)); // 今日の司会（ほかの人のカード）
     $('#myCards').innerHTML = (mine.length || lC.length ? tap : '') +
       `<h2 class="sec gsec">集まりで使う区域</h2>
-       <p class="hint">グループ奉仕と全体の集まりで使う区域です。「今日回る人」をえらぶと、その人たちも今日だけ記録できます。</p>` +
+       <p class="hint">グループ奉仕と全体の集まりで使う区域です。［渡す］で人をえらぶと、その人も記録できます。</p>` +
       (window.wfBtnHtml ? wfBtnHtml() : '') +
       (window.folSectionHtml && (gC.length || lC.length || (window.folLeadIds && folLeadIds().size) || (window.askWait && askWait().length)) // 集まりごとのフォルダ（folder.js）：自分のカードも、今日の司会で預かったカードも入れられる
         ? folSectionHtml(gC, lC) + gA.map(c => awayCardHtml(c, 'gown')).join('')
@@ -10761,10 +10789,12 @@ function renderCards() {
     $('#myCards').innerHTML = `<h2 class="sec">個人の区域</h2>` +
       (mine.length ? tap + mine.map(t => cardHtml(t, true)).join('') : '<p class="muted emptyline">まだありません。</p>');
   }
-  const helping = ts.filter(t => t.holder !== me().id && (isHelper(t) || isLead(t)) && !(canGroupTerr() && isLead(t))); // 今日の司会は「集まりで使う区域」に出す
+  const helping = ts.filter(t => t.holder !== me().id && (isHelper(t) || isLead(t)) && !isPassee(t) && !(canGroupTerr() && isLead(t))); // 今日の司会は「集まりで使う区域」に出す
   const myDummy = ts.find(t => t.dummy && t.holder === me().id);
   $('#myCards').insertAdjacentHTML('afterbegin', myDummy ? `<div class="notice info"><b>検証用の区域${esc(myDummy.no)}を受け取っています。</b>おすすめや地図の出かたを確かめるための、ダミーの区域です。<span class="actions"><button class="btn small" data-dguide="${esc(myDummy.id)}">確かめ方を見る</button></span></div>` : '');
   const helpC = activeCards().filter(c => c.by !== me().id && isCardHelper(c)); // グループの留守宅カードで、今日回るように頼まれたもの
+  const passed = ts.filter(t => isPassee(t) && !isLead(t)); // グループの監督・司会者から渡された区域（watasu.js）
+  $('#myCards').insertAdjacentHTML('afterbegin', passed.length ? `<h2 class="sec">グループから渡された区域</h2>` + passed.map(t => cardHtml(t, false, true)).join('') : '');
   $('#myHelp').innerHTML = helping.length || helpC.length ? `<h2 class="sec">今日回る区域</h2><p class="hint">今日の終わりまで、この区域（カード）の家を記録できます。</p>` +
     helping.map(t => cardHtml(t, false, true)).join('') + helpC.map(c => awayCardHtml(c, 'help')).join('') : '';
   renderRequestArea();
@@ -11235,7 +11265,7 @@ function openRequestSheet(g) {
   setSheet(headHtml(null, G ? `${esc(myGroup())}グループの区域をもらう` : '個人の区域をもらう',
       `持てるのは${holdMax(G)}枚まで（今 ${heldOf(G)}枚・申し込み中 ${pendingOf(G).length}件）`) + `
     ${G ? `<div class="seg" role="group" aria-label="もらうカード"><button type="button" aria-pressed="true">区域カード</button><button type="button" data-gaway aria-pressed="false">留守宅カード</button></div>
-      <p class="hint">グループの区域は、奉仕の集まりで使います。受け取ったら「今日回る人」で、回る人を決められます。</p>` : ''}
+      <p class="hint">グループの区域は、奉仕の集まりで使います。受け取ったら［渡す］で、回る人を決められます。</p>` : ''}
     <p class="hint">「受け取る」の区域は、すぐにあなたのカードになります。<br>「係に頼む」の区域は、係が決めてから届きます。</p>
     ${!canTake && list.some(x => isFree(x.t)) ? `<div class="notice warn">この区域は自分では受け取れません（${G ? '' : `自分で受け取れるのは${D().settings.selfTakeMax}枚まで・`}上限に届いています）。係に頼むことはできます。</div>` : ''}
     <p class="q">並べ方</p>
@@ -11442,6 +11472,8 @@ function returnFreeText(t) {
 }
 /* 持ち主の［返す］：今日の司会に貸し出し中なら、先に知らせる（返すと司会も終わる。サーバーも返却で lead を消す） */
 async function askReturn(tid) {
+  { const t = terrById(tid), a = t && t.holder === me().id ? passOf(t) : null;
+    if (a && !await ask('', { title: `${uname(a.uid)}さんに渡しています`, body: `区域${t.no}は、${uname(a.uid)}さんが${passEndTxt(a)}使えることになっています。返すと、${uname(a.uid)}さんは使えなくなります。`, ok: 'それでも返す', danger: false })) return; }
   const t = terrById(tid), l = t && t.holder === me().id ? leadAny(t) : null;
   if (l) {
     const nm = uname(l.uid), day = leadLater(l) ? leadDay(l) : leadLong(l) ? '今' : '今日';
@@ -11596,7 +11628,7 @@ function finishApply(t, done, lowOk, sure, noRec, r, pct) {
   if (typeof sure === 'function') sure();
   delete t.paperHand;
   t.lastLentAt = t.lentAt; t.lastFirstAt = t.firstDoneAt || null;
-  t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+  t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.pass; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
 const returnTerr = (tid, completed) => finishTerr(tid, completed); // 以前の呼び方
 /* ---- 記録の少ない正式返却（区域係が目安未満のまま正式返却にしたものを、待ってから自動で確かめる） ---- */
@@ -11648,7 +11680,7 @@ function poolReturn(tid, lowOk) {
     D().returns.push(rec);
     lowMark(rec, t, lowP1(t, r), lowFirstPicked(t) ? t.firstLow === 'ok' : lowOk); // まだ正式返却ではない。あとで留守宅カードが完了したとき、この印がそのまま使われる
     t.lastLentAt = t.lentAt; t.lastFirstAt = first; t.awayPoolAt = now; t.poolRetId = rid;
-    t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+    t.holder = null; t.lentAt = null; t.returnedAt = now; t.helpers = []; t.group = null; delete t.use; delete t.pass; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
   }, null, NO_UNDO);
 }
 /* 留守宅カードで回っている区域：1回目に会えなかった家のうち、何軒が訪ね直されたか。決めた割合に届いた日 */
@@ -12573,8 +12605,8 @@ function cardStates(c) {
   CST_MEMO = { key, src: D().visits, r };
   return r;
 }
-/* グループで「分ける」を選んだカード：わたされた人の画面には、自分の範囲の家だけを出す（null＝制限なし）。
-   カードを持つ人（司会者）は、自分の範囲がなければ全部見える。範囲をわたされていない参加者には、まだ何も出さない */
+/* グループで「分ける」を選んだカード：渡された人の画面には、自分の範囲の家だけを出す（null＝制限なし）。
+   カードを持つ人（司会者）は、自分の範囲がなければ全部見える。範囲を渡されていない参加者には、まだ何も出さない */
 function cardMineSet(c) {
   if (!c.group || c.mode !== 'split') return null;
   const mp = myPart(c);
@@ -12671,7 +12703,7 @@ function renderCardBar() {
     bar.hidden = false; bar.classList.remove('mini');
     bar.innerHTML = `<p><b>留守宅カード　区域${t ? esc(t.no) : '-'}</b>　${slotText(c.slot)}に訪ねてください</p>
       <p class="keys">${key(' hl', '', `今（${slotShort(r.cur)}）まだの家 ${r.hl}`)}${key(' done', '<u>✓</u>', `訪ねた家 ${p.done}`)}</p>
-      ${r.wait ? '<p class="hint-strong">司会者から範囲をわたされるまで、家は出ません。</p>' : ''}
+      ${r.wait ? '<p class="hint-strong">司会者から範囲を渡されるまで、家は出ません。</p>' : ''}
       ${r.tried ? `<p class="muted">${slotShort(r.cur)}は試し済みの家 ${r.tried}軒は、${cv === 'all' ? '薄く出しています' : 'かくしています'}</p>` : ''}
       ${p.total && p.done === p.total ? '<p class="okmsg"><b>すべて訪ねました。</b>「区域カード」画面で「終える」を押してください。</p>' : ''}
       <div class="row"><button class="btn small" id="cardBarClose">表示を戻す</button></div>`;
@@ -12719,7 +12751,7 @@ function awayCardHtml(c, kind) {
       ${kind === 'gown' && hs.length ? `<p class="muted"><b>今日回る人（${hs.length}人）：</b>${hs.map(h => esc(uname(h.uid)) + 'さん').join('、')}</p>` : ''}
       ${kind === 'gown' && c.group ? `<div class="seg" role="group" aria-label="回り方（分ける・シェア）"><button type="button" data-cmode="share" data-cid="${esc(c.id)}" aria-pressed="${c.mode !== 'split'}">シェア</button><button type="button" data-cmode="split" data-cid="${esc(c.id)}" aria-pressed="${c.mode === 'split'}">分ける</button></div>
         <p class="hint">${c.mode === 'split' ? '分ける：地図に線を引いて、人ごとに範囲を分けます。' : 'シェア：全員が同じ家の一覧を見ます。'}</p>
-        ${c.mode === 'split' && partsOf(c).length ? `<p class="muted"><b>今日わたした範囲：</b>${partsOf(c).map(x => esc(partName(x))).join(' ／ ')}</p>` : ''}` : ''}</div>
+        ${c.mode === 'split' && partsOf(c).length ? `<p class="muted"><b>今日渡した範囲：</b>${partsOf(c).map(x => esc(partName(x))).join(' ／ ')}</p>` : ''}` : ''}</div>
     ${kind === 'help' ? '' : `<div class="actions">${kind === 'gown' && D().settings.groupOn !== 0 ? `<button class="btn" data-chelpers="${esc(c.id)}">今日回る人をえらぶ</button>${c.mode === 'split' ? `<button class="btn primary" data-cparts="${esc(c.id)}">回る範囲を分ける</button>` : ''}` : ''}<button class="btn" data-awayend="${esc(c.id)}">返す</button></div>`}
   </article>`;
 }
@@ -12759,7 +12791,7 @@ function openAwayPick(grp) {
         <label class="field"><span>集まりの時間帯</span><select id="apGSlot">${SLOTS.map(x => `<option value="${x}"${x === awayGroupSlot ? ' selected' : ''}>${slotText(x)}</option>`).join('')}</select></label>
         <p class="q">回り方</p>
         <div class="seg" role="group" aria-label="回り方（分ける・シェア）"><button type="button" data-gmode="share" aria-pressed="${awayGroupMode !== 'split'}">シェア</button><button type="button" data-gmode="split" aria-pressed="${awayGroupMode === 'split'}">分ける</button></div>
-        <p class="hint">${awayGroupMode === 'split' ? '分ける：受け取ったあと、地図に線を引いて人ごとに範囲を分けます。各自の画面には、わたされた範囲の家だけが出ます。' : 'シェア：全員が同じ家の一覧を見ます。だれかが記録した家は、みんなの画面で薄くなります。'}</p>` : ''}
+        <p class="hint">${awayGroupMode === 'split' ? '分ける：受け取ったあと、地図に線を引いて人ごとに範囲を分けます。各自の画面には、渡された範囲の家だけが出ます。' : 'シェア：全員が同じ家の一覧を見ます。だれかが記録した家は、みんなの画面で薄くなります。'}</p>` : ''}
       <div class="sorttray"><p class="lab" aria-hidden="true">並び順</p><div class="chips" role="group" aria-label="並び順">
         ${[['easy', '会いやすい順'], ['near', '近い順'], ['long', '長く会えていない順'], ['many', '家が多い順'], ['now', '今の時間帯']].filter(([v]) => !G || v !== 'now').map(([v, l]) =>
           `<button type="button" class="chip" data-asort="${v}" aria-pressed="${sort === v}">${l}</button>`).join('')}
@@ -16604,7 +16636,7 @@ function renderHome() {
   const todays = schedsOn(ymd(new Date()));
   $('#homeHello').innerHTML = `<div class="homehello"><p>${esc(me().name)}さん、${hi}</p><b>${fmtYmd(ymd(new Date()))}</b>
     ${me().group ? `<span class="gbadge">${esc(me().group)}グループ${isOverseer() ? '・監督' : me().leader ? '・司会者' : ''}</span>` : ''}</div>
-    ${UI.todayOn === 'on' ? todayTodoHtml(todays) : asgNoticeHtml()}`;
+    ${window.passNoticeHtml ? passNoticeHtml() : ''}${UI.todayOn === 'on' ? todayTodoHtml(todays) : asgNoticeHtml()}`;
   clearInterval(timerTick);
   if (!featTime()) { // 奉仕時間を使わない人には、タイマー・目標・まとめを出さない
     $('#homeTimer').innerHTML = ''; $('#homeGoal').innerHTML = ''; $('#homeMonthEnd').innerHTML = '';
@@ -17865,7 +17897,7 @@ async function s13DelApp(tid, rid) {
 function s13UnLend(t) {
   delete t.paperHand;
   t.unLend = 1; // 「続きから」の起点（tsuzuki.js）：途中の返却とみなさず、受け取る前にもどす。印は tsuzuki.js が消す
-  t.holder = null; t.lentAt = null; t.helpers = []; t.group = null; delete t.use; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
+  t.holder = null; t.lentAt = null; t.helpers = []; t.group = null; delete t.use; delete t.pass; t.firstDoneAt = null; t.firstDonePct = null; delete t.firstLow;
 }
 /* S-13 の表でえらんだ区域を、まとめて返却する（2026.13.110）。返却＝完了（今日が完了した日付）。
    ・アプリで貸出中：S-13 の「完了にする」（s13Finish）と同じ。区域係が確かめた完了（あとで自動で途中の返却にもどさない）。その巡回の同じ人の紙の記録は1行にまとめる
@@ -18280,7 +18312,7 @@ function s12Prep(t, S0, byT, part) {
     if (a) { ds.set(h.id, a); return true; }
     return false;
   };
-  /* 回る範囲を分けてわたされた人の印刷（part：parts の1件）。地図は範囲に合わせて拡大し、
+  /* 回る範囲を分けて渡された人の印刷（part：parts の1件）。地図は範囲に合わせて拡大し、
      範囲の家だけをふだんの印で出す（区域のほかの家は薄い点）。集合住宅は、範囲の部屋だけを裏面に出す */
   let hsOut = [];
   if (part) {

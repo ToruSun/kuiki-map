@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.483"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.484"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1029,6 +1029,8 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .askx{flex:none;width:44px;height:52px;margin:0 -6px 0 -4px;border:0;background:none;color:var(--ink2);font-size:28px;line-height:1;cursor:pointer}
 .askm{margin:10px 0 6px}
 .asknav{display:flex;gap:8px;margin:10px 0}.asknav .btn{flex:1}
+.leadline+.leadline{margin-top:6px}
+.passdl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:4px 0 10px}.passdl dt{color:var(--ink2)}.passdl dd{margin:0;font-weight:700}
 .askseg{display:flex}.askseg button{flex:1;padding:0 4px}
 .folbody{padding:0 10px 12px}
 @media (max-width:767px){.folbody{padding:0 6px 10px}} /* スマホ：フォルダの中のカードを、ほかのカードと同じくらいの幅に */
@@ -1079,7 +1081,7 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .uchip.notmine{opacity:.35;filter:grayscale(1)}
 .uchip.mine{box-shadow:0 0 0 3px #00796B}
 .uchip.mine:not(.donec){background-image:linear-gradient(#00796B22,#00796B22)}
-/* 人をえらぶ画面の下に、いつも出ている「わたす」ボタン（名前が多くても下まで動かさなくてよい） */
+/* 人をえらぶ画面の下に、いつも出ている「渡す」ボタン（名前が多くても下まで動かさなくてよい） */
 .stickfoot{position:sticky;bottom:0;margin:12px -16px 0;padding:10px 16px;background:var(--paper);border-top:1px solid #DCE3E1;box-shadow:0 -6px 12px #0000000f;z-index:2}
 .stickfoot .picked{font-size:15px;font-weight:700;margin:0 0 8px;color:var(--draw);min-height:1.3em}
 .stickfoot .row{display:flex;gap:8px}
@@ -1910,11 +1912,11 @@ body.renshu #btnUpd{display:none!important}
         </div>
         <div class="row">
           <button class="btn small" id="partUndo">1つ戻す</button>
-          <button class="btn small primary" id="partDone">この範囲をわたす</button>
+          <button class="btn small primary" id="partDone">この範囲を渡す</button>
           <button class="btn small" id="partCancel">終わる</button>
         </div>
         <div class="row partlistrow"><p class="muted" id="partList"></p>
-          <button class="btn small" id="partListBtn" hidden>わたした範囲を見る・取り消す</button></div>
+          <button class="btn small" id="partListBtn" hidden>渡した範囲を見る・取り消す</button></div>
       </div>
       <div class="modebar" id="drawBar" hidden>
         <div class="barhead"><p><b id="drawTitle">区域の線を引く</b>　角 <span id="drawCount">0</span>か所<span id="drawAddCount"></span></p>
@@ -2127,9 +2129,9 @@ body.renshu #btnUpd{display:none!important}
 <script src="meibo.js"></script><!-- 名簿（グループ表のPDF）から、人とグループをまとめて直す（区域係だけ） -->
 <script src="guruchu.js"></script><!-- グループの中心：区域係が地図に置き、グループ奉仕の区域の近さに使う -->
 <script src="joukyou-graph.js"></script><!-- 状況の「区域カードと留守宅カード」のグラフ（schedule.js のあと・kimari.js の前に読む） -->
-<script src="issho.js"></script><!-- 一緒に回る人：地図の区域の中を押したときの帯・QRでわたす・QRで受け取る（サーバーは gas/issho.gs） -->
+<script src="issho.js"></script><!-- 一緒に回る人：地図の区域の中を押したときの帯・QRで渡す・QRで受け取る（サーバーは gas/issho.gs） -->
 <script src="warifuri.js"></script><!-- 今日の割りふり：来た人をえらんで、地図で区域に分ける（今日回る人） -->
-<script src="folder.js"></script><script src="tanomu.js"></script><!-- 集まりごとのフォルダ（付箋）：集まりで使う区域カードを人ごとのフォルダにはさむ（D().folders） -->
+<script src="folder.js"></script><script src="tanomu.js"></script><script src="watasu.js"></script><!-- 集まりごとのフォルダ（付箋）：集まりで使う区域カードを人ごとのフォルダにはさむ（D().folders） -->
 <script src="matome.js"></script><!-- 地図でいくつも区域をえらんで、まとめて受け取る・係に頼む（まとめ番号 bt） -->
 <script src="nafuda.js"></script><!-- 名札：同じパソコンで使う人を切りかえる（区域係・?u=2〜9） -->
 <script src="tesuto.js"></script><!-- 設定の保守：テストの記録をまとめて消す（サーバーは gas/kuiki-maintenance.gs の wipeTest_） -->

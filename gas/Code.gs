@@ -272,7 +272,7 @@ function doPost(e) {
       if (typeof s21Api_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
       return json_(s21Api_(user, req));
     }
-    // 一緒に回る人を QR・番号でわたす（issho.gs）
+    // 一緒に回る人を QR・番号で渡す（issho.gs）
     if (req.action === 'tg_issue' || req.action === 'tg_take') {
       if (typeof tgApi_ !== 'function') return json_({ ok: false, error: 'unknown_action' });
       return json_(tgApi_(user, req));
@@ -2464,6 +2464,7 @@ function holdsTerr_(ctx, tid) {
   const d = t.data;
   if (d.holder === ctx.me) return true;
   if (isLeadOf_(ctx, d)) return true; // 今日の司会
+  { const a = passAt_(ctx, d); if (a && a.uid === ctx.me) return true; } // 渡された区域
   return (d.helpers || []).some(function (h) { return h.uid === ctx.me && Date.parse(h.until) > Date.now(); });
 }
 
@@ -2575,6 +2576,66 @@ function askByLeader_(ctx, old, t) {
     return a;
   });
 }
+/* グループの人に渡した区域（pass。画面は watasu.js）：グループ奉仕用の区域を、担当者が同じグループの1人に、日を決めて（または返すまで）使ってもらう
+     { id, uid（使う人）, h（そのときの担当者＝返却先）, from, until, by（渡した人）, at, x（終わった時刻）, xb（'u'＝使う人が返した・'h'＝返却してもらった） }
+   ・担当者・S-13・持てる枚数は変わらない。使う人は、その区域の家を記録でき、今日一緒に回る人を加えられる
+   ・渡せるのは、担当者と、担当者から2日以上預かっている司会者（asks。担当者の代わりに操作する）。預かりが終わっても、渡した分は続く
+   ・画面（app.js の passOf・canPass）と同じ決まり */
+function passOk_(ctx, d) { return !!(d && d.holder && d.group && d.use !== 'all' && Number(ctx.settings.groupOn)); }
+function passAt_(ctx, d) {
+  if (!passOk_(ctx, d) || !Array.isArray(d.pass)) return null;
+  const now = Date.now();
+  return d.pass.filter(function (a) { return a && a.uid !== d.holder && a.h === d.holder && !a.x && Date.parse(a.until) > now; }).pop() || null;
+}
+function passGiver_(ctx, d) {
+  if (!passOk_(ctx, d) || !canGroupTerr_(ctx.user)) return false;
+  if (d.holder === ctx.me) return true;
+  const l = leadActive_(ctx, d);
+  return !!(l && l.ask && l.uid === ctx.me && Date.parse(l.until) > Date.parse(jstDayEnd_(Date.parse(l.from))));
+}
+const PASS_KEEP_MS = 14 * DAY_MS; // 終わった分を残す日数（「返しました」の知らせのため）
+function passUntil_(v) {
+  const u = Date.parse(v), now = Date.now(), open = Date.parse('2099-01-01T00:00:00Z');
+  if (!isFinite(u) || u <= now) return '';
+  return new Date(u > open ? Date.parse('2099-12-31T00:00:00Z') : Math.min(u, now + 200 * DAY_MS)).toISOString();
+}
+/* 送ってきた pass から、変えてよい所だけを今の値に入れる。送ってこない古い画面では、今の値を残す */
+function passNext_(ctx, old, t) {
+  const cur = Array.isArray(old.pass) ? old.pass : [];
+  if (t.pass === undefined) return cur;
+  if (!passOk_(ctx, old)) return [];
+  const now = Date.now(), giver = passGiver_(ctx, old), sent = {}, have = {};
+  const list = (Array.isArray(t.pass) ? t.pass : []).filter(function (a) { return a && typeof a === 'object' && a.id; }).slice(-20);
+  list.forEach(function (a) { sent[String(a.id)] = a; });
+  let live = !!passAt_(ctx, old);
+  const res = [];
+  cur.forEach(function (a) {
+    have[a.id] = true;
+    const s = sent[a.id], isLive = a.h === old.holder && !a.x && Date.parse(a.until) > now;
+    if (!s) { // 無くなっている：渡した本人が、すぐに取り消したときだけ消す（ほかの端末の古い内容では消さない）
+      if (isLive && giver && a.by === ctx.me && now - Date.parse(a.at) < 10 * 60000) { live = false; return; }
+      res.push(a); return;
+    }
+    const o = Object.assign({}, a), mine = a.uid === ctx.me;
+    if (a.h !== old.holder || !(mine || giver)) { res.push(a); return; }
+    if (isLive && s.x) { o.x = nowIso_(); o.xb = mine ? 'u' : 'h'; live = false; }
+    else if (a.x && !s.x && !live && a.xb === (mine ? 'u' : 'h') && Date.parse(a.until) > now) { delete o.x; delete o.xb; live = true; } // 「取り消す」
+    else if (isLive && giver && !mine && String(s.until) !== String(a.until)) { const u = passUntil_(s.until); if (u) o.until = u; }
+    res.push(o);
+  });
+  if (giver && !live) {
+    const a = list.filter(function (x) { return !have[x.id] && !x.x; }).pop();
+    const id = a ? str_(a.id, 40) : '', uid = a ? str_(a.uid, 40) : '', until = a ? passUntil_(a.until) : '';
+    if (id && ID_RE.test(id) && until && uid !== old.holder && uid !== ctx.me && usersAll_().some(function (x) {
+      return x.id === uid && x.active !== false && !x.inactive && x.group && normGroup_(x.group) === normGroup_(old.group);
+    })) res.push({ id: id, uid: uid, h: old.holder, from: nowIso_(), until: until, by: ctx.me, at: nowIso_() });
+  }
+  return res.filter(function (a) {
+    const end = Math.min(Date.parse(a.until), a.x ? Date.parse(a.x) : Infinity);
+    return a.h === old.holder && end > now - PASS_KEEP_MS;
+  }).slice(-10);
+}
+function putPass_(o, list) { if (list.length) o.pass = list; else delete o.pass; return o; }
 function isLeadOf_(ctx, d) { const l = leadActive_(ctx, d); return !!l && l.uid === ctx.me; }
 /* t：送ってきた区域。lead.from（日本時間のその日の始まり）があれば、先の日の司会（60日先まで）。なければ今日 */
 function newLead_(ctx, old, t) {
@@ -3232,6 +3293,8 @@ function ruleTerritory0_(ctx, old, t) {
       const as = old.holder === ctx.me && t.group ? askByHolder_(ctx, old, t) : Array.isArray(old.asks) && t.asks !== undefined ? askByLeader_(ctx, old, t) : old.asks; // 係自身が司会の人なら、自分の分を返せる
       if (t.group && Array.isArray(as) && as.length) o.asks = as;
     }
+    delete o.pass; // グループの人に渡した分：担当者と使い道が同じあいだだけ
+    if (old && old.holder && old.holder === t.holder && t.group && t.use !== 'all' && old.group === t.group) putPass_(o, passNext_(ctx, old, t));
     if (o.fai !== undefined) { const f = t.holder ? cleanFai_(t.fai) : null; if (f) o.fai = f; else delete o.fai; } // 前の版の集まりごとのファイル（持っている間だけ）
     AZA_FIELDS.forEach(function (k) { if (old && old[k] !== undefined) o[k] = old[k]; else delete o[k]; });
     if (Array.isArray(t.azaManual) && t.azaManual.length) {
@@ -3287,7 +3350,7 @@ function ruleTerritory0_(ctx, old, t) {
     });
     // 集まりで使う区域の使い道：use='all' は全体の集まり（金曜の晩・日曜の昼など）。なければグループ奉仕
     if (asGroup && t.use === 'all') taken.use = 'all'; else delete taken.use;
-    delete taken.lead; delete taken.leadOff; delete taken.asks; // 今日の司会は、持っている人ごと
+    delete taken.lead; delete taken.leadOff; delete taken.asks; delete taken.pass; // 今日の司会は、持っている人ごと
     delete taken.fai; // 前の版の集まりごとのファイルも、持っている人ごと
     delete taken.lastRoundFrom; delete taken.firstLow; delete taken.paperHand; // firstLow＝係が目安未満で1回目を終えた印。次の巡回には持ち越さない
     delete taken.recLess; // 前の巡回の印（H2）
@@ -3298,7 +3361,7 @@ function ruleTerritory0_(ctx, old, t) {
       lastLentAt: old.lentAt || null, lastFirstAt: old.firstDoneAt || null, firstDoneAt: null, firstDonePct: null });
     delete o.use; // 使い道（全体の集まり）は、持っている間だけ
     delete o.fai; // 前の版の集まりごとのファイルも、持っている間だけ
-    delete o.lead; delete o.leadOff; delete o.asks; // 今日の司会・たのんだ司会も、返却で終わる
+    delete o.lead; delete o.leadOff; delete o.asks; delete o.pass; // 今日の司会・たのんだ司会も、返却で終わる
     // 1回目のあと、会えなかった家を「留守宅カード」にして返したとき
     let poolPct; // 留守宅カードにして返すときに数えた1回目の割合（下の rpct でも使う）
     let toPool = !!(t.awayPoolAt && !old.awayPoolAt);
@@ -3360,7 +3423,7 @@ function ruleTerritory0_(ctx, old, t) {
   }
   if (old.holder === me && t.holder === me) {
     const a = Object.assign({}, old), b = Object.assign({}, t);
-    ['helpers', 'parts', 'lead', 'leadOff', 'asks', 'azaManual', 'azaRedo', 'firstDoneAt', 'firstDonePct', 'firstLow', 'paperDone', 'paperLentAt', 'recLess', 'fai'].concat(AZA_FIELDS).forEach(function (k) { delete a[k]; delete b[k]; });
+    ['helpers', 'parts', 'lead', 'leadOff', 'asks', 'pass', 'azaManual', 'azaRedo', 'firstDoneAt', 'firstDonePct', 'firstLow', 'paperDone', 'paperLentAt', 'recLess', 'fai'].concat(AZA_FIELDS).forEach(function (k) { delete a[k]; delete b[k]; });
     if (stable_(a) === stable_(b)) {
       const o2 = Object.assign({}, old, { helpers: cleanHelpers_(ctx, t, me), parts: cleanParts_(ctx, t) });
       // 前の版の「集まりごとのファイル」（fai）：持っている人だけが書ける。今の画面は folders に移して消す。送ってこない古い画面では今の値を残す
@@ -3370,6 +3433,7 @@ function ruleTerritory0_(ctx, old, t) {
       if (curL && t.lead !== null) o2.lead = curL;
       else { delete o2.lead; if (curL) o2.leadOff = nowIso_(); } // 担当者が外した
       { const as = askByHolder_(ctx, old, t); if (as.length) o2.asks = as; else delete o2.asks; } // たのんだ司会
+      putPass_(o2, passNext_(ctx, old, t)); // グループの人に渡した分
       // 1回目を回り終えた（留守宅を回る段階になる）。1回だけ
       if (!old.firstDoneAt && t.firstDoneAt) {
         o2.firstDoneAt = clampTime_(t.firstDoneAt); // 端末の時計が大きくずれていればサーバーの時刻（総合監査 M6）
@@ -3383,6 +3447,12 @@ function ruleTerritory0_(ctx, old, t) {
     TAKE_KEYS.forEach(function (k) { delete a[k]; delete b[k]; });
     const lentSent = Date.parse(String(t.lentAt || '')), lentNow = Date.parse(String(old.lentAt || ''));
     if (stable_(a) === stable_(b) && isFinite(lentSent) && isFinite(lentNow) && Math.abs(lentSent - lentNow) < DAY_MS) return old;
+  }
+  // 渡された人：自分の分を返す・今日一緒に回る人を加える だけ。変わりがなければ、下の司会の決まりへ
+  if (old.holder && old.holder !== me && t.holder === old.holder && Array.isArray(old.pass) && old.pass.some(function (a) { return a.uid === me && a.h === old.holder; })) {
+    const act = passAt_(ctx, old), o4 = putPass_(Object.assign({}, old), passNext_(ctx, old, t));
+    if (act && act.uid === me && !isLeadOf_(ctx, old)) o4.helpers = cleanHelpers_(ctx, t, old.holder);
+    if (stable_(o4) !== stable_(old)) return o4;
   }
   // 今日の司会（担当者ではない監督・司会者）。送ってきた区域のほかの項目は使わない（受け付けるのは lead・今日回る人・範囲だけ）
   if (old.holder && old.holder !== me && t.holder === old.holder && leadOk_(ctx, old)) {
@@ -3401,6 +3471,7 @@ function ruleTerritory0_(ctx, old, t) {
     if (mine || myAsk) {
       const o3 = Object.assign({}, old);
       if (myAsk && t.asks !== undefined) o3.asks = askByLeader_(ctx, old, t);
+      if (askMe) putPass_(o3, passNext_(ctx, old, t)); // 担当者の代わりに渡す・返却してもらう（預かっているあいだ）
       if (mine && !wants) delete o3.lead; // 司会をやめる（今日回る人・範囲は、そのまま残す）
       if (!(mine && wants) && !askMe) return o3;
       o3.helpers = cleanHelpers_(ctx, t, old.holder);
