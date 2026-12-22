@@ -1,9 +1,10 @@
 /* =========================================================
-   warifuri.js  今日の割りふり（監督・司会者）
+   warifuri.js  区域カードを配る（監督・司会者。奉仕を始めるときに使う。今日の割りふり）
    ・① 今日来た人をえらぶ（名前の一覧）→ ② 地図で割りふる（名前を押してから区域を押す）
    ・割りふった人は、区域の「今日回る人」（t.helpers）になる。だれが来たか（来た人の一覧）は、このスマホの中だけ（今日まで）
    ・区域の札の中の「○○さん ×」を押すと外れて、下の「まだ決まっていない人」にもどる（回る範囲に入っている人は確かめる：dropHelper）
-   ・入口：区域カードの「集まりで使う区域」の見出しの下の［今日の割りふり］・フォルダの［人を割りふる］（folder.js）。カードの［今日回る人］は1枚ごとの一覧（openHelpers）
+   ・入口は1つ：区域カードの「集まりで使う区域」の見出しの下の［区域カードを配る］。フォルダがあるときは、どの区域を配るかを先にえらぶ（openPick。まとまりは folder.js の folWfSets）
+   ・カードやフォルダの［渡す］は、前もって渡すとき（tanomu.js・watasu.js）と、1枚だけ今日回る人をえらぶとき（openHelpers）
    ・地図の帯の［閉じる］（右上の×）でいつでもやめられる。入れた・外した人は、そのまま残る
    ・もう一度開くと、今日の分があれば①を飛ばして②から
    ・地図のタップ（onTerrTap）と、区域の帯（tgPeekOk）は、割りふりのあいだだけ、ここで受け取る
@@ -32,10 +33,27 @@
 
   window.wfOpen = function (ids) {
     only = ids && ids.length ? new Set(ids) : null;
-    if (!wfOk()) { toast('割りふる区域がありません'); return; }
+    if (!wfOk()) { toast('配る区域がありません'); return; }
     if (pool() || terrs().some(t => helpersOf(t).length)) { if (!pool()) savePool([]); startMap(); }
     else openList(false);
   };
+
+  /* ---------- どの区域を配るか（フォルダがあるときだけ） ---------- */
+  function openPick() {
+    only = null;
+    const all = terrs(), ok = new Set(all.map(t => t.id)), started = s => s.ids.some(id => helpersOf(terrById(id)).length);
+    const sets = (window.folWfSets ? folWfSets() : []).map(s => Object.assign({}, s, { ids: s.ids.filter(id => ok.has(id)) })).filter(s => s.ids.length);
+    if (!sets.length) { wfOpen(null); return; }
+    const inSet = new Set(sets.flatMap(s => s.ids)), rest = all.filter(t => !inSet.has(t.id)).map(t => t.id);
+    sets.sort((a, b) => (started(b) ? 1 : 0) - (started(a) ? 1 : 0)); // 配っているとちゅうのフォルダを上に
+    if (rest.length) sets.push({ tag: '', name: 'フォルダに入れていない区域', ids: rest });
+    if (sets.length === 1) { wfOpen(sets[0].ids); return; }
+    const nos = ids => ids.map((id, i) => `<span>${esc(terrById(id).no)}${i < ids.length - 1 ? '・' : ''}</span>`).join('<wbr>');
+    setSheet(headHtml(null, '区域カードを配る', 'どの区域を配りますか？') + sets.map((s, i) => `<button type="button" class="btn block wfset" data-wfset="${i}">
+        <span class="wfsh">${s.tag ? `<span class="foltag">${esc(s.tag)}</span>` : ''}${s.name ? `<span>${esc(s.name)}</span>` : ''}${started(s) ? '<span class="wfst">配っています</span>' : ''}<b>${s.ids.length}枚</b></span><small>区域 ${nos(s.ids)}</small></button>`).join('') +
+      `<button type="button" class="btn block" data-wfset="all">全部の区域（${all.length}枚）</button><button type="button" class="btn block" data-close>閉じる</button>`);
+    $$('[data-wfset]', $('#sheet')).forEach(b => { b.onclick = () => { const s = sets[b.dataset.wfset]; closeSheet(); wfOpen(s ? s.ids : null); }; });
+  }
 
   /* ---------- ① 今日来た人をえらぶ ---------- */
   function openList(fromMap) {
@@ -56,7 +74,7 @@
         ${others.length ? (mine.length ? `<details class="hother"><summary class="hgrp"><b>ほかの人（${others.length}人）</b></summary>${othersHtml}</details>` : othersHtml) : ''}
       </div>
       <p class="hint">えらんだ人は、このスマホの中だけに覚えておきます（今日まで）。もう区域に入れた人は、外すと区域からも外れます。</p>
-      <div class="hsavebar"><button class="btn primary block" id="wfNext">${fromMap ? '地図にもどる' : '次へ：地図で割りふる'}</button></div>
+      <div class="hsavebar"><button class="btn primary block" id="wfNext">${fromMap ? '地図にもどる' : '次へ：地図で配る'}</button></div>
       <button class="btn block" data-close>閉じる</button>`);
     const S = $('#sheet');
     $('#wfQ').oninput = e => {
@@ -70,7 +88,7 @@
       bs.forEach(b => { if (!b.dataset.asg) b.checked = !all; });
       $('#wfAll').textContent = all ? '全員えらぶ' : 'えらぶのをやめる';
     };
-    const onCount = () => { const n = $$('#wfList input:checked').length; $('#wfNext').textContent = (fromMap ? '地図にもどる' : '次へ：地図で割りふる') + (n ? `（${n}人）` : ''); };
+    const onCount = () => { const n = $$('#wfList input:checked').length; $('#wfNext').textContent = (fromMap ? '地図にもどる' : '次へ：地図で配る') + (n ? `（${n}人）` : ''); };
     $('#wfList').onchange = onCount; onCount();
     $('#wfNext').onclick = async () => {
       const ids = $$('#wfList input:checked').map(x => x.dataset.wfu);
@@ -131,11 +149,11 @@
     let el = $('#wfTray');
     if (!el) {
       el = document.createElement('div');
-      el.id = 'wfTray'; el.className = 'partpeek tp wftray'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '今日の割りふり');
+      el.id = 'wfTray'; el.className = 'partpeek tp wftray'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '区域カードを配る');
       const pp = $('#partPeek'); pp.parentNode.insertBefore(el, pp);
     }
     const w = waiting();
-    el.innerHTML = `<button type="button" class="wfx" id="wfClose" aria-label="閉じる">×</button><div class="pp-t"><b>今日の割りふり</b><small>${sel ? `${esc(uname(sel))}さんを入れる区域を、地図で押してください` : '名前を押してから、区域を押します。区域の中の名前（×）を押すと、ここにもどります。'}</small></div>
+    el.innerHTML = `<button type="button" class="wfx" id="wfClose" aria-label="閉じる">×</button><div class="pp-t"><b>区域カードを配る</b><small>${sel ? `${esc(uname(sel))}さんを入れる区域を、地図で押してください` : '名前を押してから、区域を押します。区域の中の名前（×）を押すと、ここにもどります。'}</small></div>
       <div class="pp-t"><small><b class="wfh">まだ決まっていない人（${w.length}人）</b></small></div>
       <div class="tpnames">${w.map(u => `<button type="button" class="tpname wfw${sel === u ? ' on' : ''}" data-wfsel="${esc(u)}" aria-pressed="${sel === u}">${esc(uname(u))}さん</button>`).join('')}<button type="button" class="tpname add" id="wfAdd">＋ 人を加える</button></div>
       <div class="pp-b"><button type="button" class="btn" id="wfList">来た人の一覧</button><button type="button" class="btn primary" id="wfDone">${!changed ? '閉じる' : w.length ? 'これで決める' : '全員決まりました'}</button></div>`;
@@ -145,7 +163,7 @@
     $('#wfList').onclick = () => openList(true);
     const close = () => {
       const c = changed; stop();
-      if (c) toast('割りふりを決めました。直すときは［今日の割りふり］をもう一度押します');
+      if (c) toast('区域カードを配りました。直すときは［区域カードを配る］をもう一度押します');
       if (typeof renderTerrs === 'function') renderTerrs();
     };
     $('#wfDone').onclick = close;
@@ -186,11 +204,11 @@
   const _rt = window.renderTerrs;
   if (_rt) window.renderTerrs = function () { const r = _rt.apply(this, arguments); if (on) paint(); return r; };
 
-  /* 区域カードの画面の［今日の割りふり］（集まりの時間の前後だけ目立たせる） */
+  /* 区域カードの画面の［区域カードを配る］（集まりの時間の前後は青くする） */
   window.wfBtnHtml = function () {
     if (!wfOk()) return '';
     const hot = typeof meetingNow === 'function' && meetingNow();
-    return `<button class="btn block wideadd twoline${hot ? ' primary' : ''}" data-wfopen><b>今日の割りふり</b><small>来た人をえらんで、地図で区域に分ける</small></button>`;
+    return `<button class="btn block twoline wfgo${hot ? ' primary' : ''}" data-wfopen><b>区域カードを配る</b><small>来た人を、地図で区域に分けます</small></button>`;
   };
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-wfopen]'); if (b) { e.preventDefault(); wfOpen(b.dataset.wfopen ? b.dataset.wfopen.split(',') : null); } });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-wfopen]'); if (b) { e.preventDefault(); openPick(); } });
 })();

@@ -3159,7 +3159,7 @@ window.KUIKI_I18N.es = {
 "全体の集まりの区域カード": "Tarjeta de territorio de la reunión general",
 "{0}グループ奉仕": "Predicación del grupo {0}",
 "集まりで使う区域": "Territorios para las reuniones",
-"グループ奉仕と全体の集まりで使う区域です。［渡す］で人をえらぶと、その人も記録できます。": "Territorios para la predicación en grupo y la reunión general. Con [Entregar] elige a las personas, y ellas también pueden registrar.",
+"グループ奉仕と全体の集まりで使う区域です。奉仕を始めるときは［区域カードを配る］、前もって渡すときは、カードやフォルダの［渡す］を使います。": "Territorios para la predicación en grupo y la reunión general. Al empezar la predicación use [Repartir territorios]; para entregar con anticipación, [Entregar] en la tarjeta o la carpeta.",
 "＋ 集まりで使う区域をもらう": "＋ Recibir territorio para las reuniones",
 "集まりで使う区域をもらう": "Recibir territorio para las reuniones",
 "集まりで使う区域は{0}枚までです（申し込み中もふくみます）。": "Hasta {0} territorios para las reuniones (incluye solicitudes pendientes).",

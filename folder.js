@@ -10,7 +10,7 @@
      見出しは付けず、フォルダの形（左上の耳「フォルダ」）と、閉じているときの中の区域番号で、区域がまとまっていることを見せる
    ・区域を入れる・出す：地図で区域を押す（ほかのフォルダの区域は灰色）／リスト（番号順で親番号ごとに「まとめて入れる」・しばらく回っていない順）。
      えらんでいるあいだは送らない（dr に控えるだけ）。地図・リストどちらの［決める］でも、1回でまとめて入れる・出す
-   ・フォルダの［人を割りふる］で、そのフォルダの区域だけを「今日の割りふり」（warifuri.js）に出す
+   ・奉仕を始めるときに人を分けるのは、見出しの下の［区域カードを配る］（warifuri.js）。どのフォルダの区域を配るかは、そこでえらぶ（folWfSets）
    ・新しいフォルダは空でも作れる（付箋はメモ書き。日・時刻はなくてもよい）
    ・終わった集まりのフォルダも、カードを入れたまま残す（ゆくゆくはフォルダごと借りる・返す）
    ・前の版（区域に書いた fai・このスマホの kuiki_fai_）は、ひらいたときに folders に移して消す
@@ -135,7 +135,7 @@
       const open = isOpen(f.id);
       return `<section class="fol hot">
         ${folHeadHtml(f.id, open, tagTxt(f), `${uname(f.by)}さんのフォルダ・${leadWord(leadOf(cs[0]))}`, cs)}
-        ${open ? `<div class="folbody"><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div><div class="folcards">${cs.map(cardOf).join('')}</div><button type="button" class="btn block folret" data-folleadids="${esc(cs.map(t => t.id).join(','))}">フォルダごと返す（${cs.length}枚）</button>${window.askEndNote ? askEndNote(cs) : ''}</div>` : ''}
+        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><button type="button" class="btn block folret" data-folleadids="${esc(cs.map(t => t.id).join(','))}">フォルダごと返す（${cs.length}枚）</button>${window.askEndNote ? askEndNote(cs) : ''}</div>` : ''}
       </section>`;
     }).join('');
     const wHtml = window.askWaitHtml ? askWaitHtml() : ''; // たのまれた先の日の司会（tanomu.js）
@@ -147,7 +147,7 @@
       const cs = cardsOf(f), end = ended(f), open = isOpen(f.id);
       const mine = cs.filter(t => t.holder === me().id).length, ls = leadsOf(f), lat = later(f);
       // ボタンはカードの上（枚数が多くても、下まで送らずに押せる）。［区域を入れる・出す］は［…］の中。ほかのボタンが無いとき（空のフォルダなど）だけ、ここに出す
-      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn" data-askgive="${esc(f.id)}">渡す</button>` : '') + (!end && !lat && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : '');
+      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn primary" data-askgive="${esc(f.id)}">渡す</button>` : ''); // まだ渡していないカードがあるときだけ出る
       const acts = `<div class="folacts">${main || `<button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>`}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>`;
       // 返すボタンは、使い終わってから押すので、カードの下のまま
       const rets = (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '') +
@@ -160,9 +160,12 @@
     // 新しいフォルダは空でも作れる（区域は［区域を入れる・出す］でほかのフォルダから移せる）
     return news + lHtml + wHtml + own + cards + add;
   };
-  // フォルダがあるときは、フォルダごとの［人を割りふる］を使う（見出しの下の［今日の割りふり］は出さない）
-  const _wfBtn = window.wfBtnHtml;
-  if (_wfBtn) window.wfBtnHtml = () => (sorted().some(f => !ended(f) && cardsOf(f).length) ? '' : _wfBtn());
+  /* ［区域カードを配る］でえらぶまとまり（warifuri.js）：終わっていない自分のフォルダと、今日の司会で預かっている、ほかの人のフォルダ */
+  window.folWfSets = () => {
+    const mine = sorted().filter(f => !ended(f)), inAny = new Set(mine.flatMap(f => f.cards || []));
+    const oth = (D().folders || []).filter(f => f && f.by !== me().id).map(f => ({ tag: tagTxt(f), name: `${uname(f.by)}さんのフォルダ`, ids: (f.cards || []).filter(id => { const t = terrById(id); return t && !inAny.has(id) && t.holder === f.by && isLead(t); }) }));
+    return mine.map(f => ({ tag: tagTxt(f), name: subTxt(f), ids: cardsOf(f).map(t => t.id) })).concat(oth);
+  };
 
   /* ---------- 付箋を書く（作る・書きかえる） ---------- */
   // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, onSave(付箋) }。同じ画面をそのまま使う
@@ -439,8 +442,6 @@
     else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
     else if ((x = q('[data-folleadret]'))) leadRetAll(x.dataset.folleadret);
     else if ((x = q('[data-folleadids]'))) leadRetIds(String(x.dataset.folleadids).split(','));
-    else if ((x = q('[data-folwfids]'))) { const ids = String(x.dataset.folwfids).split(',').filter(id => terrById(id)); if (ids.length && window.wfOpen) wfOpen(ids); }
-    else if ((x = q('[data-folwf]'))) { const f = byId(x.dataset.folwf), ids = f ? cardsOf(f).map(t => t.id) : []; if (ids.length && window.wfOpen) wfOpen(ids); }
   });
   const _tap = window.onTerrTap;
   window.onTerrTap = function (t) {

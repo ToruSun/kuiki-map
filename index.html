@@ -317,6 +317,11 @@ button.tile:focus-visible{outline:3px solid var(--brand-ink);outline-offset:2px}
 .btn.block.wideadd.twoline{margin:0 0 14px}
 .btn.twoline{flex-direction:column;gap:2px;line-height:1.3;padding:8px 10px;white-space:normal;text-align:center}
 .btn.twoline small{font-weight:400;font-size:13px}
+.btn.wfgo{min-height:68px;margin:12px 0 14px;border-color:var(--terr);background:var(--terr-soft)} /* 区域カードを配る（warifuri.js） */
+.btn.wfgo.primary{border-color:var(--brand-ink,var(--ink));background:var(--brand)}
+.btn.wfset{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:72px;padding:10px 12px;text-align:left;white-space:normal}
+.wfsh{display:flex;align-items:center;gap:10px}.wfsh b{margin-left:auto;white-space:nowrap}.wfset small{color:var(--ink2);line-height:1.4}.wfset small span{white-space:nowrap}
+.wfst{color:var(--terr);font-size:15px;white-space:nowrap}
 .leadtag{display:inline-block;background:#FFF4E5;color:#7A4100;border:2px solid #D98A1C;border-radius:99px;padding:0 8px;font-size:13px;font-weight:700;margin-right:6px;vertical-align:middle;white-space:nowrap}
 .leadline{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .leadchip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-height:44px;background:#FFF4E5;border:2px solid #D98A1C;border-radius:22px;padding:4px 14px;color:#4A2700;font:inherit;font-size:16px;text-align:left;line-height:1.4}
@@ -2127,7 +2132,7 @@ body.renshu #btnUpd{display:none!important}
 <script src="guruchu.js"></script><!-- グループの中心：区域係が地図に置き、グループ奉仕の区域の近さに使う -->
 <script src="joukyou-graph.js"></script><!-- 状況の「区域カードと留守宅カード」のグラフ（schedule.js のあと・kimari.js の前に読む） -->
 <script src="issho.js"></script><!-- 一緒に回る人：地図の区域の中を押したときの帯・QRで渡す・QRで受け取る（サーバーは gas/issho.gs） -->
-<script src="warifuri.js"></script><!-- 今日の割りふり：来た人をえらんで、地図で区域に分ける（今日回る人） -->
+<script src="warifuri.js"></script><!-- 区域カードを配る：来た人をえらんで、地図で区域に分ける（今日回る人） -->
 <script src="folder.js"></script><script src="tanomu.js"></script><script src="watasu.js"></script><!-- 集まりごとのフォルダ（付箋）：集まりで使う区域カードを人ごとのフォルダにはさむ（D().folders） -->
 <script src="matome.js"></script><!-- 地図でいくつも区域をえらんで、まとめて受け取る・係に頼む（まとめ番号 bt） -->
 <script src="nafuda.js"></script><!-- 名札：同じパソコンで使う人を切りかえる（区域係・?u=2〜9） -->
