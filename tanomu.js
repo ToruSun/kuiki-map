@@ -61,7 +61,7 @@
   async function fresh() { if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } } }
 
   /* ---------- 司会をたのむ ---------- */
-  let st = null; // { id（フォルダ）, m（'2027-01'）, pick: {日: 人} , plus: [足した日], ima: {...}, ad: {...} }
+  let st = null; // { id（フォルダ）, m（'2027-01'）, pick: {日: 人}, plus: [足した日], del: [× で消した、たのんである日], dirty（まだ送っていない変更がある）, ima, ad }
   const addM = (m, n) => { const [y, x] = m.split('-').map(Number); return new Date(Date.UTC(y, x - 1 + n, 1)).toISOString().slice(0, 7); };
   function dayRows(f, m) {
     const ts = own(f), all = ts.length && ts.every(isAllUse), some = ts.some(isAllUse), by = new Map();
@@ -84,19 +84,25 @@
     days.forEach(d => { if (!(d in st.pick)) return; const o = nowAsk(ts, d), n = st.pick[d]; if (n === o) return; if (n) put.push(d); else off.push(d); });
     return { put, off };
   };
-  const okTxt = x => (x.put.length ? `${x.put.length}日分をたのむ` : x.off.length ? '変えたことを決める' : '司会する人をえらんでください');
-  function paintOk(f, days) { const b = $('#askOk'); if (!b) return; const x = diff(f, days); b.textContent = okTxt(x); b.disabled = !x.put.length && !x.off.length; }
+  const okTxt = x => [x.put.length ? `${x.put.length}日分をたのむ` : '', x.off.length ? `${x.off.length}日分を取りやめる` : ''].filter(Boolean).join('・') || '司会する人をえらんでください';
+  function paintOk(f, days) { const b = $('#askOk'); if (!b) return; const x = diff(f, days); b.textContent = okTxt(x); b.disabled = !x.put.length && !x.off.length;
+    const h = $('#askNone'); if (h) h.hidden = !st.plus.some(d => !st.pick[d]) || b.disabled; }
   const sub = f => `「${esc(tag(f))}」のフォルダ・区域${own(f).length}枚`;
   const row = (r, f) => {
     const b = groups(own(f), a => a.x && a.xb === 'l' && isDay(a, r.d))[0];
-    return `<div class="askrow"><div><b>${full(r.d)}</b>${r.ss.length ? `<small>${[...new Set(r.ss.map(s => s.time).filter(Boolean))].map(esc).join('・')}</small>` : ''}${b && !st.pick[r.d] ? `<small>${esc(uname(b.a.uid))}さんが返しました</small>` : ''}</div>
-      <select data-askday="${r.d}" aria-label="${full(r.d)}に司会する人">${opts(st.pick[r.d], 'たのまない')}</select></div>`;
+    // たのんである日を × で消したとき：一覧に残し、［たのむ］を押すまで取り消せる
+    if (st.del.includes(r.d)) return `<div class="askrow off" data-askrow="${r.d}"><div><b>${full(r.d)}</b><small>${esc(uname(nowAsk(own(f), r.d)))}さん：取りやめます</small></div><button type="button" class="btn small" data-askundel="${r.d}">もどす</button></div>`;
+    const x = !r.ss.length && (st.plus.includes(r.d) || nowAsk(own(f), r.d)); // カレンダーの予定の日は消せない（「たのまない」をえらぶ）
+    return `<div class="askrow" data-askrow="${r.d}"><div><b>${full(r.d)}</b>${r.ss.length ? `<small>${[...new Set(r.ss.map(s => s.time).filter(Boolean))].map(esc).join('・')}</small>` : ''}${b && !st.pick[r.d] ? `<small>${esc(uname(b.a.uid))}さんが返しました</small>` : ''}</div>
+      <select data-askday="${r.d}" aria-label="${full(r.d)}に司会する人">${opts(st.pick[r.d], x && !st.pick[r.d] ? '人をえらぶ' : 'たのまない')}</select>${x ? `<button type="button" class="askx" data-askdel="${r.d}" aria-label="${full(r.d)}を消す">×</button>` : ''}</div>`;
   };
-  function wireRows(f) { $$('[data-askday]', $('#sheet')).forEach(s => { s.onchange = () => { st.pick[s.dataset.askday] = s.value; paintOk(f, Object.keys(st.pick)); }; }); }
+  function wireRows(f) { $$('[data-askday]', $('#sheet')).forEach(s => { s.onchange = () => { st.pick[s.dataset.askday] = s.value; st.dirty = true; guard(); paintOk(f, Object.keys(st.pick)); }; });
+    $$('[data-askdel]', $('#sheet')).forEach(b => { b.onclick = () => { const d = b.dataset.askdel; st.plus = st.plus.filter(x => x !== d); if (nowAsk(own(f), d)) { st.del.push(d); st.pick[d] = ''; } else delete st.pick[d]; st.dirty = true; sheetKeep = true; draw(); }; });
+    $$('[data-askundel]', $('#sheet')).forEach(b => { b.onclick = () => { const d = b.dataset.askundel; st.del = st.del.filter(x => x !== d); delete st.pick[d]; sheetKeep = true; draw(); }; }); }
   window.askOpen = id => {
     const f = fol(id); if (!askCan(f)) return;
     if (!people().length) { toast('司会をたのめる人（ほかの監督・司会者）がいません'); return; }
-    st = { id, m: today().slice(0, 7), pick: {}, plus: [] };
+    st = { id, m: today().slice(0, 7), pick: {}, plus: [], del: [], dirty: false };
     // 今月に日がなければ、日のある次の月から
     for (let i = 0; i < 4 && !dayRows(f, st.m).length; i++) st.m = i === 3 ? today().slice(0, 7) : addM(st.m, 1);
     draw();
@@ -115,34 +121,49 @@
       ${rows.some(r => r.ss.some(s => s.host && !s.group)) ? '<p class="hint">カレンダーの予定に司会者の名前があれば、はじめから入っています。</p>' : ''}
       <div class="asknav"><button type="button" class="btn" data-askm="-1"${st.m <= m0 ? ' disabled' : ''}>‹ ${mn(addM(st.m, -1))}</button><button type="button" class="btn" data-askm="1"${st.m >= addM(m0, 5) ? ' disabled' : ''}>${mn(addM(st.m, 1))} ›</button></div>
       <button type="button" class="btn block baddfl" id="askAdd">＋ 予定にない日を足す</button>
+      <p class="hint" id="askNone" hidden>人をえらんでいない日は、たのみません。</p>
       <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"></button></div>
       <button type="button" class="btn block" data-close>やめる</button>`);
-    wireRows(f); paintOk(f, Object.keys(st.pick));
+    wireRows(f); guard(); paintOk(f, Object.keys(st.pick));
     $('#askIma').onclick = () => { st.ima = { who: '', k: 'back', d: jstYmd(now() + DAY) }; drawIma(); };
-    $('#askAdd').onclick = () => { st.ad = { d: rows.length ? rows[rows.length - 1].d : today(), rep: 0, until: schedMonthEnd(rows.length ? rows[rows.length - 1].d : today()) }; drawAdd(); };
+    $('#askAdd').onclick = () => { const d = rows.length ? jstYmd(dayMs(rows[rows.length - 1].d) + 7 * DAY) : st.m === m0 ? today() : st.m + '-01'; st.ad = { d, rep: 0, until: schedMonthEnd(d) }; drawAdd(); };
     $$('[data-askm]', $('#sheet')).forEach(b => { b.onclick = () => { st.m = addM(st.m, Number(b.dataset.askm)); sheetKeep = true; draw(); }; });
     $('#askOk').onclick = () => save(Object.keys(st.pick));
   }
-  /* 予定にない日を足す */
+  /* 予定にない日を足す：一覧に日を足すだけ（まだたのまない）。たのむのは、もとの画面の［○日分をたのむ］で1回にまとめる */
   function drawAdd() {
     const f = fol(st.id); if (!f) { closeSheet(); return; }
     const a = st.ad, max = jstYmd(now() + 190 * DAY);
-    const days = schedRepeatDates(a.d, a.rep, a.until).dates.filter(d => d >= today() && d <= max);
-    days.forEach(d => { if (!(d in st.pick)) st.pick[d] = nowAsk(own(f), d); });
+    const all = schedRepeatDates(a.d, a.rep, a.until).dates.filter(d => d >= today() && d <= max);
+    const has = new Set(all.filter(d => !st.del.includes(d) && dayRows(f, d.slice(0, 7)).some(r => r.d === d))), days = all.filter(d => !has.has(d));
     setSheet(headHtml(null, '日を足す', sub(f)) + `
       <label class="field"><span>${a.rep ? 'はじめの日' : '日にち'}</span><input type="date" id="askD" min="${today()}" max="${max}" value="${esc(a.d)}"></label>
       <div class="field"><span>くり返し</span><div class="seg askseg" role="group" aria-label="くり返し">${[[0, 'しない'], [7, '毎週'], [14, '2週ごと']].map(([n, l]) => `<button type="button" data-askrep="${n}" aria-pressed="${a.rep === n}">${l}</button>`).join('')}</div></div>
       ${a.rep ? `<label class="field"><span>いつまで</span><input type="date" id="askU" min="${today()}" max="${max}" value="${esc(a.until)}"></label>` : ''}
-      <p class="q">司会する人</p>
-      ${days.map(d => row({ d, ss: [] }, f)).join('') || '<p class="muted">今日から半年先までの日を入れてください。</p>'}
-      <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"></button></div>
+      <p class="hint">${!all.length ? '今日から半年先までの日を入れてください。' : `${days.length ? `足す日：${days.map(full).join('、')}` : ''}${has.size ? `${days.length ? '<br>' : ''}もう一覧にある日：${[...has].map(full).join('、')}` : ''}`}</p>
+      <p class="hint">司会する人は、前の画面でえらびます。</p>
+      <div class="hsavebar"><button type="button" class="btn primary block" id="askPut"${days.length ? '' : ' disabled'}>${days.length > 1 ? `${days.length}日分を足す` : 'この日を足す'}</button></div>
       <button type="button" class="btn block" id="askBack">もどる</button>`);
-    wireRows(f); paintOk(f, Object.keys(st.pick));
+    guard();
     $('#askD').onchange = e => { a.d = e.target.value; if (a.d && a.until < a.d) a.until = schedMonthEnd(a.d); sheetKeep = true; drawAdd(); };
     if ($('#askU')) $('#askU').onchange = e => { a.until = e.target.value; sheetKeep = true; drawAdd(); };
     $$('[data-askrep]', $('#sheet')).forEach(b => { b.onclick = () => { a.rep = Number(b.dataset.askrep); sheetKeep = true; drawAdd(); }; });
-    $('#askBack').onclick = () => { days.forEach(d => { if (st.pick[d] && !st.plus.includes(d)) st.plus.push(d); }); if (days.length && days.some(d => st.pick[d])) st.m = days[0].slice(0, 7); draw(); };
-    $('#askOk').onclick = () => save(Object.keys(st.pick));
+    $('#askBack').onclick = draw;
+    $('#askPut').onclick = () => {
+      days.forEach(d => { if (st.del.includes(d)) { st.del = st.del.filter(x => x !== d); delete st.pick[d]; } else st.pick[d] = ''; if (!st.plus.includes(d)) st.plus.push(d); });
+      st.m = days[0].slice(0, 7); st.dirty = true; draw();
+      const r = $(`[data-askrow="${days[0]}"]`); if (r) r.scrollIntoView({ block: 'center' });
+    };
+  }
+  /* えらんだだけで、まだたのんでいないときは、閉じる前に確かめる */
+  function guard() {
+    if (!st.dirty) return;
+    sheetGuard = async () => {
+      const f = fol(st.id), x = f ? diff(f, Object.keys(st.pick)) : null;
+      if (x && (x.put.length || x.off.length) && !await ask('', { title: 'まだたのんでいません', body: 'えらんだ内容は、まだ送っていません。閉じると、なくなります。', ok: 'たのまずに閉じる', cancel: '画面にもどる' })) return;
+      closeSheet();
+    };
+    $$('[data-close]', $('#sheet')).forEach(b => { b.onclick = sheetGuard; });
   }
   async function save(days) {
     await fresh();
@@ -150,7 +171,7 @@
     const ts = own(f), x = diff(f, days); if (!x.put.length && !x.off.length) return;
     const p = Object.assign({}, st.pick);
     closeSheet();
-    commit(x.put.length ? `${x.put.length}日分の司会をたのみました` : '司会の予定を変えました', () => {
+    commit([x.put.length ? `${x.put.length}日分の司会をたのみました` : '', x.off.length ? `${x.off.length}日分を取りやめました` : ''].filter(Boolean).join('・'), () => {
       x.put.concat(x.off).forEach(d => stop(ts, a => isDay(a, d)));
       x.put.forEach(d => add(ts, p[d], d === today() ? now() + 1 : dayMs(d), endMs(d), newId()));
     });
@@ -172,6 +193,7 @@
       ${hit ? `<div class="notice warn">${full(jstYmd(fr(hit.a)))}は${esc(uname(hit.a.uid))}さんにたのんでいます。その日になると、${esc(uname(hit.a.uid))}さんに移ります。</div>` : ''}
       <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"${u && until ? '' : ' disabled'}>${u ? `${esc(u.name)}さんに今すぐわたす` : 'わたす人をえらんでください'}</button></div>
       <button type="button" class="btn block" id="askBack">もどる</button>`);
+    guard();
     $('#askWho').onchange = e => { s.who = e.target.value; sheetKeep = true; drawIma(); };
     $$('[data-askk]', $('#sheet')).forEach(b => { b.onclick = () => { s.k = b.dataset.askk; sheetKeep = true; drawIma(); }; });
     if ($('#askD')) $('#askD').onchange = e => { s.d = e.target.value; sheetKeep = true; drawIma(); };
@@ -181,6 +203,7 @@
       const g = fol(st.id), cs = g ? own(g) : []; if (!cs.length) { closeSheet(); toast('このフォルダに、あなたのカードがありません'); return; }
       closeSheet();
       commit(`「${tag(g)}」のフォルダ（${cs.length}枚）を${u.name}さんにわたしました`, () => add(cs, u.id, now(), until, newId()));
+      if (st.dirty) { const y = diff(g, Object.keys(st.pick)); if (y.put.length || y.off.length) draw(); } // 日を決めてたのむほうに、まだ送っていない分があれば、画面にもどる
     };
   }
 
