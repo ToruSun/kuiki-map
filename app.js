@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.498';
+var APP_JS_VER = '2026.13.499';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -2122,6 +2122,7 @@ async function refresh(force) {
   const j = await api('load', { since: Store.seq });
   if (j.mode === 'stale') { Store.needFull = true; await reloadAll(true); return; }
   receive(j);
+  if (!Store.inbox.length) Store.dataAt = Date.now(); // 最新のデータを受け取って、画面に入れた時刻（schedule.js の fresh）
 }
 function updateSyncBadge(text) {
   const el = $('#syncState');
@@ -3231,6 +3232,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.499', items: [
+    ['係', '申し込みの区域を貸し出すとき、押してから数秒待たされることがあったのを短くしました。待つときは「貸し出しています…」と、すぐ出ます。']
+  ] },
   { v: '2026.13.498', items: [
     ['集', '区域カードを続けて返しているあいだの「まとめ中」の表示をなくしました。']
   ] },
