@@ -26,6 +26,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "ほかのグループのグループ奉仕用の区域は、出ません。": "No aparecen los territorios que otros grupos usan para su predicación.",
 "今、あなたが司会できる、ほかの人の区域カードはありません。": "Ahora no hay tarjetas de otras personas con las que usted pueda dirigir.",
 "渡す人（{0}グループの司会する人・1人）": "A quién entregarla (quien dirige en el grupo {0}, una persona)",
+"フォルダを閉じたままでも、中の区域がグループ用か、全体の集まり用かが分かるように、札を出しました。両方がまざっているときは、分けて出します。": "Ahora, aun con la carpeta cerrada, una etiqueta indica si sus territorios son para el grupo o para la reunión general. Si hay de los dos, se muestran por separado.",
 "渡せる人（同じグループの監督・司会者）がいません": "No hay a quién entregarla (otro superintendente o conductor del mismo grupo)",
 "区域{0}は{1}グループ用なので、{2}さんには渡しません。渡すのは、区域{3}だけです。": "El territorio {0} es del grupo {1}, así que no se entrega a {2}. Solo se entrega el territorio {3}.",
 "グループ奉仕用の区域は、同じグループの監督・司会者だけが司会できるようにしました。ほかのグループの監督・司会者には渡せず、［ほかの人のカードで司会する］にも出ません。今日回る人には、今までどおりほかのグループの人もえらべます。全体の集まりの区域は変わりません。": "Con los territorios para la predicación en grupo solo pueden dirigir el superintendente y los conductores del mismo grupo. No se pueden entregar a los de otros grupos ni aparecen en «Dirigir con la tarjeta de otro». Para salir hoy, como hasta ahora, se puede elegir también a personas de otros grupos. Los territorios para la reunión general no cambian.",

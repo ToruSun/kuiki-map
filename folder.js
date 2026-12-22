@@ -130,12 +130,17 @@
   // 中のカードをまとめて印刷・送る（chizu-okuru.js）。地図を印刷できるカードがあるときだけ
   const printBtn = (cs, tag) => (window.openFolderSend && cs.some(mapSendOk) ? `<button type="button" class="btn" data-folprint="${esc(cs.map(t => t.id).join(','))}" data-foltagname="${esc(tag)}">印刷</button>` : '');
   const cardOf = t => (t.holder === me().id ? cardHtml(t, true) : cardHtml(t, false, true));
-  /* フォルダの頭（tanomu.js の先の日のフォルダも同じ形）。open が null なら開け閉めなし。閉じているときは、中の区域番号を下に1行 */
+  /* フォルダの頭（tanomu.js の先の日のフォルダも同じ形）。open が null なら開け閉めなし。下の行に使い道の札（カードと同じ useBadge）。
+     閉じているときは、その横に中の区域番号。グループ用と全体用がまざっていれば、使い道ごとに1行 */
   const ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2.5 3h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
   window.folHeadHtml = (id, open, tag, sub, ts) => {
     const inn = `<span class="foltab">${ICO}<span>フォルダ</span></span><span class="foltag">${esc(tag)}</span><span class="folsub">${esc(sub)}</span><b>${ts.length}枚</b>`;
-    if (open === null) return `<div class="folhead">${inn}</div>`;
-    return `<button type="button" class="folhead" data-foltog="${esc(id)}" aria-expanded="${open}">${inn}<span class="folarr" aria-hidden="true">›</span>${!open && ts.length ? `<span class="folnos">区域 ${ts.map((t, i) => `<span>${esc(t.no)}${i < ts.length - 1 ? '・' : ''}</span>`).join('<wbr>')}</span>` : ''}</button>`;
+    const by = new Map();
+    ts.forEach(t => { const k = t.group ? useName(t) : ''; if (!by.has(k)) by.set(k, []); by.get(k).push(t); });
+    const nos = a => ` 区域 ${a.map((t, i) => `<span>${esc(t.no)}${i < a.length - 1 ? '・' : ''}</span>`).join('<wbr>')}`;
+    const use = [...by.values()].map(a => `<span class="folnos">${a[0].group ? useBadge(a[0]) : ''}${open === false ? nos(a) : ''}</span>`).join('');
+    if (open === null) return `<div class="folhead">${inn}${use}</div>`;
+    return `<button type="button" class="folhead" data-foltog="${esc(id)}" aria-expanded="${open}">${inn}<span class="folarr" aria-hidden="true">›</span>${use}</button>`;
   };
   // 手もとのカードが0枚でも、自分のフォルダ（空の物も）があれば出す（app.js の renderCards）。中が無くなった、司会で受け取ったフォルダは数えない
   window.folHas = () => { tidy(); return fols().some(f => !f.lf || cardsOf(f).length); };
