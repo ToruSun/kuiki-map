@@ -506,8 +506,18 @@ function journalSheet_() {
   }
   return sh;
 }
+/* 変更の記録をためて、まとめて1回で書く。区域とフォルダのように、いっしょに届かないと画面がばらばらに見える物に使う
+   （区域だけ先に記録すると、その間に取りに来たスマホには区域だけが届き、次に取りに来るまでフォルダにまとまらない）。
+   途中で止まっても、そこまでにシートへ書いた分は必ず記録する */
+let JOURNAL_HOLD_ = null;
+function journalTogether_(fn) {
+  if (JOURNAL_HOLD_) return fn();
+  JOURNAL_HOLD_ = [];
+  try { return fn(); } finally { const e = JOURNAL_HOLD_; JOURNAL_HOLD_ = null; journal_(e); }
+}
 function journal_(entries) {
   if (!entries.length) return;
+  if (JOURNAL_HOLD_) { entries.forEach(function (e) { JOURNAL_HOLD_.push(e); }); return; }
   const sh = journalSheet_();
   const info = seqInfoFresh_();
   if (sh.getLastRow() !== Math.max(1, info.seq - info.base + 2)) {
@@ -2233,7 +2243,12 @@ function applyChanges_(user, ch, opt) {
   const col = function (name) { return ctx.cols[name] || (ctx.cols[name] = readCol_(name)); };
   ctx.col = col;
 
-  applySet_(ctx, 'territories', ch.territories, ruleTerritory_, function (c) { return ctx.admin; }, reject);
+  // 集まりごとのフォルダ（人ごとの持ち物。古い画面からは来ない）。消せるのも本人だけ。
+  // 貸し出しでは、区域とフォルダが相手のスマホにいっしょに届くように、変更の記録を1回で書く
+  journalTogether_(function () {
+    applySet_(ctx, 'territories', ch.territories, ruleTerritory_, function (c) { return ctx.admin; }, reject);
+    applySet_(ctx, 'folders', ch.folders, ruleFolder_, function (c) { return !!(c.data && c.data.by === me); }, reject);
+  });
   // 留守宅カードで回り終えた区域：その区域の返却の記録を「回り終えた」にする（伝道者は返却の記録を書きかえられないので、ここで行う）
   if (ctx.poolDone && ctx.poolDone.length) {
     const rm = col('returns'), rups = [];
@@ -2247,8 +2262,6 @@ function applyChanges_(user, ch, opt) {
   if ((ch.territories || ch.agedata) && typeof azaCheck_ === 'function') azaCheck_(ctx);
   // おすすめの押さえ（古い画面からは来ない）。家より先に入れる（同じ送信で「今行く」と仮の家を消すが来たとき、消せるように）
   applySet_(ctx, 'holds', ch.holds, ruleHold_, function (c) { return ctx.admin || (c.data && c.data.by === me); }, reject);
-  // 集まりごとのフォルダ（人ごとの持ち物。古い画面からは来ない）。消せるのも本人だけ
-  applySet_(ctx, 'folders', ch.folders, ruleFolder_, function (c) { return !!(c.data && c.data.by === me); }, reject);
   // 家の削除の前に（H8）
   //  ・係以外：記録・尊重・注意・受け持ち・引き継ぎのある家は消せない（記録のある家は区域係だけが消せる）。先に調べておく
   //  ・係：尊重を「場所だけの印」として先に残す。残せなかった家は消さない（尊重が消えないように）

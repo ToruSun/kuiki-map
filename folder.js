@@ -47,8 +47,11 @@
     let ch = false;
     fs.forEach(f => {
       const had = f.cards || [], cards = had.filter(id => !last.has(id) || last.get(id) === f);
-      const back = id => { const t = terrById(id); return last.has(id) || !t || !t.holder; }; // 返した・新しいフォルダに移った
-      if (had.length && !cards.some(id => last.has(id)) && (f.fr === 'k' || had.some(back))) { dropFolder(f.id); ch = true; }
+      // 返した・新しいフォルダに移った。フォルダが区域より先に届いたとき（区域はまだ手もとにない）に消さないよう、
+      // 返した日時がフォルダより後か、フォルダを書いてから10分たっているときだけ、返したとみる
+      const old = !(Date.now() - Date.parse(f.at) < 10 * 60000);
+      const back = id => { const t = terrById(id); return last.has(id) || (t && !t.holder && String(t.returnedAt || '') > String(f.at || '')) || (old && (f.fr === 'k' || !t || !t.holder)); };
+      if (had.length && !cards.some(id => last.has(id)) && had.some(back)) { dropFolder(f.id); ch = true; }
       else if (cards.length < had.length) { D().folders = D().folders.map(x => (x.id === f.id ? Object.assign({}, f, { cards }) : x)); ch = true; } // at は変えない（どちらが新しいかの目印）
     });
     if (ch) setTimeout(() => Store.save(true), 0);
