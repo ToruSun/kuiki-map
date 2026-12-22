@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.484';
+var APP_JS_VER = '2026.13.485';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3214,6 +3214,11 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.485', items: [
+    ['集', 'フォルダを渡すやり方を、カードの［渡す］とそろえました。フォルダの［渡す］で「いつまで」と人をえらびます（［…］の「司会をたのむ」は、ここに移りました）。先の日ごとに決めておくのは、その画面の［先の日に渡す］です。'],
+    ['集', 'フォルダの「今の司会」の枠を、カードと同じ「渡しています ○○さん」の札にしました。札を押すと、返却してもらう・いつまでかを変える、ができます。中のカードには、同じ札をくり返さないようにしました。'],
+    ['集', 'フォルダのボタンを、カードの上に移しました。［区域を入れる・出す］は［…］の中です。']
+  ] },
   { v: '2026.13.484', items: [
     ['集', 'グループの区域を、グループの人に何日か渡せるようにしました。カードの［今日回る人］は［渡す］に変わり、「いつまで」を［今日だけ］［日をえらぶ］［返すまで］からえらびます。［今日だけ］は、今までの［今日回る人］と同じです。'],
     ['集', '渡された人には、区域カードの画面の「グループから渡された区域」に、期限と返却先の付いたカードが出ます。監督から区域を預かっている司会者も、監督の代わりに渡せます。'],
@@ -5802,7 +5807,7 @@ function leadSelf(t) {
   const l = t.lead;
   return l.uid && l.uid !== t.holder && l.h === t.holder && Date.parse(l.until) > Date.now() ? l : null;
 }
-/* 担当者がたのんだ司会（t.asks。tanomu.js の「司会をたのむ」）。始まる前に取りやめた分は入れない */
+/* 担当者がたのんだ司会（t.asks。tanomu.js のフォルダの［渡す］）。始まる前に取りやめた分は入れない */
 function asksOf(t) {
   if (!t || !Array.isArray(t.asks) || !t.holder || !t.group || D().settings.groupOn === 0) return [];
   return t.asks.filter(a => a && a.uid && a.uid !== t.holder && a.h === t.holder && !(a.x && Date.parse(a.x) < Date.parse(a.from)));
@@ -5831,7 +5836,7 @@ function leadAny(t) {
   return asksOf(t).filter(a => !a.x && Date.parse(a.from) > Date.now()).map(a => Object.assign({ ask: true }, a)).concat(s && leadLater(s) ? [s] : [])
     .sort((a, b) => Date.parse(a.from) - Date.parse(b.from))[0] || null;
 }
-/* カードに出す司会（たのんだ先の日の分は、フォルダの「司会の予定」に出すので入れない） */
+/* カードに出す司会（たのんだ先の日の分は、フォルダの札に出すので入れない） */
 const leadCard = t => leadOf(t) || leadSelf(t);
 const LEAD_OPEN = '2099-01-01'; // これより後が終わりなら「返してもらうまで」
 const leadOpen = l => !!l && String(l.until) > LEAD_OPEN;
@@ -5849,6 +5854,7 @@ const leadLater = l => !!l && Date.parse(l.from) > Date.now();
 const leadDay = l => { const d = new Date(Date.parse(l.from) + 9 * 3600000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 /* 持ち主の区域カードの札：「今日の司会 ○○さん ›」／前もって受け取った日は「12/20の司会 ○○さん ›」（かんたんモードも同じ） */
 function leadChipHtml(t, l) {
+  if (window.askInFol && askInFol(t, l)) return ''; // フォルダごと渡している分は、フォルダの札に出す（tanomu.js）
   const later = leadLater(l);
   return `<div class="leadline"><button type="button" class="leadchip" data-leadinfo="${esc(t.id)}"><span>${later ? `${leadDay(l)}の司会` : leadLong(l) ? '今の司会' : '今日の司会'}</span><b>${esc(uname(l.uid))}さん</b><span aria-hidden="true">›</span></button><p class="muted">${later ? '集まりの日の終わりに、自動であなたにもどります' : leadOpen(l) ? '返してもらうまで使えます' : leadLong(l) ? `${mdOf(jstYmd(Date.parse(l.until)))}の終わりに、自動であなたにもどります` : '今日の終わりに、自動であなたにもどります'}</p></div>`;
 }
@@ -5863,7 +5869,7 @@ function passOf(t) {
   return t.pass.filter(a => a && a.uid !== t.holder && a.h === t.holder && !a.x && Date.parse(a.until) > now).pop() || null;
 }
 const isPassee = t => { const a = passOf(t); return !!a && a.uid === me().id; }; // 自分に渡された区域
-/* 渡せる人：担当者（監督・司会者）と、担当者から2日以上預かっている司会者（［司会をたのむ］の［今すぐ渡す］。担当者の代わりに操作する） */
+/* 渡せる人：担当者（監督・司会者）と、担当者から2日以上預かっている司会者（フォルダの［渡す］。tanomu.js。担当者の代わりに操作する） */
 function canPass(t) {
   if (!t || !t.holder || !t.group || isAllUse(t) || !canGroupTerr() || D().settings.groupOn === 0) return false;
   if (t.holder === me().id) return true;
@@ -11477,7 +11483,7 @@ async function askReturn(tid) {
   const t = terrById(tid), l = t && t.holder === me().id ? leadAny(t) : null;
   if (l) {
     const nm = uname(l.uid), day = leadLater(l) ? leadDay(l) : leadLong(l) ? '今' : '今日';
-    if (!await ask('', { title: `${day}は${nm}さんに貸し出し中です`, body: `区域${t.no}は、${day}${nm}さんが司会で使${leadLater(l) ? 'う予定です' : 'っています'}。返すと、${nm}さんの司会も終わります。`, ok: 'それでも返す', danger: false })) return;
+    if (!await ask('', { title: `${day}は${nm}さんに渡しています`, body: `区域${t.no}は、${day}${nm}さんが司会で使${leadLater(l) ? 'う予定です' : 'っています'}。返すと、${nm}さんの司会も終わります。`, ok: 'それでも返す', danger: false })) return;
   }
   openReturnSheet(tid);
 }

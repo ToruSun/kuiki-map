@@ -47,7 +47,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "区域{0}を、今すぐ{1}さんから返却してもらいますか？": "¿Pedir a {1} que le devuelva ya el territorio {0}?",
 "待たなくても、今日の終わりに自動でもどります。今すぐもどすと、{0}さんの今日の司会は終わります。": "Aunque no haga nada, vuelve automáticamente al terminar el día. Si la recupera ya, {0} deja de dirigir hoy.",
 "{0}さんから区域{1}を返却してもらいました": "{0} le devolvió el territorio {1}",
-"今日は{0}さんに貸し出し中です": "Hoy la tiene prestada {0}",
+"今日は{0}さんに渡しています": "Hoy la tiene {0}",
 "区域{0}は、今日{1}さんが司会で使っています。返すと、{1}さんの司会も終わります。": "Hoy {1} usa el territorio {0} para dirigir. Si lo devuelve, {1} también deja de dirigir.",
 "それでも返す": "Devolver de todos modos",
 "区域{0}の司会をやめました": "Dejó de dirigir con el territorio {0}",

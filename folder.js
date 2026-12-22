@@ -124,7 +124,7 @@
       const open = isOpen(f.id, true);
       return `<section class="fol hot">
         <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc(uname(f.by))}さんのフォルダ・${leadWord(leadOf(cs[0]))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
-        ${open ? `<div class="folbody"><div class="folcards">${cs.map(cardOf).join('')}</div><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div><button type="button" class="btn block folret" data-folleadids="${esc(cs.map(t => t.id).join(','))}">フォルダごと返す（${cs.length}枚）</button>${window.askEndNote ? askEndNote(cs) : ''}</div>` : ''}
+        ${open ? `<div class="folbody"><div class="folacts"><button type="button" class="btn primary" data-folwfids="${esc(cs.map(t => t.id).join(','))}">人を割りふる</button></div><div class="folcards">${cs.map(cardOf).join('')}</div><button type="button" class="btn block folret" data-folleadids="${esc(cs.map(t => t.id).join(','))}">フォルダごと返す（${cs.length}枚）</button>${window.askEndNote ? askEndNote(cs) : ''}</div>` : ''}
       </section>`;
     }).join('');
     const wHtml = window.askWaitHtml ? askWaitHtml() : ''; // たのまれた先の日の司会（tanomu.js）
@@ -136,12 +136,15 @@
     html += '<h3 class="folh">集まりごとのフォルダ</h3>' + lHtml + wHtml + fs.map(f => {
       const cs = cardsOf(f), end = ended(f), open = isOpen(f.id, !!firstUp && f.id === firstUp.id);
       const mine = cs.filter(t => t.holder === me().id).length, ls = leadsOf(f), lat = later(f);
-      const acts = `<div class="folacts"><button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>${!end && !lat && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : ''}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>` +
-        (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '') +
+      // ボタンはカードの上（枚数が多くても、下まで送らずに押せる）。［区域を入れる・出す］は［…］の中。ほかのボタンが無いとき（空のフォルダなど）だけ、ここに出す
+      const main = (window.askGive && askGive(f) ? `<button type="button" class="btn" data-askgive="${esc(f.id)}">渡す</button>` : '') + (!end && !lat && cs.length ? `<button type="button" class="btn primary" data-folwf="${esc(f.id)}">人を割りふる</button>` : '');
+      const acts = `<div class="folacts">${main || `<button type="button" class="btn" data-folpick="${esc(f.id)}">区域を入れる・出す</button>`}<button type="button" class="btn folmore" data-folmenu="${esc(f.id)}" aria-label="このフォルダのそのほか">…</button></div>`;
+      // 返すボタンは、使い終わってから押すので、カードの下のまま
+      const rets = (f.fr === 'k' && mine ? `<button type="button" class="btn block folret" data-folret="${esc(f.id)}">フォルダごと区域係に返す（${mine}枚）</button>` : '') +
         (ls.length ? `<button type="button" class="btn block folret" data-folleadret="${esc(f.id)}">フォルダごと返す（${ls.length}枚）</button>` : '');
       return `<section class="fol${end ? ' end' : f.d === today() ? ' hot' : ''}">
-        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc((window.askSub && askSub(f)) || subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
-        ${open ? `<div class="folbody">${window.askBoxHtml ? askBoxHtml(f) : ''}${lat ? `<p class="leadnos">${cs.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">前もって受け取った司会です。使えるのは${esc(lat)}だけです。</p>` : cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${acts}</div>` : ''}
+        <button type="button" class="folhead" data-foltog="${esc(f.id)}" aria-expanded="${open}"><span class="foltag">${esc(tagTxt(f))}</span><span class="folsub">${esc((!open && window.askSub && askSub(f)) || subTxt(f))}</span><b>${cs.length}枚</b><span class="folarr" aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+        ${open ? `<div class="folbody">${window.askChipsHtml ? askChipsHtml(f) : ''}${acts}${lat ? `<p class="leadnos">${cs.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">前もって受け取った司会です。使えるのは${esc(lat)}だけです。</p>` : cs.length ? `<div class="folcards">${cs.map(cardOf).join('')}</div>` : '<p class="muted">まだカードがありません。［区域を入れる・出す］から入れます。</p>'}${rets}</div>` : ''}
       </section>`;
     }).join('');
     // 新しいフォルダは空でも作れる（区域は［区域を入れる・出す］でほかのフォルダから移せる）
@@ -195,11 +198,10 @@
   function openMenu(id) {
     const f = byId(id); if (!f) return;
     setSheet(headHtml(null, `「${esc(tagTxt(f))}」のフォルダ`, esc(subTxt(f))) + `
-      ${window.askCan && askCan(f) ? '<button class="btn block twoline askmenu" id="folAsk"><b>司会をたのむ</b><small>日ごとに司会する人を決めておく</small></button>' : ''}
+      <button class="btn block" data-folpick="${esc(id)}">区域を入れる・出す</button>
       <button class="btn block" id="folEd">付箋を書きかえる（日・時刻・名前）</button>
       <button class="btn block danger" id="folDel">このフォルダを消す</button>
       <button class="btn block" data-close>閉じる</button>`);
-    if ($('#folAsk')) $('#folAsk').onclick = () => askOpen(id);
     $('#folEd').onclick = () => openEdit(id);
     $('#folDel').onclick = () => del(id);
   }
@@ -207,7 +209,7 @@
     const f = byId(id); if (!f) return;
     const cs = cardsOf(f);
     const ok = await ask('', cs.length
-      ? { title: `「${tagTxt(f)}」のフォルダを消しますか？`, body: `中のカード${cs.length}枚（区域${cs.map(t => t.no).join('・')}）は、${f.lf ? '司会のまま' : 'あなたの手もとに残り、'}フォルダの外（いつものカードの並び）にもどります。だれにも返しません。${window.askLive && askLive(cs).length ? 'たのんである司会は、取りやめになります。' : ''}`, ok: 'フォルダを消す（カードは残す）' }
+      ? { title: `「${tagTxt(f)}」のフォルダを消しますか？`, body: `中のカード${cs.length}枚（区域${cs.map(t => t.no).join('・')}）は、${f.lf ? '司会のまま' : 'あなたの手もとに残り、'}フォルダの外（いつものカードの並び）にもどります。だれにも返しません。${window.askLive && askLive(cs).length ? '渡している分は、あなたにもどります。' : ''}`, ok: 'フォルダを消す（カードは残す）' }
       : { title: `「${tagTxt(f)}」のフォルダを消しますか？`, body: '付箋だけがなくなります。', ok: '消す' });
     if (!ok) return;
     commit(`「${tagTxt(f)}」のフォルダを消しました`, () => { if (window.askDrop) askDrop(cs); dropFolder(id); });
@@ -387,7 +389,7 @@
     let x;
     if ((x = q('[data-foltog]'))) toggleOpen(x.dataset.foltog);
     else if ((x = q('[data-foladd]'))) openEdit(null);
-    else if ((x = q('[data-folpick]'))) startPick(x.dataset.folpick);
+    else if ((x = q('[data-folpick]'))) { closeSheet(); startPick(x.dataset.folpick); }
     else if ((x = q('[data-folmenu]'))) openMenu(x.dataset.folmenu);
     else if ((x = q('[data-folseen]'))) { const f = byId(x.dataset.folseen); if (f) { setFolder(Object.assign({}, f, { seen: true })); Store.save(true); renderAll('houses'); } }
     else if ((x = q('[data-folret]'))) retAll(x.dataset.folret);
