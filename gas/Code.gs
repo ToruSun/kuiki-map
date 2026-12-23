@@ -2527,7 +2527,8 @@ function leadAt_(ctx, d, ms) {
     if (!best || f > bf || (f === bf && Date.parse(l.at) > Date.parse(best.at))) { best = ask ? Object.assign({ ask: true }, l) : l; bf = f; }
   };
   const l = d && d.lead;
-  if (l && typeof l === 'object' && d.holder && d.group && Number(ctx.settings.groupOn) && l.uid && l.uid !== d.holder && l.h === d.holder) {
+  // 1日だけ代わった司会（lead）は、その日のあいだだけ、たのんだ分（asks）より先にみる。終わると、期限つきで預かっている人にもどる
+  if (l && typeof l === 'object' && Date.parse(l.until) > ms && d.holder && d.group && Number(ctx.settings.groupOn) && l.uid && l.uid !== d.holder && l.h === d.holder) {
     const f = Date.parse(l.from); see(l, isFinite(f) ? f : Date.parse(l.at) || 0, false);
   }
   asksOf_(ctx, d).forEach(function (a) { see(a, Date.parse(a.from), true); });
@@ -2647,8 +2648,7 @@ function passNext_(ctx, old, t) {
     else if (isLive && giver && String(s.until) !== String(a.until)) { const u = passUntil_(s.until); if (u) o.until = u; }
     res.push(o);
   });
-  const ld = leadActive_(ctx, old); // 司会を預けているあいだは、預かっている司会者だけが新しく渡せる
-  if (giver && !live && !(ld && ld.uid !== ctx.me)) {
+  if (giver && !live) {
     const a = list.filter(function (x) { return !have[x.id] && !x.x; }).pop();
     const id = a ? str_(a.id, 40) : '', uid = a ? str_(a.uid, 40) : '', until = a ? passUntil_(a.until) : '';
     if (id && ID_RE.test(id) && until && usersAll_().some(function (x) {
@@ -2864,18 +2864,19 @@ function stable_(o) {
   return JSON.stringify(o === undefined ? null : o);
 }
 
-/* 今日回る人（一緒に回る人）を変えてよいのは、その区域を今使っている1人だけ（画面の app.js の canAdd と同じ決まり）：
-   渡しているあいだは渡された人 → 司会を預けているあいだは預かっている司会者 → どちらもなければ担当者（係の画面の保存も） */
+/* 今日回る人（一緒に回る人）を変えてよい人（画面の app.js の canAdd と同じ決まり）：
+   担当者（司会を預けているあいだ・人に渡しているあいだも。係の画面の保存も）・今の司会・渡された人 */
 function helpersMay_(ctx, d) {
-  const a = passAt_(ctx, d) || leadActive_(ctx, d);
-  return a ? a.uid === ctx.me : !!ctx.admin || d.holder === ctx.me;
+  if (ctx.admin || d.holder === ctx.me || isLeadOf_(ctx, d)) return true;
+  const a = passAt_(ctx, d);
+  return !!a && a.uid === ctx.me;
 }
 /* 送ってきた今日回る人を入れる。変えてよい人でなければ、今の値を残す */
 function helpersNext_(ctx, old, t, holder) {
   return cleanHelpers_(ctx, helpersMay_(ctx, old) ? t : { helpers: old.helpers, group: old.group }, holder);
 }
-/* 回る範囲。渡しているあいだは、だれも変えない */
-function partsNext_(ctx, old, t) { return cleanParts_(ctx, helpersMay_(ctx, old) && !passAt_(ctx, old) ? t : { parts: old.parts }); }
+/* 回る範囲（担当者・今の司会） */
+function partsNext_(ctx, old, t) { return cleanParts_(ctx, helpersMay_(ctx, old) ? t : { parts: old.parts }); }
 /* 渡していた分が終わったら（返した・返却してもらった・使い道が変わった）、渡された人が加えた「一緒に回る人」も外す。画面の passAdded と同じ決まり
    担当者・司会者が自分に渡した分は、渡す前に加えた人を残す */
 function passDrop_(ctx, old, o) {
@@ -3564,9 +3565,7 @@ function ruleTerritory0_(ctx, old, t) {
       // 引き受ける：ほかの人が司会を受け持っているときは受け付けない（1枚につき1人）
       if (curL || !leadFresh_(t, old)) return null;
       if (!leadMay_(old, ctx.user)) return null; // グループ奉仕用の区域は、同じグループの監督・司会者だけ
-      const nl = newLead_(ctx, old, t), bz = leadAt_(ctx, old, nl.from ? Date.parse(nl.from) + DAY_MS / 2 : Date.now());
-      if (bz) return null; // 担当者がその日の司会をほかの人にたのんでいる
-      return Object.assign({}, old, { lead: nl });
+      return Object.assign({}, old, { lead: newLead_(ctx, old, t) }); // ほかの人が期限つきで預かっていても、1日だけ代われる（leadAt_）
     }
     if (mine || myAsk) {
       const o3 = Object.assign({}, old);

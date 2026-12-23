@@ -11,7 +11,7 @@
 (function () {
   const JSQR = 'vendor/jsqr-1.4.0/jsQR.js';
   const TG_RE = /^[0-9a-f]{24}$/;
-  const tgWord = t => (t && t.group && !isPassee(t) ? '今日回る人' : '一緒に回る人');
+  const tgWord = t => (t && t.group && !passOf(t) ? '今日回る人' : '一緒に回る人');
 
   /* 帯を出してよい区域か（自分が今、人を加えられる区域＝app.js の canAdd で、「一緒に回る」を使う設定） */
   window.tgPeekOk = t => !!t && mode === 'normal' && !focusCard && D().settings.groupOn !== 0 && canAdd(t);

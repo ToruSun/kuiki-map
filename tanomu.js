@@ -43,7 +43,7 @@
     }));
     return [...m.values()].sort((p, q) => fr(p.a) - fr(q.a));
   }
-  const curG = ts => groups(ts, (a, t) => { const l = leadOf(t); return !!l && l.ask && l.id === a.id; });
+  const curG = ts => groups(ts, (a, t) => { const l = leadBase(t); return !!l && l.ask && l.id === a.id; });
   const nextG = ts => groups(ts, a => !a.x && fr(a) > now());
   /* 司会の人が返した先の日の分。同じ日を、もうほかの人にたのんでいれば出さない */
   const backG = ts => { const nx = new Set(nextG(ts).map(g => jstYmd(fr(g.a)))); return groups(ts, a => a.x && a.xb === 'l' && fr(a) > now()).filter(g => !nx.has(jstYmd(fr(g.a)))); };
@@ -277,7 +277,7 @@
     $('#askEnd').onclick = async () => {
       if (!await ask('', { title: `${nm}さんから返却してもらいますか？`, body: `${nm}さんは、区域${nos(g.ts)}を使えなくなります。入れた記録は、そのまま残ります。`, ok: '返却してもらう', danger: false })) return;
       const k = fol(fid), h = k && curG(own(k)).find(x => x.a.id === aid); closeSheet(); if (!h) return;
-      commit(`${nm}さんから${h.ts.length}枚を返却してもらいました`, () => h.ts.forEach(t => leadEnd(t, leadOf(t), true)));
+      commit(`${nm}さんから${h.ts.length}枚を返却してもらいました`, () => h.ts.forEach(t => leadEnd(t, leadBase(t), true)));
     };
   }
 
@@ -296,7 +296,7 @@
   /* 持ち主のフォルダの札に出している分か（中のカードには、同じ札をくり返さない） */
   window.askInFol = (t, l) => !!l && !!l.ask && !!t && t.holder === me().id && (D().folders || []).some(f => f && f.by === me().id && !f.lf && (f.cards || []).includes(t.id));
   /* フォルダの［渡す］を出すか：渡していない自分のカードがあるとき */
-  window.askGive = f => askCan(f) && own(f).some(t => { const l = leadOf(t); return !l || !l.ask; });
+  window.askGive = f => askCan(f) && own(f).some(t => { return !leadBase(t); });
 
   /* ---------- 司会する人：先の日のフォルダ・終わりの説明・知らせ ---------- */
   const mineG = test => groups(D().territories.filter(t => t.holder && t.holder !== me().id && t.group), (a, t) => a.uid === me().id && test(a, t));
@@ -318,8 +318,15 @@
       mineG(a => !a.x && un(a) > now()).forEach(g => {
         const a = g.a, d = jstYmd(fr(a)), who = esc(uname(a.h)), where = `${srcTag(g)}　区域${esc(nos(g.ts))}`;
         if (fr(a) > now()) { note(a.id + ':n', `<b>${who}さんから司会をたのまれました。</b><br>${span(a)}　${where}`); return; }
-        const l = g.ts.map(t => leadStart(t, now())).filter(l => l && l.id !== a.id);
+        const l = g.ts.map(t => leadStart(t, now(), true)).filter(l => l && l.id !== a.id);
         if (l.length === g.ts.length) { if (l[0].uid !== me().id) note(a.id + ':m', `<b>${srcTag(g) || `区域${esc(nos(g.ts))}`}は、${esc(uname(l[0].uid))}さんに移りました。</b><br>返す操作はいりません。`); return; }
+        // ほかの司会者が、1日だけ代わっている
+        const ov = g.ts.map(t => ({ t, l: leadOf(t) })).filter(x => x.l && !x.l.ask && x.l.uid !== me().id);
+        if (ov.length) {
+          const us = [...new Set(ov.map(x => uname(x.l.uid) + 'さん'))], end = jstYmd(un(a)) === today();
+          note(a.id + ':o' + today() + ov.length, `<b>今日は、${esc(us.join('・'))}が区域${esc(nos(ov.map(x => x.t)))}の司会を代わっています。</b><br>${end ? '返す操作はいりません。' : `明日から、また使えます（${full(jstYmd(un(a)))}まで）。`}`);
+          if (ov.length === g.ts.length) return;
+        }
         // 期限だけが変わったとき（同じ人に、続けて渡した形になる）
         const chg = g.ts.every(t => (t.asks || []).some(b => b && b.id !== a.id && b.uid === a.uid && b.h === a.h && !b.x && fr(b) < fr(a) && un(b) > fr(a)));
         note(a.id + ':g', `<b>${chg ? `${who}さんが、使える期限を変えました。` : `${who}さんからフォルダが届きました。`}</b><br>${where}<br>使えるのは${leadLong(Object.assign({ ask: true }, a)) ? full(jstYmd(un(a))) + 'まで' : '今日だけ'}です。`);
