@@ -1,6 +1,6 @@
 /* =========================================================
    一緒に回る人を、地図からえらぶ・QR（または4けたの番号）で渡す（サーバーは gas/issho.gs）
-   ・区域の担当者（今日の司会）が、自分の区域の中の家のない所を押す → 下の帯（回る範囲の帯と同じ #partPeek）
+   ・区域の担当者（今日の司会・渡された人）が、自分の区域の中の家のない所を押す → 下の帯（回る範囲の帯と同じ #partPeek）
      帯：一緒に回る人の名前（×で外す・dropHelper）・［＋ 加える］（openHelpers）・［QRで渡す］・グループの区域は［範囲を分ける］
    ・QRで渡す：サーバーが10分だけ使える合いことば（QR）と4けたの番号を作る。見せているあいだは、早めに最新を取りに行く（tgWatch）
    ・受け取る人：区域カードの画面の［QRで受け取る］（かんたんモードでは出さない） → アプリの中のカメラで読み取る（または番号）
@@ -11,10 +11,10 @@
 (function () {
   const JSQR = 'vendor/jsqr-1.4.0/jsQR.js';
   const TG_RE = /^[0-9a-f]{24}$/;
-  const tgWord = t => (t && t.group ? '今日回る人' : '一緒に回る人');
+  const tgWord = t => (t && t.group && !isPassee(t) ? '今日回る人' : '一緒に回る人');
 
-  /* 帯を出してよい区域か（自分が担当者か今日の司会で、「一緒に回る」を使う設定） */
-  window.tgPeekOk = t => !!t && mode === 'normal' && !focusCard && D().settings.groupOn !== 0 && canLead(t);
+  /* 帯を出してよい区域か（自分が今、人を加えられる区域＝app.js の canAdd で、「一緒に回る」を使う設定） */
+  window.tgPeekOk = t => !!t && mode === 'normal' && !focusCard && D().settings.groupOn !== 0 && canAdd(t);
 
   window.showTerrPeek = function (t) {
     const el = $('#partPeek'); if (!el || !t) return;
@@ -27,7 +27,7 @@
     el.innerHTML = `<div class="pp-t"><b>区域${esc(t.no)}　${esc(t.name || '')}</b><small>${tgWord(t)}（${hs.length}人・今日まで）</small></div>
       <button type="button" class="tc-x" id="tpClose" aria-label="えらぶのをやめる">✕</button>
       <div class="tpnames">${hs.map(h => `<button type="button" class="tpname" data-tpdel="${esc(h.uid)}" aria-label="${esc(uname(h.uid))}さんを外す">${esc(uname(h.uid))}さん <span aria-hidden="true">×</span></button>`).join('')}<button type="button" class="tpname add" id="tpPeople">＋ 加える</button></div>
-      <div class="pp-b"><button type="button" class="btn" id="tpQr">QRで渡す</button>${t.group ? '<button type="button" class="btn" id="tpParts">範囲を分ける</button>' : ''}</div>`;
+      <div class="pp-b"><button type="button" class="btn" id="tpQr">QRで渡す</button>${t.group && canSplit(t) ? '<button type="button" class="btn" id="tpParts">範囲を分ける</button>' : ''}</div>`;
     el.hidden = false;
     $('#tpClose').onclick = () => clearTerrSel(); // ✕：帯を閉じて、えらんでいる区域もやめる（app.js）
     $('#tpPeople').onclick = () => openHelpers(t.id);
@@ -40,7 +40,7 @@
   function repaintPeek() {
     if (!terrPeek) return;
     const t = terrById(terrPeek), el = $('#partPeek');
-    if (!t || !canLead(t)) { hidePartPeek(); return; }
+    if (!t || !canAdd(t)) { hidePartPeek(); return; }
     if (el && !el.hidden) window.showTerrPeek(t);
   }
 
@@ -53,7 +53,7 @@
   }
   async function openTgQr(tid) {
     const t = terrById(tid);
-    if (!t || !canLead(t)) return;
+    if (!t || !canAdd(t)) return;
     setSheet(headHtml(t, 'QRで渡す', esc(t.name || '')) + '<p class="muted">QRを用意しています…</p><button class="btn block" data-close>閉じる</button>');
     let g;
     try { g = await issue(tid); }
