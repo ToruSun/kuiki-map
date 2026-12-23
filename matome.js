@@ -385,15 +385,17 @@
     const row = t => `<div class="mtrow"><span class="mtk sq" style="${colStyle(tier(t), false, !!due(t))}"><b>${esc(t.no)}</b></span><div><b>区域${esc(t.no)}</b>${nameOf(t) ? `<small>${esc(nameOf(t))}</small>` : ''}<small>${esc(stateTxt(t))}</small></div><button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
     const useBtn = (k, label) => `<button type="button" data-mtluse="${k}" aria-pressed="${lend.use === k}">${label}</button>`;
     const n = lend.note, useTxt = () => useName({ group: u.group, use: lend.use === 'all' ? 'all' : '' }); // 付箋にはじめから書いておく、何用か
+    // 2枚以上は、いつもフォルダに入る（書かなければ、付箋は何用かだけ）。1枚は、付箋を書いたときだけフォルダに入る
+    const many = ts.length > 1, nv = n || (many && gOk && lend.use && lend.use !== 'p' ? { id: '', d: '', t: '', n: useTxt(), cards: [] } : null);
     setSheet(headHtml(null, `えらんだ${ts.length}区域を貸し出す`, '') + `
       ${ts.map(row).join('')}
-      <label class="field"><span>貸し出す人</span><select id="mtWho"><option value="">人をえらんでください</option>${lead.length ? `<optgroup label="監督・司会者">${lead.map(opt1).join('')}</optgroup>` : ''}<optgroup label="ほかの人">${others.map(opt1).join('')}</optgroup></select></label>
+      <label class="field"><span>貸し出す人</span><select id="mtWho" class="big"><option value="">人をえらんでください</option>${lead.length ? `<optgroup label="監督・司会者">${lead.map(opt1).join('')}</optgroup>` : ''}<optgroup label="ほかの人">${others.map(opt1).join('')}</optgroup></select></label>
       ${u ? `<p class="hint">${capLine(false)}${gOk ? `<br>${capLine(true)}` : ''}</p>` : ''}
       ${gOk ? `<p class="q">使い方（${esc(u.group)}グループ）${lend.use ? '' : '：えらんでください'}</p><div class="seg mtuse" role="group" aria-label="使い方">${useBtn('p', '個人')}${useBtn('grp', 'グループ奉仕')}${useBtn('all', '全体の集まり')}</div>
-        ${lend.use && lend.use !== 'p' ? `<p class="q">付箋（なくてもよい）</p>
-          <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>` : '<small>付箋なし</small>'}
-            <button type="button" class="btn small" id="mtNote">${n ? '書きかえる' : '書く'} ›</button>${n ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
-          <p class="hint">${esc(u.name)}さんの区域カードの画面に、フォルダに入って届きます（2枚以上のとき。付箋はメモ書きで、書かなければ「${esc(useTxt())}」）。</p>` : ''}` : ''}
+        ${lend.use && lend.use !== 'p' ? `<p class="q">付箋${many ? '' : '（なくてもよい）'}</p>
+          <div class="mtnote">${nv ? `<span class="foltag">${esc(window.folTag ? folTag(nv) : '')}</span>` : '<small>付箋なし</small>'}
+            <button type="button" class="btn small" id="mtNote">${nv ? '書きかえる' : '書く'} ›</button>${n && !many ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
+          <p class="hint">${esc(u.name)}さんの区域カードの画面に、${many ? 'この付箋のフォルダに入って届きます。' : 'ふつうのカードで届きます。付箋を書くと、フォルダに入って届きます。'}</p>` : ''}` : ''}
       <button class="btn block primary" id="mtLend"${useOk ? '' : ' disabled'}>${useOk ? `${esc(u.name)}さんに${ts.length}区域を貸し出す` : u ? '使い方をえらぶと貸し出せます' : '貸し出す'}</button>
       <button class="btn block" id="mtMap">${on ? '地図にもどる' : '一覧にもどる'}</button>`);
     const S = $('#sheet');
@@ -401,7 +403,7 @@
     $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { const was = useTxt(); lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; else if (n && n.n && (n.n === was || n.n.startsWith(was + '・'))) lend.note = Object.assign({}, n, { n: (useTxt() + n.n.slice(was.length)).slice(0, 40) }); // 使い方を変えたら、付箋の「何用か」も
       sheetKeep = true; lendSheet(); }; });
     $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) { sheetKeep = true; lendSheet(); } else { closeSheet(); if (!on && admBack) admBack([]); } }; });
-    if ($('#mtNote')) $('#mtNote').onclick = () => { const y = S.scrollTop; if (window.folNote) folNote({ group: u.group, init: lend.note, use: useTxt(), onSave: f => { lend.note = f; lendSheet(); $('#sheet').scrollTop = y; }, onCancel: () => { lendSheet(); $('#sheet').scrollTop = y; } }); }; // 付箋の画面から、見ていた位置にもどる
+    if ($('#mtNote')) $('#mtNote').onclick = () => { const y = S.scrollTop; if (window.folNote) folNote({ group: u.group, init: nv, use: useTxt(), onSave: f => { lend.note = f.d || f.t || f.n ? f : null; lendSheet(); $('#sheet').scrollTop = y; }, onCancel: () => { lendSheet(); $('#sheet').scrollTop = y; } }); }; // 付箋の画面から、見ていた位置にもどる
     if ($('#mtNoteX')) $('#mtNoteX').onclick = () => { lend.note = null; sheetKeep = true; lendSheet(); };
     $('#mtMap').onclick = () => { closeSheet(); if (on) paint(); else if (admBack) admBack(sel.slice()); };
     $('#mtLend').onclick = () => doLend(ts);
@@ -476,6 +478,7 @@ body.mtpick .leaflet-tile-pane{filter:grayscale(.8) opacity(.6)}
 .mtlg{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}.mtlg>span{display:inline-flex;align-items:center;gap:3px}
 .mtlg i:not(.mtdue):not(.mtstar){width:22px;height:14px;border-radius:4px;border:2px solid;display:inline-block}
 .mttag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;background:#F3F4F6;color:#374151;white-space:nowrap}.mttag.take{background:#E3F2FD;color:#0D47A1}
+#mtLend{white-space:normal}
 .mtnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 10px}.mtnote .btn{margin-left:auto}
 .reqrow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.reqrow .btn{margin-left:auto}`;
   document.head.appendChild(css);
