@@ -2,7 +2,7 @@
    watasu.js  グループの人に区域を渡す（監督・司会者）
    ・入口：集まりで使う区域のカードの［渡す］。いちばん上の「いつまで」をえらぶ
      - 今日だけ：app.js の openHelpers（今日回る人 t.helpers。何人でも・ほかのグループの人も）
-     - 日をえらぶ：ここの openPass（t.pass。同じグループの1人）。グループ奉仕用の区域だけ
+     - この日まで：ここの openPass（t.pass。同じグループの1人）。グループ奉仕用の区域だけ
      - 期限のない「返すまで」は、返し忘れのもとになるので作らない
    ・返却先はいつも担当者。担当者から区域を預かっている司会者も、担当者の代わりに渡せる（app.js の canPass）
    ・データと決まりは app.js の passOf の説明と、サーバー（gas/Code.gs）の passAt_・passNext_ を見る
@@ -23,7 +23,7 @@
   window.passChipHtml = (t, a) => `<div class="leadline"><button type="button" class="leadchip" data-passinfo="${esc(t.id)}"><span>渡しています</span><b>${san(a.uid)}</b><span aria-hidden="true">›</span></button><p class="muted">${day(a)}の終わりに、${t.holder === me().id ? 'あなた' : san(t.holder)}にもどります</p></div>`;
 
   /* ---------- 渡す画面 ---------- */
-  window.passSegHtml = k => `<p class="q">いつまで</p><div class="seg askseg" role="group" aria-label="いつまで">${[['day', '今日だけ'], ['date', '日をえらぶ']].map(([v, l]) => `<button type="button" data-passk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+  window.passSegHtml = k => `<p class="q">いつまで</p><div class="seg askseg" role="group" aria-label="いつまで">${[['day', '今日だけ'], ['date', 'この日まで']].map(([v, l]) => `<button type="button" data-passk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
   window.passSegWire = (tid, who) => $$('[data-passk]', $('#sheet')).forEach(b => {
     b.onclick = () => { if (b.getAttribute('aria-pressed') === 'true') return; const w = who(); if (b.dataset.passk === 'day') openHelpers(tid); else openPass(tid, { who: w }); };
   });
