@@ -142,7 +142,8 @@
   function draw() {
     const f = fol(st.id); if (!f || !own(f).length) { closeSheet(); return; }
     const ts = own(f), day = st.k === 'day';
-    setSheet(headHtml(null, 'フォルダごと渡す', sub(f)) + `
+    setSheet(headHtml(null, 'フォルダごと司会者に渡す', sub(f)) + `
+      <p class="hint hint-must">集まりの司会をする人に、中の区域カードをまとめて渡します。伝道者に渡すときは、カードの［渡す］を使います。</p>
       <p class="q">いつ</p>
       <div class="seg askseg" role="group" aria-label="いつ">${[['day', '今日だけ'], ['date', '日をえらぶ']].map(([k, l]) => `<button type="button" data-askk="${k}" aria-pressed="${st.k === k}">${l}</button>`).join('')}</div>
       ${day ? dayHtml(ts) : rowsHtml(ts)}
