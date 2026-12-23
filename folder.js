@@ -210,16 +210,18 @@
         <div class="folprev"><span class="foltag">${esc(tagTxt(ed))}</span><small>${esc(subTxt(ed) || '付箋はこう見えます')}</small></div>
         ${sch.length ? `<p class="q">カレンダーの予定から作る</p>${sch.map((s, i) => `<button type="button" class="btn block folsch" data-folsch="${i}"><span><b>${esc(fullDay(s.date))} ${esc(s.time || '')}</b><small>${esc(schedGroupName(s.group))}${s.place ? '・' + esc(s.place) : ''}</small></span></button>`).join('')}` : ''}
         <p class="q">日</p>
-        <div class="folchips">${[['今日', today()], ['明日', tmr]].map(([l, v]) => `<button type="button" class="btn${ed.d === v ? ' primary' : ''}" data-fold="${v}">${l}</button>`).join('')}<label class="foldate${ed.d ? '' : ' none'}" data-ph="日をえらぶ"><input type="date" id="folD" value="${esc(ed.d)}" aria-label="日をえらぶ"></label></div>
+        <div class="folchips">${[['今日', today()], ['明日', tmr]].map(([l, v]) => `<button type="button" class="btn${ed.d === v ? ' primary' : ''}" data-fold="${v}">${l}</button>`).join('')}<label class="foldate${ed.d ? '' : ' none'}" data-ph="日をえらぶ"><input type="date" id="folD" aria-label="日をえらぶ"></label></div>
         <p class="q">時刻（決めなくてもよい）</p>
-        <div class="folchips">${TIMES.map(x => `<button type="button" class="btn${ed.t === x ? ' primary' : ''}" data-folt="${x}">${x}</button>`).join('')}<label class="foldate${/^\d\d:\d\d$/.test(ed.t) ? '' : ' none'}" data-ph="時刻を入れる"><input type="time" id="folT" value="${/^\d\d:\d\d$/.test(ed.t) ? esc(ed.t) : ''}" aria-label="時刻"></label></div>
+        <div class="folchips">${TIMES.map(x => `<button type="button" class="btn${ed.t === x ? ' primary' : ''}" data-folt="${x}">${x}</button>`).join('')}<label class="foldate${/^\d\d:\d\d$/.test(ed.t) ? '' : ' none'}" data-ph="時刻を入れる"><input type="time" id="folT" aria-label="時刻"></label></div>
         <label class="field"><span>名前・場所（なくてもよい）</span><input type="text" id="folN" maxlength="40" value="${esc(ed.n)}" placeholder="例：公民館の前"></label>
         <div class="hsavebar"><button class="btn primary block" id="folSave">${ext && !ext.init ? '付箋をつける' : cur || ext ? '書きかえる' : '作って区域を入れる'}</button></div>
         <button class="btn block" ${ext && ext.onCancel ? 'id="folBack"' : 'data-close'}>やめる</button>`);
       if ($('#folBack')) $('#folBack').onclick = () => ext.onCancel(); // 貸し出す画面から開いたときは、その画面にもどる（matome.js）
       $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = [ext && ext.use, s.place].filter(Boolean).join('・').slice(0, 40); draw(); }; });
-      $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = b.dataset.fold; draw(); }; });
+      $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = ed.d === b.dataset.fold ? '' : b.dataset.fold; draw(); }; });
       $$('[data-folt]').forEach(b => { b.onclick = () => { ed.t = ed.t === b.dataset.folt ? '' : b.dataset.folt; draw(); }; });
+      // 日・時刻は、HTML の value= ではなくここで入れる。iPhone の［リセット］は value= の値にもどすので、書いておくと空にもどらない（［今日］をえらんでいると今日にもどっていた）
+      $('#folD').value = ed.d; $('#folT').value = /^\d\d:\d\d$/.test(ed.t) ? ed.t : '';
       // 日・時刻の欄は、画面を描き直さずに見た目だけ直す。iPhone は空の欄をひらいたとたんに今日・今の時刻を入れて知らせてくるので、描き直すと、えらぶ画面が閉じてしまう
       const mark = () => {
         $('.folprev .foltag').textContent = tagTxt(ed); $('.folprev small').textContent = subTxt(ed) || '付箋はこう見えます';
