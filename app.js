@@ -3242,7 +3242,8 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.505', items: [
-    ['集', '区域係から届くフォルダの付箋に、はじめから「○○グループ」か「全体の集まり」と書いておくようにしました。付箋は、今までどおり書きかえられます。']
+    ['集', '区域係から届くフォルダの付箋に、はじめから「○○グループ」か「全体の集まり」と書いておくようにしました。付箋は、今までどおり書きかえられます。'],
+    ['集', 'フォルダの名前・場所を、日や時刻といっしょに付箋の中に出すようにしました。']
   ] },
   { v: '2026.13.504', items: [
     ['集', '閉じたフォルダに出した、グループ用か全体の集まり用かの札を取り消しました（見づらいため）。']
@@ -11142,7 +11143,7 @@ function openLeadPick() {
     const busy = ts.filter(t => { const l = at(t); return l && l.uid !== me().id; });
     const free = ts.length - mine - busy.length;
     const later = f.d && f.d > td;
-    return `<div class="leadfol"><div><span class="foltag sm">${esc(window.folTag ? folTag(f) : f.d)}</span> <span class="muted">${esc(uname(f.by))}さんのフォルダ・${ts.length}枚${f.n ? '・' + esc(f.n) : ''}</span></div>
+    return `<div class="leadfol"><div><span class="foltag sm">${esc(window.folTag ? folTag(f) : f.d)}</span> <span class="muted">${esc(uname(f.by))}さんのフォルダ・${ts.length}枚</span></div>
       <p class="leadnos">${ts.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p>
       ${busy.length ? `<p class="muted">${busy.map(t => `区域${esc(t.no)}は${esc(uname(at(t).uid))}さんが司会`).join('・')}</p>` : ''}
       ${mine && !free ? '<span class="leadtag">あなたが司会</span>' : free ? `<button type="button" class="btn block primary" data-leadfol="${esc(f.id)}">この区域で司会する（${free}枚）</button>` : ''}

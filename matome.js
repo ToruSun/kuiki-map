@@ -391,7 +391,7 @@
       ${u ? `<p class="hint">${capLine(false)}${gOk ? `<br>${capLine(true)}` : ''}</p>` : ''}
       ${gOk ? `<p class="q">使い方（${esc(u.group)}グループ）${lend.use ? '' : '：えらんでください'}</p><div class="seg mtuse" role="group" aria-label="使い方">${useBtn('p', '個人')}${useBtn('grp', 'グループ奉仕')}${useBtn('all', '全体の集まり')}</div>
         ${lend.use && lend.use !== 'p' ? `<p class="q">付箋（なくてもよい）</p>
-          <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>${n.n ? `<small>${esc(n.n)}</small>` : ''}` : '<small>付箋なし</small>'}
+          <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>` : '<small>付箋なし</small>'}
             <button type="button" class="btn small" id="mtNote">${n ? '書きかえる' : '書く'} ›</button>${n ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
           <p class="hint">${esc(u.name)}さんの区域カードの画面に、フォルダに入って届きます（2枚以上のとき。付箋はメモ書きで、書かなければ「${esc(useTxt())}」）。</p>` : ''}` : ''}
       <button class="btn block primary" id="mtLend"${useOk ? '' : ' disabled'}>${useOk ? `${esc(u.name)}さんに${ts.length}区域を貸し出す` : u ? '使い方をえらぶと貸し出せます' : '貸し出す'}</button>

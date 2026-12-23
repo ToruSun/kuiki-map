@@ -1012,10 +1012,12 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .fol.none{border-style:dashed;border-color:var(--line)}
 .folhead{position:relative;width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:60px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:8px 10px;cursor:pointer}
 .folhead b{white-space:nowrap}
-.foltag{flex:none;background:#FFE58A;color:var(--ink);border-radius:4px 4px 10px 4px;padding:5px 9px;font-weight:700;font-size:15px;box-shadow:0 2px 0 #D9B94A}
+.foltag{flex:0 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere;background:#FFE58A;color:var(--ink);border-radius:4px 4px 10px 4px;padding:5px 9px;font-weight:700;font-size:15px;box-shadow:0 2px 0 #D9B94A}
+.folhead .foltag{max-width:calc(100% - 90px)} /* 長いときは付箋の中で折り返す（枚数と › を右上に残す） */
 .foltag.sm{font-size:14px;padding:2px 7px}
 .fol.end .foltag,.fol.none .foltag{background:#E3E9E6;box-shadow:0 2px 0 #B9C4BF}
 .folsub{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
+.folsub.low{flex:0 0 100%}
 .folfr{display:inline-block;background:#E8EEF4;color:var(--ink);border:2px solid var(--ink);border-radius:99px;padding:0 7px;font-weight:700;font-size:12px;margin-right:6px;white-space:nowrap}
 .folarr{font-size:28px;line-height:1;color:var(--ink2);transition:transform .15s} /* details.more（記録のきまり）と同じ印 */
 .folhead[aria-expanded="true"] .folarr{transform:rotate(90deg)}
