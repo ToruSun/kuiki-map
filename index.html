@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.506"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.507"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1046,7 +1046,14 @@ body.simple .folacts .folmore,.folacts .folmore{flex:0 0 auto;padding:0 14px}
 .folprev{display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:#F2FAFD;border:2px solid #9CC9DB;border-radius:14px;padding:12px;margin:4px 0 8px}
 .folprev small{color:var(--ink2)}
 .folchips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
-.foldate input{min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 8px;font:inherit}
+.foldate{position:relative;display:inline-block}
+.foldate input{-webkit-appearance:none;appearance:none;box-sizing:border-box;min-width:124px;min-height:52px;border:2px solid var(--ink2);border-radius:12px;padding:0 10px;font:inherit;color:var(--ink);background:#fff}
+.foldate input::-webkit-date-and-time-value{text-align:center;margin:0}
+/* まだ入れていないとき：iPhone では空の箱になるので、何の欄かを書いておく */
+.foldate.none::before{content:attr(data-ph);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;pointer-events:none}
+.foldate.none input:not(:focus){color:transparent}
+.foldate.none input:not(:focus)::-webkit-datetime-edit,.foldate.none input:not(:focus)::-webkit-calendar-picker-indicator{opacity:0}
+.foldate.none:focus-within::before{content:none}
 .folsch{justify-content:flex-start;text-align:left;white-space:normal}
 .folsch span{display:flex;flex-direction:column}
 .folsch small{font-weight:400;color:var(--ink2)}
@@ -1453,7 +1460,10 @@ nav.tabs{grid-template-columns:repeat(var(--tabs,4),minmax(0,1fr))}
 
 /* ===== お知らせ ===== */
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:4600;background:var(--brand);color:var(--on-brand);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 14px #0005;width:max-content;max-width:calc(100% - 24px);font-size:17px}
-.hsavebar{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));background:var(--paper);padding:8px 0 calc(8px + env(safe-area-inset-bottom));margin:0 -16px;padding-left:16px;padding-right:16px;box-shadow:0 -4px 10px #0001;z-index:2}
+.hsavebar{position:sticky;bottom:-22px;background:var(--paper);padding:8px 0;margin:0 -16px;padding-left:16px;padding-right:16px;box-shadow:0 -4px 10px #0001;z-index:2}
+/* 画面の下に止まっているあいだだけ、iPhone の下の帯の分をかくす。下に続くボタンはその上に出す（すき間をあけない） */
+.hsavebar::after{content:'';position:absolute;left:0;right:0;top:100%;height:env(safe-area-inset-bottom);background:var(--paper)}
+.hsavebar~*{position:relative;z-index:3}
 .hother>summary{cursor:pointer;min-height:48px;display:flex;align-items:center}
 .hgrp.hsub{background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px;margin:12px 0 4px}
 #toast button{min-height:46px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font-weight:700;padding:0 14px;flex:none}
