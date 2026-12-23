@@ -34,11 +34,8 @@
   const endBack = (t, a) => { const b = passBack(t, a, Date.parse(a.until)); return b === me().id ? 'あなた' : san(b); };
   /* 預かっている司会者がカードを返すとき：渡している区域があれば知らせる（渡した分は続き、返却先は担当者になる） */
   window.passLeadNote = ts => {
-    // 1日だけ代わっていた区域は、期限つきで預かっている人にもどる
-    const bk = ts.filter(t => leadToNow(t) !== t.holder), bn = [...new Set(bk.map(t => uname(leadToNow(t)) + 'さん'))];
-    const under = bk.length ? `区域${bk.map(t => t.no).join('・')}は、期限まで預かっている${bn.join('・')}の手もとにもどります。` : '';
     const xs = ts.filter(t => { const a = passOf(t); return a && passBack(t, a) === me().id; });
-    return under + xs.map(t => `区域${t.no}は${uname(passOf(t).uid)}さんに渡しています。${uname(passOf(t).uid)}さんは${passEndTxt(passOf(t))}そのまま使えて、返却先は${uname(t.holder)}さんになります。`).join('');
+    return xs.map(t => `区域${t.no}は${uname(passOf(t).uid)}さんに渡しています。${uname(passOf(t).uid)}さんは${passEndTxt(passOf(t))}そのまま使えて、返却先は${uname(t.holder)}さんになります。`).join('');
   };
 
   /* 「1/12（火）まで」 */

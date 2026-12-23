@@ -409,10 +409,10 @@
   async function leadRetIds(ids) {
     const mine = () => ids.map(terrById).filter(t => { const l = t && leadOf(t); return l && l.uid === me().id; });
     const ts = mine(); if (!ts.length) return;
-    const nm = uname(ts[0].holder);
-    if (!await ask('', { title: `区域${ts.sort(byNo).map(t => t.no).join('・')}を${nm}さんに返しますか？`, body: `司会をやめます。カードは${nm}さんのままで、区域係には返しません。${window.passLeadNote ? passLeadNote(ts) : ''}`, ok: '返す', danger: false })) return;
+    const nm = leadBackName(ts);
+    if (!await ask('', { title: `区域${ts.sort(byNo).map(t => t.no).join('・')}を${nm}さんに返しますか？`, body: `司会をやめます。${leadBackTxt(ts)}${window.passLeadNote ? passLeadNote(ts) : ''}`, ok: '返す', danger: false })) return;
     const now = mine(); if (!now.length) return;
-    commit(`${now.length}枚を${nm}さんに返しました`, () => { now.forEach(t => leadEnd(t, leadOf(t), false)); });
+    commit(`${now.length}枚を${leadBackName(now)}さんに返しました`, () => { now.forEach(t => leadEnd(t, leadOf(t), false)); });
   }
   /* フォルダごと返すときの知らせ。lo（もともと入っていた区域）と今の中身をくらべる。ふつうは何もない（''）
      back：これから返す区域。who：返す相手（「区域係」・「○○さん」）。lead：司会で受け取ったフォルダ */
@@ -437,7 +437,7 @@
     if (added.length) a.push(`${nos(added)}は、あとから入れたカードです。一緒に${who}に返します。`);
     if (stay.length) a.push(`${nos(stay)}は、もともと${lead ? own + 'のフォルダに入っていなかった' : '区域係からのカードではない'}ので、このフォルダに残ります。`);
     if (out.length) a.push(`${nos(out)}は、このフォルダから出してあるので返しません（${lead ? '司会' : 'あなたのカード'}のままです）。`);
-    if (gone.length) a.push(`${nos(gone)}は、もう${own}にもどっています。`);
+    if (gone.length) a.push(`${nos(gone)}は、もう${lead ? [...new Set(gone.map(t => uname((leadOf(t) || { uid: t.holder }).uid) + 'さん'))].join('・') : own}にもどっています。`);
     if (toK.length) a.push(`${nos(toK)}は、${lead ? own + 'が' : 'もう'}区域係に返し${lead ? 'ました' : 'てあります'}。`);
     if (moved.length) a.push(`${nos(moved)}は、担当が変わったので${lead ? '、司会も終わっています' : '、もう手もとにありません'}。`);
     return a.join('');
@@ -541,12 +541,12 @@
   async function leadRetAll(id) {
     const f = byId(id); if (!f || !f.lf) return;
     const ts = leadsOf(f); if (!ts.length) return;
-    const nm = uname(f.lf), lat = later(f);
+    const nm = leadBackName(ts), lat = later(f);
     const note = retNotes(f, ts, nm + 'さん', true); // ふつうは何も言わない。もともとの中身とちがうときだけ知らせる
-    if (!await ask('', { title: `「${tagTxt(f)}」のフォルダを${nm}さんに返しますか？`, body: `${note}${lat ? `${lat}の司会を取りやめます。` : '今日の司会をやめます。'}カードは${nm}さんのままで、区域係には返しません。`, ok: '返す', danger: false })) return;
+    if (!await ask('', { title: `「${tagTxt(f)}」のフォルダを${nm}さんに返しますか？`, body: `${note}${lat ? `${lat}の司会を取りやめます。` : '今日の司会をやめます。'}${leadBackTxt(ts)}`, ok: '返す', danger: false })) return;
     const g = byId(id); if (!g) return;
     const now = leadsOf(g), rest = cardsOf(g).filter(t => !leadIn(t, g));
-    commit(`「${tagTxt(g)}」のフォルダ（${now.length}枚）を${nm}さんに返しました`, () => {
+    commit(`「${tagTxt(g)}」のフォルダ（${now.length}枚）を${leadBackName(now)}さんに返しました`, () => {
       now.forEach(t => { t.lead = null; });
       if (rest.length) setFolder(Object.assign({}, g, { cards: rest.map(t => t.id) })); else dropFolder(id); // 自分のカードを入れていたら、フォルダは残す
     });
