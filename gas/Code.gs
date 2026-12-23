@@ -2603,7 +2603,7 @@ function askByLeader_(ctx, old, t) {
      { id, uid（使う人）, h（そのときの担当者＝返却先）, from, until, by（渡した人）, at, x（終わった時刻）, xb（'u'＝使う人が返した・'h'＝返却してもらった） }
    ・担当者・S-13・持てる枚数は変わらない。使う人は、その区域の家を記録でき、今日一緒に回る人を加えられる
    ・担当者・渡す本人にも、ほかの人と同じように渡せる（同じグループの人だけ）
-   ・渡せるのは、担当者と、担当者から2日以上預かっている司会者（asks。担当者の代わりに操作する）。預かりが終わっても、渡した分は続く
+   ・渡せるのは、担当者と、今の司会（1日だけの司会・ほかの司会者の代わりも。担当者の代わりに操作する）。預かりが終わっても、渡した分は続く
    ・画面（app.js の passOf・canPass）と同じ決まり */
 function passOk_(ctx, d) { return !!(d && d.holder && d.group && d.use !== 'all' && Number(ctx.settings.groupOn)); }
 function passAt_(ctx, d) {
@@ -2613,9 +2613,7 @@ function passAt_(ctx, d) {
 }
 function passGiver_(ctx, d) {
   if (!passOk_(ctx, d) || !canGroupTerr_(ctx.user)) return false;
-  if (d.holder === ctx.me) return true;
-  const l = leadActive_(ctx, d);
-  return !!(l && l.ask && l.uid === ctx.me && Date.parse(l.until) > Date.parse(jstDayEnd_(Date.parse(l.from))));
+  return d.holder === ctx.me || isLeadOf_(ctx, d);
 }
 const PASS_KEEP_MS = 14 * DAY_MS; // 終わった分を残す日数（「返しました」の知らせのため）
 function passUntil_(v) {
@@ -3570,7 +3568,7 @@ function ruleTerritory0_(ctx, old, t) {
     if (mine || myAsk) {
       const o3 = Object.assign({}, old);
       if (myAsk && t.asks !== undefined) o3.asks = askByLeader_(ctx, old, t);
-      if (askMe) putPass_(o3, passNext_(ctx, old, t)); // 担当者の代わりに渡す・返却してもらう（預かっているあいだ）
+      if (act && act.uid === me) putPass_(o3, passNext_(ctx, old, t)); // 担当者の代わりに渡す・返却してもらう（預かっているあいだ）
       if (mine && !wants) delete o3.lead; // 司会をやめる（今日回る人・範囲は、そのまま残す）
       if (!(mine && wants) && !askMe) return passDrop_(ctx, old, o3);
       o3.helpers = helpersNext_(ctx, old, t, old.group ? '' : old.holder);
