@@ -384,7 +384,7 @@
     const capLine = g => `${g ? '集まりで使う区域' : '個人の区域'}：今 ${heldKind(u.id, g)}枚（${holdMax(g)}枚まで）`;
     const row = t => `<div class="mtrow"><span class="mtk sq" style="${colStyle(tier(t), false, !!due(t))}"><b>${esc(t.no)}</b></span><div><b>区域${esc(t.no)}</b>${nameOf(t) ? `<small>${esc(nameOf(t))}</small>` : ''}<small>${esc(stateTxt(t))}</small></div><button type="button" class="btn small" data-mtdrop="${esc(t.id)}" aria-label="区域${esc(t.no)}を外す">外す</button></div>`;
     const useBtn = (k, label) => `<button type="button" data-mtluse="${k}" aria-pressed="${lend.use === k}">${label}</button>`;
-    const n = lend.note;
+    const n = lend.note, useTxt = () => useName({ group: u.group, use: lend.use === 'all' ? 'all' : '' }); // 付箋にはじめから書いておく、何用か
     setSheet(headHtml(null, `えらんだ${ts.length}区域を貸し出す`, '') + `
       ${ts.map(row).join('')}
       <label class="field"><span>貸し出す人</span><select id="mtWho"><option value="">人をえらんでください</option>${lead.length ? `<optgroup label="監督・司会者">${lead.map(opt1).join('')}</optgroup>` : ''}<optgroup label="ほかの人">${others.map(opt1).join('')}</optgroup></select></label>
@@ -393,14 +393,15 @@
         ${lend.use && lend.use !== 'p' ? `<p class="q">付箋（なくてもよい）</p>
           <div class="mtnote">${n ? `<span class="foltag">${esc(window.folTag ? folTag(n) : '')}</span>${n.n ? `<small>${esc(n.n)}</small>` : ''}` : '<small>付箋なし</small>'}
             <button type="button" class="btn small" id="mtNote">${n ? '書きかえる' : '書く'} ›</button>${n ? '<button type="button" class="btn small" id="mtNoteX">はずす</button>' : ''}</div>
-          <p class="hint">${esc(u.name)}さんの区域カードの画面に、フォルダに入って届きます（2枚以上のとき。付箋はメモ書きで、書かなければ「区域係から」）。</p>` : ''}` : ''}
+          <p class="hint">${esc(u.name)}さんの区域カードの画面に、フォルダに入って届きます（2枚以上のとき。付箋はメモ書きで、書かなければ「${esc(useTxt())}」）。</p>` : ''}` : ''}
       <button class="btn block primary" id="mtLend"${useOk ? '' : ' disabled'}>${useOk ? `${esc(u.name)}さんに${ts.length}区域を貸し出す` : u ? '使い方をえらぶと貸し出せます' : '貸し出す'}</button>
       <button class="btn block" id="mtMap">${on ? '地図にもどる' : '一覧にもどる'}</button>`);
     const S = $('#sheet');
     $('#mtWho').onchange = e => { lend.uid = e.target.value; lend.use = ''; lend.note = null; sheetKeep = true; lendSheet(); }; // 人を変えたら、使い方はえらび直す
-    $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; sheetKeep = true; lendSheet(); }; });
+    $$('[data-mtluse]', S).forEach(b => { b.onclick = () => { const was = useTxt(); lend.use = b.dataset.mtluse; if (lend.use === 'p') lend.note = null; else if (n && n.n && (n.n === was || n.n.startsWith(was + '・'))) lend.note = Object.assign({}, n, { n: (useTxt() + n.n.slice(was.length)).slice(0, 40) }); // 使い方を変えたら、付箋の「何用か」も
+      sheetKeep = true; lendSheet(); }; });
     $$('[data-mtdrop]', S).forEach(b => { b.onclick = () => { sel = sel.filter(x => x !== b.dataset.mtdrop); paint(); if (sel.length) { sheetKeep = true; lendSheet(); } else { closeSheet(); if (!on && admBack) admBack([]); } }; });
-    if ($('#mtNote')) $('#mtNote').onclick = () => { const y = S.scrollTop; if (window.folNote) folNote({ group: u.group, init: lend.note, onSave: f => { lend.note = f; lendSheet(); $('#sheet').scrollTop = y; }, onCancel: () => { lendSheet(); $('#sheet').scrollTop = y; } }); }; // 付箋の画面から、見ていた位置にもどる
+    if ($('#mtNote')) $('#mtNote').onclick = () => { const y = S.scrollTop; if (window.folNote) folNote({ group: u.group, init: lend.note, use: useTxt(), onSave: f => { lend.note = f; lendSheet(); $('#sheet').scrollTop = y; }, onCancel: () => { lendSheet(); $('#sheet').scrollTop = y; } }); }; // 付箋の画面から、見ていた位置にもどる
     if ($('#mtNoteX')) $('#mtNoteX').onclick = () => { lend.note = null; sheetKeep = true; lendSheet(); };
     $('#mtMap').onclick = () => { closeSheet(); if (on) paint(); else if (admBack) admBack(sel.slice()); };
     $('#mtLend').onclick = () => doLend(ts);
@@ -422,7 +423,7 @@
         // その人がこの区域を申し込んでいたら、貸し出したことにする（「今日の対応」から消える・本人に「届きました」）
         D().requests.forEach(r => { if (!r.type && r.status === 'pending' && r.by === u.id && r.terrId === t.id) Object.assign(r, { status: 'approved', decidedAt: now, decidedBy: me().id, seen: false }); });
       });
-      // 付箋を書いたとき、または集まりで使う区域を2枚以上貸し出したときは、相手のフォルダに入れて届ける（付箋なしなら「区域係から」）
+      // 付箋を書いたとき、または集まりで使う区域を2枚以上貸し出したときは、相手のフォルダに入れて届ける（付箋なしなら、何用か。schedule.js の kakariFolderAdd）
       const cards = ts.filter(t => t.holder === u.id).map(t => t.id);
       if (g && cards.length && (note || cards.length > 1) && window.kakariFolderAdd) kakariFolderAdd(u.id, window.folNewId ? folNewId() : 'fo' + uid(), cards, false, note);
     });

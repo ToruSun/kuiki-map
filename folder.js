@@ -193,10 +193,10 @@
   };
 
   /* ---------- 付箋を書く（作る・書きかえる） ---------- */
-  // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, onSave(付箋) }。同じ画面をそのまま使う
+  // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, use（何用か。名前の欄にはじめから入れておく。消してもよい）, onSave(付箋) }。同じ画面をそのまま使う
   function openEdit(id, ext) {
     const cur = id ? byId(id) : null;
-    const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: '', cards: [] };
+    const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: (ext && ext.use) || '', cards: [] };
     if (cur && cur.fr === 'k' && !cur.d && !cur.t && !cur.n) ed.n = '区域係から'; // 前の版で付箋を空のまま届いたフォルダ：付箋に出ている字をそのまま入れておく
     const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
     const grp = ext ? ext.group : myGroup();
@@ -214,7 +214,7 @@
         <div class="hsavebar"><button class="btn primary block" id="folSave">${ext ? '付箋をつける' : cur ? '書きかえる' : '作って区域を入れる'}</button></div>
         <button class="btn block" ${ext && ext.onCancel ? 'id="folBack"' : 'data-close'}>やめる</button>`);
       if ($('#folBack')) $('#folBack').onclick = () => ext.onCancel(); // 貸し出す画面から開いたときは、その画面にもどる（matome.js）
-      $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = (s.place || '').slice(0, 40); draw(); }; });
+      $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = [ext && ext.use, s.place].filter(Boolean).join('・').slice(0, 40); draw(); }; });
       $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = b.dataset.fold; draw(); }; });
       $$('[data-folt]').forEach(b => { b.onclick = () => { ed.t = ed.t === b.dataset.folt ? '' : b.dataset.folt; draw(); }; });
       $('#folD').onchange = e => { ed.d = e.target.value || ''; draw(); };
