@@ -48,7 +48,7 @@
   /* 渡された人のカードの、名前の下の行 */
   window.passWho = t => { const a = passOf(t); return `<span class="leadtag">${passEndTxt(a)}</span><br>返却先 ${san(passBack(t, a))}${backSwitches(t, a).map(s => `<br>${mdOf(s.d)}からの返却先 ${san(s.to)}`).join('')}`; };
   /* 担当者・預かっている司会者のカードの札 */
-  window.passChipHtml = (t, a) => `<div class="leadline"><button type="button" class="leadchip" data-passinfo="${esc(t.id)}"><span>渡しています</span><b>${san(a.uid)}</b><span aria-hidden="true">›</span></button><p class="muted">${day(a)}の終わりに、${endBack(t, a)}にもどります</p></div>`;
+  window.passChipHtml = (t, a) => `<div class="leadline"><button type="button" class="leadchip one" data-passinfo="${esc(t.id)}"><span><b>${san(a.uid)}</b>に渡しています</span><span aria-hidden="true">›</span></button><p class="muted">${day(a)}の終わりに、${endBack(t, a)}にもどります</p></div>`;
 
   /* ---------- 渡す画面 ---------- */
   window.passSegHtml = k => `<p class="q">いつまで</p><div class="seg askseg" role="group" aria-label="いつまで">${[['day', '今日だけ'], ['date', 'この日まで']].map(([v, l]) => `<button type="button" data-passk="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;

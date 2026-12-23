@@ -4,7 +4,7 @@
      - 今日だけ：1人に、今日の終わりまで
      - 日をえらぶ：日と人の行をいくつでも並べる。日はカレンダーで、1日だけか範囲をえらぶ。書いてある日だけ使え、間の日は持ち主が持つ
        集まりの予定の日（5週間分・1日だけ）と司会者は、はじめから入れておく。予定が無いときは「今日〜」の範囲。期限のない「返すまで」は、返し忘れのもとになるので作らない
-   ・渡しているあいだは「渡しています ○○さん ›」の札（askChipsHtml）。押すと、返却してもらう・いつまで・次の人を変える
+   ・渡しているあいだは「○○さんに渡しています ›」の札（askChipsHtml）。押すと、返却してもらう・いつまで・次の人を変える
      中のカードには同じ札を出さない（askInFol。app.js の leadChipHtml が見る）
    ・データは区域の asks（人・始まり・終わり）。しくみは app.js の leadStart・leadAt とサーバーの leadAt_ の説明を見る
      次の人の日が来たら、返していなくても自動で移る。日の終わりに持ち主にもどる
@@ -285,7 +285,7 @@
   /* ---------- 持ち主のフォルダの札（カードの「渡しています」と同じ形） ---------- */
   // フォルダの一部だけを渡しているとき。期限の文とは行を分ける（つなげると「その区域だけがもどる」と読める）
   const partTxt = (g, ts, l) => (g.ts.length < ts.length ? `${l}のは、${ts.length}枚のうち区域${esc(nos(g.ts))}だけです。` : '');
-  const chip = (attr, l, n, ...ps) => `<div class="leadline"><button type="button" class="leadchip" ${attr}><span>${l}</span><b>${n}</b><span aria-hidden="true">›</span></button>${ps.filter(Boolean).map(p => `<p class="muted">${p}</p>`).join('')}</div>`;
+  const chip = (attr, txt, ...ps) => `<div class="leadline"><button type="button" class="leadchip one" ${attr}><span>${txt}</span><span aria-hidden="true">›</span></button>${ps.filter(Boolean).map(p => `<p class="muted">${p}</p>`).join('')}</div>`;
   window.askChipsHtml = f => {
     if (!f || f.lf) return '';
     const ts = own(f), cur = curG(ts), nx = nextG(ts), bk = backG(ts), d = g => jstYmd(fr(g.a));
@@ -294,9 +294,9 @@
     const auto = g => nx.length > 0 && fr(nx[0].a) <= un(g.a);
     const after = nx.length > 1 ? `そのあと ${nx.slice(1, 4).map(n => `${short(d(n), jstYmd(un(n.a)))} ${esc(uname(n.a.uid))}さん`).join('・')}${nx.length > 4 ? ` など${nx.length - 1}回` : ''}` : '';
     const below = nx.length && !isSimple() ? [cur.some(auto) ? '' : `次は ${span(nx[0].a)} ${esc(uname(nx[0].a.uid))}さん`, partTxt(nx[0], ts, '次に渡す'), after] : [];
-    return cur.map((g, i) => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡している'), auto(g) ? `${full(d(nx[0]))}に、自動で${esc(uname(nx[0].a.uid))}さんに移ります。` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、自動であなたにもどります。`, ...(i === cur.length - 1 ? below : [])); }).join('') +
-      (cur.length ? [] : nx.slice(0, 1)).map(g => chip(later(g), `${full(d(g))}${jstYmd(un(g.a)) === d(g) ? 'に' : 'から'}渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡す') || after)).join('') +
-      bk.map(g => chip(later(g), span(g.a), `${esc(uname(g.a.uid))}さんが返しました`, 'ほかの人に渡すときは、ここを押します')).join('');
+    return cur.map((g, i) => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, `<b>${esc(uname(g.a.uid))}さん</b>に渡しています`, partTxt(g, ts, '渡している'), auto(g) ? `${full(d(nx[0]))}に、自動で${esc(uname(nx[0].a.uid))}さんに移ります。` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、自動であなたにもどります。`, ...(i === cur.length - 1 ? below : [])); }).join('') +
+      (cur.length ? [] : nx.slice(0, 1)).map(g => chip(later(g), `${full(d(g))}${jstYmd(un(g.a)) === d(g) ? 'に' : 'から'}、<b>${esc(uname(g.a.uid))}さん</b>に渡します`, partTxt(g, ts, '渡す') || after)).join('') +
+      bk.map(g => chip(later(g), `${span(g.a)}の分を、<b>${esc(uname(g.a.uid))}さん</b>が返しました`, 'ほかの人に渡すときは、ここを押します')).join('');
   };
   /* 持ち主のフォルダの札に出している分か（中のカードには、同じ札をくり返さない） */
   window.askInFol = (t, l) => !!l && !!l.ask && !!t && t.holder === me().id && (D().folders || []).some(f => f && f.by === me().id && !f.lf && (f.cards || []).includes(t.id));
