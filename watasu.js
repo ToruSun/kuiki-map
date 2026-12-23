@@ -5,6 +5,7 @@
      - この日まで：ここの openPass（t.pass。同じグループの1人）。グループ奉仕用の区域だけ
      - 期限のない「返すまで」は、返し忘れのもとになるので作らない
    ・担当者から区域を預かっている司会者も渡せる（app.js の canPass）。期限は、自分が預かっている日より後でもよい
+   ・自分・担当者にも、ほかの人と同じように渡せる。カードは、渡した側（集まりで使う区域）と使う側（渡された区域）の2か所に出る。知らせも同じに出す
    ・返却先は、渡した人。渡した人の預かりが終わっている（期限・先に返した・次の司会に移った）ときは担当者（passBack）。
      返すと t.pass の1件が終わるだけで、カードはそのとき預かっている人の手もとに出る（データに返却先は持たない）
    ・データと決まりは app.js の passOf の説明と、サーバー（gas/Code.gs）の passAt_・passNext_ を見る
@@ -53,7 +54,7 @@
     const cur = passOf(t); if (s.edit ? !cur || cur.id !== s.edit : cur) { closeSheet(); return; }
     if (!s.d) s.d = jstYmd(now() + 7 * DAY);
     const min = jstYmd(now() + DAY), max = jstYmd(now() + 190 * DAY);
-    const us = s.edit ? [] : groupMembers(t.group).filter(u => u.id !== me().id && u.id !== t.holder).sort(byKana);
+    const us = s.edit ? [] : groupMembers(t.group).slice().sort(byKana); // 自分・担当者も、ほかの人と同じにえらべる
     if (!s.edit && !us.some(u => u.id === s.who)) s.who = '';
     const okDay = s.d >= min && s.d <= max;
     const until = okDay ? new Date(endMs(s.d)).toISOString() : '';
@@ -64,6 +65,7 @@
       <label class="field"><span>この日まで</span><input type="date" id="passD" min="${min}" max="${max}" value="${esc(s.d)}"></label>
       <p class="hint hint-must">${info}</p>
       ${s.edit ? '' : `<p class="q">渡す人（${esc(t.group)}グループの1人）</p>
+      <p class="hint hint-must">長い間渡すことができるのは同じグループの人だけです。</p>
       ${us.length > 8 ? `<label class="field"><span>名前でさがす</span><input type="text" id="passQ" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off"></label>` : ''}
       <div id="passList">${us.map(u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="radio" name="passU" value="${esc(u.id)}"${u.id === s.who ? ' checked' : ''}>${esc(u.name)}</label>`).join('') || '<p class="muted">このグループに、渡せる人がいません。</p>'}</div>`}
       <div class="hsavebar"><button type="button" class="btn primary block" id="passOk"></button></div>
@@ -134,9 +136,8 @@
         if (on) note(a.id + ':g', `<b>${san(a.by)}から、${no}が届きました。</b><br>${day(a)}まで使えます。<br>返却先は${san(passBack(t, a))}です。`);
         if (on && a.by !== t.holder && passBack(t, a) === t.holder && sn.has(a.id + ':g')) note(a.id + ':b', `<b>${no}の返却先が、${san(t.holder)}に変わりました。</b><br>${day(a)}まで、そのまま使えます。`);
         else if (a.xb === 'h' && !live && now() - Date.parse(a.x) < 14 * DAY) note(a.id + ':x', `<b>${no}は、${san(passBack(t, a, Date.parse(a.x)))}にもどりました。</b><br>返す操作はいりません。`);
-        return;
       }
-      // 返した知らせは、カードがもどった人だけに出す。担当者には、預かっている司会者が渡した・返してもらったことを知らせない（カードの札で見られる）
+      // 返した知らせは、カードがもどった人だけに出す（自分に渡した分を自分で返したときも）。担当者には、預かっている司会者が渡した・返してもらったことを知らせない（カードの札で見られる）
       if (a.xb !== 'u' || now() - Date.parse(a.x) >= 14 * DAY || passBack(t, a, Date.parse(a.x)) !== my) return;
       const s = terrStats(t, Date.parse(a.from)); note(a.id + ':u', `<b>${san(a.uid)}が、${no}を返しました。</b><br>${a.by === my ? '' : `${san(a.by)}が渡していた区域です。<br>`}渡してから訪問した家・部屋 ${s.visited} / ${s.n}`);
     }));
