@@ -167,7 +167,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "日をえらぶ": "Elegir día",
 "次に渡すのは、{0}枚のうち区域{1}だけです。": "La próxima vez se entregan solo los territorios {1}, de {0}.",
 "次は {0} {1}さん": "Después: {0}, {1}",
-"フォルダを渡しているあいだ、札は「渡しています ○○さん」の1つだけにしました。次に渡す人は、その下に「次は ○日 ○○さん」と小さい文字で出ます。変えるときは、札を押して［いつまで・次の人を変える］を押します。": "Mientras la carpeta está entregada, solo aparece una etiqueta («La tiene…»). La siguiente persona se muestra debajo en letra pequeña. Para cambiarla, toque la etiqueta.",
+"フォルダを渡しているあいだ、札は「渡しています ○○さん」の1つだけにしました。次に渡す人は、その下に「次は ○日 ○○さん」と小さい文字で出ます（簡単モードでは出しません）。変えるときは、札を押して［いつまで・次の人を変える］を押します。": "Mientras la carpeta está entregada, solo aparece una etiqueta («La tiene…»). La siguiente persona se muestra debajo en letra pequeña (no en el modo sencillo). Para cambiarla, toque la etiqueta.",
 "この日まで": "Hasta este día",
 "今日だけ渡す人（何人でも）": "A quiénes entregarlo solo hoy (las personas que quiera)",
 "えらんだ人に今日だけ渡す": "Entregar solo hoy a los elegidos",
