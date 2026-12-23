@@ -7,6 +7,8 @@ window.KUIKI_I18N = window.KUIKI_I18N || {};
 window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "ほかの人のカードで司会する": "Dirigir con la tarjeta de otro",
 "今日だけ使う": "Solo por hoy",
+"フォルダに入っていないカード": "Tarjetas que no están en una carpeta",
+"［ほかの人のカードで司会する］を、自分のグループの区域と全体の集まりの区域に分けました。はじめは自分のグループだけが開いていて、見出しを押すと開け閉めできます。フォルダは、付箋の日が近い順に並びます。": "[Dirigir con la tarjeta de otro] ahora separa los territorios de su grupo y los de la reunión general. Al principio solo se ve su grupo; toque el título para abrir o cerrar. Las carpetas se ordenan por la fecha más próxima de la nota.",
 "＋ 区域をもらう": "+ Recibir territorio",
 "自分のカードにする": "Será su tarjeta",
 "今日の司会": "Dirige hoy",
