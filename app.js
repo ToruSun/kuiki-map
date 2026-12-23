@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.518';
+var APP_JS_VER = '2026.13.519';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3247,6 +3247,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.519', items: [
+    ['集', '1日だけ代わった司会を［返す］とき、確かめる画面とお知らせに、もどる人の名前が正しく出るようにしました（前は、元の司会者にもどるときも、監督の名前が出ていました）。']
+  ] },
   { v: '2026.13.518', items: [
     ['集', '［ほかの人のカードで司会する］で、付箋の日が先のフォルダも、今日の司会ができるようにしました（前は付箋の日だけの司会になり、60日より先だと「受け付けられませんでした」と出ていました）。付箋の日の分を前もって受け取るボタンは、別に出ます。']
   ] },
@@ -11223,6 +11226,22 @@ function leadFor(t, d) {
 }
 /* 代わる相手：その日に預かっているほかの司会者 */
 const leadUnder = (t, d) => { const b = leadDayAt(t, d, true); return b && b.uid !== me().id ? b : null; };
+/* 自分の司会を返すと、もどる人（前もって受け取った先の日の分は、その日に預かっている人） */
+function leadBackId(t) {
+  const s = leadSelf(t);
+  if (!s || s.uid !== me().id || !leadLater(s)) return leadToNow(t);
+  const b = leadUnder(t, jstYmd(Date.parse(s.from)));
+  return b ? b.uid : t.holder;
+}
+const leadBackName = ts => [...new Set(ts.map(leadBackId))].map(uname).join('さん・');
+/* 返すときの説明。ほかの司会者が期限つきで預かっている区域は、担当者ではなく、その人にもどる */
+function leadBackTxt(ts) {
+  const m = new Map(); ts.slice().sort(byNo).forEach(t => { const id = leadBackId(t); if (!m.has(id)) m.set(id, []); m.get(id).push(t); });
+  return [...m].map(([id, xs]) => {
+    const w = m.size > 1 ? `区域${xs.map(t => t.no).join('・')}は、` : '';
+    return id === xs[0].holder ? (w ? `${w}${uname(id)}さんにもどります。` : `カードは${uname(id)}さんのままです。`) : `${w}${uname(id)}さんが、期限までまた使えます。`;
+  }).join('') + '区域係には返しません。';
+}
 /* 代わる前の説明：「○○さんが1/5まで預かっています。その日だけ代わり、終わると○○さんにもどります。」 */
 function leadUnderTxt(ts, d) {
   const m = new Map(), day = d && d > jstYmd(Date.now()) ? d : jstYmd(Date.now());
@@ -11361,7 +11380,7 @@ async function quitLead(id, byHolder, info) {
     const day = leadDay(l);
     const ok2 = byHolder
       ? await ask('', { title: `${day}の司会：${nm}さん`, body: `区域${t.no}は、${day}の集まりの日だけ${nm}さんが司会で使います。その日の終わりに自動であなたにもどります。取りやめるときだけ、［返却してもらう］を押します。`, ok: '返却してもらう', cancel: '閉じる', danger: false })
-      : await ask('', { title: `${day}の区域${t.no}の司会を取りやめますか？`, body: `区域${t.no}は${uname(t.holder)}さんのカードのままです。`, ok: '取りやめる' });
+      : await ask('', { title: `${day}の区域${t.no}の司会を取りやめますか？`, body: leadBackTxt([t]), ok: '取りやめる' });
     if (!ok2) return;
     commit(byHolder ? `${nm}さんの${day}の司会を取りやめてもらいました（区域${t.no}）` : `${day}の区域${t.no}の司会を取りやめました`, () => { t.lead = null; });
     return;
@@ -11372,7 +11391,7 @@ async function quitLead(id, byHolder, info) {
     ? await ask('', info
       ? { title: `${leadLong(l) ? '今の司会' : '今日の司会'}：${nm}さん`, body: `区域${t.no}は、${end}に自動で${to}にもどります。それより早くもどすときだけ、［今すぐ返却してもらう］を押します。${toNow}`, ok: '今すぐ返却してもらう', cancel: '閉じる', danger: false }
       : { title: `区域${t.no}を、今すぐ${nm}さんから返却してもらいますか？`, body: `待たなくても、${end}に自動でもどります。今すぐもどすと、${nm}さんの司会は終わります。`, ok: '今すぐ返却してもらう', danger: false })
-    : await ask('', { title: `区域${t.no}を${uname(leadToNow(t))}さんに返しますか？`, body: `司会だけをやめます。区域${t.no}は${uname(t.holder)}さんのカードのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。${window.passLeadNote ? passLeadNote([t]) : ''}`, ok: `${uname(leadToNow(t))}さんに返す` });
+    : await ask('', { title: `区域${t.no}を${uname(leadToNow(t))}さんに返しますか？`, body: `司会だけをやめます。${leadBackTxt([t])}えらんだ「今日回る人」と範囲は、そのまま残ります。${window.passLeadNote ? passLeadNote([t]) : ''}`, ok: `${uname(leadToNow(t))}さんに返す` });
   if (!ok) return;
   commit(byHolder ? `${nm}さんから区域${t.no}を返却してもらいました` : `区域${t.no}を${uname(leadToNow(t))}さんに返しました`, () => leadEnd(t, l, byHolder));
 }
