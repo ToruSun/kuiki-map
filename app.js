@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.513';
+var APP_JS_VER = '2026.13.514';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -1883,11 +1883,10 @@ function asgMarkSeen(keys) {
   const s = asgSeen(); keys.forEach(k => s.add(k));
   lsSet(asgSeenKey(), JSON.stringify([...s].slice(-60)));
 }
-/* 今日、自分にたのまれている区域（担当者本人の区域はのぞく） */
+/* 今日、自分にたのまれている区域（自分で自分に渡した分も、ほかの人から渡された分と同じに出す） */
 function todayAsgs() {
   const out = [];
   D().territories.forEach(t => {
-    if (t.holder === me().id) return;
     const h = helpersOf(t).find(x => x.uid === me().id), p = myPart(t);
     if (!h && !p) return;
     const keys = [];
@@ -1919,6 +1918,7 @@ function notifyNewPart() {
   const fresh = list.find(a => a.keys.some(k => !seenParts.has(k)));
   seenParts = now;
   if (!fresh) return;
+  if (fresh.by === me().id) { paintAsg(); return; } // 自分で自分に渡した分：上に出る文は、渡したときの「取り消す」を消さないように出さない（お知らせの枠は出る）
   toast(fresh.p
     ? `区域${fresh.t.no}の回る範囲がとどきました（${partMates(fresh.p).map(u => uname(u) + 'さん').join('・') || 'ひとり'}と）`
     : `${uname(fresh.by)}さんから、${fresh.label || `区域${fresh.t.no}`}を今日いっしょに回るように、たのまれました`,
@@ -3241,6 +3241,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.514', items: [
+    ['集', '区域カードの［渡す］・［司会をはじめる］・［範囲を分ける］で、自分もほかの人と同じようにえらべるようにしました。監督と今の司会者もえらべます。自分に渡した区域は、「グループから渡された区域」（［今日だけ］のときは「今日回る区域」）と「集まりで使う区域」の両方に出ます。お知らせも、ほかの人から渡されたときと同じように届きます。'],
+    ['集', '［渡す］→［この日まで］に、「長い間渡すことができるのは同じグループの人だけです。」の説明を加えました。']
+  ] },
   { v: '2026.13.513', items: [
     ['集', 'グループの人に渡した区域の返却先を、渡した人にしました。監督から預かっている司会者が渡した区域は、その司会者に返します。その司会者の預かりが先に終わったときは、そのまま期限まで使えて、返却先は監督に変わります（カードと知らせに出ます）。'],
     ['集', '司会者が渡した区域の知らせを、監督に出さないようにしました。監督に知らせるのは、区域が監督の手もとにもどったときだけです。だれが使っているかは、カードの「渡しています」の札で見られます。']
@@ -5985,11 +5989,12 @@ const canLead = t => !!t && (t.holder === me().id || isLead(t)); // 今日回る
 /* グループの人に渡した区域（t.pass。画面は watasu.js、サーバーは passAt_・passNext_ が同じ決まり）
      pass: [{ id, uid（使う人）, h（そのときの担当者）, from, until, by（渡した人）, at, x（終わった時刻）, xb（'u'＝使う人が返した・'h'＝返却してもらった） }]
    返却先は渡した人（預かりが終わっていれば担当者。watasu.js の passBack）。
-   グループ奉仕用の区域だけ（全体の集まりは入れない）。使えるのは1枚につき1人。担当者・S-13・持てる枚数は変わらない */
+   グループ奉仕用の区域だけ（全体の集まりは入れない）。使えるのは1枚につき1人。担当者・S-13・持てる枚数は変わらない
+   担当者・渡す本人にも渡せる（ほかの人と同じ扱い。カードは、渡した側と使う側の2か所に出る） */
 function passOf(t) {
   if (!t || !Array.isArray(t.pass) || !t.holder || !t.group || isAllUse(t) || D().settings.groupOn === 0) return null;
   const now = Date.now();
-  return t.pass.filter(a => a && a.uid !== t.holder && a.h === t.holder && !a.x && Date.parse(a.until) > now).pop() || null;
+  return t.pass.filter(a => a && a.h === t.holder && !a.x && Date.parse(a.until) > now).pop() || null;
 }
 const isPassee = t => { const a = passOf(t); return !!a && a.uid === me().id; }; // 自分に渡された区域
 /* 渡せる人：担当者（監督・司会者）と、担当者から2日以上預かっている司会者（フォルダの［渡す］。tanomu.js。担当者の代わりに操作する） */
@@ -6043,16 +6048,17 @@ function openHelpers(tid, cid) {
   const c = cid ? D().awayCards.find(x => x.id === cid) : null;
   const t = c ? terrById(c.terrId) : terrById(tid);
   if (c ? (c.by !== me().id || !c.group) : !(canLead(t) || isPassee(t))) return;
-  const pe = !c && !canLead(t); // 渡された人が、今日一緒に回る人を加える
+  const pe = !c && (isPassee(t) || !canLead(t)); // 渡された人（自分に渡した担当者・司会者も）が、今日一緒に回る人を加える
   const give = !c && !pe && !!t.group, seg = give && canPass(t) && !passOf(t) && !!window.passSegHtml; // ［渡す］の画面。「いつまで」をえらべるか
   const obj = c || t, grp = c ? c.group : t.group, curOf = () => (c ? cardHelpers(c) : helpersOf(t));
   if (D().settings.groupOn === 0) { toast('今は「一緒に回る」は使えない設定です'); return; }
   const max = grp ? 40 : D().settings.groupMax, cur = curOf(), curIds = new Set(cur.map(h => h.uid));
-  if (!c) { curIds.add(t.holder); const l = leadOf(t); if (l) curIds.add(l.uid); } // 担当者と今日の司会は、もう記録できるので出さない
+  // ［渡す］の画面は、自分・担当者・司会の人も、ほかの人と同じにえらべる。そのほかの画面では、もう記録できるので出さない
+  if (!give) { curIds.add(me().id); if (!c) { curIds.add(t.holder); const l = leadOf(t); if (l) curIds.add(l.uid); } }
   const allU = c ? isAllUse(c) : isAllUse(t); // 全体の集まり（区域・留守宅カード）は、グループで分けずに名前順だけで出す
-  const gm = grp && !allU ? groupMembers(grp).filter(u => u.id !== me().id && !curIds.has(u.id)).sort(byKana) : [];
+  const gm = grp && !allU ? groupMembers(grp).filter(u => !curIds.has(u.id)).sort(byKana) : [];
   const room = max - cur.length;
-  const cand = D().users.filter(u => !u.inactive && u.id !== me().id && !curIds.has(u.id)).sort(byKana);
+  const cand = D().users.filter(u => !u.inactive && !curIds.has(u.id)).sort(byKana);
   const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" data-hadd="${esc(u.id)}"${grp && u.group === grp ? ' data-ing="1"' : ''}>${esc(u.name)}</label>`;
   const others = grp && !allU ? cand.filter(u => u.group !== grp) : cand;
   // ほかの人は、グループごとに見出しを付けて分ける（グループの決まっていない人はいちばん下・こまったこと o72dgm・2026.13.120）
@@ -6221,7 +6227,7 @@ function renderLegend() {
   const helpers = helpersOf(r.t).length;
   const mp2 = myPart(r.t), ps2 = partsOf(r.t);
   const lsum = langSumOf(housesOf(r.t.id));
-  box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own || isPassee(r.t) ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + 1}人で回る）` : ''}<br>
+  box.innerHTML = `<p class="lgtitle"><b>区域${esc(r.t.no)} ${esc(r.t.name)}</b>${own || isPassee(r.t) ? '' : lead ? '（今日の司会）' : '（一緒に回る）'}${(own || lead) && helpers ? `（${helpers + (isHelper(r.t) ? 0 : 1)}人で回る）` : ''}<br>
       ${lsum ? `<span class="muted">この区域の外国語：<b>${esc(lsum)}</b></span><br>` : ''}
       <span class="muted">今は${slotShort(r.cur)}　訪ねた家 <b>${n.done} / ${total}</b>（${pct}%）</span></p>
     <div class="progress big" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${pct}%"></i></div>
@@ -7222,9 +7228,10 @@ function partPick(t, po, dp, cid, editP, done, back) {
   partsOf(po).forEach(p => { if (!editP || p.id !== editP.id) (p.uids || []).forEach(u => taken.add(u)); });
   const pre = new Set(editP ? editP.uids || [] : []);
   const allU = isAllUse(po); // 全体の集まり：今日回る人を先に出す
-  const gm = allU ? helpersOf(po).map(h => userById(h.uid)).filter(u => u && !u.inactive && u.id !== me().id)
-    : po.group ? groupMembers(po.group).filter(u => u.id !== me().id).sort(byKana) : [];
-  const others = D().users.filter(u => !u.inactive && u.id !== me().id && !gm.some(g => g.id === u.id)).sort(byKana);
+  const ok = u => u.id !== me().id || (!cid && !!t.group); // 集まりで使う区域では、自分もほかの人と同じにえらべる（留守宅カードは持つ人を出さない）
+  const gm = allU ? helpersOf(po).map(h => userById(h.uid)).filter(u => u && !u.inactive && ok(u))
+    : po.group ? groupMembers(po.group).filter(ok).sort(byKana) : [];
+  const others = D().users.filter(u => !u.inactive && ok(u) && !gm.some(g => g.id === u.id)).sort(byKana);
   const row = u => `<label class="check${taken.has(u.id) ? ' dimmed' : ''}" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" data-pu="${esc(u.id)}"${pre.has(u.id) ? ' checked' : ''}>${esc(u.name)}${taken.has(u.id) ? '<span class="muted">（ほかの範囲に入っています）</span>' : ''}</label>`;
   const pc = partContents(t, dp, cid ? po.keys : null, partsOf(po)), n = pc.total;
   setSheet(headHtml(t, editP ? '渡す人を変える' : 'この範囲を渡す人', `家・部屋 ${n}か所　今日の終わりまで`) + `
@@ -10853,6 +10860,8 @@ const openHead = (attr, label, stamp, name, sub) => `<button type="button" class
 /* 集まりで使う区域を、まだだれにも渡していないか（今日回る人・司会・渡した人がいない）。［渡す］を青くするのは、このときだけ（カード・フォルダ・両方のモードで同じ） */
 const notGiven = t => !!t && !helpersOf(t).length && !passOf(t) && !(t.holder === me().id && leadOf(t));
 /* 区域カード（くわしいモード）。かんたんモードのカードは kantan.js が作り直す（わざと変えている所は kantan.js の頭） */
+/* helper：true＝ほかの人のカード（司会・一緒に回る）、'pass'＝渡された区域として出す、'help'＝今日回る区域として出す
+   （自分が担当者・司会でも、自分に渡した分は使う側のカードを別に出すため） */
 function cardHtml(t, own, helper) {
   const since = t.lentAt ? Date.parse(t.lentAt) : Date.now() - 90 * DAY;
   const s = terrStats(t, since);
@@ -10860,7 +10869,7 @@ function cardHtml(t, own, helper) {
   const holder = t.holder ? userById(t.holder) : null;
   const hs = helpersOf(t), groupOk = D().settings.groupOn !== 0;
   const due = dueOf(t), over = due && Date.parse(due) < Date.now();
-  const lead = !own && helper && isLead(t), ld = leadCard(t), pe = !own && !lead && isPassee(t), pa = own || lead ? passOf(t) : null; // pe＝自分に渡された区域。pa＝渡している人。lead＝自分が今日の司会。ld＝司会（だれか・先の日に受け取った司会もふくむ）
+  const lead = !own && helper === true && isLead(t), ld = leadCard(t), pe = !own && !lead && helper !== 'help' && isPassee(t), pa = own || lead ? passOf(t) : null; // pe＝自分に渡された区域。pa＝渡している人。lead＝自分が今日の司会。ld＝司会（だれか・先の日に受け取った司会もふくむ）
   const who = own ? `受け取ってから ${daysSince(t.lentAt)}日・<span class="${over ? 'tag-warn' : ''}">返却の目安 ${due ? fmtDay(due) : 'なし'}${over ? '（過ぎています）' : ''}</span>${t.firstDoneAt ? '・留守宅を回る段階' : ''}${isSpecial(t) ? `<span class="spbadge">${esc(specialKindsText(t))}</span>${evTag(t)}` : ''}`
     : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却の目安 ${leadLong(leadOf(t)) ? mdOf(jstYmd(Date.parse(leadOf(t).until))) : '今日'}・返却先 ${esc(uname(t.holder))}さん`
     : pe ? passWho(t)
@@ -10920,14 +10929,16 @@ function renderCards() {
     $('#myCards').innerHTML = `<h2 class="sec">個人の区域</h2>` +
       (mine.length ? tap + mine.map(t => cardHtml(t, true)).join('') : '<p class="muted emptyline">まだありません。</p>');
   }
-  const helping = ts.filter(t => t.holder !== me().id && (isHelper(t) || isLead(t)) && !isPassee(t) && !(canGroupTerr() && isLead(t))); // 今日の司会は「集まりで使う区域」に出す
+  // 今日回る区域：自分が担当者・司会の区域も、今日回る人に自分が入っていれば出す。今日の司会は「集まりで使う区域」に出す（集まりの区域を持てない人は、ここ）
+  const leadHere = t => t.holder !== me().id && isLead(t) && !canGroupTerr();
+  const helping = ts.filter(t => !isPassee(t) && (isHelper(t) || leadHere(t)));
   const myDummy = ts.find(t => t.dummy && t.holder === me().id);
   $('#myCards').insertAdjacentHTML('afterbegin', myDummy ? `<div class="notice info"><b>検証用の区域${esc(myDummy.no)}を受け取っています。</b>おすすめや地図の出かたを確かめるための、ダミーの区域です。<span class="actions"><button class="btn small" data-dguide="${esc(myDummy.id)}">確かめ方を見る</button></span></div>` : '');
   const helpC = activeCards().filter(c => c.by !== me().id && isCardHelper(c)); // グループの留守宅カードで、今日回るように頼まれたもの
-  const passed = ts.filter(t => isPassee(t) && !isLead(t)); // グループの監督・司会者から渡された区域（watasu.js）
-  $('#myCards').insertAdjacentHTML('afterbegin', passed.length ? `<h2 class="sec">グループから渡された区域</h2>` + passed.map(t => cardHtml(t, false, true)).join('') : '');
+  const passed = ts.filter(isPassee); // グループの監督・司会者から渡された区域（watasu.js）。自分で自分に渡した分も
+  $('#myCards').insertAdjacentHTML('afterbegin', passed.length ? `<h2 class="sec">グループから渡された区域</h2>` + passed.map(t => cardHtml(t, false, 'pass')).join('') : '');
   $('#myHelp').innerHTML = helping.length || helpC.length ? `<h2 class="sec">今日回る区域</h2><p class="hint">今日の終わりまで、この区域（カード）の家を記録できます。</p>` +
-    helping.map(t => cardHtml(t, false, true)).join('') + helpC.map(c => awayCardHtml(c, 'help')).join('') : '';
+    helping.map(t => cardHtml(t, false, leadHere(t) ? true : 'help')).join('') + helpC.map(c => awayCardHtml(c, 'help')).join('') : '';
   renderRequestArea();
   renderMyAwayCards();
   $('#allCards').innerHTML = $('#allDetails').open ? ts.filter(t => !myTerr(t) && !(window.DS && DS.isOpen(t))).map(t => cardHtml(t, false)).join('') : '';
@@ -11605,7 +11616,7 @@ function returnFreeText(t) {
 /* 持ち主の［返す］：今日の司会に貸し出し中なら、先に知らせる（返すと司会も終わる。サーバーも返却で lead を消す） */
 async function askReturn(tid) {
   { const t = terrById(tid), a = t && t.holder === me().id ? passOf(t) : null;
-    if (a && !await ask('', { title: `${uname(a.uid)}さんに渡しています`, body: `区域${t.no}は、${uname(a.uid)}さんが${passEndTxt(a)}使えることになっています。返すと、${uname(a.uid)}さんは使えなくなります。`, ok: 'それでも返す', danger: false })) return; }
+    if (a && !await ask('', { title: `${uname(a.uid)}さんに渡しています`, body: `区域${t.no}は、${uname(a.uid)}さんが${passEndTxt(a)}使えることになっています。区域係に返すと、${uname(a.uid)}さんは使えなくなります。`, ok: '区域係に返す', danger: false })) return; }
   const t = terrById(tid), l = t && t.holder === me().id ? leadAny(t) : null;
   if (l) {
     const nm = uname(l.uid), day = leadLater(l) ? leadDay(l) : leadLong(l) ? '今' : '今日';

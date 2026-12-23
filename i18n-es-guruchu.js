@@ -169,6 +169,8 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "今日だけ渡す人（何人でも）": "A quiénes entregarlo solo hoy (las personas que quiera)",
 "えらんだ人に今日だけ渡す": "Entregar solo hoy a los elegidos",
 "渡す人（{0}グループの1人）": "A quién entregarlo (una persona del grupo {0})",
+"長い間渡すことができるのは同じグループの人だけです。": "Por varios días, solo se puede entregar a personas del mismo grupo.",
+"区域係に返す": "Devolver al encargado de territorios",
 "日をえらんでください": "Elija el día",
 "{0}さんに{1}まで渡す": "Entregar a {0} hasta el {1}",
 "{0}さんに渡す": "Entregar a {0}",

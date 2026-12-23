@@ -44,7 +44,7 @@
   const assignedAll = () => new Set(terrs().flatMap(t => helpersOf(t).map(h => h.uid)));
   const waiting = () => {
     const a = assignedAll();
-    return pool().filter(u => u !== me().id && !a.has(u) && userById(u)).sort((x, y) => byKana(userById(x), userById(y)));
+    return pool().filter(u => !a.has(u) && userById(u)).sort((x, y) => byKana(userById(x), userById(y)));
   };
 
   /* ---------- どの区域を配るか ----------
@@ -77,7 +77,7 @@
   function openList(fromMap) {
     const cur = new Set(pool().concat([...assignedAll()]));
     const gname = myGroup();
-    const cand = D().users.filter(u => !u.inactive && u.id !== me().id).sort(byKana);
+    const cand = D().users.filter(u => !u.inactive).sort(byKana); // 自分も、ほかの人と同じにえらべる
     const row = u => `<label class="check" data-name="${esc(u.name)}"${yomiAttr(u)}><input type="checkbox" data-wfu="${esc(u.id)}"${cur.has(u.id) ? ' checked' : ''}${assignedAll().has(u.id) ? ' data-asg="1"' : ''}${gname && u.group === gname ? ' data-ing="1"' : ''}>${esc(u.name)}</label>`;
     const mine = gname ? cand.filter(u => u.group === gname) : [];
     const others = cand.filter(u => !gname || u.group !== gname);
