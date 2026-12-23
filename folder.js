@@ -220,8 +220,15 @@
       $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = [ext && ext.use, s.place].filter(Boolean).join('・').slice(0, 40); draw(); }; });
       $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = b.dataset.fold; draw(); }; });
       $$('[data-folt]').forEach(b => { b.onclick = () => { ed.t = ed.t === b.dataset.folt ? '' : b.dataset.folt; draw(); }; });
-      $('#folD').onchange = e => { ed.d = e.target.value || ''; draw(); };
-      $('#folT').onchange = e => { ed.t = e.target.value || ''; draw(); };
+      // 日・時刻の欄は、画面を描き直さずに見た目だけ直す。iPhone は空の欄をひらいたとたんに今日・今の時刻を入れて知らせてくるので、描き直すと、えらぶ画面が閉じてしまう
+      const mark = () => {
+        $('.folprev .foltag').textContent = tagTxt(ed); $('.folprev small').textContent = subTxt(ed) || '付箋はこう見えます';
+        $$('[data-fold]').forEach(b => b.classList.toggle('primary', b.dataset.fold === ed.d));
+        $$('[data-folt]').forEach(b => b.classList.toggle('primary', b.dataset.folt === ed.t));
+        ['#folD', '#folT'].forEach(q => $(q).parentElement.classList.toggle('none', !$(q).value));
+      };
+      $('#folD').onchange = e => { ed.d = e.target.value || ''; mark(); };
+      $('#folT').onchange = e => { ed.t = e.target.value || ''; mark(); };
       $('#folN').oninput = e => { ed.n = e.target.value; $('.folprev .foltag').textContent = tagTxt(ed); };
       $('#folSave').onclick = () => {
         ed.n = $('#folN').value.trim().slice(0, 40);
