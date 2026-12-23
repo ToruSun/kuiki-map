@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.521';
+var APP_JS_VER = '2026.13.522';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3247,6 +3247,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.522', items: [
+    ['集', '［ほかの人のカードで司会する］を、自分のグループの区域と全体の集まりの区域に分けました。はじめは自分のグループだけが開いていて、見出しを押すと開け閉めできます。フォルダは、付箋の日が近い順に並びます。']
+  ] },
   { v: '2026.13.521', items: [
     ['集', 'フォルダの［渡す］の画面の見出しを「フォルダごと司会者に渡す」にして、カードの［渡す］との使い分けの説明を足しました。']
   ] },
@@ -11214,11 +11217,11 @@ function leadCands() {
 }
 /* ほかの監督・司会者のフォルダ（付箋）。サーバーは監督・司会者に、付箋と中の区域だけを送る（mask_）。終わった集まりは出さない */
 function leadFolders() {
-  const td = ymd(new Date()), mg = myGroup();
+  const td = ymd(new Date()), key = f => (window.folKey ? folKey(f) : f.d || '9'); // 付箋の日・時刻が近い順（folder.js）。日の無い付箋はあと
   return (D().folders || []).filter(f => f && f.by !== me().id && (!f.d || f.d >= td)).map(f => {
     const ts = (f.cards || []).map(terrById).filter(t => t && t.holder === f.by && leadMay(t, me()) && !t.dummy).sort(byNo);
     return { f, ts };
-  }).filter(x => x.ts.length).sort((a, b) => ((a.f.d || '9') < (b.f.d || '9') ? -1 : 1) || ((a.ts[0].group === mg ? 0 : 1) - (b.ts[0].group === mg ? 0 : 1)));
+  }).filter(x => x.ts.length).sort((a, b) => key(a.f).localeCompare(key(b.f)) || byNo(a.ts[0], b.ts[0]));
 }
 /* その日（空なら今日）に、もう引き受けられないか（だれの司会か）。自分で引き受ける司会（t.lead）は1枚に1回分だけなので、ほかの日の分も「決まっている」とみなす。
    担当者がほかの人に預けている分（asks）は、1日だけ代われるので入れない（自分が預かっている分は入れる） */
@@ -11263,51 +11266,50 @@ function openLeadPick() {
   const list = leadCands().filter(t => !inF.has(t.id));
   const td = ymd(new Date());
   // フォルダごと：付箋はメモ書きなので、付箋の日が先でも、いつも今日の司会ができる。付箋の日が60日先までなら、その日の分も前もって受け取れる（使えるのはその日だけ）
-  const folRows = fl.map(({ f, ts }) => {
+  const folRow = ({ f, ts }) => {
     const at = t => leadFor(t, ''), mine = ts.filter(t => { const l = at(t); return l && l.uid === me().id; });
     const busy = ts.filter(t => { const l = at(t); return l && l.uid !== me().id; }), free = ts.filter(t => !at(t));
     const dayOf = l => (leadLater(l) ? leadDay(l) : '今日'), day = leadFolDay(f), aft = day ? ts.filter(t => !leadFor(t, day)) : [];
-    return `<div class="leadfol"><div><span class="foltag sm">${esc(window.folTag ? folTag(f) : f.d)}</span> <span class="muted">${esc(uname(f.by))}さんのフォルダ・${ts.length}枚</span></div>
+    return `<div class="leadfol" data-lq="${esc([window.folTag ? folTag(f) : '', uname(f.by), ...ts.flatMap(t => [t.no, t.name])].join(' '))}"><div><span class="foltag sm">${esc(window.folTag ? folTag(f) : f.d)}</span> <span class="muted">${esc(uname(f.by))}さんのフォルダ・${ts.length}枚</span></div>
       <p class="leadnos">${ts.map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p>
       ${busy.length ? `<p class="muted">${busy.map(t => `区域${esc(t.no)}は${dayOf(at(t))}、${esc(uname(at(t).uid))}さんが司会`).join('・')}</p>` : ''}
       ${free.length && leadUnderTxt(free, '') ? `<p class="muted">${esc(leadUnderTxt(free, ''))}</p>` : ''}
       ${mine.length && !free.length ? `<span class="leadtag">${dayOf(at(mine[0]))}は、あなたが司会</span>` : free.length ? `<button type="button" class="btn block primary" data-leadfol="${esc(f.id)}">今日、この区域で司会する（${free.length}枚）</button>` : ''}
       ${aft.length ? `<button type="button" class="btn block" data-leadfol="${esc(f.id)}" data-leadfold="${day}">${mdOf(day)}だけ、前もって受け取る（${aft.length}枚）</button>` : ''}</div>`;
-  }).join('');
-  const secOf = t => (isAllUse(t) ? '全体の集まりの区域' : `${t.group}グループの区域`);
-  let prev = '';
-  const rows = list.map(t => {
-    const sec = secOf(t), head = sec !== prev ? `<div class="hgrp leadsec"><b>${esc(sec)}</b></div>` : '';
-    prev = sec;
+  };
+  const row = t => {
     const s = terrStats(t, t.lentAt ? Date.parse(t.lentAt) : Date.now() - 90 * DAY), l = leadFor(t, ''), mine = l && l.uid === me().id;
     const due = dueOf(t), ldy = l && leadLater(l) ? leadDay(l) : '今日';
     const btn = mine ? `<span class="leadtag">${ldy}の司会</span>`
       : l ? `<span class="muted leadbusy">${ldy}は${esc(uname(l.uid))}さんが司会</span>`
       : `<button class="btn small primary" data-leadtake="${esc(t.id)}">この区域で司会する</button>`;
-    return `${head}<article class="pick" data-lq="${esc([t.no, t.name, uname(t.holder)].join(' '))}">
+    return `<article class="pick" data-lq="${esc([t.no, t.name, uname(t.holder)].join(' '))}">
       <span class="stamp sm${noCls(t.no)} grp">${esc(t.no)}</span>
       <div><b>${esc(t.name)}</b>
         <p class="muted">担当：${esc(uname(t.holder))}さん${!l && leadUnder(t, '') ? `・今は${esc(uname(leadUnder(t, '').uid))}さんが預かっています` : ''}</p>
         <p class="muted">訪問した家 ${s.visited} / ${s.n}${due ? `　返却の目安 ${fmtDay(due)}` : ''}</p></div>
       ${btn}</article>`;
-  }).join('');
+  };
+  // 自分のグループ／全体の集まりに分けてたたむ。はじめは自分のグループだけ開く（無ければ全体）。グループ用が1枚でも入ったフォルダは、自分のグループのほう
+  const isAllFol = x => x.ts.every(isAllUse);
+  const secs = [[`${esc(myGroup())}グループの区域`, fl.filter(x => !isAllFol(x)), list.filter(t => !isAllUse(t))], ['全体の集まりの区域', fl.filter(isAllFol), list.filter(isAllUse)]]
+    .filter(([, fs, ts]) => fs.length || ts.length)
+    .map(([nm, fs, ts], i) => `<details class="hother leadgrp"${i ? '' : ' open'}><summary class="hgrp"><b>${nm}</b><span class="muted">${fs.reduce((n, x) => n + x.ts.length, ts.length)}枚</span></summary>
+      ${fs.map(folRow).join('')}${ts.length ? `<div>${fs.length ? '<div class="hgrp hsub"><b>フォルダに入っていないカード</b></div>' : ''}${ts.map(row).join('')}</div>` : ''}</details>`).join('');
   setSheet(headHtml(null, 'ほかの人のカードで司会する', '集まりの日だけ・カードは担当者のまま') + `
     <p class="hint">ほかの監督・司会者が持っている「集まりで使う区域」で、今日だけ司会ができます。カードの担当者、返却の日、S-13の記録は変わりません。あなたが持てる枚数にも数えません。</p>
     <p class="hint">ほかのグループのグループ奉仕用の区域は、出ません。</p>
     <p class="hint">今日の司会は、今日回る人をえらぶ・回る範囲を分ける・今日の記録を直す、ができます。日付が変わると自動で終わります。フォルダごとなら、付箋の日（60日先まで）の司会も前もって受け取れます（使えるのはその日だけ）。引き受けると、カードの担当者に知らせが出ます。ほかの司会者が何日か預かっている区域も、1日だけ代われます。</p>
-    ${list.length > 6 ? `<label class="field"><span>番号・名前・担当者でさがす</span><input type="text" id="leadQ" placeholder="例：5-1、${esc(String(CFG_AREA.addrEx).replace(/^.*?[市町村]/, '').replace(/^(大字|字)/, '').replace(/[\d\-丁目番地号].*$/, '') || '町名')}" autocomplete="off" value="${esc(leadQ)}"></label>` : ''}
-    ${folRows ? `<div class="hgrp leadsec"><b>フォルダごと</b></div>${folRows}<div class="hgrp leadsec"><b>フォルダに入っていないカード</b></div>` : ''}
-    <div id="leadList">${rows || (folRows ? '<p class="muted">ありません。</p>' : '<div class="empty">今、あなたが司会できる、ほかの人の区域カードはありません。</div>')}</div>
+    ${list.length + fl.length > 6 ? `<label class="field"><span>番号・名前・担当者でさがす</span><input type="text" id="leadQ" placeholder="例：5-1、${esc(String(CFG_AREA.addrEx).replace(/^.*?[市町村]/, '').replace(/^(大字|字)/, '').replace(/[\d\-丁目番地号].*$/, '') || '町名')}" autocomplete="off" value="${esc(leadQ)}"></label>` : ''}
+    <div id="leadList">${secs || '<div class="empty">今、あなたが司会できる、ほかの人の区域カードはありません。</div>'}</div>
     <button class="btn block" data-close>閉じる</button>`);
   const S = $('#sheet');
   const filt = () => {
     const q = leadQ.replace(/\s+/g, '');
     $$('#leadList [data-lq]', S).forEach(a => { a.hidden = !!q && !a.dataset.lq.replace(/\s+/g, '').includes(q); });
-    $$('#leadList .leadsec', S).forEach(h => { // 見出しの下が全部かくれたら、見出しもかくす
-      let n = h.nextElementSibling, any = false;
-      while (n && !n.classList.contains('leadsec')) { if (!n.hidden) any = true; n = n.nextElementSibling; }
-      h.hidden = !any;
-    });
+    const hit = p => $$('[data-lq]', p).some(a => !a.hidden);
+    $$('#leadList .hsub', S).forEach(h => { h.parentElement.hidden = !hit(h.parentElement); });
+    $$('#leadList .leadgrp', S).forEach((g, i) => { g.hidden = !hit(g); g.open = q ? true : !i; }); // さがしているあいだは、見つかった所を開く
   };
   if ($('#leadQ')) { $('#leadQ').oninput = e => { leadQ = e.target.value.trim(); filt(); }; filt(); }
   $$('[data-leadtake]', S).forEach(x => x.onclick = () => takeLead(x.dataset.leadtake));

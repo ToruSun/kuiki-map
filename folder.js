@@ -30,8 +30,9 @@
   const inHand = t => !!(t && t.group && !t.dummy && (t.holder === me().id || isLead(t)));
   const hand = () => D().territories.filter(inHand).sort(byNo);
   const ended = f => !!(f.d && f.d < today());
+  const key = f => (f.d || '9999-99-99') + ' ' + (TSORT[f.t] || f.t || '99'); // 付箋の日・時刻が近い順
+  window.folKey = key;
   function sorted() {
-    const key = f => (f.d || '9999-99-99') + ' ' + (TSORT[f.t] || f.t || '99');
     const up = fols().filter(f => !ended(f)).sort((a, b) => (key(a) < key(b) ? -1 : 1));
     const old = fols().filter(ended).sort((a, b) => (key(a) < key(b) ? 1 : -1));
     return up.concat(old);
