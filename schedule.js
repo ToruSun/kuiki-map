@@ -3519,7 +3519,10 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
     if (f) {
       const cards = (f.cards || []).concat(ids.filter(id => !(f.cards || []).includes(id)));
       const lo = (f.lo || f.cards || []).concat(ids.filter(id => !(f.lo || f.cards || []).includes(id))); // もともと入っていた区域（サーバーも同じに付ける）
-      D().folders = fs.filter(x => x.id !== fid).concat([Object.assign({}, f, { cards, lo, at })]);
+      const nf = Object.assign({}, f, { cards, lo, at });
+      D().folders = fs.filter(x => x.id !== fid).concat([nf]);
+      // フォルダを渡す予定がもうあれば、足した区域にも付ける。ほかの人のフォルダは、サーバー（folderAsks_）が付ける
+      if (uid === me().id && window.askMove) ids.filter(id => !(f.cards || []).includes(id)).forEach(id => askMove(terrById(id), nf, true));
       return;
     }
     const o = { id: fid, by: uid, at, d: (note && note.d) || '', t: (note && note.t) || '', n: (note && note.n) || '', cards: ids.slice(), lo: ids.slice(), fr: 'k' };
