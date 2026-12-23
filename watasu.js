@@ -124,13 +124,15 @@
 
   /* ---------- 知らせ（このスマホに覚える） ---------- */
   const SEEN = () => 'kuiki_passseen_' + me().id;
-  const seen = () => { try { return new Set(JSON.parse(lsGet(SEEN()) || '[]')); } catch (e) { return new Set(); } };
+  const seen = () => { try { return new Set(JSON.parse(keepGet(SEEN()) || '[]')); } catch (e) { return new Set(); } };
   window.passNoticeHtml = () => {
     if (D().settings.groupOn === 0) return '';
     const sn = seen(), out = [], my = me().id;
     const note = (key, body) => { if (!sn.has(key)) out.push(`<div class="notice info">${body}<span class="actions"><button type="button" class="btn small" data-passseen="${esc(key)}">わかりました</button></span></div>`); };
+    // 同じ区域を何度も渡して返したときは、いちばん新しい分だけを知らせる（消しても、同じ文の前の知らせがまた出ていた）
+    const old = (t, a) => t.pass.some(b => b && b !== a && b.h === a.h && b.uid === a.uid && b.xb === a.xb && Date.parse(b.x) > Date.parse(a.x));
     D().territories.forEach(t => (t.holder && Array.isArray(t.pass) ? t.pass : []).forEach(a => {
-      if (!a || a.h !== t.holder) return;
+      if (!a || a.h !== t.holder || (a.x && old(t, a))) return;
       const live = passOf(t), on = !!live && live.id === a.id, no = `区域${esc(t.no)}`;
       if (a.uid === my) {
         if (on) note(a.id + ':g', `<b>${san(a.by)}から、${no}が届きました。</b><br>${day(a)}まで使えます。<br>返却先は${san(passBack(t, a))}です。`);
@@ -149,6 +151,6 @@
     let x;
     if ((x = q('[data-passinfo]'))) openInfo(x.dataset.passinfo);
     else if ((x = q('[data-passret]'))) giveBack(x.dataset.passret);
-    else if ((x = q('[data-passseen]'))) { lsSet(SEEN(), JSON.stringify([...seen(), x.dataset.passseen].slice(-300))); renderAll(true); }
+    else if ((x = q('[data-passseen]'))) { keepSet(SEEN(), JSON.stringify([...seen(), x.dataset.passseen].slice(-300))); renderAll(true); }
   });
 })();

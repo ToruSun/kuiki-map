@@ -62,11 +62,16 @@
   });
   const newId = () => 'ak' + uid();
   const isDay = (a, d) => jstYmd(fr(a)) === d && jstYmd(un(a)) === d;
-  // フォルダに入れた区域には、フォルダと同じ予定を付ける。出した区域からは、先の日の分を外す（今つかっている分はそのまま）
+  // フォルダに入れた区域には、フォルダと同じ予定を付ける。出した区域からは外す（今つかっている分も返却してもらう。
+  // 残すと、フォルダを返却してもらったあとも、その1枚だけが渡したままになる）。出して入れ直したときは、外した分をもどす
   window.askMove = (t, f, into) => {
     if (!t || t.holder !== me().id || !t.group) return;
-    if (!into) { stop([t], a => fr(a) > now()); return; }
-    window.askLive(own(f).filter(x => x.id !== t.id)).forEach(g => { if (can([t], g.a.uid).length && !(t.asks || []).some(a => a.id === g.a.id)) add([t], g.a.uid, fr(g.a), un(g.a), g.a.id); });
+    if (!into) { stop([t], () => true); return; }
+    window.askLive(own(f).filter(x => x.id !== t.id)).forEach(g => {
+      if (!can([t], g.a.uid).length) return;
+      if ((t.asks || []).some(a => a.id === g.a.id)) { t.asks = t.asks.map(a => { if (a.id !== g.a.id || !a.x || a.xb === 'l') return a; const o = Object.assign({}, a); delete o.x; delete o.xb; return o; }); return; }
+      add([t], g.a.uid, fr(g.a), un(g.a), g.a.id);
+    });
   };
   window.askDrop = cs => stop(cs.filter(t => t.holder === me().id), () => true);
   async function fresh() { if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } } }
@@ -277,14 +282,15 @@
   }
 
   /* ---------- 持ち主のフォルダの札（カードの「渡しています」と同じ形） ---------- */
-  const partTxt = (g, ts) => (g.ts.length < ts.length ? `区域${esc(nos(g.ts))}だけ・` : '');
-  const chip = (attr, l, n, p) => `<div class="leadline"><button type="button" class="leadchip" ${attr}><span>${l}</span><b>${n}</b><span aria-hidden="true">›</span></button>${p ? `<p class="muted">${p}</p>` : ''}</div>`;
+  // フォルダの一部だけを渡しているとき。期限の文とは行を分ける（つなげると「その区域だけがもどる」と読める）
+  const partTxt = (g, ts, l) => (g.ts.length < ts.length ? `${l}のは、${ts.length}枚のうち区域${esc(nos(g.ts))}だけです。` : '');
+  const chip = (attr, l, n, ...ps) => `<div class="leadline"><button type="button" class="leadchip" ${attr}><span>${l}</span><b>${n}</b><span aria-hidden="true">›</span></button>${ps.filter(Boolean).map(p => `<p class="muted">${p}</p>`).join('')}</div>`;
   window.askChipsHtml = f => {
     if (!f || f.lf) return '';
     const ts = own(f), cur = curG(ts), nx = nextG(ts), bk = backG(ts), d = g => jstYmd(fr(g.a));
     const later = g => `data-asklater="${esc(f.id)}"`;
-    return cur.map(g => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts) + (nx.length && fr(nx[0].a) <= un(g.a) ? `${full(d(nx[0]))}に${esc(uname(nx[0].a.uid))}さんに移ります` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、あなたにもどります`)); }).join('') +
-      nx.slice(0, 1).map(g => chip(later(g), `${full(d(g))}${jstYmd(un(g.a)) === d(g) ? 'に' : 'から'}渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts).replace(/・$/, '') || (nx.length > 1 ? `そのあと ${nx.slice(1, 4).map(n => `${short(d(n), jstYmd(un(n.a)))} ${esc(uname(n.a.uid))}さん`).join('・')}${nx.length > 4 ? ` など${nx.length - 1}回` : ''}` : ''))).join('') +
+    return cur.map(g => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡している'), nx.length && fr(nx[0].a) <= un(g.a) ? `${full(d(nx[0]))}に、自動で${esc(uname(nx[0].a.uid))}さんに移ります。` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、自動であなたにもどります。`); }).join('') +
+      nx.slice(0, 1).map(g => chip(later(g), `${full(d(g))}${jstYmd(un(g.a)) === d(g) ? 'に' : 'から'}渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡す') || (nx.length > 1 ? `そのあと ${nx.slice(1, 4).map(n => `${short(d(n), jstYmd(un(n.a)))} ${esc(uname(n.a.uid))}さん`).join('・')}${nx.length > 4 ? ` など${nx.length - 1}回` : ''}` : ''))).join('') +
       bk.map(g => chip(later(g), span(g.a), `${esc(uname(g.a.uid))}さんが返しました`, 'ほかの人に渡すときは、ここを押します')).join('');
   };
   /* 持ち主のフォルダの札に出している分か（中のカードには、同じ札をくり返さない） */
@@ -302,7 +308,7 @@
   window.askEndNote = cs => { const l = leadOf(cs[0]); return l && l.ask ? `<p class="muted">返さなくても、${leadLong(l) ? mdOf(jstYmd(un(l))) : '今日'}の終わりに自動で${esc(uname(l.h))}さんにもどります。</p>` : ''; };
 
   const SEEN = () => 'kuiki_askseen_' + me().id;
-  const seen = () => { try { return new Set(JSON.parse(lsGet(SEEN()) || '[]')); } catch (e) { return new Set(); } };
+  const seen = () => { try { return new Set(JSON.parse(keepGet(SEEN()) || '[]')); } catch (e) { return new Set(); } };
   window.askNoticeHtml = () => {
     if (D().settings.groupOn === 0) return '';
     const sn = seen(), out = [];
@@ -339,7 +345,7 @@
     if ((x = q('[data-askgive]'))) askOpen(x.dataset.askgive);
     else if ((x = q('[data-asknow]'))) openNow(x.dataset.askf, x.dataset.asknow);
     else if ((x = q('[data-asklater]'))) askOpen(x.dataset.asklater);
-    else if ((x = q('[data-askseen]'))) { lsSet(SEEN(), JSON.stringify([...seen(), x.dataset.askseen].slice(-300))); renderCards(); }
+    else if ((x = q('[data-askseen]'))) { keepSet(SEEN(), JSON.stringify([...seen(), x.dataset.askseen].slice(-300))); renderCards(); }
     else if ((x = q('[data-askret]'))) {
       const id = x.dataset.askret, pick = () => askWait().find(g => g.a.id === id), g = pick(); if (!g) return;
       const d = span(g.a), nm = uname(g.a.h);

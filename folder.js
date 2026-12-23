@@ -119,11 +119,11 @@
   }
 
   /* ---------- 区域カードの画面 ---------- */
-  function openSet() { try { return new Set(JSON.parse(lsGet(OK()) || '[]')); } catch (e) { return new Set(); } }
+  function openSet() { try { return new Set(JSON.parse(keepGet(OK()) || '[]')); } catch (e) { return new Set(); } }
   function toggleOpen(id) {
     const s = openSet(), k = id + '@' + today();
     if (s.has(k)) s.delete(k); else s.add(k);
-    lsSet(OK(), JSON.stringify([...s].filter(x => x.endsWith('@' + today()))));
+    keepSet(OK(), JSON.stringify([...s].filter(x => x.endsWith('@' + today()))));
     renderCards();
   }
   const isOpen = id => openSet().has(id + '@' + today()); // はじめはどれも閉じておく（中の番号は閉じていても見える）。ひらいた物は、その日のあいだ覚える
@@ -291,7 +291,9 @@
     stopPick(true); closeSheet(); showView('cards');
     if (!ins.length && !outs.length) { renderCards(); return; }
     const no = ts => (ts.length === 1 ? `区域${ts[0].no}` : `${ts.length}枚`), n = tagTxt(f);
-    commit(ins.length && outs.length ? `「${n}」に${no(ins)}を入れ、${no(outs)}を出しました` : ins.length ? `${no(ins)}を「${n}」に入れました` : `${no(outs)}を「${n}」から出しました`, () => {
+    // 出す区域を今渡している人（出すと、その人からは返却になる）
+    const from = [...new Set(outs.map(leadOf).filter(l => l && l.ask).map(l => `${uname(l.uid)}さん`))].join('・'), bk = from ? `（${from}からは返却してもらいました）` : '';
+    commit(ins.length && outs.length ? `「${n}」に${no(ins)}を入れ、${no(outs)}を出しました${bk}` : ins.length ? `${no(ins)}を「${n}」に入れました` : `${no(outs)}を「${n}」から出しました${bk}`, () => {
       // たのんである司会：入れた区域にも同じ予定を付ける・出した区域からは外す（全部入れかえても予定が残るように、入れるほうが先）
       if (window.askMove) { ins.forEach(t => askMove(t, f, true)); outs.forEach(t => askMove(t, f, false)); }
       const out = new Set(outs.map(t => t.id));
