@@ -290,8 +290,12 @@
     if (!f || f.lf) return '';
     const ts = own(f), cur = curG(ts), nx = nextG(ts), bk = backG(ts), d = g => jstYmd(fr(g.a));
     const later = g => `data-asklater="${esc(f.id)}"`;
-    return cur.map(g => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡している'), nx.length && fr(nx[0].a) <= un(g.a) ? `${full(d(nx[0]))}に、自動で${esc(uname(nx[0].a.uid))}さんに移ります。` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、自動であなたにもどります。`); }).join('') +
-      nx.slice(0, 1).map(g => chip(later(g), `${full(d(g))}${jstYmd(un(g.a)) === d(g) ? 'に' : 'から'}渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡す') || (nx.length > 1 ? `そのあと ${nx.slice(1, 4).map(n => `${short(d(n), jstYmd(un(n.a)))} ${esc(uname(n.a.uid))}さん`).join('・')}${nx.length > 4 ? ` など${nx.length - 1}回` : ''}` : ''))).join('') +
+    // 今渡しているあいだは、札は「渡しています」の1つだけ。次の人は、その下に小さい文字で出す（自動で移るときは、その文でわかるので「次は」は出さない）。簡単モードでは、次の人・そのあとの人を出さない
+    const auto = g => nx.length > 0 && fr(nx[0].a) <= un(g.a);
+    const after = nx.length > 1 ? `そのあと ${nx.slice(1, 4).map(n => `${short(d(n), jstYmd(un(n.a)))} ${esc(uname(n.a.uid))}さん`).join('・')}${nx.length > 4 ? ` など${nx.length - 1}回` : ''}` : '';
+    const below = nx.length && !isSimple() ? [cur.some(auto) ? '' : `次は ${span(nx[0].a)} ${esc(uname(nx[0].a.uid))}さん`, partTxt(nx[0], ts, '次に渡す'), after] : [];
+    return cur.map((g, i) => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡している'), auto(g) ? `${full(d(nx[0]))}に、自動で${esc(uname(nx[0].a.uid))}さんに移ります。` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、自動であなたにもどります。`, ...(i === cur.length - 1 ? below : [])); }).join('') +
+      (cur.length ? [] : nx.slice(0, 1)).map(g => chip(later(g), `${full(d(g))}${jstYmd(un(g.a)) === d(g) ? 'に' : 'から'}渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts, '渡す') || after)).join('') +
       bk.map(g => chip(later(g), span(g.a), `${esc(uname(g.a.uid))}さんが返しました`, 'ほかの人に渡すときは、ここを押します')).join('');
   };
   /* 持ち主のフォルダの札に出している分か（中のカードには、同じ札をくり返さない） */
