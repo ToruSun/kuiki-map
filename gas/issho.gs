@@ -14,11 +14,10 @@ function tgApi_(user, req) {
   return { ok: false, error: 'unknown_action' };
 }
 
-/* その人が、この区域の一緒に回る人を変えてよいか（担当者か、今日の司会） */
+/* その人が、この区域の一緒に回る人を変えてよいか（Code.gs の helpersMay_。渡しているあいだは渡された人・司会を預けているあいだは預かっている司会者） */
 function tgCanGive_(settings, user, t) {
   if (!t || !t.holder || !Number(settings.groupOn)) return false;
-  if (t.holder === user.id) return true;
-  return isLeadOf_({ settings: settings, me: user.id }, t);
+  return helpersMay_({ settings: settings, me: user.id }, t);
 }
 
 function tgIssue_(user, req) {

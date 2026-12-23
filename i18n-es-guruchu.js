@@ -212,4 +212,5 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0}に、自動で{1}さんに移ります。": "El {0} pasa automáticamente a {1}.",
 "{0}さんに渡しています": "Entregada a {0}",
 "{0}さんに今日だけ渡す": "Entregar a {0} solo hoy",
+"今は{0}が司会です。自分で司会をするときは、先に札を押して返却してもらってください": "Ahora dirige {0}. Si va a dirigir usted, toque primero la etiqueta y pida que se lo devuelvan",
 });

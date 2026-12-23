@@ -50,7 +50,7 @@
   });
   /* s：{ who, d（この日まで）, edit（渡してある分の期限を変える。その pass の id） } */
   function openPass(tid, s) {
-    const t = terrById(tid); if (!canPass(t)) return;
+    const t = terrById(tid); if (!canPass(t) || (!s.edit && !passOf(t) && !canAdd(t))) return; // 司会を預けているあいだは、預かっている司会者だけが新しく渡せる
     const cur = passOf(t); if (s.edit ? !cur || cur.id !== s.edit : cur) { closeSheet(); return; }
     if (!s.d) s.d = jstYmd(now() + 7 * DAY);
     const min = jstYmd(now() + DAY), max = jstYmd(now() + 190 * DAY);
@@ -85,14 +85,17 @@
       ok.disabled = true;
       await fresh();
       const x = terrById(tid), c = passOf(x), nm = uname(s.who);
-      if (!canPass(x) || (s.edit ? !c || c.id !== s.edit : c)) { closeSheet(); toast(c && !s.edit ? `区域${x.no}は、もう${uname(c.uid)}さんに渡しています` : 'この区域の状態が変わりました。もう一度カードを見てください'); return; }
+      if (!canPass(x) || (s.edit ? !c || c.id !== s.edit : c || !canAdd(x))) { closeSheet(); toast(c && !s.edit ? `区域${x.no}は、もう${uname(c.uid)}さんに渡しています` : 'この区域の状態が変わりました。もう一度カードを見てください'); return; }
       closeSheet();
       if (s.edit) { commit(`${nm}さんの区域${x.no}を、${passEndTxt({ until })}に変えました`, () => { x.pass = x.pass.map(a => (a.id === c.id ? Object.assign({}, a, { until }) : a)); }); return; }
       const at = new Date().toISOString();
       commit(`区域${x.no}を${nm}さんに渡しました（${passEndTxt({ until })}）`, () => { x.pass = (Array.isArray(x.pass) ? x.pass : []).concat([{ id: 'ps' + uid(), uid: s.who, h: x.holder, from: at, until, by: me().id, at }]); });
     };
   }
-  const end = (t, id, xb) => { t.pass = t.pass.map(a => (a.id === id ? Object.assign({}, a, { x: new Date().toISOString(), xb }) : a)); };
+  /* 渡された人が加えた「一緒に回る人」（返すと一緒に外れる） */
+  const added = (t, a) => helpersOf(t).filter(h => passAdded(t, a, h));
+  const addedTxt = (t, a) => { const hs = added(t, a); return hs.length ? `一緒に回る人（${hs.map(h => uname(h.uid) + 'さん').join('・')}）も、一緒に外れます。` : ''; };
+  const end = (t, id, xb) => { const c = t.pass.find(a => a.id === id), out = c ? added(t, c) : []; if (out.length) t.helpers = helpersOf(t).filter(h => !out.includes(h)); t.pass = t.pass.map(a => (a.id === id ? Object.assign({}, a, { x: new Date().toISOString(), xb }) : a)); };
 
   /* 札を押したとき */
   function openInfo(tid) {
@@ -107,7 +110,7 @@
     $('#passEd').onclick = () => openPass(tid, { edit: a.id, who: a.uid, d: jstYmd(Date.parse(a.until)) });
     $('#passBack').onclick = async () => {
       const nm = uname(a.uid);
-      if (!await ask('', { title: `${nm}さんから返却してもらいますか？`, body: `${nm}さんは、区域${t.no}を使えなくなります。${bk === me().id ? '' : `カードは、今預かっている${uname(bk)}さんの手もとにもどります。`}入れた記録は、そのまま残ります。`, ok: '返却してもらう', danger: false })) return;
+      if (!await ask('', { title: `${nm}さんから返却してもらいますか？`, body: `${nm}さんは、区域${t.no}を使えなくなります。${bk === me().id ? '' : `カードは、今預かっている${uname(bk)}さんの手もとにもどります。`}${addedTxt(t, a)}入れた記録は、そのまま残ります。`, ok: '返却してもらう', danger: false })) return;
       const x = terrById(tid), c = passOf(x); closeSheet(); if (!c || c.id !== a.id) return;
       commit(`${nm}さんから区域${x.no}を返却してもらいました`, () => end(x, c.id, 'h'));
     };
@@ -116,7 +119,7 @@
   async function giveBack(tid) {
     const t = terrById(tid); if (!isPassee(t)) return;
     const back = passBack(t, passOf(t)), nm = uname(back), id = passOf(t).id;
-    if (!await ask('', { title: `区域${t.no}を返しますか？`, body: `${nm}さんの手もとにもどります。区域係には返しません。入れた記録は、そのまま残ります。`, ok: `${nm}さんに返す`, danger: false })) return;
+    if (!await ask('', { title: `区域${t.no}を返しますか？`, body: `${nm}さんの手もとにもどります。区域係には返しません。${addedTxt(t, passOf(t))}入れた記録は、そのまま残ります。`, ok: `${nm}さんに返す`, danger: false })) return;
     const x = terrById(tid), c = passOf(x); if (!c || c.id !== id) return;
     if (passBack(x, c) !== back) { giveBack(tid); return; } // 確かめているあいだに、返却先が変わった
     commit(`区域${x.no}を${nm}さんに返しました`, () => end(x, c.id, 'u'));

@@ -250,7 +250,7 @@
     const mp = !own && !lead ? myPart(t) : null;
     // ボタンは、くわしいモードと同じ並び［渡す］［印刷］［返す］（一緒に回るカードは［返す］なし）。
     // ［渡す］は集まりで使う区域だけ。今日回る人も、司会も、渡した人もいないとき（まだ渡していないとき）だけ青くする。回る範囲は地図の帯から分ける
-    const give = (own || lead) && t.group && D().settings.groupOn !== 0 && !pa
+    const give = (own || lead) && t.group && D().settings.groupOn !== 0 && !pa && canAdd(t)
       ? `<button class="btn${notGiven(t) ? ' primary' : ''}" data-helpers="${esc(t.id)}">渡す</button>` : '';
     const back = own ? `<button class="btn" data-return="${esc(t.id)}">返す</button>` : lead ? `<button class="btn" data-leadquit="${esc(t.id)}">返す</button>` : pe ? `<button class="btn" data-passret="${esc(t.id)}">返す</button>` : '';
     const mainRow = `<div class="actions kmain">${give}<button class="btn" data-mapsend="${esc(t.id)}">印刷</button>${back}</div>`;
@@ -513,7 +513,7 @@
       <div class="progress big" role="progressbar" aria-valuenow="${r.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="回った割合"><i style="width:${r.pct}%"></i></div>
       <div id="kLgKeep"></div>
       ${keys}
-      <div class="row">${(own || lead) && r.t.group && D().settings.groupOn !== 0 ? '<button type="button" class="btn small" id="lgParts">回る範囲を分ける</button>' : ''}${own ? '<button type="button" class="btn" id="lgReturn">返す</button>' : ''}</div>`;
+      <div class="row">${canSplit(r.t) && r.t.group && D().settings.groupOn !== 0 ? '<button type="button" class="btn small" id="lgParts">回る範囲を分ける</button>' : ''}${own ? '<button type="button" class="btn" id="lgReturn">返す</button>' : ''}</div>`;
     const keep = document.getElementById('kLgKeep');
     if (part) keep.appendChild(part);
     if (cont) keep.appendChild(cont);

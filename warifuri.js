@@ -16,9 +16,10 @@
 
   /* 割りふる区域：自分が担当者か今日の司会の、集まりで使う区域。フォルダ（付箋）をえらんでいるときは、そのフォルダの区域だけ */
   let only = null; // null＝全部・Set＝この区域だけ
-  const allTerrs = () => D().territories.filter(t => t.group && !t.dummy && canLead(t) && !passOf(t)).sort(byNo);
+  const heldTerrs = () => D().territories.filter(t => t.group && !t.dummy && canLead(t) && !passOf(t)).sort(byNo);
+  const allTerrs = () => heldTerrs().filter(canAdd); // 司会を預けている区域は、預かっている司会者だけが配る
   const terrs = () => allTerrs().filter(t => !only || only.has(t.id));
-  window.wfOk = () => !!(typeof canGroupTerr === 'function' && canGroupTerr() && D().settings.groupOn !== 0 && allTerrs().length);
+  window.wfOk = () => !!(typeof canGroupTerr === 'function' && canGroupTerr() && D().settings.groupOn !== 0 && heldTerrs().length);
 
   /* 前にえらんだもの（このスマホだけ）：d＝えらんだ日・sel＝配る区域（前の日の分も、はじめのチェックに使う）・
      s＝今日来た人 [{ t:区域, u:人 }]。人は今日だけ。朝の集まりと午後の集まりの人がまざらないように、配る区域のまとまりごとに覚える */
@@ -54,7 +55,7 @@
     only = null;
     const all = allTerrs(), ok = new Set(all.map(t => t.id)), started = s => s.ids.some(id => helpersOf(terrById(id)).length);
     const fs = (window.folWfSets ? folWfSets() : []).map(s => Object.assign({}, s, { ids: s.ids.filter(id => ok.has(id)) })).filter(s => s.ids.length);
-    if (!all.length) { toast('配る区域がありません'); return; }
+    if (!all.length) { const ol = otherLeads(); toast(ol.length ? `今は${ol.map(u => `${uname(u)}さん`).join('・')}が司会です。自分で司会をするときは、先に札を押して返却してもらってください` : '配る区域がありません'); return; }
     const inFol = new Set(fs.flatMap(s => s.ids)), rest = all.filter(t => !inFol.has(t.id)).map(t => ({ t, ids: [t.id] }));
     const sets = fs.concat(rest);
     const m = memo(), was = s => s.ids.some(id => m.sel.includes(id));
@@ -229,7 +230,7 @@
   }
   /* 今日の司会を、ほかの人に全部渡してあるときの、その人たち（1枚でも自分が司会なら空） */
   function otherLeads() {
-    const ls = allTerrs().map(t => leadOf(t));
+    const ls = heldTerrs().map(t => leadOf(t));
     return ls.every(l => l && l.uid !== me().id) ? [...new Set(ls.map(l => l.uid))] : [];
   }
   /* 区域カードの画面の［司会をはじめる］（集まりの時間の前後は青くする）。
