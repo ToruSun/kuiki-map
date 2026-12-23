@@ -136,9 +136,9 @@
         else if (a.xb === 'h' && !live && now() - Date.parse(a.x) < 14 * DAY) note(a.id + ':x', `<b>${no}は、${san(passBack(t, a, Date.parse(a.x)))}にもどりました。</b><br>返す操作はいりません。`);
         return;
       }
-      if (t.holder !== my && a.by !== my) return;
-      if (on && a.by !== my) note(a.id + ':p', `<b>${san(a.by)}が、${no}を${san(a.uid)}に渡しました。</b><br>${day(a)}まで使えます。`);
-      if (a.xb === 'u' && now() - Date.parse(a.x) < 14 * DAY) { const s = terrStats(t, Date.parse(a.from)), b = passBack(t, a, Date.parse(a.x)); note(a.id + ':u', `<b>${san(a.uid)}が、${no}を${b === my ? 'あなた' : san(b)}に返しました。</b><br>渡してから訪問した家・部屋 ${s.visited} / ${s.n}`); }
+      // 返した知らせは、カードがもどった人だけに出す。担当者には、預かっている司会者が渡した・返してもらったことを知らせない（カードの札で見られる）
+      if (a.xb !== 'u' || now() - Date.parse(a.x) >= 14 * DAY || passBack(t, a, Date.parse(a.x)) !== my) return;
+      const s = terrStats(t, Date.parse(a.from)); note(a.id + ':u', `<b>${san(a.uid)}が、${no}を返しました。</b><br>${a.by === my ? '' : `${san(a.by)}が渡していた区域です。<br>`}渡してから訪問した家・部屋 ${s.visited} / ${s.n}`);
     }));
     return out.join('');
   };
