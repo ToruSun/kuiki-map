@@ -206,15 +206,15 @@
     const sch = (D().schedules || []).filter(s => s && s.date >= today() && (!s.group || s.group === grp))
       .sort((a, b) => ((a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1)).slice(0, 6);
     const draw = () => {
-      setSheet(headHtml(null, cur ? '付箋を書きかえる' : '新しいフォルダ', ext ? '貸し出す区域を、相手のこのフォルダに入れて届けます' : '集まりで使う区域カードをまとめるフォルダです') + `
+      setSheet(headHtml(null, cur || (ext && ext.init) ? '付箋を書きかえる' : ext ? '付箋を書く' : '新しいフォルダ', ext ? '貸し出す区域を、相手のこのフォルダに入れて届けます' : '集まりで使う区域カードをまとめるフォルダです') + `
         <div class="folprev"><span class="foltag">${esc(tagTxt(ed))}</span><small>${esc(subTxt(ed) || '付箋はこう見えます')}</small></div>
         ${sch.length ? `<p class="q">カレンダーの予定から作る</p>${sch.map((s, i) => `<button type="button" class="btn block folsch" data-folsch="${i}"><span><b>${esc(fullDay(s.date))} ${esc(s.time || '')}</b><small>${esc(schedGroupName(s.group))}${s.place ? '・' + esc(s.place) : ''}</small></span></button>`).join('')}` : ''}
         <p class="q">日</p>
-        <div class="folchips">${[['今日', today()], ['明日', tmr]].map(([l, v]) => `<button type="button" class="btn${ed.d === v ? ' primary' : ''}" data-fold="${v}">${l}</button>`).join('')}<label class="foldate"><input type="date" id="folD" value="${esc(ed.d)}" aria-label="日をえらぶ"></label></div>
+        <div class="folchips">${[['今日', today()], ['明日', tmr]].map(([l, v]) => `<button type="button" class="btn${ed.d === v ? ' primary' : ''}" data-fold="${v}">${l}</button>`).join('')}<label class="foldate${ed.d ? '' : ' none'}" data-ph="日をえらぶ"><input type="date" id="folD" value="${esc(ed.d)}" aria-label="日をえらぶ"></label></div>
         <p class="q">時刻（決めなくてもよい）</p>
-        <div class="folchips">${TIMES.map(x => `<button type="button" class="btn${ed.t === x ? ' primary' : ''}" data-folt="${x}">${x}</button>`).join('')}<label class="foldate"><input type="time" id="folT" value="${/^\d\d:\d\d$/.test(ed.t) ? esc(ed.t) : ''}" aria-label="時刻"></label></div>
+        <div class="folchips">${TIMES.map(x => `<button type="button" class="btn${ed.t === x ? ' primary' : ''}" data-folt="${x}">${x}</button>`).join('')}<label class="foldate${/^\d\d:\d\d$/.test(ed.t) ? '' : ' none'}" data-ph="時刻を入れる"><input type="time" id="folT" value="${/^\d\d:\d\d$/.test(ed.t) ? esc(ed.t) : ''}" aria-label="時刻"></label></div>
         <label class="field"><span>名前・場所（なくてもよい）</span><input type="text" id="folN" maxlength="40" value="${esc(ed.n)}" placeholder="例：公民館の前"></label>
-        <div class="hsavebar"><button class="btn primary block" id="folSave">${ext ? '付箋をつける' : cur ? '書きかえる' : '作って区域を入れる'}</button></div>
+        <div class="hsavebar"><button class="btn primary block" id="folSave">${ext && !ext.init ? '付箋をつける' : cur || ext ? '書きかえる' : '作って区域を入れる'}</button></div>
         <button class="btn block" ${ext && ext.onCancel ? 'id="folBack"' : 'data-close'}>やめる</button>`);
       if ($('#folBack')) $('#folBack').onclick = () => ext.onCancel(); // 貸し出す画面から開いたときは、その画面にもどる（matome.js）
       $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = [ext && ext.use, s.place].filter(Boolean).join('・').slice(0, 40); draw(); }; });
