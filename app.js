@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.514';
+var APP_JS_VER = '2026.13.515';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -438,6 +438,12 @@ const nsKey = k => (SLOT_SP ? SLOT_SP + '::' + k : k);
 const lsGet = k => { try { return localStorage.getItem(nsKey(k)); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(nsKey(k), v); return true; } catch (e) { return false; } };
 const lsDel = k => { try { localStorage.removeItem(nsKey(k)); } catch (e) { /* 何もしない */ } };
+/* 画面の印（ひらいたフォルダ・［わかりました］を押した知らせ）：書いた値を、この画面を開いているあいだはメモリーにも持ち、そちらを使う。
+   iPhone では、localStorage に書いた値が、エラーを出さずに前の値にもどることがある（保存場所がいっぱいのときなど）。
+   もどると、フォルダが閉じられない・消した知らせがまた出る。送信待ちやメモなどの大事な記録には使わない */
+const KEEP = new Map();
+const keepGet = k => (KEEP.has(nsKey(k)) ? KEEP.get(nsKey(k)) : lsGet(k));
+const keepSet = (k, v) => { KEEP.set(nsKey(k), v); return lsSet(k, v); };
 /* 速い保存（commitIn・改善案B2）の確かめ：テスト版（NS が test）・config.js の scopeCheck: true・この端末の kuiki_scope_check=1 のときは、
    毎回「全部を比べる」も行い、書きもらしがあればエラーとして出す（そのうえで一緒に送る） */
 const SCOPE_CHECK = NS === 'test' || !!(window.KUIKI_CONFIG && window.KUIKI_CONFIG.scopeCheck) || lsGet('kuiki_scope_check') === '1';
@@ -1878,10 +1884,10 @@ function applyInbox() {
    ・閉じていたときも、次に開いたとき、ホームと区域カードの上に「たのまれました」を出す
      （「わかりました」か「地図をひらく」を押すまで出る。このスマホに覚える） */
 const asgSeenKey = () => 'kuiki_asg_seen_' + me().id;
-function asgSeen() { try { return new Set(JSON.parse(lsGet(asgSeenKey()) || '[]')); } catch (e) { return new Set(); } }
+function asgSeen() { try { return new Set(JSON.parse(keepGet(asgSeenKey()) || '[]')); } catch (e) { return new Set(); } }
 function asgMarkSeen(keys) {
   const s = asgSeen(); keys.forEach(k => s.add(k));
-  lsSet(asgSeenKey(), JSON.stringify([...s].slice(-60)));
+  keepSet(asgSeenKey(), JSON.stringify([...s].slice(-60)));
 }
 /* 今日、自分にたのまれている区域（自分で自分に渡した分も、ほかの人から渡された分と同じに出す） */
 function todayAsgs() {
@@ -3241,6 +3247,12 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.515', items: [
+    ['集', 'フォルダの「渡しています」の札の下の説明を、「渡しているのは、10枚のうち区域1-2だけです。」と「2/28（日）の終わりに、自動であなたにもどります。」の2行に分けました。'],
+    ['集', '渡しているフォルダから区域を出すと、その区域も返却になるようにしました（前は、フォルダを返却してもらったあとも、その1枚だけが渡したままになっていました）。出して入れ直すと、フォルダと同じ人にまた渡ります。'],
+    ['集', '同じ区域を何度も渡して返したとき、「もどりました」「返しました」のお知らせは、いちばん新しい1つだけを出すようにしました。'],
+    ['集', 'iPhone で、ひらいたフォルダが閉じられない・［わかりました］で消したお知らせがまた出ることがあったので、出にくくしました。']
+  ] },
   { v: '2026.13.514', items: [
     ['集', '区域カードの［渡す］・［司会をはじめる］・［範囲を分ける］で、自分もほかの人と同じようにえらべるようにしました。監督と今の司会者もえらべます。自分に渡した区域は、「グループから渡された区域」（［今日だけ］のときは「今日回る区域」）と「集まりで使う区域」の両方に出ます。お知らせも、ほかの人から渡されたときと同じように届きます。'],
     ['集', '［渡す］→［この日まで］に、「長い間渡すことができるのは同じグループの人だけです。」の説明を加えました。'],
@@ -11251,7 +11263,7 @@ async function takeLeadFolder(fid) {
 const LEAD_SEEN = () => 'kuiki_leadseen_' + me().id;
 function leadNoticeHtml() {
   if (D().settings.groupOn === 0) return '';
-  let seen; try { seen = new Set(JSON.parse(lsGet(LEAD_SEEN()) || '[]')); } catch (e) { seen = new Set(); }
+  let seen; try { seen = new Set(JSON.parse(keepGet(LEAD_SEEN()) || '[]')); } catch (e) { seen = new Set(); }
   const key = t => t.id + '@' + t.lead.at;
   const mine = D().territories.filter(t => t.holder === me().id && leadSelf(t) && !seen.has(key(t)));
   const g = new Map();
@@ -19163,8 +19175,8 @@ function bindStatic() {
       commit(`${leadDay(ts[0].lead)}の司会を取りやめました`, () => { ts.forEach(t => { t.lead = null; }); });
     }
     else if ((x = q('[data-leadseen]'))) { // 司会を引き受けてもらった知らせを閉じる（このスマホに覚える）
-      let a; try { a = JSON.parse(lsGet(LEAD_SEEN()) || '[]'); } catch (e) { a = []; }
-      lsSet(LEAD_SEEN(), JSON.stringify(a.concat(String(x.dataset.leadseen).split(',')).slice(-300)));
+      let a; try { a = JSON.parse(keepGet(LEAD_SEEN()) || '[]'); } catch (e) { a = []; }
+      keepSet(LEAD_SEEN(), JSON.stringify(a.concat(String(x.dataset.leadseen).split(',')).slice(-300)));
       renderCards();
     }
     else if ((x = q('[data-reqcancel]'))) {

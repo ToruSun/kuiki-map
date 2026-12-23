@@ -205,6 +205,11 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "いつまで・次の人を変える": "Cambiar la fecha o la persona siguiente",
 "フォルダは渡しています": "La carpeta está entregada",
 "今日の終わりに、あなたにもどります。": "Al terminar el día vuelve a usted.",
+"渡しているのは、{0}枚のうち区域{1}だけです。": "De las {0} tarjetas, solo está entregado el territorio {1}.",
+"渡すのは、{0}枚のうち区域{1}だけです。": "De las {0} tarjetas, solo se entregará el territorio {1}.",
+"今日の終わりに、自動であなたにもどります。": "Al terminar el día vuelve a usted automáticamente.",
+"{0}の終わりに、自動であなたにもどります。": "Al terminar el {0} vuelve a usted automáticamente.",
+"{0}に、自動で{1}さんに移ります。": "El {0} pasa automáticamente a {1}.",
 "{0}さんに渡しています": "Entregada a {0}",
 "{0}さんに今日だけ渡す": "Entregar a {0} solo hoy",
 });
