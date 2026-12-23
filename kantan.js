@@ -245,7 +245,7 @@
     const pe = !own && !lead && helper !== 'help' && typeof isPassee === 'function' && isPassee(t), pa = own || lead ? passOf(t) : null; // 渡された区域・渡している人（watasu.js）
     const sub = (t.group && !pe ? useBadge(t) + ' ' : '') +
       (own ? (over ? '<span class="tag-warn">返す日を過ぎています</span>' : (due ? `返す目安：${fmtDay(due)}` : ''))
-        : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却先 ${esc(uname(t.holder))}さん`
+        : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却先 ${esc(uname(leadToNow(t)))}さん`
         : pe ? passWho(t) : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
     // ボタンは、くわしいモードと同じ並び［渡す］［印刷］［返す］（一緒に回るカードは［返す］なし）。

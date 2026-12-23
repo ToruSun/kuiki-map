@@ -19,12 +19,14 @@
   async function fresh() { if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } } }
 
   /* 返却先：渡した人が、その時刻（ms。ふつうは今）にその区域を預かっていれば、渡した人。そうでなければ担当者 */
-  const passBack = (t, a, ms) => { const l = a.by === t.holder ? null : leadAt(t, ms || now()); return l && l.uid === a.by ? a.by : t.holder; };
+  // ほかの司会者が1日だけ代わっているあいだも、期限つきで預かっている人は預かっているとみる
+  const leadBy = (t, id, ms) => [leadAt(t, ms), leadAt(t, ms, true)].find(l => l && l.uid === id) || null;
+  const passBack = (t, a, ms) => (a.by !== t.holder && leadBy(t, a.by, ms || now()) ? a.by : t.holder);
   /* 渡した人の預かりが、期限より先に終わるとき、返却先が担当者に変わる日（変わらなければ ''） */
   function backSwitch(t, a) {
     if (passBack(t, a) === t.holder) return '';
     const end = Date.parse(a.until);
-    const at = [Date.parse(leadOf(t).until) + 1].concat(asksOf(t).filter(b => !b.x && Date.parse(b.from) > now()).map(b => Date.parse(b.from)))
+    const at = [Date.parse(leadBy(t, a.by, now()).until) + 1].concat(asksOf(t).filter(b => !b.x && Date.parse(b.from) > now()).map(b => Date.parse(b.from)))
       .filter(ms => ms < end && passBack(t, a, ms) === t.holder).sort((p, q) => p - q)[0];
     return at ? jstYmd(at) : '';
   }
@@ -32,8 +34,11 @@
   const endBack = (t, a) => { const b = passBack(t, a, Date.parse(a.until)); return b === me().id ? 'あなた' : san(b); };
   /* 預かっている司会者がカードを返すとき：渡している区域があれば知らせる（渡した分は続き、返却先は担当者になる） */
   window.passLeadNote = ts => {
+    // 1日だけ代わっていた区域は、期限つきで預かっている人にもどる
+    const bk = ts.filter(t => leadToNow(t) !== t.holder), bn = [...new Set(bk.map(t => uname(leadToNow(t)) + 'さん'))];
+    const under = bk.length ? `区域${bk.map(t => t.no).join('・')}は、期限まで預かっている${bn.join('・')}の手もとにもどります。` : '';
     const xs = ts.filter(t => { const a = passOf(t); return a && passBack(t, a) === me().id; });
-    return xs.map(t => `区域${t.no}は${uname(passOf(t).uid)}さんに渡しています。${uname(passOf(t).uid)}さんは${passEndTxt(passOf(t))}そのまま使えて、返却先は${uname(t.holder)}さんになります。`).join('');
+    return under + xs.map(t => `区域${t.no}は${uname(passOf(t).uid)}さんに渡しています。${uname(passOf(t).uid)}さんは${passEndTxt(passOf(t))}そのまま使えて、返却先は${uname(t.holder)}さんになります。`).join('');
   };
 
   /* 「1/12（火）まで」 */
@@ -50,7 +55,7 @@
   });
   /* s：{ who, d（この日まで）, edit（渡してある分の期限を変える。その pass の id） } */
   function openPass(tid, s) {
-    const t = terrById(tid); if (!canPass(t) || (!s.edit && !passOf(t) && !canAdd(t))) return; // 司会を預けているあいだは、預かっている司会者だけが新しく渡せる
+    const t = terrById(tid); if (!canPass(t)) return;
     const cur = passOf(t); if (s.edit ? !cur || cur.id !== s.edit : cur) { closeSheet(); return; }
     if (!s.d) s.d = jstYmd(now() + 7 * DAY);
     const min = jstYmd(now() + DAY), max = jstYmd(now() + 190 * DAY);
@@ -85,7 +90,7 @@
       ok.disabled = true;
       await fresh();
       const x = terrById(tid), c = passOf(x), nm = uname(s.who);
-      if (!canPass(x) || (s.edit ? !c || c.id !== s.edit : c || !canAdd(x))) { closeSheet(); toast(c && !s.edit ? `区域${x.no}は、もう${uname(c.uid)}さんに渡しています` : 'この区域の状態が変わりました。もう一度カードを見てください'); return; }
+      if (!canPass(x) || (s.edit ? !c || c.id !== s.edit : c)) { closeSheet(); toast(c && !s.edit ? `区域${x.no}は、もう${uname(c.uid)}さんに渡しています` : 'この区域の状態が変わりました。もう一度カードを見てください'); return; }
       closeSheet();
       if (s.edit) { commit(`${nm}さんの区域${x.no}を、${passEndTxt({ until })}に変えました`, () => { x.pass = x.pass.map(a => (a.id === c.id ? Object.assign({}, a, { until }) : a)); }); return; }
       const at = new Date().toISOString();
