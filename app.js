@@ -3242,7 +3242,7 @@ function terrStats(t, sinceMs) {
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
   { v: '2026.13.509', items: [
-    ['集', '付箋の［今日］［明日］も、［朝］［昼］などと同じく、もう一度押すと消えるようにしました。']
+    ['集', '付箋の［今日］［明日］も、［朝］［昼］などと同じく、もう一度押すと消えるようにしました。日付や時刻の［リセット］も、いつも空にもどるようにしました（iPhone）。']
   ] },
   { v: '2026.13.508', items: [
     ['集', '付箋の日と時刻の欄を初めてひらいたとき、えらぶ画面がすぐ閉じてしまうのを直しました（iPhone）。']
