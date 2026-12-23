@@ -218,7 +218,7 @@
         <button class="btn block" ${ext && ext.onCancel ? 'id="folBack"' : 'data-close'}>やめる</button>`);
       if ($('#folBack')) $('#folBack').onclick = () => ext.onCancel(); // 貸し出す画面から開いたときは、その画面にもどる（matome.js）
       $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = [ext && ext.use, s.place].filter(Boolean).join('・').slice(0, 40); draw(); }; });
-      $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = b.dataset.fold; draw(); }; });
+      $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = ed.d === b.dataset.fold ? '' : b.dataset.fold; draw(); }; });
       $$('[data-folt]').forEach(b => { b.onclick = () => { ed.t = ed.t === b.dataset.folt ? '' : b.dataset.folt; draw(); }; });
       // 日・時刻の欄は、画面を描き直さずに見た目だけ直す。iPhone は空の欄をひらいたとたんに今日・今の時刻を入れて知らせてくるので、描き直すと、えらぶ画面が閉じてしまう
       const mark = () => {
