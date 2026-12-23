@@ -408,7 +408,7 @@
     const mine = () => ids.map(terrById).filter(t => { const l = t && leadOf(t); return l && l.uid === me().id; });
     const ts = mine(); if (!ts.length) return;
     const nm = uname(ts[0].holder);
-    if (!await ask('', { title: `区域${ts.sort(byNo).map(t => t.no).join('・')}を${nm}さんに返しますか？`, body: `司会をやめます。カードは${nm}さんのままで、区域係には返しません。`, ok: '返す', danger: false })) return;
+    if (!await ask('', { title: `区域${ts.sort(byNo).map(t => t.no).join('・')}を${nm}さんに返しますか？`, body: `司会をやめます。カードは${nm}さんのままで、区域係には返しません。${window.passLeadNote ? passLeadNote(ts) : ''}`, ok: '返す', danger: false })) return;
     const now = mine(); if (!now.length) return;
     commit(`${now.length}枚を${nm}さんに返しました`, () => { now.forEach(t => leadEnd(t, leadOf(t), false)); });
   }
