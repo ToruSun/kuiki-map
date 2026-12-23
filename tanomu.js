@@ -2,8 +2,8 @@
    tanomu.js  フォルダごと渡す（司会をたのむ。監督・司会者・区域係）
    ・自分のフォルダの［渡す］。フォルダの中の自分のカードを、司会する人（監督・司会者）に渡す。見た目と操作はカードの［渡す］（watasu.js）とそろえる
      - 今日だけ：1人に、今日の終わりまで
-     - この日まで：日と人の行をいくつでも並べる。次の人は、前の人が終わった次の日から。「自分」の行のあいだは持ち主が持つ
-       集まりの予定の日（5週間分）と司会者は、はじめから入れておく。期限のない「返すまで」は、返し忘れのもとになるので作らない
+     - 日をえらぶ：日と人の行をいくつでも並べる。日はカレンダーで、1日だけか範囲をえらぶ。書いてある日だけ使え、間の日は持ち主が持つ
+       集まりの予定の日（5週間分・1日だけ）と司会者は、はじめから入れておく。予定が無いときは「今日〜」の範囲。期限のない「返すまで」は、返し忘れのもとになるので作らない
    ・渡しているあいだは「渡しています ○○さん ›」の札（askChipsHtml）。押すと、返却してもらう・いつまで・次の人を変える
      中のカードには同じ札を出さない（askInFol。app.js の leadChipHtml が見る）
    ・データは区域の asks（人・始まり・終わり）。しくみは app.js の leadStart・leadAt とサーバーの leadAt_ の説明を見る
@@ -72,14 +72,14 @@
   async function fresh() { if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } } }
 
   /* ---------- フォルダごと渡す ----------
-     ［今日だけ］と［この日まで］。［この日まで］は、日と人の行をいくつでも並べる。
-     行の始まりは、前の行の日の次の日（はじめの行は今日）。人が「自分」の行のあいだは、持ち主が持つ。
+     ［今日だけ］と［日をえらぶ］。［日をえらぶ］は、日と人の行をいくつでも並べる。
+     行の日は、1日だけか範囲（a〜b）。書いてある日だけ使える。行と行の間の日は、持ち主が持つ。人をえらんでいない行は、渡さない。
      渡してある分も同じ行で出し、変えた所だけを asks に書きなおす */
-  let st = null; // { id（フォルダ）, k（'day'・'date'）, who（今日だけの人）, rows: [{ k, d（この日まで）, who }], sig（開いたときの、渡してある分）, dirty }
+  let st = null; // { id（フォルダ）, k（'day'・'date'）, who（今日だけの人）, rows: [{ k, a（はじめの日）, b（終わりの日）, who }], open（カレンダーを出している行）, half（はじめの日だけ押したところ）, m（出している月）, sig（開いたときの、渡してある分）, dirty }
   const next = (d, n) => jstYmd(dayMs(d) + n * DAY);
   const maxDay = () => jstYmd(now() + 190 * DAY);
   let rowNo = 0;
-  const mk = (d, who) => ({ k: 'r' + (++rowNo), d, who: who || '' });
+  const mk = (a, b, who) => ({ k: 'r' + (++rowNo), a, b, who: who || '' });
   /* 渡してある分（これからの分も）を、日の順に：[{ g, d0, d1 }]。d1 は、次の人に移る前の日まで */
   function lives(ts) {
     const t0 = today(), cur = curG(ts).sort((a, b) => b.ts.length - a.ts.length).slice(0, 1);
@@ -94,28 +94,32 @@
     const s = ss.find(s => !s.group && s.host); if (!s) return '';
     const u = people(ts).filter(u => z(u.name) === z(s.host)); return u.length === 1 ? u[0].id : '';
   }
-  function firstRows(ts) {
-    const rows = []; let at = today(); // at：まだ決まっていない、はじめの日
-    lives(ts).forEach(x => { if (x.d0 > at) rows.push(mk(next(x.d0, -1))); rows.push(mk(x.d1, x.g.a.uid)); at = next(x.d1, 1); });
-    // 集まりの予定の日（5週間分）。渡してある分より後だけ。司会者の名前を入れるのは、まだだれにも渡していないときだけ（渡した分と見まちがえないように）
-    const had = rows.length > 0;
-    const all = ts.every(isAllUse), some = ts.some(isAllUse), end = next(today(), 35), by = new Map();
-    (D().schedules || []).filter(s => s && s.date >= at && s.date <= end && ((!s.group && some) || (s.group === me().group && !all)))
+  /* 集まりの予定の日：日 → 予定 */
+  function schedDays(ts) {
+    const all = ts.every(isAllUse), some = ts.some(isAllUse), by = new Map();
+    (D().schedules || []).filter(s => s && s.date >= today() && ((!s.group && some) || (s.group === me().group && !all)))
       .sort((a, b) => ((a.time || '') < (b.time || '') ? -1 : 1)).forEach(s => { if (!by.has(s.date)) by.set(s.date, []); by.get(s.date).push(s); });
-    [...by.keys()].sort().forEach(d => rows.push(mk(d, had ? '' : guess(ts, d, by.get(d)))));
-    return rows.length ? rows : [mk(next(today(), 7))];
+    return by;
   }
-  const okD = d => d >= today() && d <= maxDay();
-  const sorted = rows => rows.filter(r => okD(r.d)).sort((a, b) => (a.d < b.d ? -1 : 1));
-  /* 行 → 渡す分：[{ k, who, d0, d1 }]（「自分」の行もふくむ） */
-  const segs = rows => { let at = today(); return sorted(rows).map(r => { const s = { k: r.k, who: r.who, d0: at, d1: r.d }; at = next(r.d, 1); return s; }); };
-  const dupD = rows => { const ds = rows.map(r => r.d).filter(Boolean); return new Set(ds).size < ds.length; };
+  function firstRows(ts) {
+    const rows = lives(ts).map(x => mk(x.d0, x.d1, x.g.a.uid)), had = rows.length > 0, end = next(today(), 35);
+    // 集まりの予定の日（5週間分）。司会者の名前を入れるのは、まだだれにも渡していないときだけ（渡した分と見まちがえないように）
+    schedDays(ts).forEach((ss, d) => { if (d <= end && !rows.some(r => r.who && r.a <= d && d <= r.b)) rows.push(mk(d, d, had ? '' : guess(ts, d, ss))); });
+    return rows.length ? rows.sort(byDay) : [mk(today(), next(today(), 7))]; // 予定が無いときは、はじめから今日〜の範囲
+  }
+  const byDay = (x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : 0);
+  /* 行 → 渡す分：[{ who, d0, d1 }] */
+  const segs = rows => rows.filter(r => r.who).sort(byDay).map(r => ({ who: r.who, d0: r.a, d1: r.b }));
+  const hitOf = sg => sg.find((x, i) => i && sg[i - 1].d1 >= x.d0); // 日が重なっている分
+  const badOf = sg => sg.some(x => x.d0 < today() || x.d1 > maxDay());
   /* 今との違い：put（新しく書く分）・keep（そのままの分の id）・off（なくなる・変わる分）・lv（渡してある分） */
   function diff(ts) {
-    const lv = lives(ts), put = [], keep = new Set();
-    segs(st.rows).filter(s => s.who).forEach(s => {
+    const lv = lives(ts), sg = segs(st.rows), put = [], keep = new Set();
+    sg.forEach(s => {
       const x = lv.find(x => x.g.a.uid === s.who && x.d0 === s.d0 && x.d1 === s.d1 && can(ts, s.who).every(t => x.g.ts.includes(t)));
-      if (x) keep.add(x.g.a.id); else put.push(s);
+      // もとの期限がもっと先で、次の人に移るので短く見えていた分は、次の人がいなくなったら書きなおす（そのままだと延びてしまう）
+      const long = x && jstYmd(un(x.g.a)) > s.d1 && !sg.some(y => y.d0 === next(s.d1, 1));
+      if (x && !long) keep.add(x.g.a.id); else put.push(s);
     });
     return { put, keep, off: lv.filter(x => !keep.has(x.g.a.id)), lv };
   }
@@ -127,15 +131,15 @@
     const f = fol(id); if (!askCan(f)) return;
     const ts = own(f);
     if (!people(ts).length) { toast(ts.some(isAllUse) ? '渡せる人（ほかの監督・司会者）がいません' : '渡せる人（同じグループの監督・司会者）がいません'); return; }
-    st = { id, k: 'date', who: '', rows: firstRows(ts), sig: sigOf(ts), dirty: false };
+    st = { id, k: 'date', who: '', rows: firstRows(ts), open: '', half: false, m: '', sig: sigOf(ts), dirty: false };
     draw();
   };
   function draw() {
     const f = fol(st.id); if (!f || !own(f).length) { closeSheet(); return; }
     const ts = own(f), day = st.k === 'day';
     setSheet(headHtml(null, 'フォルダごと渡す', sub(f)) + `
-      <p class="q">いつまで</p>
-      <div class="seg askseg" role="group" aria-label="いつまで">${[['day', '今日だけ'], ['date', 'この日まで']].map(([k, l]) => `<button type="button" data-askk="${k}" aria-pressed="${st.k === k}">${l}</button>`).join('')}</div>
+      <p class="q">いつ</p>
+      <div class="seg askseg" role="group" aria-label="いつ">${[['day', '今日だけ'], ['date', '日をえらぶ']].map(([k, l]) => `<button type="button" data-askk="${k}" aria-pressed="${st.k === k}">${l}</button>`).join('')}</div>
       ${day ? dayHtml(ts) : rowsHtml(ts)}
       <div id="askWarn"></div>
       <div class="hsavebar"><button type="button" class="btn primary block" id="askOk"></button></div>
@@ -170,43 +174,63 @@
     };
   }
 
-  /* この日まで */
-  const dTxt = r => (r.d ? `${full(r.d)}まで` : '日をえらぶ');
-  const rowsHtml = ts => `<p class="hint hint-must">日を足すと、前の人が終わった次の日から、次の人に移ります。</p>
-      <div id="askRows">${st.rows.map(r => `<div class="askrow" data-askrow="${r.k}"><div class="askline">
-        <label class="askdate"><span>${dTxt(r)}</span><input type="date" data-askd="${r.k}" min="${today()}" max="${maxDay()}" aria-label="この日まで"></label>
-        <select data-askw="${r.k}" aria-label="司会する人">${opts(ts, r.who, '自分')}</select>
-        <button type="button" class="askx" data-askdel="${r.k}" aria-label="この行を消す">×</button></div><small></small></div>`).join('')}</div>
+  /* 日をえらぶ */
+  const short = (a, b) => (a === b ? mdOf(a) : `${mdOf(a)}〜${mdOf(b)}`);
+  const rowTxt = r => (r.a === today() ? (r.a === r.b ? '今日だけ' : `今日〜${mdOf(r.b)}`) : r.a === r.b ? full(r.a) : short(r.a, r.b));
+  const takenBy = (r, d) => st.rows.find(x => x !== r && x.who && x.a <= d && d <= x.b); // ほかの人に渡す日
+  const rowsHtml = ts => `<p class="hint hint-must">書いてある日に使えます。前もって渡したいときは、日を押して範囲をえらびます。</p>
+      <div id="askRows">${st.rows.map(r => `<div class="askrow"><div class="askline">
+        <button type="button" class="askdate" data-askd="${r.k}" aria-expanded="${st.open === r.k}">${rowTxt(r)}</button>
+        <select data-askw="${r.k}" aria-label="${rowTxt(r)}に司会する人">${opts(ts, r.who, '人をえらぶ')}</select>
+        <button type="button" class="askx" data-askdel="${r.k}" aria-label="${rowTxt(r)}の行を消す">×</button></div>${st.open === r.k ? calHtml(ts, r) : ''}</div>`).join('')}</div>
       <button type="button" class="btn block baddfl" id="askAdd">＋ 日を足す</button>`;
+  /* 1回押すとその日だけ、つづけて後の日を押すとその日まで */
+  function calHtml(ts, r) {
+    const [y, m] = st.m.split('-').map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), sch = schedDays(ts), t0 = today(), mx = maxDay();
+    const cells = Array.from({ length: n }, (_, i) => {
+      const d = `${st.m}-${String(i + 1).padStart(2, '0')}`, inn = d >= r.a && d <= r.b, tk = takenBy(r, d);
+      const cls = [inn ? 'in' : '', d === r.a ? 'a' : '', d === r.b ? 'b' : '', tk ? 'tk' : '', sch.has(d) ? 'mt' : ''].filter(Boolean).join(' ');
+      return `<button type="button" class="${cls}" data-askcal="${d}" aria-pressed="${inn}" aria-label="${full(d)}${sch.has(d) ? '・集まりの日' : ''}${tk ? `・${esc(uname(tk.who))}さん` : ''}"${d < t0 || d > mx || tk ? ' disabled' : ''}>${i + 1}</button>`;
+    }).join('');
+    return `<div class="askcal"><div class="askcalh"><button type="button" data-askm="-1" aria-label="前の月"${st.m <= t0.slice(0, 7) ? ' disabled' : ''}>‹</button><b>${y}年${m}月</b><button type="button" data-askm="1" aria-label="次の月"${st.m >= mx.slice(0, 7) ? ' disabled' : ''}>›</button></div>
+        <div class="askcalg askcalw">${[...WD].map(w => `<span>${w}</span>`).join('')}</div>
+        <div class="askcalg">${'<span></span>'.repeat(new Date(Date.UTC(y, m - 1, 1)).getUTCDay())}${cells}</div>
+        <p class="hint hint-must">● 集まりの日　灰色はほかの人の日</p>
+        <p>${st.half ? '何日か渡すときは、終わりの日も押します。' : 'はじめの日を押します。'}</p>
+        <button type="button" class="btn block" id="askCalOk">${r.a === r.b ? `${r.a === t0 ? '今日' : mdOf(r.a)}だけ` : `${r.a === t0 ? '今日' : mdOf(r.a)}から${mdOf(r.b)}まで`}にする</button></div>`;
+  }
   function wireRows(ts) {
-    const S = $('#sheet'), row = k => st.rows.find(r => r.k === k), touch = () => { st.dirty = true; paintRows(ts); };
-    // 日は value= に書かず、あとから入れる。えらんでいるとちゅうの change では描き直さない（iPhone では、えらぶ画面が閉じてしまう）
-    $$('[data-askd]', S).forEach(i => {
-      const r = row(i.dataset.askd); i.value = r.d;
-      i.onchange = () => { r.d = i.value; i.previousElementSibling.textContent = dTxt(r); touch(); };
-      i.onclick = () => { if (i.showPicker && matchMedia('(pointer:fine)').matches) try { i.showPicker(); } catch (e) { /* 開けないときは、いつもの欄のまま */ } };
-    });
-    $$('[data-askw]', S).forEach(s => { s.onchange = () => { row(s.dataset.askw).who = s.value; touch(); }; });
-    const redraw = () => { st.dirty = true; st.rows.sort((a, b) => ((a.d || '9') < (b.d || '9') ? -1 : 1)); sheetKeep = true; draw(); };
-    $$('[data-askdel]', S).forEach(b => { b.onclick = () => { st.rows = st.rows.filter(r => r.k !== b.dataset.askdel); redraw(); }; });
+    const S = $('#sheet'), row = k => st.rows.find(r => r.k === k), again = () => { sheetKeep = true; draw(); };
+    $$('[data-askd]', S).forEach(b => { b.onclick = () => { const r = row(b.dataset.askd); if (st.open === r.k) st.open = ''; else Object.assign(st, { open: r.k, half: false, m: r.a.slice(0, 7) }); again(); }; });
+    $$('[data-askw]', S).forEach(s => { s.onchange = () => { row(s.dataset.askw).who = s.value; st.dirty = true; if (st.open) again(); else paintRows(ts); }; });
+    $$('[data-askdel]', S).forEach(b => { b.onclick = () => { st.rows = st.rows.filter(r => r.k !== b.dataset.askdel); if (st.open === b.dataset.askdel) st.open = ''; st.dirty = true; again(); }; });
+    $$('[data-askm]', S).forEach(b => { b.onclick = () => { const [y, m] = st.m.split('-').map(Number); st.m = new Date(Date.UTC(y, m - 1 + Number(b.dataset.askm), 1)).toISOString().slice(0, 7); again(); }; });
+    $$('[data-askcal]', S).forEach(b => { b.onclick = () => {
+      const r = row(st.open), d = b.dataset.askcal;
+      let to = st.half && d > r.a; // 間にほかの人の日があるときは、はじめの日からえらび直し
+      for (let x = r.a; to && x < d; x = next(x, 1)) if (takenBy(r, x)) to = false;
+      if (to) r.b = d; else r.a = r.b = d;
+      st.half = !to; st.dirty = true; again();
+    }; });
+    if ($('#askCalOk')) $('#askCalOk').onclick = () => { st.open = ''; st.rows.sort(byDay); again(); };
     $('#askAdd').onclick = () => {
-      const last = st.rows.map(r => r.d).filter(okD).sort().pop() || today(), d = next(last, 7), r = mk(d <= maxDay() ? d : '');
-      st.rows.push(r); redraw();
-      const x = $(`[data-askrow="${r.k}"]`); if (x) x.scrollIntoView({ block: 'center' });
+      const d = next(st.rows.map(r => r.b).sort().pop() || today(), 7); if (d > maxDay()) { toast('半年先までの日をえらべます'); return; }
+      const r = mk(d, d); st.rows.sort(byDay).push(r); st.open = ''; st.dirty = true; again();
+      const x = $(`[data-askd="${r.k}"]`); if (x) x.scrollIntoView({ block: 'center' });
     };
     $('#askOk').onclick = save;
     paintRows(ts);
   }
   function paintRows(ts) {
-    const sg = segs(st.rows), dup = dupD(st.rows), x = diff(ts), b = $('#askOk'), bad = st.rows.some(r => r.who && !okD(r.d));
-    st.rows.forEach(r => { const s = sg.find(s => s.k === r.k), e = $(`[data-askrow="${r.k}"] small`); if (e) e.textContent = !s ? '今日から半年先までの日をえらんでください' : s.d0 > s.d1 ? '' : s.d0 === s.d1 ? `${s.d0 === today() ? '今日' : mdOf(s.d0)}だけ` : `${s.d0 === today() ? '今日' : mdOf(s.d0)}から${mdOf(s.d1)}まで`; });
-    b.disabled = dup || bad || !changed(x);
-    b.textContent = dup ? '同じ日があります' : bad ? '日をえらんでください' : !changed(x) ? (x.lv.length ? '変えた所はありません' : '司会する人をえらんでください')
-      : x.lv.length ? 'この内容に変える' : x.put.length > 1 ? `${x.put.length}回分を渡す` : `${uname(x.put[0].who)}さんに${mdOf(x.put[0].d1)}まで渡す`;
-    const c = x.lv.find(l => fr(l.g.a) <= now()), s0 = sg[0], w = s0 ? s0.who : '';
-    $('#askWarn').innerHTML = (dup ? warn('同じ日が2つあります。どちらかの日を変えてください。') : '') +
+    const sg = segs(st.rows), x = diff(ts), b = $('#askOk'), hit = hitOf(sg), bad = badOf(sg), p = x.put[0];
+    b.disabled = !!hit || bad || !changed(x);
+    b.textContent = hit ? '日が重なっています' : bad ? '日をえらんでください' : !changed(x) ? (x.lv.length && !(st.dirty && st.rows.some(r => !r.who)) ? '変えた所はありません' : '司会する人をえらんでください')
+      : x.lv.length ? 'この内容に変える' : x.put.length > 1 ? `${x.put.length}回分を渡す`
+        : `${uname(p.who)}さんに${p.d0 === today() ? (p.d1 === p.d0 ? '今日だけ' : `${mdOf(p.d1)}まで`) : p.d0 === p.d1 ? `${mdOf(p.d0)}だけ` : short(p.d0, p.d1)}渡す`;
+    const c = x.lv.find(l => fr(l.g.a) <= now()), s0 = sg.find(s => s.d0 === today()), w = s0 ? s0.who : '';
+    $('#askWarn').innerHTML = (hit ? warn(`${mdOf(hit.d0)}は、ほかの人の日と重なっています。どちらかの日を変えてください。`) : '') +
       (c && c.g.a.uid !== w ? warn(`今は${esc(uname(c.g.a.uid))}さんに渡しています。変えると、${w ? `${esc(uname(w))}さんに移ります` : 'あなたにもどります'}。`) : '') +
-      [...new Set(x.put.map(p => skipTxt(ts, p.who)).filter(Boolean))].map(warn).join('');
+      [...new Set(x.put.map(q => skipTxt(ts, q.who)).filter(Boolean))].map(warn).join('');
   }
   /* 変えただけで、まだ送っていないときは、閉じる前に確かめる */
   function guard() {
@@ -224,7 +248,7 @@
     const ts = own(f);
     // 開いているあいだに、返された・ほかの端末で変えた
     if (sigOf(ts) !== st.sig) { toast('このフォルダの状態が変わりました。もう一度見てください'); askOpen(st.id); return; }
-    const x = diff(ts); if (!changed(x) || dupD(st.rows)) { draw(); return; }
+    const x = diff(ts); if (!changed(x) || hitOf(segs(st.rows)) || badOf(segs(st.rows))) { draw(); return; }
     const t0 = today(), p0 = x.put.find(s => s.d0 === t0), took = p0 ? can(ts, p0.who) : [], curOff = x.off.some(l => fr(l.g.a) <= now());
     closeSheet();
     commit(x.lv.length ? `「${tag(f)}」のフォルダを渡す予定を変えました` : x.put.length > 1 ? `「${tag(f)}」のフォルダを${x.put.length}回分渡しました` : `「${tag(f)}」のフォルダを${uname(x.put[0].who)}さんに渡しました`, () => {
@@ -260,7 +284,7 @@
     const ts = own(f), cur = curG(ts), nx = nextG(ts), bk = backG(ts), d = g => jstYmd(fr(g.a));
     const later = g => `data-asklater="${esc(f.id)}"`;
     return cur.map(g => { const l = Object.assign({ ask: true }, g.a); return chip(`data-asknow="${esc(g.a.id)}" data-askf="${esc(f.id)}"`, '渡しています', `${esc(uname(g.a.uid))}さん`, partTxt(g, ts) + (nx.length && fr(nx[0].a) <= un(g.a) ? `${full(d(nx[0]))}に${esc(uname(nx[0].a.uid))}さんに移ります` : `${leadLong(l) ? full(jstYmd(un(g.a))) : '今日'}の終わりに、あなたにもどります`)); }).join('') +
-      nx.slice(0, 1).map(g => chip(later(g), `${full(d(g))}から渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts).replace(/・$/, '') || (nx.length > 1 ? `そのあと ${nx.slice(1, 4).map(n => `${mdOf(d(n))}から${esc(uname(n.a.uid))}さん`).join('・')}${nx.length > 4 ? ` など${nx.length - 1}回` : ''}` : ''))).join('') +
+      nx.slice(0, 1).map(g => chip(later(g), `${full(d(g))}${jstYmd(un(g.a)) === d(g) ? 'に' : 'から'}渡します`, `${esc(uname(g.a.uid))}さん`, partTxt(g, ts).replace(/・$/, '') || (nx.length > 1 ? `そのあと ${nx.slice(1, 4).map(n => `${short(d(n), jstYmd(un(n.a)))} ${esc(uname(n.a.uid))}さん`).join('・')}${nx.length > 4 ? ` など${nx.length - 1}回` : ''}` : ''))).join('') +
       bk.map(g => chip(later(g), span(g.a), `${esc(uname(g.a.uid))}さんが返しました`, 'ほかの人に渡すときは、ここを押します')).join('');
   };
   /* 持ち主のフォルダの札に出している分か（中のカードには、同じ札をくり返さない） */
@@ -273,7 +297,7 @@
   window.askWait = () => (D().settings.groupOn === 0 ? [] : mineG(a => !a.x && fr(a) > now()));
   const srcTag = g => { const f = (D().folders || []).find(f => f && f.by === g.a.h && g.ts.some(t => (f.cards || []).includes(t.id))); return f ? `「${esc(tag(f))}」のフォルダ` : ''; };
   window.askWaitHtml = () => askWait().map(g => { const d = jstYmd(fr(g.a));
-    return `<section class="fol">${folHeadHtml('', null, `${full(d)}から`, `${uname(g.a.h)}さんのフォルダ・次の司会`, g.ts)}
+    return `<section class="fol">${folHeadHtml('', null, jstYmd(un(g.a)) === d ? full(d) : `${full(d)}から`, `${uname(g.a.h)}さんのフォルダ・次の司会`, g.ts)}
       <div class="folbody"><div class="folacts"><button type="button" class="btn" data-askret="${esc(g.a.id)}">返す</button></div><p class="leadnos">${g.ts.slice().sort(byNo).map(t => `<span class="stamp xs${noCls(t.no)} grp">${esc(t.no)}</span>`).join('')}</p><p class="muted">使えるのは、${span(g.a)}${jstYmd(un(g.a)) === d ? 'だけ' : ''}です。${mdOf(d)}になると、ここに区域カードが出ます。</p></div></section>`; }).join('');
   window.askEndNote = cs => { const l = leadOf(cs[0]); return l && l.ask ? `<p class="muted">返さなくても、${leadLong(l) ? mdOf(jstYmd(un(l))) : '今日'}の終わりに自動で${esc(uname(l.h))}さんにもどります。</p>` : ''; };
 
