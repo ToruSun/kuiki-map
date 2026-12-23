@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.512';
+var APP_JS_VER = '2026.13.513';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3241,6 +3241,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.513', items: [
+    ['集', 'グループの人に渡した区域の返却先を、渡した人にしました。監督から預かっている司会者が渡した区域は、その司会者に返します。その司会者の預かりが先に終わったときは、そのまま期限まで使えて、返却先は監督に変わります（カードと知らせに出ます）。'],
+    ['集', '司会者が渡した区域の知らせを、監督に出さないようにしました。監督に知らせるのは、区域が監督の手もとにもどったときだけです。だれが使っているかは、カードの「渡しています」の札で見られます。']
+  ] },
   { v: '2026.13.512', items: [
     ['集', 'フォルダを渡す予定を決めたあとに、区域係がそのフォルダへ区域を足したとき、足した区域も予定の日に一緒に渡るようにしました。']
   ] },
@@ -5979,7 +5983,8 @@ function leadChipHtml(t, l) {
 const isLead = (t, uid) => { const l = leadOf(t); return !!l && l.uid === (uid || me().id); };
 const canLead = t => !!t && (t.holder === me().id || isLead(t)); // 今日回る人・範囲分け・記録の直しができる
 /* グループの人に渡した区域（t.pass。画面は watasu.js、サーバーは passAt_・passNext_ が同じ決まり）
-     pass: [{ id, uid（使う人）, h（そのときの担当者。返却先）, from, until, by（渡した人）, at, x（終わった時刻）, xb（'u'＝使う人が返した・'h'＝返却してもらった） }]
+     pass: [{ id, uid（使う人）, h（そのときの担当者）, from, until, by（渡した人）, at, x（終わった時刻）, xb（'u'＝使う人が返した・'h'＝返却してもらった） }]
+   返却先は渡した人（預かりが終わっていれば担当者。watasu.js の passBack）。
    グループ奉仕用の区域だけ（全体の集まりは入れない）。使えるのは1枚につき1人。担当者・S-13・持てる枚数は変わらない */
 function passOf(t) {
   if (!t || !Array.isArray(t.pass) || !t.holder || !t.group || isAllUse(t) || D().settings.groupOn === 0) return null;
@@ -11290,7 +11295,7 @@ async function quitLead(id, byHolder, info) {
     ? await ask('', info
       ? { title: `${leadLong(l) ? '今の司会' : '今日の司会'}：${nm}さん`, body: `区域${t.no}は、${end}に自動であなたにもどります。それより早くもどすときだけ、［今すぐ返却してもらう］を押します。`, ok: '今すぐ返却してもらう', cancel: '閉じる', danger: false }
       : { title: `区域${t.no}を、今すぐ${nm}さんから返却してもらいますか？`, body: `待たなくても、${end}に自動でもどります。今すぐもどすと、${nm}さんの司会は終わります。`, ok: '今すぐ返却してもらう', danger: false })
-    : await ask('', { title: `区域${t.no}を${uname(t.holder)}さんに返しますか？`, body: `司会だけをやめます。区域${t.no}は${uname(t.holder)}さんのカードのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。`, ok: `${uname(t.holder)}さんに返す` });
+    : await ask('', { title: `区域${t.no}を${uname(t.holder)}さんに返しますか？`, body: `司会だけをやめます。区域${t.no}は${uname(t.holder)}さんのカードのままで、区域係には返しません。えらんだ「今日回る人」と範囲は、そのまま残ります。${window.passLeadNote ? passLeadNote([t]) : ''}`, ok: `${uname(t.holder)}さんに返す` });
   if (!ok) return;
   commit(byHolder ? `${nm}さんから区域${t.no}を返却してもらいました` : `区域${t.no}を${uname(t.holder)}さんに返しました`, () => leadEnd(t, l, byHolder));
 }

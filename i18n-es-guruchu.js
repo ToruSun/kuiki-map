@@ -178,6 +178,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "区域{0}は渡しています": "El territorio {0} está entregado",
 "渡した人": "Quién lo entregó",
 "返却先": "Se devuelve a",
+"{0}からの返却先 {1}さん": "Desde el {0}, devolver a: {1}",
 "渡しているあいだ、この区域は［司会をはじめる］に出ません。": "Mientras está entregado, este territorio no sale en [Empezar a dirigir].",
 "グループから渡された区域": "Territorios que le entregó el grupo",
 "このグループに、渡せる人がいません。": "En este grupo no hay nadie a quien entregarlo.",
