@@ -214,4 +214,6 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "{0}さんに今日だけ渡す": "Entregar a {0} solo hoy",
 "今は{0}さんが預かっています": "Ahora lo tiene {0}",
 "今日の終わりに、自動で{0}さんにもどります": "Al terminar el día, vuelve a {0} automáticamente",
+"今日、この区域で司会する（{0}枚）": "Dirigir hoy con estos territorios ({0})",
+"{0}だけ、前もって受け取る（{1}枚）": "Reservar solo para el {0} ({1})",
 });
