@@ -2253,6 +2253,7 @@ function applyChanges_(user, ch, opt) {
   journalTogether_(function () {
     applySet_(ctx, 'territories', ch.territories, ruleTerritory_, function (c) { return ctx.admin; }, reject);
     applySet_(ctx, 'folders', ch.folders, ruleFolder_, function (c) { return !!(c.data && c.data.by === me); }, reject);
+    folderAsks_(ctx);
   });
   // 留守宅カードで回り終えた区域：その区域の返却の記録を「回り終えた」にする（伝道者は返却の記録を書きかえられないので、ここで行う）
   if (ctx.poolDone && ctx.poolDone.length) {
@@ -4268,6 +4269,11 @@ function ruleFolder_(ctx, old, v) {
     if (!k || seen[k] || !tm.get(k)) return;
     seen[k] = true; cards.push(k);
   });
+  // 区域係が足した区域：フォルダを渡す予定も付ける（folderAsks_）
+  if (ctx.admin && old && old.fr === 'k') {
+    const more = cards.filter(function (k) { return (old.cards || []).indexOf(k) < 0; });
+    if (more.length) (ctx.folMore || (ctx.folMore = [])).push({ by: by, had: (old.cards || []).map(String), more: more });
+  }
   const o = { id: id, by: by, at: clampTime_(v.at), d: /^\d{4}-\d{2}-\d{2}$/.test(String(v.d || '')) ? String(v.d) : '', t: str_(v.t, 10), n: str_(v.n, 40), cards: cards };
   // 区域係から届いたフォルダの印（作るときだけ付けられる。本人が書きかえても残る）と、届いた知らせを見たか
   if (forOther) { o.fr = 'k'; if (v.seen) o.seen = true; }
@@ -4283,6 +4289,35 @@ function ruleFolder_(ctx, old, v) {
   else if (old && Array.isArray(old.lo)) o.lo = old.lo;
   else if (!old && o.lf) o.lo = ids_(v.lo);
   return o;
+}
+
+/* 区域係がフォルダに区域を足したとき、持ち主がもう決めてある「フォルダごと渡す」予定（asks）を、足した区域にも付ける。
+   本人がフォルダに入れたときは、画面（tanomu.js の askMove）が同じことをする。付けられるのは、その区域で司会できる人の分だけ */
+function folderAsks_(ctx) {
+  const list = ctx.folMore; ctx.folMore = null;
+  if (!list || !list.length || !Number(ctx.settings.groupOn)) return;
+  const tm = ctx.col('territories'), now = Date.now(), done = {}, by = {};
+  usersAll_().forEach(function (u) { by[u.id] = u; });
+  list.forEach(function (f) {
+    const asks = {};
+    f.had.forEach(function (k) {
+      const c = tm.get(k), d = c && c.data;
+      if (d && d.holder === f.by) asksOf_(ctx, d).forEach(function (a) { if (!a.x && Date.parse(a.until) > now) asks[a.id] = a; });
+    });
+    const ids = Object.keys(asks);
+    if (ids.length) f.more.forEach(function (k) {
+      const c = tm.get(k), d = done[k] || (c && c.data);
+      if (!d || d.holder !== f.by || !d.group) return;
+      const cur = Array.isArray(d.asks) ? d.asks : [];
+      const add = ids.map(function (id) { return asks[id]; }).filter(function (a) {
+        const u = by[a.uid];
+        return !cur.some(function (x) { return x && x.id === a.id; }) && !!u && u.active !== false && !u.inactive && canGroupTerr_(u) && leadMay_(d, u);
+      });
+      if (add.length) done[k] = Object.assign({}, d, { asks: askTrim_(cur.concat(add.map(function (a) { return Object.assign({}, a); }))) });
+    });
+  });
+  const ups = Object.keys(done).map(function (k) { return [k, done[k]]; });
+  if (ups.length) writeCol_('territories', tm, ups, [], ctx.me);
 }
 
 function ruleS13_(ctx, old, v) {
