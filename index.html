@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.504"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.505"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1012,10 +1012,12 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .fol.none{border-style:dashed;border-color:var(--line)}
 .folhead{position:relative;width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:60px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:8px 10px;cursor:pointer}
 .folhead b{white-space:nowrap}
-.foltag{flex:none;background:#FFE58A;color:var(--ink);border-radius:4px 4px 10px 4px;padding:5px 9px;font-weight:700;font-size:15px;box-shadow:0 2px 0 #D9B94A}
+.foltag{flex:0 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere;background:#FFE58A;color:var(--ink);border-radius:4px 4px 10px 4px;padding:5px 9px;font-weight:700;font-size:15px;box-shadow:0 2px 0 #D9B94A}
+.folhead .foltag{max-width:calc(100% - 90px)} /* 長いときは付箋の中で折り返す（枚数と › を右上に残す） */
 .foltag.sm{font-size:14px;padding:2px 7px}
 .fol.end .foltag,.fol.none .foltag{background:#E3E9E6;box-shadow:0 2px 0 #B9C4BF}
 .folsub{flex:1;min-width:0;font-size:13px;color:var(--ink2)}
+.folsub.low{flex:0 0 100%}
 .folfr{display:inline-block;background:#E8EEF4;color:var(--ink);border:2px solid var(--ink);border-radius:99px;padding:0 7px;font-weight:700;font-size:12px;margin-right:6px;white-space:nowrap}
 .folarr{font-size:28px;line-height:1;color:var(--ink2);transition:transform .15s} /* details.more（記録のきまり）と同じ印 */
 .folhead[aria-expanded="true"] .folarr{transform:rotate(90deg)}

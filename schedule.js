@@ -3511,7 +3511,7 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
       });
     });
   };
-  /* 区域係が相手のフォルダ（fr:'k' 区域係から）に区域を入れる。なければ作る（付箋は空＝「区域係から」）。seen：知らせを出さない（申し込みの「届きました」が出るとき） */
+  /* 区域係が相手のフォルダ（fr:'k' 区域係から）に区域を入れる。なければ作る（付箋に何も書いていなければ、何用か＝「○○グループ」「全体の集まり」を書いておく）。seen：知らせを出さない（申し込みの「届きました」が出るとき） */
   window.kakariFolderAdd = function (uid, fid, ids, seen, note) {
     const fs = D().folders || (D().folders = []);
     const f = fs.find(x => x.id === fid);
@@ -3523,7 +3523,8 @@ body.terr-far path.terr-base.terr-dim{stroke-opacity:.2}`;
       return;
     }
     const o = { id: fid, by: uid, at, d: (note && note.d) || '', t: (note && note.t) || '', n: (note && note.n) || '', cards: ids.slice(), lo: ids.slice(), fr: 'k' };
-    if (!o.d && !o.t && !o.n) o.n = '区域係から'; // 付箋はメモ書き：何も書いていなければ「区域係から」と書いておく（本人が書きかえられる）
+    // 付箋はメモ書き：何も書いていなければ、何用かを書いておく（使い道は、先に区域に入れてある。本人が書きかえられる）
+    if (!o.d && !o.t && !o.n) o.n = [...new Set(ids.map(terrById).filter(t => t && t.group).map(useName))].join('・').slice(0, 40) || '区域係から';
     if (seen) o.seen = true;
     fs.push(o);
   };

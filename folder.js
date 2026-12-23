@@ -72,10 +72,10 @@
     return fullDay(d);
   }
   function fullDay(d) { if (!d) return ''; const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}（${WD[new Date(d + 'T00:00:00').getDay()]}）`; }
-  // 付箋はメモ書き：日・時刻がなくてもよい。何も書いていない区域係からのフォルダは「区域係から」
-  const tagTxt = f => [dayTxt(f.d), f.t].filter(Boolean).join(' ') || f.n || (f.fr === 'k' ? '区域係から' : 'フォルダ');
-  // 付箋の下の小さな字。名前は、付箋に日・時刻がなく名前が付箋の字になっているときは、くり返さない
-  const subTxt = f => (leadsOf(f).length ? [`${uname(f.lf)}さんのフォルダ・${later(f) || '今日'}の司会`, f.d || f.t ? f.n : ''].filter(Boolean).join('・') : '') || [f.d && dayTxt(f.d) !== fullDay(f.d) ? fullDay(f.d) : '', f.d || f.t ? f.n : '', ended(f) ? '終わった集まり' : ''].filter(Boolean).join('・');
+  // 付箋はメモ書き：日・時刻がなくてもよい。日・時刻・名前（何用か・場所）を、書いてある分だけ全部出す。何も書いていない区域係からのフォルダは「区域係から」
+  const tagTxt = f => [dayTxt(f.d), f.t, f.n].filter(Boolean).join(' ') || (f.fr === 'k' ? '区域係から' : 'フォルダ');
+  // 付箋の横の小さな字（名前は付箋に出るので、ここには出さない）
+  const subTxt = f => (leadsOf(f).length ? `${uname(f.lf)}さんのフォルダ・${later(f) || '今日'}の司会` : '') || [f.d && dayTxt(f.d) !== fullDay(f.d) ? fullDay(f.d) : '', ended(f) ? '終わった集まり' : ''].filter(Boolean).join('・');
   const newId = () => 'fo' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const nowIso = () => new Date().toISOString();
   /* 書きかえは、いつも新しい物にして入れかえる（送る差分に入るように） */
@@ -132,10 +132,13 @@
   const cardOf = t => (t.holder === me().id ? cardHtml(t, true) : cardHtml(t, false, true));
   /* フォルダの頭（tanomu.js の先の日のフォルダも同じ形）。open が null なら開け閉めなし。閉じているときは、中の区域番号を下に1行 */
   const ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2.5 3h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
+  // 付箋と小さな字が1行に入りきらないときは、小さな字を下の行に出す（幅は、390px のスマホでのおよその字の数で見る）
+  const wd = s => [...String(s)].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.6 : 1), 0);
   window.folHeadHtml = (id, open, tag, sub, ts) => {
-    const inn = `<span class="foltab">${ICO}<span>フォルダ</span></span><span class="foltag">${esc(tag)}</span><span class="folsub">${esc(sub)}</span><b>${ts.length}枚</b>`;
-    if (open === null) return `<div class="folhead">${inn}</div>`;
-    return `<button type="button" class="folhead" data-foltog="${esc(id)}" aria-expanded="${open}">${inn}<span class="folarr" aria-hidden="true">›</span>${!open && ts.length ? `<span class="folnos">区域 ${ts.map((t, i) => `<span>${esc(t.no)}${i < ts.length - 1 ? '・' : ''}</span>`).join('<wbr>')}</span>` : ''}</button>`;
+    const low = !!sub && wd(tag) * 15 + wd(sub) * 13 > 218, small = `<span class="folsub${low ? ' low' : ''}">${esc(sub)}</span>`;
+    const inn = `<span class="foltab">${ICO}<span>フォルダ</span></span><span class="foltag">${esc(tag)}</span>${low ? '<span class="folsub"></span>' : small}<b>${ts.length}枚</b>`, lowTxt = low ? small : '';
+    if (open === null) return `<div class="folhead">${inn}${lowTxt}</div>`;
+    return `<button type="button" class="folhead" data-foltog="${esc(id)}" aria-expanded="${open}">${inn}<span class="folarr" aria-hidden="true">›</span>${lowTxt}${!open && ts.length ? `<span class="folnos">区域 ${ts.map((t, i) => `<span>${esc(t.no)}${i < ts.length - 1 ? '・' : ''}</span>`).join('<wbr>')}</span>` : ''}</button>`;
   };
   // 手もとのカードが0枚でも、自分のフォルダ（空の物も）があれば出す（app.js の renderCards）。中が無くなった、司会で受け取ったフォルダは数えない
   window.folHas = () => { tidy(); return fols().some(f => !f.lf || cardsOf(f).length); };
@@ -193,10 +196,10 @@
   };
 
   /* ---------- 付箋を書く（作る・書きかえる） ---------- */
-  // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, onSave(付箋) }。同じ画面をそのまま使う
+  // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, use（何用か。名前の欄にはじめから入れておく。消してもよい）, onSave(付箋) }。同じ画面をそのまま使う
   function openEdit(id, ext) {
     const cur = id ? byId(id) : null;
-    const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: '', cards: [] };
+    const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: (ext && ext.use) || '', cards: [] };
     if (cur && cur.fr === 'k' && !cur.d && !cur.t && !cur.n) ed.n = '区域係から'; // 前の版で付箋を空のまま届いたフォルダ：付箋に出ている字をそのまま入れておく
     const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
     const grp = ext ? ext.group : myGroup();
@@ -214,12 +217,12 @@
         <div class="hsavebar"><button class="btn primary block" id="folSave">${ext ? '付箋をつける' : cur ? '書きかえる' : '作って区域を入れる'}</button></div>
         <button class="btn block" ${ext && ext.onCancel ? 'id="folBack"' : 'data-close'}>やめる</button>`);
       if ($('#folBack')) $('#folBack').onclick = () => ext.onCancel(); // 貸し出す画面から開いたときは、その画面にもどる（matome.js）
-      $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = (s.place || '').slice(0, 40); draw(); }; });
+      $$('[data-folsch]').forEach(b => { b.onclick = () => { const s = sch[Number(b.dataset.folsch)]; ed.d = s.date; ed.t = s.time || ''; ed.n = [ext && ext.use, s.place].filter(Boolean).join('・').slice(0, 40); draw(); }; });
       $$('[data-fold]').forEach(b => { b.onclick = () => { ed.d = b.dataset.fold; draw(); }; });
       $$('[data-folt]').forEach(b => { b.onclick = () => { ed.t = ed.t === b.dataset.folt ? '' : b.dataset.folt; draw(); }; });
       $('#folD').onchange = e => { ed.d = e.target.value || ''; draw(); };
       $('#folT').onchange = e => { ed.t = e.target.value || ''; draw(); };
-      $('#folN').oninput = e => { ed.n = e.target.value; $('.folprev small').textContent = subTxt(ed) || '付箋はこう見えます'; };
+      $('#folN').oninput = e => { ed.n = e.target.value; $('.folprev .foltag').textContent = tagTxt(ed); };
       $('#folSave').onclick = () => {
         ed.n = $('#folN').value.trim().slice(0, 40);
         const f = Object.assign({}, cur || {}, { id: ed.id, d: /^\d{4}-\d{2}-\d{2}$/.test(ed.d || '') ? ed.d : '', t: String(ed.t || '').slice(0, 10), n: ed.n, cards: (cur && cur.cards) || [] }); // 書きかえても、区域係から（fr）・司会で受け取った（lf）の印は残す
