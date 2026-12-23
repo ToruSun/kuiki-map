@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.519';
+var APP_JS_VER = '2026.13.520';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3247,6 +3247,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.520', items: [
+    ['集', '1日だけの司会者（ほかの司会者の代わりも）も、［渡す］で［この日まで］をえらべるようにしました。司会が終わっても、渡した分は期限まで続きます。返却先は、もともと預かっている司会者がいればその人、いなければ監督に変わります。もともと預かっている司会者には、だれにいつまで渡したかのお知らせが出ます。']
+  ] },
   { v: '2026.13.519', items: [
     ['集', '1日だけ代わった司会を［返す］とき、確かめる画面とお知らせに、もどる人の名前が正しく出るようにしました（前は、元の司会者にもどるときも、監督の名前が出ていました）。']
   ] },
@@ -6037,12 +6040,10 @@ function passOf(t) {
   return t.pass.filter(a => a && a.h === t.holder && !a.x && Date.parse(a.until) > now).pop() || null;
 }
 const isPassee = t => { const a = passOf(t); return !!a && a.uid === me().id; }; // 自分に渡された区域
-/* 渡せる人：担当者（監督・司会者）と、担当者から2日以上預かっている司会者（フォルダの［渡す］。tanomu.js。担当者の代わりに操作する） */
+/* 渡せる人：担当者（監督・司会者）と、今の司会（1日だけの司会・ほかの司会者の代わりも。担当者の代わりに操作する）。サーバーの passGiver_ と同じ決まり */
 function canPass(t) {
   if (!t || !t.holder || !t.group || isAllUse(t) || !canGroupTerr() || D().settings.groupOn === 0) return false;
-  if (t.holder === me().id) return true;
-  const l = leadOf(t);
-  return !!l && !!l.ask && l.uid === me().id && jstYmd(Date.parse(l.until)) > jstYmd(Date.parse(l.from));
+  return canLead(t);
 }
 /* 今日、人を加えられる・外せる人（サーバーの helpersMay_ と同じ決まり）：
      担当者（司会を預けているあいだ・人に渡しているあいだも）・今の司会（1日だけの司会も）・渡された人（pass）。

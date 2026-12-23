@@ -4,9 +4,9 @@
      - 今日だけ：app.js の openHelpers（今日回る人 t.helpers。何人でも・ほかのグループの人も）
      - この日まで：ここの openPass（t.pass。同じグループの1人）。グループ奉仕用の区域だけ
      - 期限のない「返すまで」は、返し忘れのもとになるので作らない
-   ・担当者から区域を預かっている司会者も渡せる（app.js の canPass）。期限は、自分が預かっている日より後でもよい
+   ・今の司会者も渡せる（1日だけの司会・ほかの司会者の代わりも。app.js の canPass）。期限は、自分が預かっている日より後でもよい
    ・自分・担当者にも、ほかの人と同じように渡せる。カードは、渡した側（集まりで使う区域）と使う側（渡された区域）の2か所に出る。知らせも同じに出す
-   ・返却先は、渡した人。渡した人の預かりが終わっている（期限・先に返した・次の司会に移った）ときは担当者（passBack）。
+   ・返却先は、渡した人。渡した人の預かりが終わっている（期限・先に返した・次の司会に移った）ときは、代わってもらっていたもとの司会者か、担当者（passBack）。
      返すと t.pass の1件が終わるだけで、カードはそのとき預かっている人の手もとに出る（データに返却先は持たない）
    ・データと決まりは app.js の passOf の説明と、サーバー（gas/Code.gs）の passAt_・passNext_ を見る
    ========================================================= */
@@ -18,30 +18,35 @@
   const san = id => `${esc(uname(id))}さん`;
   async function fresh() { if (LIVE) { try { await refresh(true); } catch (e) { /* 通信できなくても続ける（サーバーで確かめる） */ } } }
 
-  /* 返却先：渡した人が、その時刻（ms。ふつうは今）にその区域を預かっていれば、渡した人。そうでなければ担当者 */
+  /* 返却先：渡した人が、その時刻（ms。ふつうは今）にその区域を預かっていれば、渡した人。
+     1日だけ代わった司会者が渡して、その司会が終わったときは、渡したときに期限つきで預かっていた人（まだ預かっていれば）。そうでなければ担当者 */
   // ほかの司会者が1日だけ代わっているあいだも、期限つきで預かっている人は預かっているとみる
   const leadBy = (t, id, ms) => [leadAt(t, ms), leadAt(t, ms, true)].find(l => l && l.uid === id) || null;
-  const passBack = (t, a, ms) => (a.by !== t.holder && leadBy(t, a.by, ms || now()) ? a.by : t.holder);
-  /* 渡した人の預かりが、期限より先に終わるとき、返却先が担当者に変わる日（変わらなければ ''） */
-  function backSwitch(t, a) {
-    if (passBack(t, a) === t.holder) return '';
-    const end = Date.parse(a.until);
-    const at = [Date.parse(leadBy(t, a.by, now()).until) + 1].concat(asksOf(t).filter(b => !b.x && Date.parse(b.from) > now()).map(b => Date.parse(b.from)))
-      .filter(ms => ms < end && passBack(t, a, ms) === t.holder).sort((p, q) => p - q)[0];
-    return at ? jstYmd(at) : '';
+  const passFrom = (t, a) => { const b = a.by === t.holder ? null : leadAt(t, Date.parse(a.from), true); return b && b.uid !== a.by ? b.uid : ''; }; // 渡した人が代わっていた、もとの司会者
+  const passNextBack = (t, a, ms) => { const b = passFrom(t, a); return b && leadBy(t, b, ms || now()) ? b : t.holder; };
+  const passBack = (t, a, ms) => (a.by !== t.holder && leadBy(t, a.by, ms || now()) ? a.by : passNextBack(t, a, ms));
+  /* 期限より先に返却先が変わる日と、その人（変わるたびに1つ）：[{ d, to }] */
+  function backSwitches(t, a) {
+    if (passBack(t, a) === t.holder) return [];
+    const end = Date.parse(a.until), n = now(), out = [], ls = (t.lead ? [t.lead] : []).concat(asksOf(t).filter(b => !b.x));
+    let cur = passBack(t, a);
+    [...new Set(ls.flatMap(b => [Date.parse(b.from), Date.parse(b.until) + 1]))].filter(ms => ms > n && ms < end).sort((p, q) => p - q).forEach(ms => {
+      const to = passBack(t, a, ms); if (to !== cur) { out.push({ d: jstYmd(ms), to }); cur = to; }
+    });
+    return out;
   }
   /* 期限の終わりにもどる人 */
   const endBack = (t, a) => { const b = passBack(t, a, Date.parse(a.until)); return b === me().id ? 'あなた' : san(b); };
-  /* 預かっている司会者がカードを返すとき：渡している区域があれば知らせる（渡した分は続き、返却先は担当者になる） */
+  /* 預かっている司会者がカードを返すとき：渡している区域があれば知らせる（渡した分は続き、返却先は、もとの司会者か担当者になる） */
   window.passLeadNote = ts => {
     const xs = ts.filter(t => { const a = passOf(t); return a && passBack(t, a) === me().id; });
-    return xs.map(t => `区域${t.no}は${uname(passOf(t).uid)}さんに渡しています。${uname(passOf(t).uid)}さんは${passEndTxt(passOf(t))}そのまま使えて、返却先は${uname(t.holder)}さんになります。`).join('');
+    return xs.map(t => `区域${t.no}は${uname(passOf(t).uid)}さんに渡しています。${uname(passOf(t).uid)}さんは${passEndTxt(passOf(t))}そのまま使えて、返却先は${uname(passNextBack(t, passOf(t)))}さんになります。`).join('');
   };
 
   /* 「1/12（火）まで」 */
   window.passEndTxt = a => `${day(a)}まで`;
   /* 渡された人のカードの、名前の下の行 */
-  window.passWho = t => { const a = passOf(t), sw = backSwitch(t, a); return `<span class="leadtag">${passEndTxt(a)}</span><br>返却先 ${san(passBack(t, a))}${sw ? `<br>${mdOf(sw)}からの返却先 ${san(t.holder)}` : ''}`; };
+  window.passWho = t => { const a = passOf(t); return `<span class="leadtag">${passEndTxt(a)}</span><br>返却先 ${san(passBack(t, a))}${backSwitches(t, a).map(s => `<br>${mdOf(s.d)}からの返却先 ${san(s.to)}`).join('')}`; };
   /* 担当者・預かっている司会者のカードの札 */
   window.passChipHtml = (t, a) => `<div class="leadline"><button type="button" class="leadchip" data-passinfo="${esc(t.id)}"><span>渡しています</span><b>${san(a.uid)}</b><span aria-hidden="true">›</span></button><p class="muted">${day(a)}の終わりに、${endBack(t, a)}にもどります</p></div>`;
 
@@ -60,7 +65,7 @@
     if (!s.edit && !us.some(u => u.id === s.who)) s.who = '';
     const okDay = s.d >= min && s.d <= max;
     const until = okDay ? new Date(endMs(s.d)).toISOString() : '';
-    const to = okDay ? endBack(t, { by: s.edit ? cur.by : me().id, until }) : '';
+    const to = okDay ? endBack(t, { by: s.edit ? cur.by : me().id, from: s.edit ? cur.from : new Date().toISOString(), until }) : '';
     const info = okDay ? `${full(s.d)}の終わりに、${to}にもどります。` : '明日から半年先までの日をえらんでください。';
     setSheet(headHtml(t, s.edit ? 'いつまでかを変える' : `区域${esc(t.no)}を渡す`, s.edit ? san(s.who) : esc(t.name)) + `
       ${s.edit ? '' : passSegHtml('date')}
@@ -141,9 +146,12 @@
       const live = passOf(t), on = !!live && live.id === a.id, no = `区域${esc(t.no)}`;
       if (a.uid === my) {
         if (on) note(a.id + ':g', `<b>${san(a.by)}から、${no}が届きました。</b><br>${day(a)}まで使えます。<br>返却先は${san(passBack(t, a))}です。`);
-        if (on && a.by !== t.holder && passBack(t, a) === t.holder && sn.has(a.id + ':g')) note(a.id + ':b', `<b>${no}の返却先が、${san(t.holder)}に変わりました。</b><br>${day(a)}まで、そのまま使えます。`);
+        const to = on ? passBack(t, a) : '';
+        if (on && to !== a.by && sn.has(a.id + ':g')) note(a.id + ':b' + (to === t.holder ? '' : to), `<b>${no}の返却先が、${san(to)}に変わりました。</b><br>${day(a)}まで、そのまま使えます。`);
         else if (a.xb === 'h' && !live && now() - Date.parse(a.x) < 14 * DAY) note(a.id + ':x', `<b>${no}は、${san(passBack(t, a, Date.parse(a.x)))}にもどりました。</b><br>返す操作はいりません。`);
       }
+      // 代わりの司会者が、自分の預かっている区域を渡した
+      if (on && a.uid !== my && passFrom(t, a) === my && leadBy(t, my, now())) note(a.id + ':f', `<b>${san(a.by)}が、${no}を${san(a.uid)}に渡しました。</b><br>${day(a)}まで使います。そのあいだ、［司会をはじめる］には出ません。${passBack(t, a) === my ? '<br>返却先は、あなたです。' : backSwitches(t, a).some(s => s.to === my) ? `<br>${mdOf(backSwitches(t, a).find(s => s.to === my).d)}からの返却先は、あなたです。` : ''}`);
       // 返した知らせは、カードがもどった人だけに出す（自分に渡した分を自分で返したときも）。担当者には、預かっている司会者が渡した・返してもらったことを知らせない（カードの札で見られる）
       if (a.xb !== 'u' || now() - Date.parse(a.x) >= 14 * DAY || passBack(t, a, Date.parse(a.x)) !== my) return;
       const s = terrStats(t, Date.parse(a.from)); note(a.id + ':u', `<b>${san(a.uid)}が、${no}を返しました。</b><br>${a.by === my ? '' : `${san(a.by)}が渡していた区域です。<br>`}渡してから訪問した家・部屋 ${s.visited} / ${s.n}`);

@@ -543,7 +543,7 @@
     const ts = leadsOf(f); if (!ts.length) return;
     const nm = leadBackName(ts), lat = later(f);
     const note = retNotes(f, ts, nm + 'さん', true); // ふつうは何も言わない。もともとの中身とちがうときだけ知らせる
-    if (!await ask('', { title: `「${tagTxt(f)}」のフォルダを${nm}さんに返しますか？`, body: `${note}${lat ? `${lat}の司会を取りやめます。` : '今日の司会をやめます。'}${leadBackTxt(ts)}`, ok: '返す', danger: false })) return;
+    if (!await ask('', { title: `「${tagTxt(f)}」のフォルダを${nm}さんに返しますか？`, body: `${note}${lat ? `${lat}の司会を取りやめます。` : '今日の司会をやめます。'}${leadBackTxt(ts)}${window.passLeadNote ? passLeadNote(ts) : ''}`, ok: '返す', danger: false })) return;
     const g = byId(id); if (!g) return;
     const now = leadsOf(g), rest = cardsOf(g).filter(t => !leadIn(t, g));
     commit(`「${tagTxt(g)}」のフォルダ（${now.length}枚）を${leadBackName(now)}さんに返しました`, () => {
