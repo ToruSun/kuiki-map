@@ -2772,7 +2772,6 @@ function partLabel(ll, text, edit, anchor) {
 }
 /* 地図に、今日渡した範囲を1つ描く。hold＝直せる人（担当者・今日の司会・カードを持つ人） */
 function drawPartOnMap(p, own, hold, tid, cid) {
-  if (hold && !cid) hold = canSplit(terrById(tid)); // 渡しているあいだの担当者は、見るだけ
   if (hold) partHits.push({ tid, cid, p });
   if (hold && partDraw && partDraw.edit === p.id) return; // 囲み直している範囲は、うすい線だけ（renderPartDraw）
   const hi = !!(partPeek && partPeek.pid === p.id);
@@ -3250,7 +3249,8 @@ const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).c
 const CHANGELOG = [
   { v: '2026.13.517', items: [
     ['集', '司会をほかの人に預けているあいだも、監督（担当者）は［司会をはじめる］［渡す］などを、返却してもらわずに使えるようにもどしました。'],
-    ['集', 'ほかの司会者が何日か預かっている区域も、別の司会者が［ほかの人のカードで司会する］で1日だけ代われるようにしました。その日が終わると、預かっている司会者に自動でもどります。預かっている司会者には、お知らせが出ます。']
+    ['集', 'ほかの司会者が何日か預かっている区域も、別の司会者が［ほかの人のカードで司会する］で1日だけ代われるようにしました。その日が終わると、預かっている司会者に自動でもどります。預かっている司会者には、お知らせが出ます。'],
+    ['集', '［この日まで］で人に渡している区域にも、監督と今の司会者が、地図から「一緒に回る人」を代わりに加えられるようにもどしました。']
   ] },
   { v: '2026.13.516', items: [
     ['集', '区域を［この日まで］で渡しているあいだは、渡した側の地図からは、人を加える・QRで渡す・範囲を分けることをできないようにしました。加えられるのは、渡された人だけです。'],
@@ -6039,14 +6039,10 @@ function canPass(t) {
   return !!l && !!l.ask && l.uid === me().id && jstYmd(Date.parse(l.until)) > jstYmd(Date.parse(l.from));
 }
 /* 今日、人を加えられる・外せる人（サーバーの helpersMay_ と同じ決まり）：
-     渡しているあいだ（pass）は渡された人だけ。そうでなければ担当者（司会を預けているあいだも）と今の司会（1日だけの司会も）。
+     担当者（司会を預けているあいだ・人に渡しているあいだも）・今の司会（1日だけの司会も）・渡された人（pass）。
    一緒に回る人（今日回る人）として加えられた人は、さらにほかの人を加えられない */
-function canAdd(t) {
-  if (!t || !t.holder) return false;
-  const a = passOf(t);
-  return a ? a.uid === me().id : canLead(t);
-}
-const canSplit = t => canAdd(t) && !passOf(t); // 回る範囲を分ける・直す（渡された区域は分けない）
+const canAdd = t => canLead(t) || isPassee(t);
+const canSplit = t => canLead(t); // 回る範囲を分ける・直す（渡された人は分けない）
 /* 渡された人（a＝その pass）が加えた「一緒に回る人」か。返したら一緒に外す。サーバーの passDrop_ と同じ決まり
    担当者・司会者が自分に渡した分は、渡す前に加えた人を残す */
 const passAdded = (t, a, h) => h.by === a.uid && (!(a.uid === t.holder || isLead(t, a.uid)) || Date.parse(h.at) >= Date.parse(a.from));
@@ -6094,13 +6090,13 @@ function openHelpers(tid, cid) {
   const c = cid ? D().awayCards.find(x => x.id === cid) : null;
   const t = c ? terrById(c.terrId) : terrById(tid);
   if (c ? (c.by !== me().id || !c.group) : !canAdd(t)) return;
-  const pe = !c && isPassee(t); // 渡された人（自分に渡した担当者・司会者も）が、今日一緒に回る人を加える
+  const pe = !c && !!passOf(t); // 渡している区域：渡された人（担当者・司会者が代わりにすることも）が、今日一緒に回る人を加える
   const give = !c && !pe && !!t.group, seg = give && canPass(t) && !passOf(t) && !!window.passSegHtml; // ［渡す］の画面。「いつまで」をえらべるか
   const obj = c || t, grp = c ? c.group : t.group, curOf = () => (c ? cardHelpers(c) : helpersOf(t));
   if (D().settings.groupOn === 0) { toast('今は「一緒に回る」は使えない設定です'); return; }
   const max = grp ? 40 : D().settings.groupMax, cur = curOf(), curIds = new Set(cur.map(h => h.uid));
   // ［渡す］の画面は、自分・担当者・司会の人も、ほかの人と同じにえらべる。そのほかの画面では、もう記録できるので出さない
-  if (!give) { curIds.add(me().id); if (!c) { curIds.add(t.holder); const l = leadOf(t); if (l) curIds.add(l.uid); } }
+  if (!give) { curIds.add(me().id); if (!c) { curIds.add(t.holder); const l = leadOf(t), a = passOf(t); if (l) curIds.add(l.uid); if (a) curIds.add(a.uid); } }
   const allU = c ? isAllUse(c) : isAllUse(t); // 全体の集まり（区域・留守宅カード）は、グループで分けずに名前順だけで出す
   const gm = grp && !allU ? groupMembers(grp).filter(u => !curIds.has(u.id)).sort(byKana) : [];
   const room = max - cur.length;
@@ -10929,7 +10925,7 @@ function cardHtml(t, own, helper) {
     ((own || lead) && partsOf(t).length ? `<p class="muted"><b>今日渡した範囲：</b>${partsOf(t).map(p => esc(partName(p))).join(' ／ ')}</p>` : '') +
     (!own && !lead && myPart(t) ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(myPart(t)).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）。${partRoomsNote(myPart(t)) ? `<br>${esc(partRoomsNote(myPart(t)))}<br>` : ''}地図をひらくと、その範囲だけが目立ちます。</p>
       <p class="muted"><a class="btn small" href="https://www.google.com/maps/dir/?api=1&destination=${center(myPart(t).poly)[0].toFixed(6)},${center(myPart(t).poly)[1].toFixed(6)}" target="_blank" rel="noopener">Googleマップでこの範囲へ</a></p>` : '') +
-    ((own || lead || pe) && hs.length ? `<p class="muted"><b>${t.group && !pe ? '今日回る人' : '今日一緒に回る人'}（${hs.length}人）：</b>${hs.map(h => esc(uname(h.uid)) + 'さん').join('、')}</p>` : '') +
+    ((own || lead || pe) && hs.length ? `<p class="muted"><b>${t.group && !pe && !pa ? '今日回る人' : '今日一緒に回る人'}（${hs.length}人）：</b>${hs.map(h => esc(uname(h.uid)) + 'さん').join('、')}</p>` : '') +
     ((own || helper) && UI.cReco === 'on' ? roundHint(t) : '') +
     (own && paperHandOf(t) ? '<p class="muted">紙の区域カード（S-13）から引き継いだ区域です。紙で回った家は、アプリの記録には入っていません。返却はこのアプリでしてください。</p>' : '');
   return `<article class="tcard tc2${t.group ? ' grp' : ''}">

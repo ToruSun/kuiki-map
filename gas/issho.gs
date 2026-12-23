@@ -14,7 +14,7 @@ function tgApi_(user, req) {
   return { ok: false, error: 'unknown_action' };
 }
 
-/* その人が、この区域の一緒に回る人を変えてよいか（Code.gs の helpersMay_。渡しているあいだは渡された人だけ・そうでなければ担当者と今の司会） */
+/* その人が、この区域の一緒に回る人を変えてよいか（Code.gs の helpersMay_。担当者・今の司会・渡された人） */
 function tgCanGive_(settings, user, t) {
   if (!t || !t.holder || !Number(settings.groupOn)) return false;
   return helpersMay_({ settings: settings, me: user.id }, t);

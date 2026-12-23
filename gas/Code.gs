@@ -2865,17 +2865,18 @@ function stable_(o) {
 }
 
 /* 今日回る人（一緒に回る人）を変えてよい人（画面の app.js の canAdd と同じ決まり）：
-   渡しているあいだは渡された人だけ。そうでなければ担当者（司会を預けているあいだも。係の画面の保存も）と今の司会 */
+   担当者（司会を預けているあいだ・人に渡しているあいだも。係の画面の保存も）・今の司会・渡された人 */
 function helpersMay_(ctx, d) {
+  if (ctx.admin || d.holder === ctx.me || isLeadOf_(ctx, d)) return true;
   const a = passAt_(ctx, d);
-  return a ? a.uid === ctx.me : !!ctx.admin || d.holder === ctx.me || isLeadOf_(ctx, d);
+  return !!a && a.uid === ctx.me;
 }
 /* 送ってきた今日回る人を入れる。変えてよい人でなければ、今の値を残す */
 function helpersNext_(ctx, old, t, holder) {
   return cleanHelpers_(ctx, helpersMay_(ctx, old) ? t : { helpers: old.helpers, group: old.group }, holder);
 }
-/* 回る範囲。渡しているあいだは、だれも変えない */
-function partsNext_(ctx, old, t) { return cleanParts_(ctx, helpersMay_(ctx, old) && !passAt_(ctx, old) ? t : { parts: old.parts }); }
+/* 回る範囲（担当者・今の司会） */
+function partsNext_(ctx, old, t) { return cleanParts_(ctx, helpersMay_(ctx, old) ? t : { parts: old.parts }); }
 /* 渡していた分が終わったら（返した・返却してもらった・使い道が変わった）、渡された人が加えた「一緒に回る人」も外す。画面の passAdded と同じ決まり
    担当者・司会者が自分に渡した分は、渡す前に加えた人を残す */
 function passDrop_(ctx, old, o) {
