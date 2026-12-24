@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.524"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.525"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1002,9 +1002,36 @@ html[lang="es"] .atabs button{font-size:13px;white-space:normal;line-height:1.15
 .wftray .pp-t:first-of-type{padding-right:48px}
 .wftray .pp-t b.wfh{color:var(--ink);font-size:15px}
 .wflabel{pointer-events:none}
-.wfl{pointer-events:auto;transform:translate(-50%,-50%);background:#fffffff0;border:3px solid #9C6BD1;border-radius:10px;padding:5px 8px;min-width:120px;max-width:170px;font-size:13px;color:var(--ink);line-height:1.35;box-shadow:0 2px 6px #0003;cursor:pointer}
+.wfl{pointer-events:auto;transform:translate(-50%,-50%);background:#fffffff0;border:3px solid #9C6BD1;border-radius:10px;padding:5px 8px;width:max-content;min-width:96px;max-width:176px;font-size:13px;color:var(--ink);line-height:1.35;box-shadow:0 2px 6px #0003;cursor:pointer}
 .wfl.can{border-color:var(--terr);box-shadow:0 0 0 4px #0E7C6655}
 .wfl b{font-size:15px}
+body.wfon #zoomHint{display:none}
+.wfhow{min-height:84px;margin:0 0 10px}.wfhow b{font-size:19px}.wfhow.on{border-color:var(--terr);background:var(--terr-soft)}
+.wfgrid{position:relative;display:flex;flex-direction:column;gap:9px;margin:4px 0 14px}.wfh2{font-size:16px;margin-top:4px}
+.wfnames{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 14px}
+.wfname{position:relative;z-index:1;min-height:50px;padding:2px 6px;border-radius:99px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-weight:700;font-size:16px;line-height:1.2;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wfname.on,.wfname.tr{background:var(--terr);border-color:var(--terr);color:#fff}
+.wfline{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}.wfline polyline{stroke:var(--terr);stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
+.wfkumi{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:56px;padding:5px 8px;border:2px solid var(--terr);border-radius:14px;background:var(--terr-soft)}
+.wfkumi.hit,.wfover{outline:4px solid var(--draw);outline-offset:1px}
+.wfmem{min-height:44px;padding:0 10px;border-radius:99px;border:2px solid var(--terr);background:#fff;color:var(--ink);font-size:15px;font-weight:700}.wfmem.add{border-style:dashed;color:var(--terr)}
+.wfgt{font-size:14px;font-weight:700;color:#5B2E8C;white-space:nowrap}.wfok{margin:0;font-weight:700;color:var(--terr)}
+.wfempty{margin:0;padding:12px;border:2px dashed var(--line);border-radius:14px;color:var(--ink2);font-size:15px}
+.wfrow{display:flex;gap:8px;margin-bottom:8px}.wfrow .btn{flex:1;min-width:0;padding:0 6px;font-size:16px;white-space:normal;line-height:1.25}
+.wfcnt{display:flex;align-items:center;gap:8px}.wfcnt b:first-child{flex:1}.wfcnt .btn{width:52px;padding:0;font-size:24px}.wfnum{min-width:48px;text-align:center;font-size:20px}
+.wfseats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start}
+.wfseat{display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px;border:2px solid #9C6BD1;border-radius:14px;background:#fff;cursor:pointer}.wfseat.on{border-color:var(--draw)}
+.wfseath{min-height:36px;padding:0;border:0;background:none;color:#5B2E8C;font-weight:700;font-size:15px;text-align:left}
+.wfvac{display:flex;align-items:center;justify-content:center;min-height:40px;border:2px dashed var(--line);border-radius:99px;color:var(--ink2);font-size:15px}.wfvac.nx{border:3px solid var(--draw);background:#FFF4E5;color:#7A2E07;font-weight:700}
+.wfpl{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:12px;background:var(--terr)}.wfpl.on{background:var(--draw)}
+.wfpn{display:inline-flex;align-items:center;min-height:34px;padding:0 8px;border-radius:9px;background:#fff;color:var(--ink);font-weight:700;font-size:14px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.tpname.wfgr,.tpname.wfw{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.tpname.wfgr.on{background:var(--terr);color:#fff}
+.wfghost{position:fixed;left:0;top:0;z-index:3000;pointer-events:none;padding:8px 14px;border-radius:99px;background:var(--ink);color:#fff;font-weight:700;font-size:17px;white-space:nowrap;box-shadow:0 4px 14px #0006}
+.wfrw{display:flex;flex-direction:column;gap:4px;padding:8px 10px;margin:0 0 8px;border:2px solid #C9B2E6;border-radius:14px;background:#fff;cursor:pointer}.wfrw.can{border-color:var(--terr)}
+.wfrb{display:flex;align-items:center;gap:10px;min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:17px;text-align:left}.wfrb small{color:var(--ink2);margin-left:8px;font-size:14px}
+.wfctl{left:auto;right:auto;zoom:1;border-radius:0;gap:10px}.wfctl.partpeek{position:sticky;z-index:2}
+.wftray .btn,.wfctl .btn{min-width:0;padding:0 6px;font-size:16px;white-space:normal;line-height:1.25}.partpeek .pp-t b.wfh{color:var(--ink)}
+.wfsaid{padding:10px 14px;margin:0 0 8px;border:2px solid #C9B2E6;border-radius:14px;font-size:17px;line-height:1.5}.wfsn{color:var(--terr);font-size:19px}
 .wfl .wfc{display:block;color:var(--ink2)}
 .wfns{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .fol{--folc:#9CC9DB;background:var(--paper);border:2px solid var(--folc);border-radius:0 14px 14px 14px;margin:40px 0 14px} /* 上は、左上の耳（.foltab・28px）の分もあける */
@@ -2157,7 +2184,7 @@ body.renshu #btnUpd{display:none!important}
 <script src="guruchu.js"></script><!-- グループの中心：区域係が地図に置き、グループ奉仕の区域の近さに使う -->
 <script src="joukyou-graph.js"></script><!-- 状況の「区域カードと留守宅カード」のグラフ（schedule.js のあと・kimari.js の前に読む） -->
 <script src="issho.js"></script><!-- 一緒に回る人：地図の区域の中を押したときの帯・QRで渡す・QRで受け取る（サーバーは gas/issho.gs） -->
-<script src="warifuri.js"></script><!-- 区域カードを配る：来た人をえらんで、地図で区域に分ける（今日回る人） -->
+<script src="warifuri.js"></script><!-- 区域カードを配る：来た人をえらび、組を作って、地図で区域に分ける（今日回る人） -->
 <script src="folder.js"></script><script src="tanomu.js"></script><script src="watasu.js"></script><!-- 集まりごとのフォルダ（付箋）：集まりで使う区域カードを人ごとのフォルダにはさむ（D().folders） -->
 <script src="matome.js"></script><!-- 地図でいくつも区域をえらんで、まとめて受け取る・係に頼む（まとめ番号 bt） -->
 <script src="nafuda.js"></script><!-- 名札：同じパソコンで使う人を切りかえる（区域係・?u=2〜9） -->
