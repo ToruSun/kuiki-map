@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.524';
+var APP_JS_VER = '2026.13.525';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3247,6 +3247,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.525', items: [
+    ['集', '［司会をはじめる］で、先に組を作ってから、組ごと区域に入れられるようにしました。組の作り方は「指でなぞってつなぐ」と「席をうめる」の2つから、毎回えらべます。［これで配る］を押すまでは、だれにも届きません。1人だけ動かすときは、名前を押したまま動かします。']
+  ] },
   { v: '2026.13.524', items: [
     ['集', '区域・フォルダを渡しているときの札を、「○○さんに渡しています」「○日に、○○さんに渡します」と、ふつうの文の順にしました。']
   ] },
@@ -13720,7 +13723,7 @@ function bindSheetSwipe() {
   let y0 = null, x0 = 0, dy = 0, on = false;
   s.addEventListener('touchstart', e => {
     // いちばん上までスクロールしているときだけ。色の輪・スライダー・入力欄・左右にスワイプする行の上では動かさない
-    if (s.scrollTop > 0 || e.touches.length !== 1 || e.target.closest('.wheel, .lbar, input, textarea, select, .swipe-body, .roomgrid')) { y0 = null; return; }
+    if (s.scrollTop > 0 || e.touches.length !== 1 || e.target.closest('.wheel, .lbar, input, textarea, select, .swipe-body, .roomgrid, .wfname, [data-wfdrag], [data-wfpick]')) { y0 = null; return; }
     y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; on = false;
   }, { passive: true });
   s.addEventListener('touchmove', e => {
