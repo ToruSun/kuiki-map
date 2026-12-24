@@ -176,13 +176,13 @@
   /* ---------- 組をつくる（なぞる・席をうめる） ---------- */
   const terrTag = g => (g.t && terrById(g.t) ? `<span class="wfgt">区域${esc(terrById(g.t).no)}</span>` : '');
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const memBtn = (g, u) => `<button type="button" class="wfmem" data-wfout="${g.id}" data-u="${esc(u)}" aria-label="${esc(uname(u))}さんを組から外す">${esc(uname(u))} ×</button>`;
+  const memBtn = (g, u, mv) => `<button type="button" class="wfmem${mv ? ' mv' : ''}"${mv ? ` data-wfdrag="${esc(u)}" data-g="${g.id}"` : ''} data-wfout="${g.id}" data-u="${esc(u)}" aria-label="${esc(uname(u))}さんを組から外す">${esc(uname(u))} ×</button>`;
   let kSel = [], at = null, extra = null; // えらんでいる人・次に座る組・席を1つ足した組（席をうめる）
   function openKumi() {
     const seki = rec().w === 'seki';
     kSel = []; at = null; extra = null; tidy();
     if (seki && !gs.length) { const n = Math.max(1, Math.round(pool().length / 2.5)); for (let i = 0; i < n; i++) gs.push({ id: nid(), m: [], t: null }); }
-    setSheet(headHtml(null, seki ? '席をうめる' : '指でなぞってつなぐ', seki ? '名前を押すと、オレンジの席に入ります。組を押すと、次はその組に入ります' : '名前をなぞって、一緒に回る人をつなぎます。1人ずつ押してもえらべます') +
+    setSheet(headHtml(null, seki ? '席をうめる' : '指でなぞってつなぐ', seki ? '名前を押すと、オレンジの席に入ります。長めに押すと、好きな組へ動かせます' : '名前をなぞって、一緒に回る人をつなぎます。1人ずつ押してもえらべます') +
       `<div id="wfK" class="wfgrid"></div>
       <div class="hsavebar"><div class="wfrow"><button type="button" class="btn" id="wfAuto">残りはおまかせ</button>${seki ? '' : '<button type="button" class="btn" id="wfTie"></button>'}</div>
       <button type="button" class="btn primary block" id="wfToMap"></button></div>
@@ -208,7 +208,7 @@
   }
   function bindOut(draw) {
     $$('#wfK [data-wfout]').forEach(b => { b.onclick = e => {
-      e.stopPropagation();
+      e.stopPropagation(); if (justDragged()) return;
       const g = gs.find(x => x.id === +b.dataset.wfout); if (!g) return;
       g.m = g.m.filter(u => u !== b.dataset.u); if (rec().w !== 'seki') tidy(); else at = g.id;
       store(); draw();
@@ -300,18 +300,18 @@
     return n;
   }
   function drawSeki() {
-    const el = $('#wfK'); if (!el) return;
+    const el = $('#wfK'); if (!el || (drag && press && press.seki)) return; // 名前を動かしているあいだは描き直さない
     if (!gs.length) gs.push({ id: nid(), m: [], t: null });
     const f = free(), n = seats(), open = g => n[g.id] > g.m.length;
     let c = gs.find(g => g.id === at && open(g));
     if (!c) c = gs.find(open) || null;
     at = c ? c.id : null;
     el.innerHTML = `<div class="wfcnt"><b>${pool().length}人を、何組に？</b><button type="button" class="btn" id="wfLess" aria-label="組をへらす"${gs.length < 2 ? ' disabled' : ''}>−</button><b class="wfnum">${gs.length}組</b><button type="button" class="btn" id="wfMore" aria-label="組をふやす"${gs.length >= pool().length ? ' disabled' : ''}>＋</button></div>
-      <div class="wfseats">${gs.map((g, i) => `<div class="wfseat${g.id === at ? ' on' : ''}" data-wfat="${g.id}"><button type="button" class="wfseath" data-wfat="${g.id}" aria-pressed="${g.id === at}">${i + 1}組目（${g.m.length}人）</button>${terrTag(g)}${g.m.map(u => memBtn(g, u)).join('')}${Array.from({ length: n[g.id] - g.m.length }, (_, k) => `<span class="wfvac${g.id === at && !k ? ' nx' : ''}">${g.id === at && !k ? '次はここ' : '空き'}</span>`).join('')}</div>`).join('')}</div>
-      <b class="wfh2">まだ決まっていない人（${f.length}人）</b>
-      ${f.length ? `<div class="wfnames">${f.map(u => `<button type="button" class="wfname" data-wfn="${esc(u)}">${esc(uname(u))}</button>`).join('')}</div>` : '<p class="wfok">全員が座りました</p>'}`;
-    $$('[data-wfn]', el).forEach(b => { b.onclick = () => { const g = gs.find(x => x.id === at); if (!g) return; g.m.push(b.dataset.wfn); if (extra === g.id) extra = null; if (seats()[g.id] <= g.m.length) { const i = gs.indexOf(g), m = seats(), nx = gs.slice(i + 1).concat(gs.slice(0, i)).find(x => m[x.id] > x.m.length); at = nx ? nx.id : null; } store(); drawSeki(); }; });
-    $$('[data-wfat]', el).forEach(b => { b.onclick = e => { e.stopPropagation(); const g = gs.find(x => x.id === +b.dataset.wfat); if (!g || !free().length) return; at = g.id; extra = open(g) ? null : g.id; drawSeki(); }; });
+      <div class="wfseats">${gs.map((g, i) => `<div class="wfseat${g.id === at ? ' on' : ''}" data-wfat="${g.id}"><button type="button" class="wfseath" data-wfat="${g.id}" aria-pressed="${g.id === at}">${i + 1}組目（${g.m.length}人）</button>${terrTag(g)}${g.m.map(u => memBtn(g, u, true)).join('')}${Array.from({ length: n[g.id] - g.m.length }, (_, k) => `<span class="wfvac${g.id === at && !k ? ' nx' : ''}">${g.id === at && !k ? '次はここ' : '空き'}</span>`).join('')}</div>`).join('')}</div>
+      <div class="wfpool"><b class="wfh2">まだ決まっていない人（${f.length}人）</b>
+      ${f.length ? `<div class="wfnames">${f.map(u => `<button type="button" class="wfname mv" data-wfn="${esc(u)}" data-wfdrag="${esc(u)}">${esc(uname(u))}</button>`).join('')}</div>` : '<p class="wfok">全員が座りました</p>'}</div>`;
+    $$('[data-wfn]', el).forEach(b => { b.onclick = () => { if (justDragged()) return; const g = gs.find(x => x.id === at); if (!g) return; g.m.push(b.dataset.wfn); if (extra === g.id) extra = null; if (seats()[g.id] <= g.m.length) { const i = gs.indexOf(g), m = seats(), nx = gs.slice(i + 1).concat(gs.slice(0, i)).find(x => m[x.id] > x.m.length); at = nx ? nx.id : null; } store(); drawSeki(); }; });
+    $$('[data-wfat]', el).forEach(b => { b.onclick = e => { e.stopPropagation(); if (justDragged()) return; const g = gs.find(x => x.id === +b.dataset.wfat); if (!g || !free().length) return; at = g.id; extra = open(g) ? null : g.id; drawSeki(); }; });
     $('#wfMore').onclick = () => { gs.push({ id: nid(), m: [], t: null }); extra = null; store(); drawSeki(); };
     $('#wfLess').onclick = () => { const i = gs.map((g, k) => [g.m.length, -k, k]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2]; gs.splice(i, 1); extra = null; store(); drawSeki(); }; // いちばん人の少ない組をなくす（入っていた人は、下にもどる）
     bindOut(drawSeki);
@@ -448,11 +448,18 @@
 
   /* ---------- 名前・組を、押したまま動かす ----------
      1人の名前（[data-wfdrag]）は1人だけ、下の組の札（[data-wfpick]）は組ごと動く。区域・下の組・下の帯の上で離す */
+  /* 席をうめる画面では、画面の上下の送りとぶつからないよう、指のときは少し長く押す（HOLD）と持ち上がる。組の上か「まだ決まっていない人」で離す */
   let drag = null;
+  const HOLD = 220;
   const dragEnd = () => { if (drag && drag.el) drag.el.remove(); $$('.wfover').forEach(x => x.classList.remove('wfover')); drag = null; };
   let press = null;
+  const unpress = () => { if (press) { clearTimeout(press.tm); clearInterval(press.sc); } press = null; };
   function dropAt(e) {
     const n = document.elementFromPoint(e.clientX, e.clientY); if (!n) return null;
+    if (press && press.seki) {
+      const k = n.closest('.wfseat'), f = n.closest('.wfpool');
+      return k ? { el: k, g: +k.dataset.wfat } : f ? { el: f, free: true } : null;
+    }
     const g = n.closest('[data-wfpick]'), t = n.closest('[data-wft]');
     if (g) return { el: g, g: +g.dataset.wfpick };
     if (t) return { el: t, t: t.dataset.wft };
@@ -462,29 +469,58 @@
     return x ? { t: x.id, el: $$('.wfl').find(q => q.dataset.wft === x.id) } : null;
   }
   document.addEventListener('pointerdown', e => {
-    if (!on || ask2 || press || !e.target.closest || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (press || !e.target.closest || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const b = e.target.closest('[data-wfdrag], [data-wfpick]'); if (!b) return;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, u: b.dataset.wfdrag || null, g: b.dataset.g ? +b.dataset.g : null, txt: b.textContent };
+    const seki = !!b.closest('#wfK'); if (!seki && (!on || ask2)) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, u: b.dataset.wfdrag || null, g: b.dataset.g ? +b.dataset.g : null, txt: b.textContent.replace(/ ×$/, ''), seki };
+    if (seki && e.pointerType !== 'mouse') press.tm = setTimeout(() => { if (press) raise(press.x, press.y); }, HOLD);
   });
+  function raise(x, y) {
+    const el = document.createElement('div'); el.className = 'wfghost'; el.textContent = press.txt; document.body.appendChild(el);
+    drag = { el }; press.cx = x; press.cy = y;
+    follow();
+    // 組と名前が離れているとき：画面の端に持っていくと、少しずつ送る
+    if (press.seki) press.sc = setInterval(() => {
+      const s = $('#sheet'), hb = $('.hsavebar', s); if (!press || !hb) return;
+      if (press.cy > hb.getBoundingClientRect().top - 20) s.scrollTop += 8; else if (press.cy < s.getBoundingClientRect().top + 50) s.scrollTop -= 8; else return;
+      follow();
+    }, 16);
+  }
+  function follow() {
+    const x = press.cx, y = press.cy;
+    drag.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-130%)`;
+    const d = dropAt({ clientX: x, clientY: y });
+    $$('.wfover').forEach(q => q.classList.remove('wfover')); if (d && d.el) d.el.classList.add('wfover');
+  }
+  // 持ち上げたあとは、画面を送らない
+  document.addEventListener('touchmove', e => { if (drag && press && press.seki && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('pointermove', e => {
     if (!press || e.pointerId !== press.id) return;
     if (!drag) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10) return;
-      const el = document.createElement('div'); el.className = 'wfghost'; el.textContent = press.txt; document.body.appendChild(el);
-      drag = { el };
+      if (press.tm) { unpress(); return; } // 持ち上がる前に動いた＝画面を送っている
+      raise(e.clientX, e.clientY);
     }
-    drag.el.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-130%)`;
-    const d = dropAt(e);
-    $$('.wfover').forEach(x => x.classList.remove('wfover')); if (d && d.el) d.el.classList.add('wfover');
+    press.cx = e.clientX; press.cy = e.clientY; follow();
   });
   const lift = e => {
     if (!press || e.pointerId !== press.id) return;
     const p = press, was = !!drag, d = was && e.type === 'pointerup' ? dropAt(e) : null;
-    press = null; if (!was) return;
+    unpress(); if (!was) return;
     dragEnd(); dragT = Date.now();
+    if (p.seki) { if (d) moveSeat(p, d); else drawSeki(); return; }
     if (on && d) moveTo(p, d); else if (on) paint();
   };
   document.addEventListener('pointerup', lift); document.addEventListener('pointercancel', lift);
+  function moveSeat(p, d) {
+    const from = byId(p.g), to = d.g ? byId(d.g) : null;
+    if (from !== to && !(d.free && !from)) {
+      if (from) from.m = from.m.filter(u => u !== p.u);
+      if (to && !to.m.includes(p.u)) to.m.push(p.u);
+      extra = null; store();
+    }
+    drawSeki();
+  }
   function moveTo(p, d) {
     const from = byId(p.g);
     if (!p.u) { // 組ごと
