@@ -156,9 +156,9 @@
     if ($('#wfAll')) $('#wfAll').onclick = () => {
       const bs = $$('#wfList input[data-ing]'), all = bs.every(b => b.checked);
       bs.forEach(b => { if (!b.dataset.asg) b.checked = !all; });
-      $('#wfAll').textContent = all ? '全員えらぶ' : 'えらぶのをやめる';
+      onCount(); // プログラムで付けたチェックでは change が出ないので、ここで数え直す
     };
-    const onCount = () => { const n = $$('#wfList input:checked').length; $('#wfNext').disabled = !n; $('#wfNext').textContent = (fromMap ? '地図にもどる' : '次へ：組に分ける') + (n ? `（${n}人）` : ''); };
+    const onCount = () => { const n = $$('#wfList input:checked').length; $('#wfNext').disabled = !n; $('#wfNext').textContent = (fromMap ? '地図にもどる' : '次へ：組に分ける') + (n ? `（${n}人）` : ''); if ($('#wfAll')) $('#wfAll').textContent = $$('#wfList input[data-ing]').every(b => b.checked) ? 'えらぶのをやめる' : '全員えらぶ'; };
     $('#wfList').onchange = onCount; onCount();
     $('#wfNext').onclick = () => {
       const ids = $$('#wfList input:checked').map(x => x.dataset.wfu), has = new Set(ids);
