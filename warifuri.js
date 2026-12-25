@@ -194,8 +194,7 @@
     kSel = []; at = null; extra = null; tidy();
     if (seki && !gs.length) { const n = Math.max(1, Math.round(pool().length / 2.5)); for (let i = 0; i < n; i++) gs.push({ id: nid(), m: [], t: null }); }
     setSheet(headHtml(null, seki ? '席をうめる' : '指でなぞってつなぐ', seki ? '名前を押すと、オレンジの席に入ります。長めに押すと、好きな組へ動かせます' : '名前をなぞって、一緒に回る人をつなぎます。1人ずつ押してもえらべます') +
-      `<details class="wfadd" id="wfAddD"><summary class="hgrp"><b id="wfAddH"></b><small>押すと加わります</small></summary>
-        <input type="text" id="wfAddQ" maxlength="30" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" aria-label="名前でさがす" autocomplete="off" enterkeyhint="done"><div id="wfAddL"></div></details>
+      `<div class="wfadd" id="wfAddD"><label class="field"><span id="wfAddH">名前で加える</span><input type="text" id="wfAddQ" maxlength="30" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off" enterkeyhint="done"></label><div id="wfAddL" hidden></div></div>
       <div id="wfK" class="wfgrid"></div>
       <div class="hsavebar">${seki ? '' : '<div class="wfrow"><button type="button" class="btn" id="wfTie"></button></div>'}
       <button type="button" class="btn primary block" id="wfToMap"></button></div>
@@ -208,25 +207,35 @@
     draw();
     if (!seki) traceOn($('#wfK'));
   }
-  /* 今日来た人に入っていない人を足す：名簿の人を全員、グループに分けずに名前の順で並べる（全体の奉仕もあるので）。押すと今日来た人に加わる */
+  /* 名前で加える：入力欄を押すと、今日来た人に入っていない人が全員、名前の順に出る（全体の奉仕もあるので、グループに分けない）。
+     名前の一部を入れると、しぼりこむ。押すと今日来た人に加わり、続けてえらべる。入力欄の外を押すと閉じる */
   function bindAdd(draw) {
-    const q = $('#wfAddQ'), l = $('#wfAddL'), h = $('#wfAddH');
+    const w = $('#wfAddD'), q = $('#wfAddQ'), l = $('#wfAddL'), h = $('#wfAddH');
+    const rest = () => { const inn = new Set(pool().concat([...inGroup()])); return D().users.filter(u => !u.inactive && !inn.has(u.id)).sort(byKana); };
     const add = id => {
       saveRec({ u: [...new Set(pool().concat([id]))], x: guests }); store();
-      show(); draw(); toast(`${nm(id)}さんを加えました`);
+      q.value = ''; show(); draw(); toast(`${nm(id)}さんを加えました`);
     };
     function show() {
-      const v = q.value.trim(), inn = new Set(pool().concat([...inGroup()]));
-      const rest = D().users.filter(u => !u.inactive && !inn.has(u.id)).sort(byKana);
-      const hits = v ? rest.filter(u => nameHit(u.name, u.yomi, v)) : rest;
-      h.textContent = `今日来た人に入っていない人（${rest.length}人）`;
-      q.hidden = !rest.length;
-      l.innerHTML = !rest.length ? '<p class="wfnote">名簿の人は、全員入っています</p>' : !hits.length ? '<p class="wfnote">その名前の人はいません</p>' :
-        `<div class="wfnames">${hits.map(u => `<button type="button" class="wfname" data-wfadd="${esc(u.id)}">${esc(u.name)}</button>`).join('')}</div>`;
+      const v = q.value.trim(), r = rest(), hits = v ? r.filter(u => nameHit(u.name, u.yomi, v)) : r;
+      h.textContent = `名前で加える（今日来た人に入っていない人 ${r.length}人）`;
+      l.innerHTML = !r.length ? '<p class="wfnote">名簿の人は、全員入っています</p>' : !hits.length ? '<p class="wfnote">その名前の人はいません</p>' :
+        hits.map(u => `<button type="button" class="btn" data-wfadd="${esc(u.id)}"><b>${esc(u.name)}</b>${u.group ? `<small>${esc(u.group)}グループ</small>` : ''}</button>`).join('');
       $$('[data-wfadd]', l).forEach(b => { b.onclick = () => add(b.dataset.wfadd); });
     }
-    q.oninput = show;
-    q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); q.blur(); } };
+    const open = () => { show(); l.hidden = false; };
+    const close = () => { l.hidden = true; };
+    q.onfocus = open; q.onclick = open;
+    q.oninput = open;
+    l.onpointerdown = e => { if (e.pointerType !== 'mouse' || e.button === 0) e.preventDefault(); }; // 名前を押しても入力欄から外れない（キーボードが閉じない）
+    const out = e => { if (!w.isConnected) { document.removeEventListener('pointerdown', out); return; } if (!w.contains(e.target)) { close(); q.blur(); } };
+    document.addEventListener('pointerdown', out);
+    q.onkeydown = e => {
+      if (e.key === 'Escape') { close(); q.blur(); return; }
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      const b = $$('[data-wfadd]', l); if (q.value.trim() && b.length === 1) add(b[0].dataset.wfadd); // 候補が1人なら、確定のキーでその人
+    };
     show();
   }
   function foot() {
