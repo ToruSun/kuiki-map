@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.530"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.531"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -1026,7 +1026,7 @@ body.wfon #zoomHint{display:none}
 .wfseat{display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px;border:2px solid #9C6BD1;border-radius:14px;background:#fff;cursor:pointer}.wfseat.on{border-color:var(--draw)}
 .wfseath{min-height:36px;padding:0;border:0;background:none;color:#5B2E8C;font-weight:700;font-size:15px;text-align:left}
 .wfvac{display:flex;align-items:center;justify-content:center;min-height:40px;border:2px dashed var(--line);border-radius:99px;color:var(--ink2);font-size:15px}.wfvac.nx{border:3px solid var(--draw);background:#FFF4E5;color:#7A2E07;font-weight:700}
-.wfpl{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:12px;background:var(--terr)}.wfpl.on{background:var(--draw)}
+.wfpl{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:12px;background:var(--terr)}.wfpl.on{background:var(--draw)}.wfpl.gd{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.wfpl.gd .wfpn{cursor:inherit}
 .wfpn{display:inline-flex;align-items:center;min-height:34px;padding:0 8px;border-radius:9px;background:#fff;color:var(--ink);font-weight:700;font-size:14px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 .tpname.wfgr,.tpname.wfw{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.tpname.wfgr.on{background:var(--terr);color:#fff}
 .wfghost{position:fixed;left:0;top:0;z-index:3000;pointer-events:none;padding:8px 14px;border-radius:99px;background:var(--ink);color:#fff;font-weight:700;font-size:17px;white-space:nowrap;box-shadow:0 4px 14px #0006}
