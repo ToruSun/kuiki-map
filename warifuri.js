@@ -23,7 +23,7 @@
   window.wfOk = () => !!(typeof canGroupTerr === 'function' && canGroupTerr() && D().settings.groupOn !== 0 && allTerrs().length);
 
   /* 前にえらんだもの（このスマホだけ）：d＝えらんだ日・sel＝配る区域（前の日の分も、はじめのチェックに使う）・
-     s＝今日来た人と組の下書き [{ t:区域, u:人, g:組, b:下書きを始めたときの、区域に入っている人, w:組の作り方 }]。人は今日だけ。朝の集まりと午後の集まりの人がまざらないように、配る区域のまとまりごとに覚える */
+     s＝今日来た人と組の下書き [{ t:区域, u:人, x:名簿にない人, g:組, b:下書きを始めたときの、区域に入っている人, w:組の作り方 }]。人は今日だけ。朝の集まりと午後の集まりの人がまざらないように、配る区域のまとまりごとに覚える */
   function memo() {
     let o = null;
     try { o = JSON.parse(keepGet(KEY()) || 'null'); } catch (e) { /* こわれていたら、はじめから */ }
@@ -49,26 +49,36 @@
      gs：[{ id, m:[人], t:置いた区域（null＝まだ） }]。どの組にも入っていない来た人（free）は、1人のまま区域に置ける。
      base：下書きのもとになった、区域ごとの今日回る人 { 区域: [人] }。［これで配る］では、ここからの差だけを送る */
   let gs = [], base = {}, pick = null, ask2 = null, pvId = 0;
+  /* 名簿にない人（訪問した人など）：組をつくる画面で名前を入れて加えた人 [{ id:'~…', name }]。
+     このスマホの中だけに、今日まで覚える（覚え書きの x）。サーバーには送らない（区域に入れるのは名簿の人だけ） */
+  let guests = [];
+  const guest = u => guests.find(x => x.id === u);
+  const who = u => guest(u) || userById(u);
+  const nm = u => { const x = guest(u); return x ? x.name : uname(u); };
+  const guestSig = () => JSON.stringify(gs.filter(g => g.t).flatMap(g => g.m.filter(guest).map(u => u + '@' + g.t)).sort()); // 名簿にない人を、どの区域に置いたか
   const nowMap = () => { const o = {}; terrs().forEach(t => { o[t.id] = helpersOf(t).map(h => h.uid); }); return o; };
   const sig = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k].slice().sort()]));
   const nid = () => ++pvId;
   const inGroup = () => new Set(gs.flatMap(g => g.m));
-  const free = () => { const a = inGroup(); return pool().filter(u => !a.has(u) && userById(u)).sort((x, y) => byKana(userById(x), userById(y))); };
+  const free = () => { const a = inGroup(); return pool().filter(u => !a.has(u) && who(u)).sort((x, y) => byKana(who(x), who(y))); };
   const store = () => saveRec({ g: gs.map(g => ({ m: g.m, t: g.t })), b: base });
   const tidy = () => { gs = gs.filter(g => g.m.length); };
   /* 覚えている下書きを読む。前に閉じたあとで区域の人が変わっていたら、組の形だけを生かして、区域は今のとおりにする */
   function load() {
     const x = rec(), saved = Array.isArray(x.g) ? x.g : [], cur = nowMap(), out = [];
-    if (saved.length && x.b && sig(x.b) === sig(cur)) saved.forEach(g => out.push({ id: nid(), m: g.m.filter(userById), t: g.t && only.has(g.t) ? g.t : null }));
+    guests = Array.isArray(x.x) ? x.x : [];
+    if (saved.length && x.b && sig(x.b) === sig(cur)) saved.forEach(g => out.push({ id: nid(), m: g.m.filter(u => who(u)), t: g.t && only.has(g.t) ? g.t : null }));
     else {
       const left = {}; Object.keys(cur).forEach(k => { left[k] = cur[k].slice(); });
       const placed = new Set(Object.values(cur).flat());
       saved.forEach(g => {
+        let gu = g.m.filter(u => guest(u)); // 名簿にない人は、同じ組の人が入っている区域に付ける
+        if (g.t && only.has(g.t) && gu.length === g.m.length) { out.push({ id: nid(), m: gu, t: g.t }); return; }
         Object.keys(left).forEach(k => {
           const m = g.m.filter(u => left[k].includes(u));
-          if (m.length) { out.push({ id: nid(), m, t: k }); left[k] = left[k].filter(u => !m.includes(u)); }
+          if (m.length) { out.push({ id: nid(), m: m.concat(gu), t: k }); gu = []; left[k] = left[k].filter(u => !m.includes(u)); }
         });
-        const w = g.m.filter(u => !placed.has(u) && userById(u));
+        const w = g.m.filter(u => (guest(u) ? gu.includes(u) : !placed.has(u) && userById(u)));
         if (w.length > 1) out.push({ id: nid(), m: w, t: null });
       });
       Object.keys(left).forEach(k => { if (left[k].length) out.push({ id: nid(), m: left[k], t: k }); });
@@ -85,8 +95,8 @@
     });
     if (ch || sig(cur) !== sig(base)) { base = cur; tidy(); store(); }
   }
-  const wantMap = () => { const o = {}; terrs().forEach(t => { o[t.id] = [...new Set(gs.filter(g => g.t === t.id).flatMap(g => g.m))]; }); return o; };
-  const dirty = () => sig(wantMap()) !== sig(base);
+  const wantMap = () => { const o = {}; terrs().forEach(t => { o[t.id] = [...new Set(gs.filter(g => g.t === t.id).flatMap(g => g.m.filter(u => !guest(u))))]; }); return o; }; // 名簿の人だけ
+  const dirty = () => sig(wantMap()) !== sig(base) || guestSig() !== (rec().xs || '[]');
 
   /* ---------- どの区域を配るか ----------
      フォルダはまとめて1行、フォルダに入れていない区域は1枚ずつ1行。いくつでもえらべる。1つだけのときも出す（いつも同じ画面から始める）。
@@ -129,6 +139,7 @@
     setSheet(headHtml(null, '今日来た人をえらぶ', fromMap ? 'あとから来た人・抜けていた人を加えます' : '次の画面で、組に分けます') + `
       <label class="field"><span>名前でさがす</span><input type="text" id="wfQ" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off"></label>
       <div id="wfList">
+        ${guests.length ? `<div data-hg><div class="hgrp"><b>名簿にない人（${guests.length}人）</b></div>${guests.map(row).join('')}</div>` : ''}
         ${mine.length ? `<div class="hgrp"><b>${esc(gname)}グループ（${mine.length}人）</b><button type="button" class="btn small" id="wfAll">全員えらぶ</button></div>${mine.map(row).join('')}` : ''}
         ${others.length ? (mine.length ? `<details class="hother"><summary class="hgrp"><b>ほかの人（${others.length}人）</b></summary>${othersHtml}</details>` : othersHtml) : ''}
       </div>
@@ -145,15 +156,16 @@
     if ($('#wfAll')) $('#wfAll').onclick = () => {
       const bs = $$('#wfList input[data-ing]'), all = bs.every(b => b.checked);
       bs.forEach(b => { if (!b.dataset.asg) b.checked = !all; });
-      $('#wfAll').textContent = all ? '全員えらぶ' : 'えらぶのをやめる';
+      onCount(); // プログラムで付けたチェックでは change が出ないので、ここで数え直す
     };
-    const onCount = () => { const n = $$('#wfList input:checked').length; $('#wfNext').disabled = !n; $('#wfNext').textContent = (fromMap ? '地図にもどる' : '次へ：組に分ける') + (n ? `（${n}人）` : ''); };
+    const onCount = () => { const n = $$('#wfList input:checked').length; $('#wfNext').disabled = !n; $('#wfNext').textContent = (fromMap ? '地図にもどる' : '次へ：組に分ける') + (n ? `（${n}人）` : ''); if ($('#wfAll')) $('#wfAll').textContent = $$('#wfList input[data-ing]').every(b => b.checked) ? 'えらぶのをやめる' : '全員えらぶ'; };
     $('#wfList').onchange = onCount; onCount();
     $('#wfNext').onclick = () => {
       const ids = $$('#wfList input:checked').map(x => x.dataset.wfu), has = new Set(ids);
       if (!ids.length) return;
-      gs.forEach(g => { g.m = g.m.filter(u => has.has(u) || !userById(u) || userById(u).inactive); }); tidy();
-      saveRec({ u: ids }); store();
+      gs.forEach(g => { g.m = g.m.filter(u => has.has(u) || !who(u) || who(u).inactive); }); tidy();
+      guests = guests.filter(x => has.has(x.id));
+      saveRec({ u: ids, x: guests }); store();
       if (fromMap) { closeSheet(); paint(); } else openHow();
     };
     $$('[data-close]', S).forEach(b => { b.onclick = () => { closeSheet(); if (fromMap) paint(); }; });
@@ -166,45 +178,68 @@
     setSheet(headHtml(null, '組の作り方をえらぶ', `今日来た人は${n}人です。先に組を作って、次に区域を決めます`) +
       b('nazo', '指でなぞってつなぐ', '一緒に回る人の名前を、続けてなぞります。1人ずつ押してもえらべます') +
       b('seki', '席をうめる', '組の数（車の台数など）を決めて、名前を順に入れます') +
-      `<button type="button" class="btn block" id="wfSkip">${gs.length ? 'この組のまま、地図へ' : '組を作らずに、地図へ'}</button>
+      `${gs.length ? '' : '<button type="button" class="btn block" id="wfSkip">組を作らずに、地図へ</button>'}
       <button type="button" class="btn block" id="wfBackL">もどる：今日来た人</button>`);
     $$('#sheet [data-wfhow]').forEach(x => { x.onclick = () => { saveRec({ w: x.dataset.wfhow }); openKumi(); }; });
-    $('#wfSkip').onclick = () => { closeSheet(); startMap(); };
+    if ($('#wfSkip')) $('#wfSkip').onclick = () => { closeSheet(); startMap(); };
     $('#wfBackL').onclick = () => openList(false);
   }
 
   /* ---------- 組をつくる（なぞる・席をうめる） ---------- */
   const terrTag = g => (g.t && terrById(g.t) ? `<span class="wfgt">区域${esc(terrById(g.t).no)}</span>` : '');
-  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const memBtn = (g, u, mv) => `<button type="button" class="wfmem${mv ? ' mv' : ''}"${mv ? ` data-wfdrag="${esc(u)}" data-g="${g.id}"` : ''} data-wfout="${g.id}" data-u="${esc(u)}" aria-label="${esc(uname(u))}さんを組から外す">${esc(uname(u))} ×</button>`;
+  const memBtn = (g, u, mv) => `<button type="button" class="wfmem${mv ? ' mv' : ''}"${mv ? ` data-wfdrag="${esc(u)}" data-g="${g.id}"` : ''} data-wfout="${g.id}" data-u="${esc(u)}" aria-label="${esc(nm(u))}さんを組から外す">${esc(nm(u))} ×</button>`;
   let kSel = [], at = null, extra = null; // えらんでいる人・次に座る組・席を1つ足した組（席をうめる）
   function openKumi() {
     const seki = rec().w === 'seki';
     kSel = []; at = null; extra = null; tidy();
     if (seki && !gs.length) { const n = Math.max(1, Math.round(pool().length / 2.5)); for (let i = 0; i < n; i++) gs.push({ id: nid(), m: [], t: null }); }
     setSheet(headHtml(null, seki ? '席をうめる' : '指でなぞってつなぐ', seki ? '名前を押すと、オレンジの席に入ります。長めに押すと、好きな組へ動かせます' : '名前をなぞって、一緒に回る人をつなぎます。1人ずつ押してもえらべます') +
-      `<div id="wfK" class="wfgrid"></div>
-      <div class="hsavebar"><div class="wfrow"><button type="button" class="btn" id="wfAuto">残りはおまかせ</button>${seki ? '' : '<button type="button" class="btn" id="wfTie"></button>'}</div>
+      `<div class="wfadd"><input type="text" id="wfAddQ" maxlength="30" placeholder="＋ 名前を入れて人を足す" aria-label="名前を入れて人を足す" autocomplete="off" enterkeyhint="done"><div id="wfAddL"></div></div>
+      <div id="wfK" class="wfgrid"></div>
+      <div class="hsavebar">${seki ? '' : '<div class="wfrow"><button type="button" class="btn" id="wfTie"></button></div>'}
       <button type="button" class="btn primary block" id="wfToMap"></button></div>
       <button type="button" class="btn block" id="wfBackH">もどる：組の作り方</button>`);
     const draw = seki ? drawSeki : drawNazo;
-    $('#wfAuto').onclick = () => { autoRest(seki); kSel = []; store(); draw(); };
+    bindAdd(draw);
     if ($('#wfTie')) $('#wfTie').onclick = () => { if (kSel.length > 1) tie(kSel); };
     $('#wfToMap').onclick = () => { tidy(); store(); closeSheet(); startMap(); };
     $('#wfBackH').onclick = () => { tidy(); store(); openHow(); };
     draw();
     if (!seki) traceOn($('#wfK'));
   }
+  /* 名前を入れて人を足す：名簿にいる人は候補から、いない人は入れた名前のまま（今日だけ・このスマホだけ） */
+  function bindAdd(draw) {
+    const q = $('#wfAddQ'), l = $('#wfAddL'), flat = x => String(x).normalize('NFKC').replace(/\s/g, '');
+    let hits = [], fresh = false;
+    const add = id => {
+      saveRec({ u: [...new Set(pool().concat([id]))], x: guests }); store();
+      q.value = ''; show(); draw(); toast(`${nm(id)}さんを加えました`); q.focus({ preventScroll: true });
+    };
+    const addGuest = () => { const x = { id: '~' + uid(), name: q.value.trim().slice(0, 30) }; guests = guests.concat([x]); add(x.id); };
+    function show() {
+      const v = q.value.trim(), inn = new Set(pool().concat([...inGroup()]));
+      const all = v ? D().users.filter(u => !u.inactive && nameHit(u.name, u.yomi, v)).sort(byKana) : [];
+      const same = u => flat(u.name) === flat(v), dup = guests.some(same);
+      hits = all.filter(u => !inn.has(u.id));
+      fresh = !!v && !dup && !all.some(same);
+      const already = all.filter(u => inn.has(u.id)).concat(guests.filter(x => v && (same(x) || nameHit(x.name, '', v))));
+      l.innerHTML = !v ? '' : hits.slice(0, 6).map(u => `<button type="button" class="btn" data-wfadd="${esc(u.id)}"><b>${esc(u.name)}</b>${u.group ? `<small>${esc(u.group)}グループ</small>` : ''}</button>`).join('') +
+        (hits.length > 6 ? `<p class="wfnote">ほかに${hits.length - 6}人います。名前をもう少し入れてください</p>` : '') +
+        (already.length ? `<p class="wfnote">もう入っています：${already.slice(0, 6).map(u => esc(u.name)).join('・')}</p>` : '') +
+        (fresh ? `<button type="button" class="btn guest" id="wfAddG"><b>「${esc(v)}」を加える</b><small>名簿にない人・今日だけ</small></button>` : '');
+      $$('[data-wfadd]', l).forEach(b => { b.onclick = () => add(b.dataset.wfadd); });
+      if ($('#wfAddG')) $('#wfAddG').onclick = addGuest;
+    }
+    q.oninput = show;
+    q.onkeydown = e => { // 確定のキー：候補が1人ならその人、候補が無ければ入れた名前のまま。何人もいるときは、押してえらぶ
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      if (hits.length === 1) add(hits[0].id); else if (!hits.length && fresh) addGuest();
+    };
+  }
   function foot() {
     const n = gs.filter(g => g.m.length).length, f = free().length;
     $('#wfToMap').textContent = `次へ：区域へ（${n}組${f ? `・あと${f}人` : ''}）`;
-    $('#wfAuto').disabled = !f;
-  }
-  function autoRest(seki) {
-    const r = shuffle(free());
-    if (seki) { r.forEach(u => gs.slice().sort((a, b) => a.m.length - b.m.length)[0].m.push(u)); return; }
-    if (r.length === 1) { const g = gs.filter(x => x.m.length < 3).sort((a, b) => a.m.length - b.m.length)[0]; if (g) g.m.push(r[0]); return; } // 1人だけ残ったら、少ない組に入れる（どれも3人なら1人のまま）
-    while (r.length) gs.push({ id: nid(), m: r.splice(0, r.length === 3 ? 3 : 2), t: null });
   }
   function bindOut(draw) {
     $$('#wfK [data-wfout]').forEach(b => { b.onclick = e => {
@@ -223,7 +258,7 @@
     const f = free(), g = gs.filter(x => x.m.length), el = $('#wfK'); if (!el) return;
     kSel = kSel.filter(u => f.includes(u));
     el.innerHTML = `<b class="wfh2">まだ決まっていない人（${f.length}人）</b>
-      ${f.length ? `<div class="wfnames">${f.map(u => `<button type="button" class="wfname${kSel.includes(u) ? ' on' : ''}" data-wfn="${esc(u)}" aria-pressed="${kSel.includes(u)}">${esc(uname(u))}</button>`).join('')}</div>` : '<p class="wfok">全員の組が決まりました</p>'}
+      ${f.length ? `<div class="wfnames">${f.map(u => `<button type="button" class="wfname${kSel.includes(u) ? ' on' : ''}" data-wfn="${esc(u)}" aria-pressed="${kSel.includes(u)}">${esc(nm(u))}</button>`).join('')}</div>` : '<p class="wfok">全員の組が決まりました</p>'}
       <b class="wfh2">できた組（${g.length}組）</b>
       ${g.length ? g.map(x => `<div class="wfkumi" data-wfg="${x.id}">${terrTag(x)}${x.m.map(u => memBtn(x, u)).join('')}${kSel.length ? `<button type="button" class="wfmem add" data-wfjoin="${x.id}">＋ ここへ</button>` : ''}</div>`).join('') : '<p class="wfempty">名前の上で少し止めると入ります。指を離すと組になって、ここに並びます</p>'}
       <svg class="wfline" aria-hidden="true"><polyline fill="none"/></svg>`;
@@ -309,7 +344,7 @@
     el.innerHTML = `<div class="wfcnt"><b>${pool().length}人を、何組に？</b><button type="button" class="btn" id="wfLess" aria-label="組をへらす"${gs.length < 2 ? ' disabled' : ''}>−</button><b class="wfnum">${gs.length}組</b><button type="button" class="btn" id="wfMore" aria-label="組をふやす"${gs.length >= pool().length ? ' disabled' : ''}>＋</button></div>
       <div class="wfseats">${gs.map((g, i) => `<div class="wfseat${g.id === at ? ' on' : ''}" data-wfat="${g.id}"><button type="button" class="wfseath" data-wfat="${g.id}" aria-pressed="${g.id === at}">${i + 1}組目（${g.m.length}人）</button>${terrTag(g)}${g.m.map(u => memBtn(g, u, true)).join('')}${Array.from({ length: n[g.id] - g.m.length }, (_, k) => `<span class="wfvac${g.id === at && !k ? ' nx' : ''}">${g.id === at && !k ? '次はここ' : '空き'}</span>`).join('')}</div>`).join('')}</div>
       <div class="wfpool"><b class="wfh2">まだ決まっていない人（${f.length}人）</b>
-      ${f.length ? `<div class="wfnames">${f.map(u => `<button type="button" class="wfname mv" data-wfn="${esc(u)}" data-wfdrag="${esc(u)}">${esc(uname(u))}</button>`).join('')}</div>` : '<p class="wfok">全員が座りました</p>'}</div>`;
+      ${f.length ? `<div class="wfnames">${f.map(u => `<button type="button" class="wfname mv" data-wfn="${esc(u)}" data-wfdrag="${esc(u)}">${esc(nm(u))}</button>`).join('')}</div>` : '<p class="wfok">全員が座りました</p>'}</div>`;
     $$('[data-wfn]', el).forEach(b => { b.onclick = () => { if (justDragged()) return; const g = gs.find(x => x.id === at); if (!g) return; g.m.push(b.dataset.wfn); if (extra === g.id) extra = null; if (seats()[g.id] <= g.m.length) { const i = gs.indexOf(g), m = seats(), nx = gs.slice(i + 1).concat(gs.slice(0, i)).find(x => m[x.id] > x.m.length); at = nx ? nx.id : null; } store(); drawSeki(); }; });
     $$('[data-wfat]', el).forEach(b => { b.onclick = e => { e.stopPropagation(); if (justDragged()) return; const g = gs.find(x => x.id === +b.dataset.wfat); if (!g || !free().length) return; at = g.id; extra = open(g) ? null : g.id; drawSeki(); }; });
     $('#wfMore').onclick = () => { gs.push({ id: nid(), m: [], t: null }); extra = null; store(); drawSeki(); };
@@ -344,10 +379,10 @@
     housesOf(t.id).forEach(h => { const u = unitsIn(h, t).length; n += u; if (u > 1) apt++; });
     return `${n}軒${apt ? `・集${apt}` : ''}`;
   }
-  const gname2 = g => g.m.map(u => esc(uname(u))).join('・');
+  const gname2 = g => g.m.map(u => esc(nm(u))).join('・');
   const byId = id => gs.find(g => g.id === id);
   /* 区域の中の組。名前は1人ずつ、押したまま動かせる */
-  const inTerr = t => gs.filter(g => g.t === t.id).map(g => `<span class="wfpl${pick === g.id ? ' on' : ''}" data-wfpl="${g.id}">${g.m.map(u => `<span class="wfpn" data-wfdrag="${esc(u)}" data-g="${g.id}">${esc(uname(u))}</span>`).join('')}</span>`).join('');
+  const inTerr = t => gs.filter(g => g.t === t.id).map(g => `<span class="wfpl${pick === g.id ? ' on' : ''}" data-wfpl="${g.id}">${g.m.map(u => `<span class="wfpn" data-wfdrag="${esc(u)}" data-g="${g.id}">${esc(nm(u))}</span>`).join('')}</span>`).join('');
   function paint() {
     if (!on || !map || drag) return; // 名前を動かしているあいだは描き直さない（指を離したあとに描く）
     if (!map.getPane('wfPane')) { map.createPane('wfPane'); map.getPane('wfPane').style.zIndex = 670; } // 区域の番号（labelPane）より上
@@ -396,11 +431,11 @@
       return `<div class="pp-t"><b class="wfh">区域${esc(t.no)}には、${gs.filter(g => g.t === ask2).map(gname2).join('／')}がいます</b></div>
         <div class="pp-b"><button type="button" class="btn primary" data-wfa="swap">入れかえる</button><button type="button" class="btn" data-wfa="both">一緒に</button><button type="button" class="btn" data-wfa="un">やめる</button></div>`;
     }
-    const wait = gs.filter(g => !g.t && g.m.length > 1), f = free().concat(p && !p.t && p.m.length === 1 ? p.m : []).sort((x, y) => byKana(userById(x), userById(y))), any = wait.length + f.length;
+    const wait = gs.filter(g => !g.t && g.m.length > 1), f = free().concat(p && !p.t && p.m.length === 1 ? p.m : []).sort((x, y) => byKana(who(x), who(y))), any = wait.length + f.length;
     const help = p ? `${gname2(p)}を入れる区域を押してください` : any ? '組を押してから、区域を押します' : '動かす組の区域を押してから、行き先を押します';
     const n = gs.filter(g => g.t).length;
     return `<div class="pp-t"><small>${help}${p ? '' : '<br>1人だけのときは、名前を押したまま動かします'}</small></div>
-      ${any ? `<div class="tpnames">${wait.map(g => `<button type="button" class="tpname wfgr${pick === g.id ? ' on' : ''}" data-wfpick="${g.id}" data-g="${g.id}" aria-pressed="${pick === g.id}">${gname2(g)}</button>`).join('')}${f.map(u => { const s = !!p && !p.t && p.m.length === 1 && p.m[0] === u; return `<button type="button" class="tpname wfw${s ? ' on' : ''}" data-wffree="${esc(u)}" data-wfdrag="${esc(u)}" aria-pressed="${s}">${esc(uname(u))}</button>`; }).join('')}</div>` : ''}
+      ${any ? `<div class="tpnames">${wait.map(g => `<button type="button" class="tpname wfgr${pick === g.id ? ' on' : ''}" data-wfpick="${g.id}" data-g="${g.id}" aria-pressed="${pick === g.id}">${gname2(g)}</button>`).join('')}${f.map(u => { const s = !!p && !p.t && p.m.length === 1 && p.m[0] === u; return `<button type="button" class="tpname wfw${s ? ' on' : ''}" data-wffree="${esc(u)}" data-wfdrag="${esc(u)}" aria-pressed="${s}">${esc(nm(u))}</button>`; }).join('')}</div>` : ''}
       <div class="pp-b">${p && p.t ? '<button type="button" class="btn" data-wfa="off">区域から外す</button>' : '<button type="button" class="btn" data-wfa="kumi">組を直す</button>'}${any ? '<button type="button" class="btn" data-wfa="try">仮に置く</button>' : '<button type="button" class="btn" data-wfa="came">来た人</button>'}<button type="button" class="btn" data-wfa="view"></button></div>
       <div class="pp-b"><button type="button" class="btn primary" data-wfa="give"${dirty() ? '' : ' disabled'}>${dirty() ? `これで配る（${n}組）` : n ? '配ってあります' : 'まだ区域に入れていません'}</button></div>`;
   }
@@ -543,7 +578,7 @@
       const add = want[t.id].filter(u => !base[t.id].includes(u)), del = base[t.id].filter(u => !want[t.id].includes(u));
       if (add.length || del.length) ch.push({ t, add, del });
     });
-    if (!ch.length) return;
+    if (!dirty()) return;
     const over = ch.find(c => want[c.t.id].length > 40);
     if (over) { toast(`区域${over.t.no}は、40人までです`); return; }
     const inPart = c => (canSplit(c.t) ? partsOf(c.t).filter(p => (p.uids || []).some(u => c.del.includes(u))) : []);
@@ -552,8 +587,10 @@
       body: ps.map(c => `区域${c.t.no}：${c.del.filter(u => inPart(c).some(p => p.uids.includes(u))).map(u => `${uname(u)}さん`).join('・')}`).join(' ／ ') + '。渡した範囲からも外します。外す前の記録は、そのまま残ります。', ok: '外して配る' })) return;
     if (!on) return; // 確かめているあいだに、ほかの画面に移った
     const at0 = new Date().toISOString(), out = terrs().map(t => ({ t, g: gs.filter(g => g.t === t.id) })).filter(x => x.g.length);
-    base = want; store(); stop();
-    commit(out.length ? '区域カードを配りました' : '区域カードから外しました', () => {
+    base = want; store(); saveRec({ xs: guestSig() });
+    const gn = [...new Set(out.flatMap(x => x.g.flatMap(g => g.m.filter(guest))))].map(nm);
+    stop();
+    if (ch.length) commit(out.length ? '区域カードを配りました' : '区域カードから外しました', () => {
       ch.forEach(c => {
         const gone = new Set(c.del), has = new Set(helpersOf(c.t).map(h => h.uid));
         const pt = inPart(c);
@@ -564,6 +601,7 @@
     if (!out.length) return;
     setSheet(headHtml(null, '区域カードを配りました', 'このまま読み上げられます') +
       out.map(x => `<div class="wfsaid"><b>区域${esc(x.t.no)}</b> ${esc(x.t.name || '')}<br><b class="wfsn">${x.g.map(gname2).join('／')}</b></div>`).join('') +
+      (gn.length ? `<p class="wfnote">名簿にない人（${gn.map(esc).join('・')}）のスマホには届きません。一緒に回る人の区域カードを見てもらってください。</p>` : '') +
       '<p class="hint">直すときも、［司会をはじめる］を押します。</p><button type="button" class="btn primary block" data-close>閉じる</button>');
   }
 
