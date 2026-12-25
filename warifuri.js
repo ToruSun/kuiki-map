@@ -194,7 +194,8 @@
     kSel = []; at = null; extra = null; tidy();
     if (seki && !gs.length) { const n = Math.max(1, Math.round(pool().length / 2.5)); for (let i = 0; i < n; i++) gs.push({ id: nid(), m: [], t: null }); }
     setSheet(headHtml(null, seki ? '席をうめる' : '指でなぞってつなぐ', seki ? '名前を押すと、オレンジの席に入ります。長めに押すと、好きな組へ動かせます' : '名前をなぞって、一緒に回る人をつなぎます。1人ずつ押してもえらべます') +
-      `<div class="wfadd"><input type="text" id="wfAddQ" maxlength="30" placeholder="＋ 名前を入れて人を足す" aria-label="名前を入れて人を足す" autocomplete="off" enterkeyhint="done"><div id="wfAddL"></div></div>
+      `<details class="wfadd" id="wfAddD"><summary class="hgrp"><b id="wfAddH"></b><small>押すと加わります</small></summary>
+        <input type="text" id="wfAddQ" maxlength="30" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" aria-label="名前でさがす" autocomplete="off" enterkeyhint="done"><div id="wfAddL"></div></details>
       <div id="wfK" class="wfgrid"></div>
       <div class="hsavebar">${seki ? '' : '<div class="wfrow"><button type="button" class="btn" id="wfTie"></button></div>'}
       <button type="button" class="btn primary block" id="wfToMap"></button></div>
@@ -207,35 +208,29 @@
     draw();
     if (!seki) traceOn($('#wfK'));
   }
-  /* 名前を入れて人を足す：名簿にいる人は候補から、いない人は入れた名前のまま（今日だけ・このスマホだけ） */
+  /* 今日来た人に入っていない人を足す：名簿の人を全員、グループごとに並べる（自分のグループが先）。押すと今日来た人に加わる */
   function bindAdd(draw) {
-    const q = $('#wfAddQ'), l = $('#wfAddL'), flat = x => String(x).normalize('NFKC').replace(/\s/g, '');
-    let hits = [], fresh = false;
+    const q = $('#wfAddQ'), l = $('#wfAddL'), h = $('#wfAddH');
     const add = id => {
       saveRec({ u: [...new Set(pool().concat([id]))], x: guests }); store();
-      q.value = ''; show(); draw(); toast(`${nm(id)}さんを加えました`); q.focus({ preventScroll: true });
+      show(); draw(); toast(`${nm(id)}さんを加えました`);
     };
-    const addGuest = () => { const x = { id: '~' + uid(), name: q.value.trim().slice(0, 30) }; guests = guests.concat([x]); add(x.id); };
     function show() {
       const v = q.value.trim(), inn = new Set(pool().concat([...inGroup()]));
-      const all = v ? D().users.filter(u => !u.inactive && nameHit(u.name, u.yomi, v)).sort(byKana) : [];
-      const same = u => flat(u.name) === flat(v), dup = guests.some(same);
-      hits = all.filter(u => !inn.has(u.id));
-      fresh = !!v && !dup && !all.some(same);
-      const already = all.filter(u => inn.has(u.id)).concat(guests.filter(x => v && (same(x) || nameHit(x.name, '', v))));
-      l.innerHTML = !v ? '' : hits.slice(0, 6).map(u => `<button type="button" class="btn" data-wfadd="${esc(u.id)}"><b>${esc(u.name)}</b>${u.group ? `<small>${esc(u.group)}グループ</small>` : ''}</button>`).join('') +
-        (hits.length > 6 ? `<p class="wfnote">ほかに${hits.length - 6}人います。名前をもう少し入れてください</p>` : '') +
-        (already.length ? `<p class="wfnote">もう入っています：${already.slice(0, 6).map(u => esc(u.name)).join('・')}</p>` : '') +
-        (fresh ? `<button type="button" class="btn guest" id="wfAddG"><b>「${esc(v)}」を加える</b><small>名簿にない人・今日だけ</small></button>` : '');
+      const rest = D().users.filter(u => !u.inactive && !inn.has(u.id)).sort(byKana);
+      const hits = v ? rest.filter(u => nameHit(u.name, u.yomi, v)) : rest;
+      const gname = myGroup(), gns = groupsAll().filter(g => hits.some(u => u.group === g)).sort((x, y) => (y === gname) - (x === gname));
+      const none = hits.filter(u => !u.group || !gns.includes(u.group));
+      const blk = (label, us) => `<div class="hgrp hsub"><b>${label}（${us.length}人）</b></div><div class="wfnames">${us.map(u => `<button type="button" class="wfname" data-wfadd="${esc(u.id)}">${esc(u.name)}</button>`).join('')}</div>`;
+      h.textContent = `今日来た人に入っていない人（${rest.length}人）`;
+      q.hidden = !rest.length;
+      l.innerHTML = !rest.length ? '<p class="wfnote">名簿の人は、全員入っています</p>' : !hits.length ? '<p class="wfnote">その名前の人はいません</p>' :
+        gns.length ? gns.map(g => blk(`${esc(g)}グループ`, hits.filter(u => u.group === g))).join('') + (none.length ? blk('グループなし', none) : '') : `<div class="wfnames">${hits.map(u => `<button type="button" class="wfname" data-wfadd="${esc(u.id)}">${esc(u.name)}</button>`).join('')}</div>`;
       $$('[data-wfadd]', l).forEach(b => { b.onclick = () => add(b.dataset.wfadd); });
-      if ($('#wfAddG')) $('#wfAddG').onclick = addGuest;
     }
     q.oninput = show;
-    q.onkeydown = e => { // 確定のキー：候補が1人ならその人、候補が無ければ入れた名前のまま。何人もいるときは、押してえらぶ
-      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
-      e.preventDefault();
-      if (hits.length === 1) add(hits[0].id); else if (!hits.length && fresh) addGuest();
-    };
+    q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); q.blur(); } };
+    show();
   }
   function foot() {
     const n = gs.filter(g => g.m.length).length, f = free().length;
