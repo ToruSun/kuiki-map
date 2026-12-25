@@ -194,7 +194,7 @@
     kSel = []; at = null; extra = null; tidy();
     if (seki && !gs.length) { const n = Math.max(1, Math.round(pool().length / 2.5)); for (let i = 0; i < n; i++) gs.push({ id: nid(), m: [], t: null }); }
     setSheet(headHtml(null, seki ? '席をうめる' : '指でなぞってつなぐ', seki ? '名前を押すと、オレンジの席に入ります。長めに押すと、好きな組へ動かせます' : '名前をなぞって、一緒に回る人をつなぎます。1人ずつ押してもえらべます') +
-      `<div class="wfadd" id="wfAddD"><label class="field"><span id="wfAddH">名前で加える</span><input type="text" id="wfAddQ" maxlength="30" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off" enterkeyhint="done"></label><div id="wfAddL" hidden></div></div>
+      `<div class="wfadd" id="wfAddD"><label class="field"><span>名前で加える</span><input type="text" id="wfAddQ" maxlength="30" placeholder="${yomiOn() ? '名前の一部（ひらがなでも）' : '名前の一部を入れる'}" autocomplete="off" enterkeyhint="done"></label><div id="wfAddL" hidden></div></div>
       <div id="wfK" class="wfgrid"></div>
       <div class="hsavebar">${seki ? '' : '<div class="wfrow"><button type="button" class="btn" id="wfTie"></button></div>'}
       <button type="button" class="btn primary block" id="wfToMap"></button></div>
@@ -210,7 +210,7 @@
   /* 名前で加える：入力欄を押すと、今日来た人に入っていない人が全員、名前の順に出る（全体の奉仕もあるので、グループに分けない）。
      名前の一部を入れると、しぼりこむ。押すと今日来た人に加わり、続けてえらべる。入力欄の外を押すと閉じる */
   function bindAdd(draw) {
-    const w = $('#wfAddD'), q = $('#wfAddQ'), l = $('#wfAddL'), h = $('#wfAddH');
+    const w = $('#wfAddD'), q = $('#wfAddQ'), l = $('#wfAddL');
     const rest = () => { const inn = new Set(pool().concat([...inGroup()])); return D().users.filter(u => !u.inactive && !inn.has(u.id)).sort(byKana); };
     const add = id => {
       saveRec({ u: [...new Set(pool().concat([id]))], x: guests }); store();
@@ -218,7 +218,6 @@
     };
     function show() {
       const v = q.value.trim(), r = rest(), hits = v ? r.filter(u => nameHit(u.name, u.yomi, v)) : r;
-      h.textContent = `名前で加える（今日来た人に入っていない人 ${r.length}人）`;
       l.innerHTML = !r.length ? '<p class="wfnote">名簿の人は、全員入っています</p>' : !hits.length ? '<p class="wfnote">その名前の人はいません</p>' :
         hits.map(u => `<button type="button" class="btn" data-wfadd="${esc(u.id)}"><b>${esc(u.name)}</b>${u.group ? `<small>${esc(u.group)}グループ</small>` : ''}</button>`).join('');
       $$('[data-wfadd]', l).forEach(b => { b.onclick = () => add(b.dataset.wfadd); });
