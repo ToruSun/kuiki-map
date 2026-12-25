@@ -208,7 +208,7 @@
     draw();
     if (!seki) traceOn($('#wfK'));
   }
-  /* 今日来た人に入っていない人を足す：名簿の人を全員、グループごとに並べる（自分のグループが先）。押すと今日来た人に加わる */
+  /* 今日来た人に入っていない人を足す：名簿の人を全員、グループに分けずに名前の順で並べる（全体の奉仕もあるので）。押すと今日来た人に加わる */
   function bindAdd(draw) {
     const q = $('#wfAddQ'), l = $('#wfAddL'), h = $('#wfAddH');
     const add = id => {
@@ -219,13 +219,10 @@
       const v = q.value.trim(), inn = new Set(pool().concat([...inGroup()]));
       const rest = D().users.filter(u => !u.inactive && !inn.has(u.id)).sort(byKana);
       const hits = v ? rest.filter(u => nameHit(u.name, u.yomi, v)) : rest;
-      const gname = myGroup(), gns = groupsAll().filter(g => hits.some(u => u.group === g)).sort((x, y) => (y === gname) - (x === gname));
-      const none = hits.filter(u => !u.group || !gns.includes(u.group));
-      const blk = (label, us) => `<div class="hgrp hsub"><b>${label}（${us.length}人）</b></div><div class="wfnames">${us.map(u => `<button type="button" class="wfname" data-wfadd="${esc(u.id)}">${esc(u.name)}</button>`).join('')}</div>`;
       h.textContent = `今日来た人に入っていない人（${rest.length}人）`;
       q.hidden = !rest.length;
       l.innerHTML = !rest.length ? '<p class="wfnote">名簿の人は、全員入っています</p>' : !hits.length ? '<p class="wfnote">その名前の人はいません</p>' :
-        gns.length ? gns.map(g => blk(`${esc(g)}グループ`, hits.filter(u => u.group === g))).join('') + (none.length ? blk('グループなし', none) : '') : `<div class="wfnames">${hits.map(u => `<button type="button" class="wfname" data-wfadd="${esc(u.id)}">${esc(u.name)}</button>`).join('')}</div>`;
+        `<div class="wfnames">${hits.map(u => `<button type="button" class="wfname" data-wfadd="${esc(u.id)}">${esc(u.name)}</button>`).join('')}</div>`;
       $$('[data-wfadd]', l).forEach(b => { b.onclick = () => add(b.dataset.wfadd); });
     }
     q.oninput = show;
