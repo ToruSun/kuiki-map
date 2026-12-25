@@ -200,7 +200,8 @@
   // ext：区域係が貸し出すときに相手の付箋を書く（matome.js）。{ group（相手のグループ）, init（前に書いた付箋）, use（何用か。名前の欄にはじめから入れておく。消してもよい）, onSave(付箋) }。同じ画面をそのまま使う
   function openEdit(id, ext) {
     const cur = id ? byId(id) : null;
-    const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: today(), t: '', n: (ext && ext.use) || '', cards: [] };
+    const ed = cur ? Object.assign({}, cur) : ext && ext.init ? Object.assign({}, ext.init) : { id: newId(), d: ext ? today() : '', t: '', n: (ext && ext.use) || '', cards: [] };
+    // 自分で作る新しいフォルダは、日をえらばずに開く（［今日］を自分で押せば、もう一度押して外せることにも気づける）
     if (cur && cur.fr === 'k' && !cur.d && !cur.t && !cur.n) ed.n = '区域係から'; // 前の版で付箋を空のまま届いたフォルダ：付箋に出ている字をそのまま入れておく
     const tm = new Date(); tm.setDate(tm.getDate() + 1); const tmr = ymd(tm);
     const grp = ext ? ext.group : myGroup();
