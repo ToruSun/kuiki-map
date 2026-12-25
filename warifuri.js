@@ -215,6 +215,7 @@
     const add = id => {
       saveRec({ u: [...new Set(pool().concat([id]))], x: guests }); store();
       q.value = ''; show(); draw(); toast(`${nm(id)}さんを加えました`);
+      tap = false; q.focus({ preventScroll: true }); // 続けてえらべるように、入力欄にもどる
     };
     function show() {
       const v = q.value.trim(), r = rest(), hits = v ? r.filter(u => nameHit(u.name, u.yomi, v)) : r;
@@ -224,16 +225,20 @@
     }
     const open = () => { show(); l.hidden = false; };
     const close = () => { l.hidden = true; };
+    let tap = false; // 一覧の名前を押しているあいだ（押すと入力欄から外れるスマホもあるので、そのときは閉じない）
     q.onfocus = open; q.onclick = open;
     q.oninput = open;
-    l.onpointerdown = e => { if (e.pointerType !== 'mouse' || e.button === 0) e.preventDefault(); }; // 名前を押しても入力欄から外れない（キーボードが閉じない）
+    q.onblur = () => setTimeout(() => { if (!tap && document.activeElement !== q) close(); }, 250); // 入力欄から外れたら閉じる（キーボードの［完了］も）
+    l.onpointerdown = e => { tap = true; if (e.pointerType !== 'mouse' || e.button === 0) e.preventDefault(); }; // 名前を押しても入力欄から外れない（キーボードが閉じない）
+    const up = () => setTimeout(() => { if (!tap) return; tap = false; if (document.activeElement !== q) close(); }, 300);
+    l.onpointerup = up; l.onpointercancel = up;
     const out = e => { if (!w.isConnected) { document.removeEventListener('pointerdown', out); return; } if (!w.contains(e.target)) { close(); q.blur(); } };
     document.addEventListener('pointerdown', out);
     q.onkeydown = e => {
       if (e.key === 'Escape') { close(); q.blur(); return; }
       if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
-      const b = $$('[data-wfadd]', l); if (q.value.trim() && b.length === 1) add(b[0].dataset.wfadd); // 候補が1人なら、確定のキーでその人
+      const b = $$('[data-wfadd]', l); if (q.value.trim() && b.length === 1) add(b[0].dataset.wfadd); else q.blur(); // 候補が1人なら、確定のキーでその人。ほかは閉じる
     };
     show();
   }

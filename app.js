@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.529';
+var APP_JS_VER = '2026.13.530';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3247,6 +3247,9 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.530', items: [
+    ['直', '組をつくる画面の「名前で加える」で、入力欄から外れたとき（キーボードを閉じたときも）に、名前の一覧が出たままになるのを直しました。']
+  ] },
   { v: '2026.13.529', items: [
     ['集', '組をつくる画面の人の足し方を「名前で加える」の入力欄にしました。入力欄を押すと、今日来た人に入っていない人が名前の順に出ます。名前の一部を入れると、しぼりこめます。']
   ] },
