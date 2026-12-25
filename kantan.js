@@ -105,6 +105,7 @@
     R('.kmain .btn', 'flex:1 1 auto;min-width:0;padding:0 12px;white-space:normal;line-height:1.2;text-align:center'),
     R('.kmain .btn.primary', 'flex-grow:2'),
     `.kleft{margin:6px 0 2px;font-size:20px}.kleft b{font-size:38px;line-height:1.15;color:var(--terr)}`,
+    `.khelpers{margin:6px 0 2px;font-size:18px;line-height:1.5}`,
     `.kmore{background:#fff;border:2px solid var(--line);border-radius:12px;padding:0 12px;margin:12px 0}`,
     `.kmore>summary{min-height:56px;display:flex;align-items:center;font-weight:700;font-size:20px;cursor:pointer}`,
     `.kmore[open]{padding-bottom:6px}`
@@ -249,6 +250,9 @@
         : lead ? `<span class="leadtag">${leadWord(leadOf(t))}</span>返却先 ${esc(uname(leadToNow(t)))}さん`
         : pe ? passWho(t) : `${esc(uname(t.holder))}さんの区域を、一緒に回ります`);
     const mp = !own && !lead ? myPart(t) : null;
+    // 今日回る人（［渡す］でえらんだ人）の名前：くわしいモードと同じく、カードの表に出す
+    const hs = (own || lead || pe) ? helpersOf(t) : [];
+    const hsLine = hs.length ? `<p class="khelpers"><b>${t.group && !pe && !pa ? '今日回る人' : '今日一緒に回る人'}：</b>${hs.map(h => esc(uname(h.uid)) + 'さん').join('、')}</p>` : '';
     // ボタンは、くわしいモードと同じ並び［渡す］［印刷］［返す］（一緒に回るカードは［返す］なし）。
     // ［渡す］は集まりで使う区域だけ。今日回る人も、司会も、渡した人もいないとき（まだ渡していないとき）だけ青くする。回る範囲は地図の帯から分ける
     const give = (own || lead) && t.group && D().settings.groupOn !== 0 && !pa && canAdd(t)
@@ -261,7 +265,8 @@
       <div class="tbody">${left != null ? `<p class="kleft">あと <b>${left}</b> 軒</p>` : ''}
         ${own && typeof paperHandOf === 'function' && paperHandOf(t) ? '<p class="muted">紙のカードから引き継いだ区域です（紙で回った家は、数に入っていません）</p>' : ''}
         ${mp ? `<p class="hint-strong">今日のあなたの範囲があります（${esc(partMates(mp).map(u => uname(u) + 'さん').join('・') || 'ひとり')}と）${partRoomsNote(mp) ? `<br>${esc(partRoomsNote(mp))}` : ''}</p>` : ''}
-        ${ld ? leadChipHtml(t, ld) : ''}${pa ? passChipHtml(t, pa) : ''}</div>
+        ${ld ? leadChipHtml(t, ld) : ''}${pa ? passChipHtml(t, pa) : ''}
+        ${hsLine}</div>
       ${mainRow}
     </article>`;
   };
