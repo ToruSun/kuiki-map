@@ -1082,10 +1082,10 @@
   });
   ['goTo', 'openTerr', 'openAwayCard', 'openFollowMap'].forEach(n => wrapFn(n, (f, a) => { KF = null; return f.apply(null, a); }));
   wrapFn('recoSrc', (f, a) => f.apply(null, a) || (myHeldKeys().has(K(a[0], a[1] || '')) ? 'reco:after' : '')); // 押さえた家の記録は、おすすめから訪ねた記録として数える
-  // 「?」：おすすめの家を見ていて下の案内を隠しているときは、まず案内をもう一度出す
+  // 「ヘルプ」：おすすめの家を見ていて下の案内を隠しているときは、案内ももう一度出す
   document.addEventListener('click', e => {
     if (!KF || !barHidden || !e.target.closest || !e.target.closest('#legendBtn')) return;
-    e.preventDefault(); e.stopImmediatePropagation(); barHidden = false; renderCardBar();
+    barHidden = false; renderCardBar();
   }, true);
 
   /* ---------- 押したときの動き ---------- */

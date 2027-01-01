@@ -4,7 +4,7 @@
    ・index.html の版（app-version）を上げるときは、下の APP_JS_VER も同じ番号にする（新しい画面と古い本体がまざっていないかを確かめるため）
    ========================================================= */
 'use strict'; // 本体の全体を strict にする（以前と同じ。この行は、ファイルの最初の文でなければならない）
-var APP_JS_VER = '2026.13.533';
+var APP_JS_VER = '2026.13.534';
 (function () { // 電波が弱く、新しい index.html と前の版の本体がまざって読み込まれたときは、少し待って1回だけ読み直す
   var m = document.querySelector('meta[name="app-version"]'), hv = m ? m.content : '';
   if (!hv || hv === APP_JS_VER) return;
@@ -3247,6 +3247,10 @@ function terrStats(t, sinceMs) {
 /* ---------- 更新のお知らせ：前に開いたとき以降の変更を、起動したときに見せる ---------- */
 const APP_VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '0';
 const CHANGELOG = [
+  { v: '2026.13.534', items: [
+    ['簡', '指の動きで分かる、短い使い方の動画を見られるようにしました（6本。字幕と声の説明つき・電波のある所で）。上の帯の「ヘルプ」を押すと出ます。'],
+    ['簡', '地図の右下の「?」を、上の帯の歯車の横の「ヘルプ」に移しました。今までの印の見かたと「返す」は、地図で「ヘルプ」→「印の見かた」を押すと出ます。']
+  ] },
   { v: '2026.13.533', items: [
     ['集', '［＋ 新しいフォルダ］の画面は、日の［今日］をえらばずに開くようにしました。日は［今日］［明日］を押すとえらべ、もう一度押すと外せます。']
   ] },
@@ -6287,7 +6291,21 @@ function toggleLegend(open) {
   $('#legend').hidden = !on;
   $('#legendBtn').setAttribute('aria-expanded', String(on));
 }
-/* 「?」の中身：その区域の進み具合・おすすめ順・細かい数と、印の見かた */
+/* 上の帯の「ヘルプ」：地図では「印の見かた」と「動画で使い方を見る」、ほかのタブでは動画の一覧（douga.js）。
+   見られる動画がない人（スペイン語・練習モードなど）は、地図で印の見かたがすぐ開き、ほかのタブには出さない */
+const helpVideos = () => !!(window.dougaHasVideos && dougaHasVideos());
+function openHelp() {
+  if (helpVideos()) { toggleLegend(false); dougaOpenList(currentView === 'map'); }
+  else if (currentView === 'map') toggleLegend();
+}
+function updateHelpBtn() {
+  const b = $('#legendBtn'); if (!b) return;
+  const onMap = currentView === 'map', v = helpVideos();
+  b.hidden = onMap ? (mode === 'draw' || mode === 'sen' || mode === 'tok') : !v;
+  b.setAttribute('aria-label', v ? 'ヘルプ' : 'ヘルプ：この区域のようすと、印の見かた');
+  b.setAttribute('aria-expanded', String(onMap && !$('#legend').hidden));
+}
+/* 「印の見かた」の中身：その区域の進み具合・おすすめ順・細かい数と、印の見かた */
 function renderLegend() {
   const box = $('#legendInfo'); if (!box) return;
   const r = roundTerr ? roundInfo(roundTerr) : null;
@@ -7061,7 +7079,7 @@ function setMode(m) {
   if (m === 'normal' && LIVE && Store.inbox.length) setTimeout(applyInbox, 0);
   document.body.classList.toggle('focusmode', m !== 'normal'); // 作業中は上下の帯を隠して地図を広く
   toggleLegend(false);
-  $('#legendBtn').hidden = m === 'draw' || m === 'sen' || m === 'tok';
+  updateHelpBtn();
   $('#btnLocate').hidden = m !== 'normal';
   if (m !== 'normal') compassStop(false);
   posWatchSync();
@@ -12276,7 +12294,7 @@ function lowOld(tid) {
 
 /* ---------- 留守宅カード ---------- */
 let focusCard = null, roundTerr = null, roundNums = null, barMini = false, curTerr = null;
-let barHidden = false; // 下の案内を、押して隠したか（「?」を押すと、また出る）
+let barHidden = false; // 下の案内を、押して隠したか（「ヘルプ」を押すと、また出る）
 const slotText = s => { const [dt, b] = String(s || '').split('・'); return esc(`${dt}の${b}（${BAND_HINT[b] || ''}）`); }; // 時間帯の文字は画面にそのまま入るので、必ず esc する
 /* 時間帯の見せ方。記録の値は「土日・夜」のまま変えず、画面では「週末の夜」と出す（「土日の夜」が土曜日と読まれやすいため。2026.13.89） */
 const dtName = dt => (dt === '土日' ? '週末' : dt);
@@ -12953,7 +12971,7 @@ function openPlanSheet() {
     setTimeout(() => (h.type === 'apt' ? openAptSeq(h.id) : openTarget(h.id, '', false)), 250);
   });
 }
-/* 下の案内は「留守宅カード」のときだけ。区域を回るときのようすは「?」の中に入れました */
+/* 下の案内は「留守宅カード」のときだけ。区域を回るときのようすは「ヘルプ」の「印の見かた」の中に入れました */
 function renderCardBar() {
   const bar = $('#cardBar');
   const c = focusCard ? activeCards().find(x => x.id === focusCard) : null;
@@ -13850,7 +13868,7 @@ function openUiSheet() {
         <button class="choice${det ? ' on' : ''}" data-ui="mode" data-v="detail" aria-pressed="${det}">くわしく<small>色・文字・地図など</small></button>
       </div>`;
     if (!det) {
-      S_VIEW += S_TEXT + `<p class="q">はじめの案内（使い方の動画のお知らせなど）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}<p class="hint">「くわしく」にすると、テーマの色・文字の種類・地図の印の大きさなども、自分の好みに変えられます。</p>`;
+      S_VIEW += S_TEXT + `<p class="q">はじめの案内（地図の使い方のひと言など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']], UI.guide || 'auto')}<p class="hint">「くわしく」にすると、テーマの色・文字の種類・地図の印の大きさなども、自分の好みに変えられます。</p>`;
     } else {
       const S_COLOR = `<h3 class="sub">テーマの色</h3>
         <p class="hint">上の帯・ボタン・区域の線や番号など、画面ぜんぶの色が変わります。</p>
@@ -13871,7 +13889,7 @@ function openUiSheet() {
         <p class="q">起動のあいさつ（「さぁ、奉仕に行こう！」）</p>${seg('splash', [['on', '出す'], ['off', '出さない']])}
         ${UI.splash !== 'off' ? `<div class="zoomrow"><input type="range" id="uiSplash" min="1" max="5" step="0.5" value="${UI.splashSec || 1.8}" aria-label="あいさつを出す時間（秒）"><output id="uiSplashOut">${UI.splashSec || 1.8}秒</output></div>
           <div class="row"><button type="button" class="btn small" id="uiSplashTry">ためしに見る</button></div>` : ''}
-        <p class="q">はじめの案内（使い方の動画のお知らせ・「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
+        <p class="q">はじめの案内（「拡大すると家の印が出ます」など）</p>${seg('guide', [['auto', '最初の数日だけ'], ['on', 'いつも出す'], ['off', '出さない']])}
         <p class="q">ボタンの間隔</p>${seg('density', [['normal', 'ゆったり'], ['compact', 'コンパクト']])}
         <p class="q">説明の文</p>${seg('hints', [['show', '表示する'], ['hide', 'かくす']])}
         <p class="q">開いたときの画面</p>${seg('start', [['home', 'ホーム'], ['cards', '区域カード'], ['map', '地図']].concat(recoOn() ? [['reco', 'おすすめ']] : []))}`;
@@ -13890,7 +13908,7 @@ function openUiSheet() {
       <button type="button" class="btn block" id="devHome">ホーム画面に追加する</button><p class="hint">アプリのように、アイコンから開けます</p>
       ${window.Nafuda && Nafuda.can() ? `<button type="button" class="btn block" id="devSlot">使う人を切りかえる（名札）</button><p class="hint">このパソコンのこのブラウザの中だけの切りかえです</p>` : ''}
       <button type="button" class="btn block danger" id="devLogout">この端末から消す</button><p class="muted" style="margin-top:4px">端末を人に渡すときや、使わなくなったときに押してください。</p>` : '';
-    let b = `<h2 id="sheetTitle" class="vh">設定</h2>` + (window.dougaSettingsRow ? dougaSettingsRow() : '') + (window.KI ? KI.picker(false) : '') + S_BASE + S_VIEW + S_FEAT + S_DEV;
+    let b = `<h2 id="sheetTitle" class="vh">設定</h2>` + (window.KI ? KI.picker(false) : '') + S_BASE + S_VIEW + S_FEAT + S_DEV;
     b += `<button class="btn block" id="uiReset">見え方を最初にもどす</button><button class="btn primary block" data-close>閉じる</button>`;
     // この端末で動いているアプリの版（更新が届いたかを、だれでも確かめられるように）
     b += `<p class="muted appver" style="text-align:center;margin-top:12px;font-size:15px">区域マップ 版 ${esc(APP_VERSION)}</p>`; // hint は「説明を出さない」で消えるので使わない
@@ -16940,7 +16958,7 @@ function renderHome() {
   $('#homeSchedTools').innerHTML = canAddSched()
     ? `<button type="button" class="btn primary block" id="homeScNew">＋ 集まりの予定を入れる</button>${isAdmin() || isOverseer() ? printMonthPicker('homeScPrint') : ''}` : '';
   if (window.IkenR) IkenR.home(); // こまったこと・提案を送る（iken.js）
-  if (window.dougaHomeCard) dougaHomeCard(); // はじめての方へ（使い方の動画のカード）
+  if (window.dougaHomeCard) dougaHomeCard(); // 練習モードの「やってみること」
 }
 /* スワイプの動き（指でもマウスでも）：左に半分以上ずらすと開き、ほかをさわると閉じる */
 const SWIPE_W = 176;
@@ -19099,6 +19117,7 @@ function showView(name) {
   if (name !== 'map') { clearTarget(); followMap = false; hideNextPanel(); if (window.dncPickEnd) window.dncPickEnd(true); }
   if (name !== 'admin' && window.KR && KR.clear) { try { KR.clear(); } catch (e) { /* 何もしない */ } } // 係の画面を出たら、［← 状況にもどる］と光を消す
   currentView = name;
+  updateHelpBtn();
   if (window.posWatchSync) posWatchSync(); // 地図を出していないあいだは、現在地を追いかけない
   $$('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
   $$('#tabs button').forEach(b => { if (b.dataset.view === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
@@ -19188,6 +19207,7 @@ function renderAll(skipIndex) {
   if (skipIndex !== true) buildIndex(skipIndex === 'houses' ? 'houses' : undefined); // true：記録だけが届いた（索引は1件ずつ直してある）／'houses'：記録は変わっていない
   if (!extEndBusy && D().awayCards.some(c => c.ext && !c.endedAt && c.by === me().id && extTakenAt(c))) setTimeout(endTakenExtCards, 300);
   updateTabs();
+  updateHelpBtn();
   if (currentView === 'reco' && !recoOn()) { showView('home'); return; }
   if (currentView === 'reco') renderRecoView();
   purgeMemos();
@@ -19224,7 +19244,7 @@ function openTerr(id) {
   zoomHintShown = false; // 区域カードから入ったときは、案内をもう一度出す
   showView('map');
   selectTerr(id, { fit: true });
-  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '右下の「?」を押すと、印の見かたと「返す」ボタンが出ます' : '右下の「?」を押すと、この区域の進み具合やおすすめ順が見られます', null, null, { below: '#mapTools' }), 2500); // 簡単モードは、おすすめ順を出さないので文を変える
+  if (beginner()) setTimeout(() => toast(UI.mode !== 'detail' ? '上の「ヘルプ」を押すと、印の見かたと「返す」ボタンが見られます' : '上の「ヘルプ」を押すと、この区域の進み具合やおすすめ順が見られます', null, null, { below: '#mapTools' }), 2500); // 簡単モードは、おすすめ順を出さないので文を変える
 }
 
 /* ---------- ボタンの動き ---------- */
@@ -19407,16 +19427,18 @@ function bindStatic() {
     posWatchSync();
   });
   $('#zoomHint').onclick = () => { clearTimeout(zoomHintTimer); $('#zoomHint').hidden = true; };
-  // 「?」：下の案内を隠しているときは、まず案内をもう一度出す。出ているときは印の見かたを開く
-  $('#legendBtn').onclick = () => {
-    if (barHidden && (followMap || focusCard || roundTerr)) { barHidden = false; renderCardBar(); return; }
-    toggleLegend();
+  // 「ヘルプ」：下の案内を隠しているときは、案内ももう一度出す
+  $('#legendBtn').onclick = e => {
+    if (currentView === 'map' && barHidden && (followMap || focusCard || roundTerr)) { barHidden = false; renderCardBar(); }
+    openHelp();
+    if (e.detail === 0 && !$('#legend').hidden) $('#legendClose').focus(); // キーボードで開いたときは、中へ
   };
+  $$('[data-maphelp]').forEach(b => b.onclick = () => openHelp()); // 家を追加・範囲を分ける間は上の帯が隠れるので、作業の帯から開く
   // 下の案内を押すと隠す（中のボタンを押したときは、そのボタンの動きだけ）
   $('#cardBar').addEventListener('click', e => {
     if (e.target.closest('button, a, input, select, label, .seg')) return;
     barHidden = true; renderCardBar();
-    toast('右下の「?」を押すと、また表示されます');
+    toast('上の「ヘルプ」を押すと、また表示されます');
   });
   $('#lgBiz').innerHTML = kindBadge('office'); // 印の見かたのアイコン（HTMLの中では作れないので、ここで入れる）
   $('#lgLock').innerHTML = '集<b class="lk">' + LOCK_SVG + '</b>';
