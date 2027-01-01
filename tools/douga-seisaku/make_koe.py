@@ -48,7 +48,8 @@ V={
   S('訪問した家の丸を押します','r1','house','tap',A('r2','up',y=443)),
   S('会えたら「会えた」\n留守なら「留守」を押します','r2','both','tap',A('r3','down',box='house3',y=150),press='met'),
   S('これで記録できました\n地図に印が付き、\n「あと何軒」が減ります','r3','house3','pan',A('r3','fade',box='ato',y=0)),
-  S('「もう来ないで」と\n言われたときは、\n「尊重」を押します','k1','son','tap',A('k2','fade',box='sonrec')),
+  S('「もう来ないで」と\n言われたときは、\n「会えた」を長く押します','k1','kmet','long',A('k1b','fade',box='son')),
+  S('下に出る\n「尊重」を押します','k1b','son','tap',A('k2','fade',box='sonrec')),
   S('「尊重として記録する」を\n押します','k2','sonrec','tap',A('k3','down',y=200)),
   S('赤い「尊」の印が付きます\n次からは訪問しません','k4','khouse',y=200)]),
  'fix':('まちがえた記録を直す',[
@@ -86,7 +87,7 @@ V={
   S('はじめに、\n右上の歯車を押します','home','gear','tap',A('f00','up',box='kmore'),y=0),
   S('「機能をふやす」を押します','f00','kmore','tap',A('f0a','fade',box='use')),
   S('再訪問の「使う」を押します','f0a','use','tap',A('f0','fade')),
-  S('家の画面で\n「会えた」を押します','f1','fmet','tap',A('f2','fade',box='saihou')),
+  S('家の画面で\n「会えた」か「留守」を\n長く押します','f1','fmet','long',A('f2','fade',box='saihou')),
   S('また訪ねるときは「再訪問する」、\nそうでなければ\n「今回は記録だけ」を押します','f2','saihou','tap',A('f3','up',y=None)),
   S('メモや次の約束を入れて\n「記録する」を押します\n（入れなくても大丈夫です）','f3','memosave','tap',A('f3b','down',box='ftab',y=443)),
   S('下の「再訪問」で、\nいつでも見られます','f3b','ftab','tap',A('f4','fade',y=200),y=443)]),
@@ -120,7 +121,7 @@ if DET: # 見せる高さは、押す所が入るように決め、前の場面�
         for a,b in zip(sc,sc[1:]):
             if a['after'] and a['after']['shot']==b['shot'] and a['act']!='pan': a['after']['y']=autoy(b['box'],b['y'])
 CRED='© OpenStreetMap contributors'
-MAPS={'r1','r2','r3','k1','k2','k3','k4','n0','n6','n7','n8','a1','a2','a2b','a3','a4','map','m1','m2','m3','m4','m5','f1','f2','f3','f3b'} # 地図が映る場面：切り取っても出典が読めるように、隅に書く
+MAPS={'r1','r2','r3','k1','k1b','k2','k3','k4','n0','n6','n7','n8','a1','a2','a2b','a3','a4','map','m1','m2','m3','m4','m5','f1','f2','f3','f3b'} # 地図が映る場面：切り取っても出典が読めるように、隅に書く
 def view(im,y,shot=None):
     t=round(y*K); return im.crop((0,t,W,t+SH))
 def head(title,i,n,text):

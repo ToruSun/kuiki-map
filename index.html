@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="2026.13.534"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
+<meta name="app-version" content="2026.13.535"><!-- 更新したら、この番号を上げる（アプリはここを見て、新しい版があるか確かめる）。app.js の APP_JS_VER と sw.js の APP_CACHE（kuiki-app-v＋版の最後の番号）も合わせて上げる。版の最後の番号は、真ん中の番号を変えても続けて増やす（例：2026.14.105。そろわないと、新しい版の取りこみが失敗する。auto の tests/site/mamori-b-logic.test.js の T-B5-7 で確かめる） -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cyberjapandata.gsi.go.jp https://tile.openstreetmap.org; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cyberjapandata.gsi.go.jp https://msearch.gsi.go.jp https://tile.openstreetmap.org; media-src 'self'; worker-src 'self' blob:; frame-src https://www.google.com; object-src 'none'; base-uri 'none'; form-action 'none'"><!-- 読み込み先の制限（改善案C1）：スクリプトは自分のサイトのファイルだけ。宛先は自分のサイト・GAS・国土地理院・Googleフォントだけ（埋め込みは Google マップの窓だけ：frame-src）（地図の画像は OpenStreetMap も。S-12 の印刷で OSM の画像を受け取るので connect-src にも）。版の確かめが最初の1,024バイトを読むので、app-version より下に置く -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>区域マップ</title>
@@ -228,7 +228,21 @@ details.more[open]>summary::after{transform:rotate(90deg)}
 .refbtn{width:100%;min-height:60px;margin-top:22px;flex-direction:row;gap:10px;border-color:var(--ref);color:var(--ref);background:var(--ref-bg)}
 .refhead{display:flex;align-items:center;gap:10px;background:var(--ref-bg);border:3px solid var(--ref);color:var(--ref);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:20px}
 .c-refx{border-color:var(--ref)}
-.choice:active,.unit:active{transform:scale(.98)}
+/* 会えた・留守：押すと沈み、長押しのあいだは下から色がたまる（.hold） */
+.choice[data-res]{position:relative;z-index:0;overflow:hidden;transition:transform .08s,box-shadow .08s}
+.c-met[data-res]{--hold:rgba(21,101,192,.24)} .c-away[data-res]{--hold:rgba(232,174,0,.34)}
+.choice.down{transform:translateY(3px) scale(.98);box-shadow:inset 0 3px 7px rgba(0,0,0,.28)}
+.choice .hold{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--hold);z-index:-1;pointer-events:none}
+.choice.holding .hold{height:100%;transition:height .55s linear}
+/* 長押しのあとの質問：枠だけ明るく、ほかは暗くして押せなくする。枠の色は 会えた＝青・留守＝黄 */
+#sheet.asking #sheetBody>*:not(.askbox){opacity:.28;filter:saturate(.3);pointer-events:none}
+.askbox{margin-top:12px;border:3px solid var(--line);border-radius:14px;padding:12px 14px 14px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.ask-met{border-color:var(--met)} .ask-away{border-color:var(--away)}
+.askbox .q{margin:0 0 4px;outline:none}
+.askbox .btn{min-height:60px;font-size:19px;flex-direction:column;line-height:1.3;margin-top:10px;padding-top:8px;padding-bottom:8px;white-space:normal}
+.askbox .btn small{font-size:13px;font-weight:400}
+#sheet .askbox .refbtn{margin-top:16px}
+.choice:not([data-res]):active,.unit:active{transform:scale(.98)}
 .history{list-style:none;padding:0;margin:6px 0 0}
 .history li{padding:8px 0;border-bottom:1px solid var(--line);font-size:16px;display:flex;gap:10px;align-items:center}
 .history .pin{width:26px;height:26px;font-size:13px;border-width:2px;flex:none}

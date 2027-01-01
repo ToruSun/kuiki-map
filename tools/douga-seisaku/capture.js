@@ -30,6 +30,7 @@ const hb=(n,[x,y])=>{B[n]=[Math.round(x-26),Math.round(y-26),52,52]};
 const btn=(p,re)=>vis(p,'#sheet button',re);
 const start=async(p,w=2500)=>{await p.evaluate(()=>openTerr('t1')); await p.waitForTimeout(w)};
 const tapH=async(p,id,w=2500)=>{const xy=await zoomTo(p,id); await p.waitForTimeout(w); return xy};
+const hold=async(p,l)=>{const b=await l.boundingBox(); await p.mouse.move(b.x+b.width/2,b.y+b.height/2); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up()}; // 長押し
 const quiet=async p=>{await p.evaluate(()=>{const t=document.querySelector('#toast'); if(t&&!t.hidden)t.click()}); await p.waitForTimeout(300)}; // 下の知らせを、さわって消すのと同じように消す
 const parts={
  async cards(){const {b,p}=await open(); await box('gear',p.locator('#btnUi'));
@@ -53,7 +54,7 @@ const parts={
   await p.evaluate(()=>{closeSheet();openTerr('t1')}); await p.waitForTimeout(1500); const xy=await tapH(p,'h1_8',4000); await quiet(p); await shot(p,'n6'); hb('nhouse',xy);
   await p.touchscreen.tap(...xy); await shot(p,'n7',1200); await box('nline',btn(p,/^\s*直す\s*$/)); await btn(p,/^\s*直す\s*$/).click(); await shot(p,'n8',1200); await b.close()},
  async sonchou(){const {b,p}=await open(); await start(p); const xy=await tapH(p,'h1_11');
-  await p.touchscreen.tap(...xy); await shot(p,'k1',1200); await box('son',btn(p,/尊重/)); await btn(p,/尊重/).click(); await shot(p,'k2',1200); await box('sonrec',btn(p,/尊重として/)); await btn(p,/尊重として/).click(); await shot(p,'k3',1000);
+  await p.touchscreen.tap(...xy); await shot(p,'k1',1200); await box('kmet',btn(p,/会えた/)); await hold(p,btn(p,/会えた/)); await shot(p,'k1b',1000); await box('son',btn(p,/尊重/)); await btn(p,/尊重/).click(); await shot(p,'k2',1200); await box('sonrec',btn(p,/尊重として/)); await btn(p,/尊重として/).click(); await shot(p,'k3',1000);
   await p.evaluate(()=>closeSheet()); await quiet(p); await shot(p,'k4'); hb('khouse',xy); await b.close()},
  async mapview(){const {b,p}=await open(); await start(p,5000); await quiet(p);
   await zoomTo(p,'h1_8',15); await shot(p,'m1',2000); await zoomTo(p,'h1_8',18); await quiet(p); await shot(p,'m2',2000);
@@ -67,7 +68,7 @@ const parts={
   if(await s.evaluate(e=>!/^H/.test(e.tagName)&&!(e.parentElement.open)))await s.click(); await p.waitForTimeout(600);
   const row=p.locator('#sheet .featrow:visible').filter({hasText:'再訪問'}).first(); await row.evaluate(e=>e.scrollIntoView({block:'center'})); await shot(p,'f0a',900); await box('feath',row); const u=row.getByRole('button',{name:'使う',exact:true}); await box('use',u); await u.click(); await shot(p,'f0',1000); await b.close()},
  async follow(){const {b,p}=await open(); await p.evaluate(()=>{D().follows=[];Store.save();UI.fFollow='on';uiSave();updateTabs();renderAll()}); await start(p); const xy=await tapH(p,'h1_18');
-  await p.touchscreen.tap(...xy); await shot(p,'f1',1200); await box('fmet',btn(p,/会えた/)); await btn(p,/会えた/).click(); await shot(p,'f2',1200); await box('saihou',btn(p,/再訪問する/));
+  await p.touchscreen.tap(...xy); await shot(p,'f1',1200); await box('fmet',btn(p,/会えた/)); await hold(p,btn(p,/会えた/)); await shot(p,'f2',1200); await box('saihou',btn(p,/再訪問する/));
   await btn(p,/再訪問する/).click(); await shot(p,'f3',1200); await box('memosave',btn(p,/^\s*記録する\s*$/)); await btn(p,/^\s*記録する\s*$/).click(); await shot(p,'f3b',1500);
   await box('ftab',vis(p,'#tabs button',/再訪問/)); await p.evaluate(()=>{closeSheet();showView('follow')}); await quiet(p); await shot(p,'f4',1500); await b.close()},
 };

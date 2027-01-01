@@ -13,18 +13,18 @@ var DOUGA = {
   base: 'douga/',
   // 練習モードは、リンク（index.html?renshu=1）で開けます
   list: [
-    { id: 'record-simple', mode: 'simple', sec: 48, t: { ja: '家を記録する（会えた・留守・尊重）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: true, audio: true },
+    { id: 'record-simple', mode: 'simple', sec: 56, t: { ja: '家を記録する（会えた・留守・尊重）' }, file: { ja: 'record-simple-ja.mp4' }, poster: 'record-simple.jpg', ready: true, audio: true },
     { id: 'fix-simple', mode: 'simple', sec: 67, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-simple-ja.mp4' }, poster: 'fix-simple.jpg', ready: true, audio: true },
     { id: 'apt-simple', mode: 'simple', sec: 41, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-simple-ja.mp4' }, poster: 'apt-simple.jpg', ready: true, audio: true },
     { id: 'take-simple', mode: 'simple', sec: 62, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-simple-ja.mp4' }, poster: 'take-simple.jpg', ready: true, audio: true },
     { id: 'map-simple', mode: 'simple', sec: 55, t: { ja: '地図の見かた' }, file: { ja: 'map-simple-ja.mp4' }, poster: 'map-simple.jpg', ready: true, audio: true },
-    { id: 'follow-simple', mode: 'simple', sec: 57, t: { ja: '再訪問を使う' }, file: { ja: 'follow-simple-ja.mp4' }, poster: 'follow-simple.jpg', ready: true, audio: true },
-    { id: 'record-detail', mode: 'detail', sec: 45, t: { ja: '家を記録する（会えた・留守・尊重）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: true, audio: true },
+    { id: 'follow-simple', mode: 'simple', sec: 60, t: { ja: '再訪問を使う' }, file: { ja: 'follow-simple-ja.mp4' }, poster: 'follow-simple.jpg', ready: true, audio: true },
+    { id: 'record-detail', mode: 'detail', sec: 53, t: { ja: '家を記録する（会えた・留守・尊重）' }, file: { ja: 'record-detail-ja.mp4' }, poster: 'record-detail.jpg', ready: true, audio: true },
     { id: 'fix-detail', mode: 'detail', sec: 67, t: { ja: 'まちがえた記録を直す' }, file: { ja: 'fix-detail-ja.mp4' }, poster: 'fix-detail.jpg', ready: true, audio: true },
     { id: 'apt-detail', mode: 'detail', sec: 41, t: { ja: 'アパートを記録する' }, file: { ja: 'apt-detail-ja.mp4' }, poster: 'apt-detail.jpg', ready: true, audio: true },
     { id: 'take-detail', mode: 'detail', sec: 61, t: { ja: '区域カードを受け取る・返す' }, file: { ja: 'take-detail-ja.mp4' }, poster: 'take-detail.jpg', ready: true, audio: true },
     { id: 'map-detail', mode: 'detail', sec: 61, t: { ja: '地図の見かた' }, file: { ja: 'map-detail-ja.mp4' }, poster: 'map-detail.jpg', ready: true, audio: true },
-    { id: 'follow-detail', mode: 'detail', sec: 57, t: { ja: '再訪問を使う' }, file: { ja: 'follow-detail-ja.mp4' }, poster: 'follow-detail.jpg', ready: true, audio: true }
+    { id: 'follow-detail', mode: 'detail', sec: 60, t: { ja: '再訪問を使う' }, file: { ja: 'follow-detail-ja.mp4' }, poster: 'follow-detail.jpg', ready: true, audio: true }
   ],
   ui: {
     ja: { title: '使い方の動画',
