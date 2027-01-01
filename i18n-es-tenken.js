@@ -30,7 +30,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "返す目安：{0}": "Devolver antes de: {0}",
 "機能をふやす": "Más funciones",
 "最初の数日だけ": "Solo los primeros días",
-"はじめの案内（使い方の動画のお知らせなど）": "Guía inicial (avisos de los videos de uso, etc.)",
+"はじめの案内（地図の使い方のひと言など）": "Guía inicial (consejos breves del mapa, etc.)",
 "かんたんな表示で、記録のあとの「取り消す」を大きく、長め（12秒）に出すようにしました": "En la vista sencilla, el botón «Anular» después de registrar ahora es más grande y se muestra más tiempo (12 segundos)",
 "集合住宅で部屋を押したり記録したりしたとき、「会えた・留守」のボタンがいつも見えるようにしました。部屋は階ごとに分け、前回の結果を「会・留・尊」の字でも出します": "En los edificios, al tocar o registrar una habitación, los botones «En casa / Ausente» ahora siempre quedan a la vista. Las habitaciones se agrupan por piso y el resultado anterior también se muestra con letras («会・留・尊»)",
 "かんたんな表示の区域カードに「地図をひらく」ボタンを付けました": "En la vista sencilla, las tarjetas de territorio ahora tienen el botón «Abrir mapa»",
@@ -56,7 +56,7 @@ window.KUIKI_I18N.es = Object.assign(window.KUIKI_I18N.es || {}, {
 "カレンダーを閉じる": "Cerrar el calendario",
 "訪ねた家": "Casa visitada",
 "最近会えた家": "Casa con contacto reciente",
-"右下の「?」を押すと、印の見かたと「返す」ボタンが出ます": "Toque «?» abajo a la derecha para ver el significado de las marcas y el botón «Devolver»",
+"上の「ヘルプ」を押すと、印の見かたと「返す」ボタンが見られます": "Toque «Ayuda» arriba para ver el significado de las marcas y el botón «Devolver»",
 "かんたんな表示のホームに、次の集まりと「あなたの区域カード」を大きく出すようにしました。カレンダーは「カレンダーで見る」で開きます": "En la vista sencilla, el inicio ahora muestra en grande la próxima reunión y «Su tarjeta de territorio». El calendario se abre con «Ver en el calendario»",
 "かんたんな表示の地図に「区域○　あと○軒」の帯を出し、地図は回らないようにしました。留守宅カードをえらぶ画面も見やすくしました": "En la vista sencilla, el mapa muestra una franja «Territorio ○ · Faltan ○ casas» y ya no gira. También se simplificó la pantalla para elegir tarjetas de casas ausentes",
 /* ---- 致命的な3件の直し（2026.13.99） ---- */

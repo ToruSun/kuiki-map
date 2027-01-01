@@ -427,9 +427,8 @@
     `.khcard .khrow{display:flex;gap:12px;align-items:center}`,
     `.khcard .kleft{margin:2px 0 0}`,
     `.khcard .kp-nm{margin-left:.5em;font-weight:400}`,
-    // 地図（指示書3.6）：区域えらび・右下のボタンを大きく、「あと○軒」の帯、印の見かたは「?」の中に4つだけ
+    // 地図（指示書3.6）：区域えらび・右下のボタンを大きく、「あと○軒」の帯、印の見かたは「ヘルプ」→「印の見かた」の中に
     R('.maptools select', 'min-height:56px;font-size:20px'),
-    R('.helpbtn', 'width:56px;height:56px'),
     R('#legendKeys', 'display:none'),
     // 「あと○軒」は区域えらびの右に同じ高さで並べる（地図を広く見せる・改善案A1）。入らない幅のときは、折り返して今までどおり下の段に
     `.maptools>.kband{flex:1 1 auto;min-width:0;display:flex;box-shadow:none;pointer-events:none;margin:0}`,
@@ -494,7 +493,7 @@
   /* =========================================================
      第4段（2）地図（指示書3.6）
      ・回さない・「進み具合」に固定・印の大きさ（index.html の rotAllowed・roundMode・pinScale）
-     ・「?」の中：あと○軒・「返す」・印の見かた4つだけ
+     ・「ヘルプ」→「印の見かた」の中：あと○軒・「返す」・印の見かた4つだけ
      ・自分の区域をえらんでいるとき、上の区域えらびの下に「区域12　あと28軒」の帯
      ========================================================= */
   const _renderLegend = window.renderLegend;

@@ -47,7 +47,7 @@
 | `apt-wizard.js` | 「アパートだった」→ 候補えらびと階・部屋の入力 |
 | `houkoku.js` | 奉仕報告を S21 に送る（サーバーは `gas/s21.gs`） |
 | `iken.js` | こまったこと・提案を送る（サーバーは `gas/iken.gs`） |
-| `douga.js` | 使い方の動画の一覧（動画は `douga/`） |
+| `douga.js` | 上の帯の「ヘルプ」と、使い方の動画の一覧・再生（動画は `douga/`） |
 
 ### 区域係の画面
 | ファイル | 役割 |
@@ -148,6 +148,8 @@
 | `osm/buildings.json`・`osm/roads.json` | OpenStreetMap の建物・道（ODbL）。`tools/osm-buildings.py`・`tools/osm-roads.py` |
 | `plateau/buildings.json` | PLATEAU の建物。`tools/plateau-buildings.py` |
 | `douga/` | 使い方の動画（mp4・表紙） |
+| `tools/douga-seisaku/` | 使い方の動画の作り方（撮影・声・組み立て） |
+| `tools/douga-test.mjs` | 「ヘルプ」と動画の試験 |
 | `vendor/` | 外の部品（Leaflet・JSZip・pdf.js・polygon-clipping・SheetJS・jsQR） |
 | `tools/moj-chiban.py` | 法務省の地図 XML から地番の表を作る |
 | `tools/sankouzu-build.py` | 地番参考図（SHP）から線のデータ（手元版） |
