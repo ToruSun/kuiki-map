@@ -96,9 +96,9 @@ const listIds = pg => pg.evaluate(() => [...document.querySelectorAll('#sheet [d
     const v = [];
     for (const t of tabs) {
       await pg.evaluate(t => { closeSheet(); showView(t); }, t); await pg.click('#legendBtn');
-      v.push([t, await pg.evaluate(() => { const h = document.querySelector('#sheet').cloneNode(true), m = h.querySelector('[data-dg-marks]'); if (m) m.remove(); const f = document.querySelector('#sheet .dg-fold'), vis = () => [...document.querySelectorAll('#sheet [data-dg-play]')].filter(e => e.checkVisibility()).length, c0 = vis(); f.querySelector('summary').click(); const c1 = vis(); h.querySelector('.dg-fold').removeAttribute('open'); return { html: h.innerHTML, marks: !!m, c: [c0, c1] }; })]);
+      v.push([t, await pg.evaluate(() => { const h = document.querySelector('#sheet').cloneNode(true), m = h.querySelector('[data-dg-marks]'); if (m) m.remove(); const f = document.querySelector('#sheet .dg-fold'), vis = () => [...document.querySelectorAll('#sheet [data-dg-play]')].filter(e => e.checkVisibility()).length, c0 = vis(); f.querySelector('summary').click(); const c1 = vis(); return { html: h.innerHTML, marks: !!m, c: [c0, c1] }; })]);
     }
-    ok(tabs.length >= 3 && v.every(([t, x]) => x.html === v[0][1].html && x.c.join() === (t === 'map' ? '0,6' : '6,0') && x.marks === (t === 'map')) && (await listIds(pg)).join() === (mode === 'detail' ? HAVED : HAVE).join(), `DG-27 [${role}・${mode}・${size}] ${tabs.join('・')}：同じ6本。地図だけ、印の行があり、動画ははじめ1行にたたむ`, v.map(([t, x]) => [t, x.marks, x.c, x.html.length]));
+    ok(tabs.length >= 3 && v.every(([t, x]) => x.html === v[0][1].html && x.c.join() === '0,6' && x.marks === (t === 'map')) && (await listIds(pg)).join() === (mode === 'detail' ? HAVED : HAVE).join(), `DG-27 [${role}・${mode}・${size}] ${tabs.join('・')}：どのタブも、動画ははじめ1行にたたみ、押すと同じ6本（印の行は地図だけ）`, v.map(([t, x]) => [t, x.marks, x.c, x.html.length]));
   }
   await ui(pg, { mode: 'simple', size: 'normal' }); await pg.evaluate(() => { closeSheet(); showView('map'); });
   const s = await settingsFirst(pg); ok(s.rows === 0, 'DG-3a かんたん：設定には動画の入口を置かない', s);

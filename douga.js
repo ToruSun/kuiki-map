@@ -208,8 +208,8 @@ window.DOUGA = DOUGA;
     var marks = map ? '<button type="button" class="dg-row dg-marks" data-dg-marks><span class="dg-thumb" aria-hidden="true"><i class="pin st-met done">会<u>✓</u></i></span>' +
       '<span><b>' + escH(T('marks')) + '</b><small>' + escH(T('marksSub')) + '</small></span></button>' : '';
     setSheet('<h2 id="sheetTitle">' + escH(T('help')) + '</h2>' +
-      // 地図では、はじめは1行にたたんでおき、押すと動画の一覧が開く。ほかのタブでは開いておく
-      '<div class="dg-list" data-notr>' + marks + '<details class="dg-fold"' + (map ? '' : ' open') + '><summary class="dg-row"><span class="dg-thumb dg-vic" aria-hidden="true"><span class="dg-mark"></span></span>' +
+      // どのタブから開いても、はじめは1行にたたんでおき、押すと動画の一覧が開く
+      '<div class="dg-list" data-notr>' + marks + '<details class="dg-fold"><summary class="dg-row"><span class="dg-thumb dg-vic" aria-hidden="true"><span class="dg-mark"></span></span>' +
       '<span><b class="dg-kb">' + escH(T('vids')).replace('の', 'の<wbr>') + '</b><small>' + escH(L.length + T('vidsSub')) + '</small></span><i class="dg-chev" aria-hidden="true"></i></summary>' +
       '<p class="muted">' + escH(T('listNote')) + '</p><div class="dg-list">' + rows + '</div></details>' +
       '</div>' +
