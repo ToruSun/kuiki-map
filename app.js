@@ -77,6 +77,7 @@ function swallowNextClick(ms) {
   return off;
 }
 let sheetScrollAt = 0; // 画面（#sheet）を最後にスクロールした時刻（惰性を止めるタップを記録にしないため）
+let pressedAt = 0; // ふつうに押して記録した時刻
 let sheetHeld = false; // 長押しが成立したあと、その指を離すまで：下にスワイプで閉じる動きをしない（bindSheetSwipe）
 /* 会えた・留守のボタンに「押す／長押し」を付ける（一戸建て・集合住宅・二世帯・かんたんで共通）。fn(res, long)
    ・押している間は沈む（.down）・長押しの間は下から色がたまる（.holding）
@@ -100,7 +101,7 @@ function bindResultPress(S, fn) {
       t = setTimeout(() => {
         if (!down) return;
         clear();
-        if (!x.isConnected) return; // 押しているあいだに画面が描き直された
+        if (!x.isConnected || S.hidden) return; // 押しているあいだに、画面が描き直された・閉じた
         try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) { /* 振動できない端末 */ }
         // 離したときの click を、描き直した画面に届かせない。このボタンは消えるので、離したことは document で受ける
         sheetHeld = true;
@@ -111,7 +112,7 @@ function bindResultPress(S, fn) {
       }, LONG_PRESS_MS);
     });
     x.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - x0, e.clientY - y0) >= 12) clear(); });
-    x.addEventListener('pointerup', () => { ptrEnd(); if (!down) return; clear(); swallowNextClick(400); fn(res, false); });
+    x.addEventListener('pointerup', () => { ptrEnd(); if (!down) return; clear(); swallowNextClick(400); if (S.hidden || Date.now() - pressedAt < 350) return; pressedAt = Date.now(); fn(res, false); }); // 続けて2度押したとき、次の部屋まで記録しない
     x.addEventListener('pointercancel', () => { ptrEnd(); clear(); });
     x.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // 指を離したあとの click を作らせない
     x.addEventListener('contextmenu', e => e.preventDefault()); // 長押しで端末のメニューを出さない
@@ -167,12 +168,14 @@ function askPick(st, k, v, save, paint, away) {
 /* 「留守」で再訪問する：留守を記録して、自分の再訪問のリストに入れ、メモの画面を開く。back：メモの画面を閉じたあとに開く画面（なければ閉じるだけ） */
 function awayFollow(hid, unit, keepOpen, back) {
   const k = K(hid, unit), h = houseById(hid);
-  // 外の一覧と結んだ建物：同じ日の留守は1つだけなので、もうあるときはリストに入れるだけ（quickVisit と同じ）
-  if (h && h.gs && visitsOf(k).some(x => x.result === 'away' && new Date(x.at).toDateString() === new Date().toDateString())) {
+  // 外の一覧と結んだ建物：同じ日の留守は1つだけなので、自分の記録がもうあるときはリストに入れるだけ（quickVisit と同じ）
+  if (h && h.gs && !fol(k) && visitsOf(k).some(x => x.result === 'away' && x.by === me().id && new Date(x.at).toDateString() === new Date().toDateString())) {
     if (!keepOpen) closeSheet();
     commitIn([], '再訪問のタブに入れました', () => startFollow(k, me().id));
   } else saveVisit(hid, unit, 'away', { follow: true }, keepOpen);
-  openMemo(k, back);
+  const f = fol(k);
+  if (f && f.by === me().id) openMemo(k, back); // 質問のあいだに、ほかの人の再訪問になっていたら、メモは開かず、留守の記録だけにする
+  else if (back) back();
 }
 /* 再訪問のメモ（このスマホの中だけ） */
 function memoStepHtml(k) {

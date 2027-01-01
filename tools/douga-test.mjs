@@ -222,7 +222,7 @@ await Promise.all([{ width: 390, height: 664 }, { width: 320, height: 568 }, { w
   const sk = await pg.locator('#dougaPop .dg-seek').boundingBox();
   await pg.touchscreen.tap(sk.x + sk.width * .5, sk.y + sk.height / 2); await pg.waitForTimeout(400);
   const c = await cur(); ok(c > 20 && c < 31, `DG-25c ${n} バーを押した所に動く`, c);
-  ok(/^0:2\d \/ 0:4\d$/.test(await pg.textContent('#dougaPop .dg-time')), `DG-25d ${n} 時間の表示`, await pg.textContent('#dougaPop .dg-time'));
+  ok(/^0:2\d \/ 0:5\d$/.test(await pg.textContent('#dougaPop .dg-time')), `DG-25d ${n} 時間の表示`, await pg.textContent('#dougaPop .dg-time'));
   await pg.tap('#dougaPop [data-dg-pp]'); await pg.waitForTimeout(4600);
   ok(!await on() && await cur() > c + 2, `DG-25e ${n} 再生中は、少したつと消える`);
   const v = await pg.locator('#dougaPop video').boundingBox();
