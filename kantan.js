@@ -351,14 +351,14 @@
       if (window.dncCheckNotice) b += window.dncCheckNotice(h, unit); // 区域係：自動でつないだ尊重・そばの家とつながっていない尊重（kyohi.js）
       if (window.provMarkNotice) b += window.provMarkNotice(h, unit, 'house'); // 区域係：取り込みで自動でつないだ外国語・注意（shirushi.js）
       if (window.chuiNotice) b += window.chuiNotice(h, unit); // 注意（！）
-      if (!blocked && st.step === 'result') b += recentOtherHtml(k);
+      if (!blocked && (st.step === 'result' || st.step === 'follow')) b += recentOtherHtml(k);
       if (!dnc && recentMet(k)) {
         const m = sum(k).met;
         b += `<div class="notice info"><b>最近会えた${what}です</b>${m ? `（${daysSince(m.at)}日前）` : ''}</div>`;
       }
       if (!blocked) {
-        if (st.step === 'result') b += resultChoicesHtml('');
-        else if (st.step === 'follow') b += followAskHtml();
+        if (st.step === 'result') b += resultChoicesHtml('', k);
+        else if (st.step === 'follow') b += resultChoicesHtml('', k, st.ask || 'met') + followAskHtml(st.ask, k); // 長押しのあとの質問（ほかは暗くする）
         else if (st.step === 'memo') b += memoStepHtml(k);
         else if (st.step === 'dnc') b += refuseStepHtml(!!unit);
       }
@@ -370,14 +370,11 @@
       setSheet(b);
 
       const S2 = $('#sheet');
-      $$('[data-res]', S2).forEach(x => x.onclick = () => {
-        const r = x.dataset.res, save = (res, ex) => saveVisit(hid, unit, res, ex);
-        if (r === 'met') { if (metNext(st, k, save)) paint(); }
-        else if (r === 'refused') { st.step = 'dnc'; paint(); }
-        else saveVisit(hid, unit, 'away', {});
-      });
+      const save = (res, ex) => saveVisit(hid, unit, res, ex);
+      bindAskOutside(S2, st, paint);
+      bindResultPress(S2, (r, long) => { if (resultPress(st, k, r, long, save)) paint(); });
       $$('[data-int]', S2).forEach(x => x.onclick = () => { st.step = 'dnc'; paint(); }); // 「尊重」ボタン
-      $$('[data-fol]', S2).forEach(x => x.onclick = () => { if (x.dataset.fol === '1') { st.step = 'memo'; paint(); } else saveVisit(hid, unit, 'met', {}); });
+      $$('[data-fol]', S2).forEach(x => x.onclick = () => askPick(st, k, x.dataset.fol, save, paint, () => awayFollow(hid, unit)));
       $$('[data-memosave]', S2).forEach(x => x.onclick = () => saveFollowVisit(hid, unit, $('#stepMemo').value, false, readNext('stepNext')));
       $$('[data-refok]', S2).forEach(x => x.onclick = () => saveVisit(hid, unit, 'refused', { dnc: true }));
       $$('[data-back]', S2).forEach(x => x.onclick = () => { st.step = x.dataset.back; paint(); });

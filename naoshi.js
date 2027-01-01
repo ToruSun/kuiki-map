@@ -377,7 +377,7 @@
         else if (!D().dnc[k] && langNo(k)) b += langNoteHtml('世帯', k);
         else if (D().dnc[k]) b += `<div class="notice refnote"><b>尊重の世帯です。</b>訪問しないでください。${h.units.length > 1 ? 'ほかの世帯は訪ねられます。' : ''}</div>`;
         else if (other && !isAdmin() && !st.override && recentMet(k)) b += `<div class="notice warn"><b>再訪問を受け持っている人がいます。</b>訪問は控えてください。<span class="actions"><button class="btn small" id="duOverride">それでも記録する</button></span></div>`;
-        else b += st.step === 'result' ? resultChoicesHtml('') : seqStepsHtml(st, k);
+        else b += st.step === 'result' ? resultChoicesHtml('', k) : st.step === 'follow' ? resultChoicesHtml('', k, st.ask || 'met') + followAskHtml(st.ask, k) : seqStepsHtml(st, k);
         b += '<button class="btn block" data-close>閉じる</button>';
       }
       b += navLink(h);
@@ -392,12 +392,8 @@
 
       const S = $('#sheet'), k = st.unit ? K(hid, st.unit) : null;
       $$('[data-du]', S).forEach(x => x.onclick = () => pick(x.dataset.du));
-      $$('[data-res]', S).forEach(x => x.onclick = () => {
-        const r = x.dataset.res;
-        if (r === 'met') { if (metNext(st, k, save)) paint(); }
-        else if (r === 'refused') { st.step = 'dnc'; paint(); }
-        else save('away', {});
-      });
+      bindAskOutside(S, st, paint);
+      bindResultPress(S, (r, long) => { if (resultPress(st, k, r, long, save)) paint(); });
       $$('[data-age]', S).forEach(x => x.onclick = () => { st.age = x.dataset.age; if (metNext(st, k, save)) paint(); });
       $$('[data-int]', S).forEach(x => x.onclick = () => {
         const it = x.dataset.int;
@@ -405,7 +401,7 @@
         else if (INTERESTED.has(it) && !fol(k)) { st.interest = it; st.step = 'follow'; paint(); }
         else save('met', { age: st.age, interest: it });
       });
-      $$('[data-fol]', S).forEach(x => x.onclick = () => { if (x.dataset.fol === '1') { st.step = 'memo'; paint(); } else save('met', {}); });
+      $$('[data-fol]', S).forEach(x => x.onclick = () => askPick(st, k, x.dataset.fol, save, paint, () => awayFollow(hid, st.unit, true, () => openDuplex(hid)))); // メモを閉じたら、ほかの記録と同じく次の世帯へ
       $$('[data-memosave]', S).forEach(x => x.onclick = () => {
         saveFollowVisit(hid, st.unit, $('#stepMemo').value, true, readNext('stepNext'));
         pick(firstTodo());
